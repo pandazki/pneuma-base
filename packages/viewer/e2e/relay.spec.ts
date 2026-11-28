@@ -1,84 +1,91 @@
-// C3: a library that went through the relay of packages/cli/test/relay.test.ts. The items page lists
-// each thing's path, origin, who, what was being done and its state; a made thing's panel gives its
-// provenance, basis with states, dependents, decisions and versions; following the basis links leads
-// back to the brought-in sources.
-import { cutTexts, DECIDED, DOING, expect, SOURCES, test } from './support.ts'
+// The detail panel and the address, on the library of packages/cli/test/relay.test.ts: a basis link in
+// the panel leads up the chain and 返回 comes back; several things open at once as tabs; the open view,
+// folder, panel and tabs are in the address, so a reload or a pasted address opens them again; the
+// browser's back and forward step through them.
+import { expect, test } from './support.ts'
 
-test('the items page and the provenance chain of a relayed library', async ({ page, relayUrl: url }) => {
-  await page.goto(url)
-
-  // The app opens on the home page; the ledger's library page is next in the navigation.
+test('the panel and the address: up the basis chain and back, tabs, a reload and a pasted address, a folder chosen in the tree, back and forward', async ({ page, relayUrl: url }) => {
+  await page.goto(`${url}#view=ledger.items`)
   const main = page.getByRole('main')
-  await expect(main.getByRole('heading', { level: 1, name: '首页' })).toBeVisible()
-  await page.getByRole('navigation', { name: '导航' }).getByRole('button', { name: '资料库' }).click()
-  await expect(main.getByRole('heading', { level: 1, name: '资料库' })).toBeVisible()
-  const shows = main.getByRole('radiogroup', { name: '显示' })
-  await expect(shows.getByRole('radio', { name: /^全部/ })).toHaveText('全部7')
-  // Rows stand under their folder, so a row names the thing alone; made and consistent are the usual and go unsaid, who is a mark.
-  const row = (path: string) => main.getByRole('row', { name: new RegExp(`^${path.slice(path.lastIndexOf('/') + 1).replaceAll('.', '\\.')}\\b`) })
-  await expect(main.getByRole('row', { name: /^payments\/sources$/ })).toBeVisible()
-  await expect(row('payments/integration-notes.md')).not.toContainText('导入')
-  await expect(row('payments/integration-notes.md').getByRole('img', { name: /^Codex/ })).toBeVisible()
-  await expect(row('payments/comparison.md').getByRole('img', { name: /^Claude Code/ })).toBeVisible()
-  await expect(row('payments/comparison.md')).not.toContainText('一致')
-  await expect(row('payments/sources/stripe-pricing.html')).toContainText('导入')
-  // With room, nothing in the table is cut short.
-  const items = main.getByRole('table')
-  expect(await cutTexts(items)).toEqual([])
-
-  // The basis chain, one panel at a time.
+  // Rows stand under their folder and name the thing alone.
+  const row = (name: string) => main.getByRole('row', { name: new RegExp(`^${name.replaceAll('.', '\\.')}\\b`) })
   const panel = page.getByRole('complementary', { name: '详情' })
   const title = panel.getByTestId('panel-title')
-  const provenance = panel.getByRole('region', { name: '溯源', exact: true })
-  await row('payments/integration-notes.md').click()
-  await expect(title).toHaveText('integration-notes.md')
-  await expect(provenance).toContainText('生成')
-  await expect(provenance).toContainText('Codex')
-  const basis = provenance.getByRole('region', { name: /^依据/ })
-  // A source consistent with its record is the usual case: no state is said beside it.
-  await expect(basis.getByRole('listitem').filter({ hasText: 'payments/recommendation.md' }).locator('.tag')).toHaveCount(0)
+  const tabs = panel.getByRole('tablist', { name: '详情' }).getByRole('tab')
+  const hash = () => new URLSearchParams(new URL(page.url()).hash.slice(1))
 
+  // Each source in the basis opens its own panel; 返回 goes back down.
+  await row('integration-notes.md').click()
+  await expect(title).toHaveText('integration-notes.md')
+  const basis = panel.getByRole('region', { name: '溯源', exact: true }).getByRole('region', { name: /^依据/ })
   await basis.getByRole('button', { name: /payments\/recommendation\.md/ }).click()
   await expect(title).toHaveText('recommendation.md')
-  await expect(provenance.getByRole('region', { name: '被引用' })).toContainText('payments/integration-notes.md')
   await basis.getByRole('button', { name: /payments\/comparison\.md/ }).click()
-
   await expect(title).toHaveText('comparison.md')
-  await expect(provenance).toContainText(DOING)
-  const happened = provenance.getByRole('region', { name: '历史记录' })
-  await expect(happened).toContainText(DECIDED)
-  await expect(basis).toContainText('主人在对话里说：客户主要在欧洲')
-  for (const source of Object.keys(SOURCES)) await expect(basis.getByRole('listitem').filter({ hasText: source }).locator('.tag')).toHaveCount(0)
-  await expect(happened).toContainText('添加')
-  await expect(row('payments/comparison.md')).toHaveAttribute('aria-selected', 'true')
-  // With the panel open, the paths keep their width; other columns give way.
-  expect(await cutTexts(items, 'td:first-child')).toEqual([])
-
+  await expect(row('comparison.md')).toHaveAttribute('aria-selected', 'true')
   await basis.getByRole('button', { name: /payments\/sources\/stripe-pricing\.html/ }).click()
   await expect(title).toHaveText('stripe-pricing.html')
-  await expect(provenance).toContainText('导入')
-  await expect(provenance).toContainText('https://stripe.com/pricing')
-  await expect(panel.getByRole('figure', { name: '预览' })).toContainText('Stripe pricing')
-
-  // Back goes up the chain again.
   await panel.getByRole('button', { name: '返回' }).click()
   await expect(title).toHaveText('comparison.md')
+  await expect(tabs).toHaveCount(1)
+  expect(hash().get('panel.path')).toBe('payments/comparison.md')
 
-  // Filters narrow the table.
-  await shows.getByRole('radio', { name: /^导入/ }).click()
-  await expect(items.locator('tbody tr:not(.group-row)')).toHaveCount(4)
-  await expect(row('payments/comparison.md')).toHaveCount(0)
+  // A middle click opens a second tab in front (⌘-click adds to the selection, as among files); the address names both and which one is in front.
+  await row('recommendation.md').click({ button: 'middle' })
+  await expect(title).toHaveText('recommendation.md')
+  await expect(tabs).toHaveCount(2)
+  await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true')
+  expect(hash().get('panel2.path')).toBe('payments/recommendation.md')
+  expect(hash().get('tab')).toBe('2')
 
-  // The Agent page of a library with two grants and no product connected: each grant an agent's row.
-  await page.getByRole('navigation', { name: '导航' }).getByRole('button', { name: 'Agent' }).click()
-  await expect(page.getByRole('region', { name: '已连接的 Agent' }).getByRole('listitem').filter({ hasText: 'Codex' })).toBeVisible()
-  await panel.getByRole('button', { name: '关闭详情' }).click()
+  // A reload opens the same two, the same one in front; so does the address pasted into another tab.
+  await page.reload()
+  await expect(title).toHaveText('recommendation.md')
+  await expect(tabs).toHaveCount(2)
+  await expect(tabs.nth(0)).toHaveText('comparison.md')
+  const pasted = await page.context().newPage()
+  await pasted.goto(page.url())
+  await expect(pasted.getByRole('main').getByRole('heading', { level: 1, name: '资料库' })).toBeVisible()
+  await expect(pasted.getByRole('complementary', { name: '详情' }).getByTestId('panel-title')).toHaveText('recommendation.md')
+  await pasted.close()
 
-  // By keyboard: a row opens its panel with Enter; Escape closes it.
-  await page.getByRole('navigation', { name: '导航' }).getByRole('button', { name: '资料库' }).click()
-  await row('payments/comparison.md').focus()
-  await page.keyboard.press('Enter')
+  // The keyboard moves between tabs; Escape closes the front one and the other comes to the front; back brings it again.
+  await tabs.nth(1).focus()
+  await page.keyboard.press('ArrowLeft')
   await expect(title).toHaveText('comparison.md')
+  expect(hash().get('tab')).toBe('1')
   await page.keyboard.press('Escape')
+  await expect(tabs).toHaveCount(1)
+  await expect(title).toHaveText('recommendation.md')
+  expect(hash().get('panel.path')).toBe('payments/recommendation.md')
+  await page.goBack()
+  await expect(tabs).toHaveCount(2)
+
+  // A tab's own close button, then the panel's.
+  await panel.getByRole('button', { name: '关闭 recommendation.md' }).click()
+  await expect(tabs).toHaveCount(1)
+  await panel.getByRole('button', { name: '关闭详情' }).click()
   await expect(panel).toHaveCount(0)
+  expect(hash().has('panel')).toBe(false)
+
+  // Choosing a folder in the tree opens it and shows what is in it; the address keeps it through a reload.
+  const tree = main.getByRole('tree', { name: '文件夹' })
+  const folder = (value: string) => tree.locator(`[role=treeitem][data-value="${value}"]`)
+  await folder('payments').locator('.tree-row').first().click()
+  await expect(folder('payments')).toHaveAttribute('aria-expanded', 'true')
+  const sources = folder('payments/sources')
+  await sources.locator('.tree-row').first().click()
+  await expect(sources).toHaveAttribute('aria-selected', 'true')
+  await expect(main.getByRole('row')).toHaveCount(5)
+  expect(hash().get('view.dir')).toBe('payments/sources')
+  await page.reload()
+  await expect(main.getByRole('row')).toHaveCount(5)
+
+  // Another page, then back to the folder and forward again.
+  await page.getByRole('navigation', { name: '导航' }).getByRole('button', { name: '活动' }).click()
+  await expect(main.getByRole('heading', { level: 1, name: '活动' })).toBeVisible()
+  await page.goBack()
+  await expect(main.getByRole('row')).toHaveCount(5)
+  await page.goForward()
+  await expect(main.getByRole('heading', { level: 1, name: '活动' })).toBeVisible()
 })

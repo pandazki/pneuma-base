@@ -199,9 +199,9 @@ export async function shoot(page: Page, name: string, dir = join(tmpdir(), 'pneu
 
 // ---- the relay of packages/cli/test/relay.test.ts, as a library to look at ----
 
-export const DOING = '给电子书小店选支付服务'
-export const DECIDED = '主人决定用 Paddle，因为它替他处理欧洲的税'
-export const SOURCES = {
+const DOING = '给电子书小店选支付服务'
+const DECIDED = '主人决定用 Paddle，因为它替他处理欧洲的税'
+const SOURCES = {
   'payments/sources/stripe-pricing.html': 'https://stripe.com/pricing',
   'payments/sources/paddle-pricing.html': 'https://www.paddle.com/pricing',
   'payments/sources/lemonsqueezy-pricing.html': 'https://www.lemonsqueezy.com/pricing',

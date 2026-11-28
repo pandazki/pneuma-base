@@ -2,7 +2,7 @@
 // the page. Every plugin's page is in the navigation; the deploy page lists the seven sites in the
 // content with their addresses and its switch puts one online, which an agent then sees in check; a site's panel gathers
 // the ledger's provenance, the version timeline and the deploy section; the sync and search pages
-// render.
+// render; the activity is exported as a file.
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, navTitles, openShared, tempDir, test, write, type Cli } from './support.ts'
@@ -115,4 +115,13 @@ test('the whole story in the UI: every plugin’s page, the deploy switch, a sit
   await openShared(page, '文件', '已归档')
   await main.getByRole('row', { name: /^sites\// }).dblclick()
   await expect(main.getByRole('row')).toHaveCount(4) // the header and the three archived sites
+
+  // The activity hands every record over as a file, the browser's download; the page asks for no path.
+  await nav.getByRole('button', { name: '活动' }).click()
+  await main.getByRole('button', { name: '导出', exact: true }).click()
+  const download = page.waitForEvent('download')
+  await page.getByRole('dialog', { name: '导出' }).getByRole('button', { name: '导出', exact: true }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toMatch(/\.csv$/)
+  expect(readFileSync(await file.path(), 'utf8')).toContain('sites/pets')
 })
