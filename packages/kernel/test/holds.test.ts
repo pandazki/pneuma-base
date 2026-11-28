@@ -3,12 +3,13 @@
 // is over, nothing is held. (This replaces the kernel's own marks of puts in progress.)
 import { describe, expect, it } from 'vitest'
 import { agentFace, isDescribed, type Looked } from '../src/index.js'
+import { storageOf } from '../src/storage.js'
 import { fixture, plugin } from './support.js'
 
 const brought = { kind: 'imported', source: null, by: null } as const
 
 describe('a put holds what it changes while its plugins run', () => {
-  it('marks the place held during onPut, and not after', async () => {
+  it('marks the place held during onPut, and not after, also when a plugin fails', async () => {
     let during: Looked | null = null
     const f = await fixture([
       plugin('watcher', {
@@ -22,15 +23,12 @@ describe('a put holds what it changes while its plugins run', () => {
     await agentFace.put({ kind: 'place', from: { kind: 'stdin', content: Buffer.from('a') }, to: 'a.md', origin: brought }, f.ctx)
     expect(during).not.toBeNull()
     expect((during as unknown as Looked).held).toEqual(['a.md'])
-    const [after] = await (await import('../src/storage.js')).storageOf(f.root).glance(['a.md'])
+    const [after] = await storageOf(f.root).glance(['a.md'])
     expect(after && isDescribed(after) && after.held).toBeFalsy()
-  })
 
-  it('releases what it held when a plugin fails', async () => {
-    const f = await fixture([plugin('broken', { contract: 2, onPut: async () => Promise.reject(new Error('no')) })])
-    await agentFace.put({ kind: 'place', from: { kind: 'stdin', content: Buffer.from('a') }, to: 'a.md', origin: brought }, f.ctx)
-    const { storageOf } = await import('../src/storage.js')
-    const held = await storageOf(f.root).hold(['a.md'], 1000)
-    expect('hold' in held).toBe(true)
+    const g = await fixture([plugin('broken', { contract: 2, onPut: async () => Promise.reject(new Error('no')) })])
+    await agentFace.put({ kind: 'place', from: { kind: 'stdin', content: Buffer.from('a') }, to: 'a.md', origin: brought }, g.ctx)
+    const held = await storageOf(g.root).hold(['a.md'], 1000)
+    expect('hold' in held, 'a plugin failed').toBe(true)
   })
 })

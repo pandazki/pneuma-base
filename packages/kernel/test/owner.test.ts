@@ -13,37 +13,27 @@ function call(f: Fixture, overrides: Partial<OwnerCall> = {}): OwnerCall {
 }
 
 describe('a destructive owner command', () => {
-  it('runs once the person confirms', async () => {
-    const f = await fixture()
-    f.write('_archive/old.md', 'old')
-    const questions: string[] = []
-    const r = await ownerFace.dispatch(call(f, { confirm: async (q) => (questions.push(q), true) }), 'archive purge', NO_ARGS)
-    expect(r).toMatchObject({ outcome: 'done', problems: [] })
-    expect(questions).toHaveLength(1)
-    expect(existsSync(join(f.root, '_archive'))).toBe(false)
-  })
-
-  it('is refused in an agent session before anyone is asked', async () => {
-    const f = await fixture()
+  it('is refused in an agent session before anyone is asked, naming what showed it, and when the person does not confirm; runs once the person confirms, asked once: the kernel’s and a plugin’s alike', async () => {
+    let ran = 0
+    const p = plugin('wiper', {
+      ownerCommands: [{ name: 'wiper wipe', summary: '', params: {}, destructive: true, ownerOnly: true, run: async () => (ran++, { outcome: 'done', text: 'wiped' }) }],
+    })
+    const f = await fixture([p])
     f.write('_archive/old.md', 'old')
     let asked = false
     const confirm = async () => (asked = true)
     // The refusal says why, so a person who started the server inside an agent session knows what to change.
     expect(await ownerFace.dispatch(call(f, { env: { CODEX_THREAD_ID: 't' }, confirm }), 'archive purge', NO_ARGS)).toMatchObject({ outcome: 'refused', reason: 'agent-session', text: expect.stringContaining('CODEX_THREAD_ID') })
     expect(await ownerFace.dispatch(call(f, { viaGrant: true, confirm }), 'archive purge', NO_ARGS)).toMatchObject({ outcome: 'refused', reason: 'agent-session', text: expect.stringContaining('授权') })
+    expect(await ownerFace.dispatch(call(f, { env: { PNEUMA_BASE_SESSION: 's' }, confirm }), 'wiper wipe', NO_ARGS)).toMatchObject({ outcome: 'refused', reason: 'agent-session' })
     expect(asked).toBe(false)
-    expect(f.read('_archive/old.md')).toBe('old')
-  })
-
-  it('declared by a plugin goes through the same gate', async () => {
-    let ran = 0
-    const p = plugin('wiper', {
-      ownerCommands: [{ name: 'wiper wipe', summary: '', params: {}, destructive: true, ownerOnly: true, run: async () => (ran++, { outcome: 'done', text: 'wiped' }) }],
-    })
-    const f = await fixture([p])
     expect(await ownerFace.dispatch(call(f, { confirm: async () => false }), 'wiper wipe', NO_ARGS)).toMatchObject({ outcome: 'refused', reason: 'not-confirmed' })
-    expect(await ownerFace.dispatch(call(f, { env: { PNEUMA_BASE_SESSION: 's' } }), 'wiper wipe', NO_ARGS)).toMatchObject({ outcome: 'refused', reason: 'agent-session' })
-    expect(ran).toBe(0)
+    expect([ran, f.read('_archive/old.md')]).toEqual([0, 'old'])
+
+    const questions: string[] = []
+    expect(await ownerFace.dispatch(call(f, { confirm: async (q) => (questions.push(q), true) }), 'archive purge', NO_ARGS)).toMatchObject({ outcome: 'done', problems: [] })
+    expect(questions).toHaveLength(1)
+    expect(existsSync(join(f.root, '_archive'))).toBe(false)
     expect(await ownerFace.dispatch(call(f), 'wiper wipe', NO_ARGS)).toMatchObject({ outcome: 'done', text: 'wiped' })
     expect(ran).toBe(1)
   })
@@ -72,11 +62,6 @@ describe('an owner-only command', () => {
     }
     expect(asked).toBe(false)
     expect(ran).toBe(1)
-  })
-
-  it('covers the kernel’s grant, plugin, secret, agent, request, pairing and storage commands, but not skill install or plugin list', () => {
-    const owners = ownerFace.commands([]).filter((c) => c.ownerOnly).map((c) => c.name)
-    expect(owners).toEqual(['grant create', 'grant revoke', 'plugin enable', 'plugin disable', 'archive purge', 'plugin install', 'plugin uninstall', 'secret set', 'secret list', 'secret remove', 'agent detect', 'agent connect', 'agent disconnect', 'agent list', 'launcher install', 'request list', 'request approve', 'request decline', 'pair list', 'pair allow', 'pair decline', 'ignore add', 'ignore remove', 'storage list', 'storage install', 'storage remove', 'storage update'])
   })
 })
 
@@ -117,7 +102,7 @@ describe('an owner command’s act', () => {
 })
 
 describe('the single exit', () => {
-  it('sends one failed event when the operation throws, then rethrows', async () => {
+  it('sends one failed event when the operation throws, then rethrows; an unknown command is refused before any operation, so no event is sent', async () => {
     const events: Event[] = []
     const f = await fixture([plugin('recorder', { observe: async (e) => void events.push(e) })])
     events.length = 0 // forget the init event
@@ -129,11 +114,14 @@ describe('the single exit', () => {
     chmodSync(source, 0o644)
     expect(events).toHaveLength(1)
     expect(events[0]).toMatchObject({ face: 'agent', verb: 'put', result: { outcome: 'failed' } })
+    events.length = 0
+    expect(await ownerFace.dispatch(call(f), 'delete everything', NO_ARGS)).toMatchObject({ outcome: 'refused', reason: 'unknown-command' })
+    expect(events).toEqual([])
   })
 })
 
 describe('the owner face’s one entry', () => {
-  it('lists the kernel’s commands, then each installed plugin’s; a plugin cannot take a kernel name', async () => {
+  it('lists the kernel’s commands, then each installed plugin’s, the grant, plugin, secret, agent, request, pairing, ignore and storage commands owner-only but not skill install or plugin list; a plugin cannot take a kernel name', async () => {
     const shadow = plugin('shadow', {
       ownerCommands: [
         { name: 'archive purge', summary: '', params: {}, destructive: false, ownerOnly: false, run: async () => ({ outcome: 'done', text: 'shadowed' }) },
@@ -144,16 +132,10 @@ describe('the owner face’s one entry', () => {
     const names = ownerFace.commands(f.library.plugins).map((c) => `${c.by}:${c.name}`)
     const kernel = ['grant create', 'grant revoke', 'plugin enable', 'plugin disable', 'plugin backfill', 'skill install', 'archive purge', 'plugin install', 'plugin uninstall', 'plugin list', 'secret set', 'secret list', 'secret remove', 'agent detect', 'agent connect', 'agent disconnect', 'agent list', 'launcher install', 'request list', 'request approve', 'request decline', 'pair list', 'pair allow', 'pair decline', 'ignore list', 'ignore add', 'ignore remove', 'storage list', 'storage install', 'storage remove', 'storage update']
     expect(names).toEqual([...kernel.map((n) => `kernel:${n}`), 'shadow:shadow list'])
+    const owners = ownerFace.commands([]).filter((c) => c.ownerOnly).map((c) => c.name)
+    expect(owners).toEqual(['grant create', 'grant revoke', 'plugin enable', 'plugin disable', 'archive purge', 'plugin install', 'plugin uninstall', 'secret set', 'secret list', 'secret remove', 'agent detect', 'agent connect', 'agent disconnect', 'agent list', 'launcher install', 'request list', 'request approve', 'request decline', 'pair list', 'pair allow', 'pair decline', 'ignore add', 'ignore remove', 'storage list', 'storage install', 'storage remove', 'storage update'])
     expect(await ownerFace.dispatch(call(f), 'shadow list', NO_ARGS)).toMatchObject({ outcome: 'done', text: 'listed' })
     expect(await ownerFace.dispatch(call(f, { confirm: async () => false }), 'archive purge', NO_ARGS)).toMatchObject({ outcome: 'refused', reason: 'not-confirmed' })
-  })
-
-  it('refuses an unknown command before any operation, so no event is sent', async () => {
-    const events: Event[] = []
-    const f = await fixture([plugin('recorder', { observe: async (e) => void events.push(e) })])
-    events.length = 0
-    expect(await ownerFace.dispatch(call(f), 'delete everything', NO_ARGS)).toMatchObject({ outcome: 'refused', reason: 'unknown-command' })
-    expect(events).toEqual([])
   })
 })
 

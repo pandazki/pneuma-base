@@ -14,17 +14,13 @@ async function until(f: () => Promise<string[] | null>, want: (places: string[] 
 }
 
 describe('learning what changed', () => {
-  it('cannot say within the budget while nobody listens: the asker compares instead', async () => {
+  it('cannot say within the budget while nobody listens, the asker comparing instead, nor for a mark it never handed out', async () => {
     const fx = await fixture()
     const store = storageOf(fx.root)
     const { mark } = await changesSince(store, null)
     fx.write('notes/a.md', 'a')
-    expect((await changesSince(store, mark)).places).toBeNull()
-  })
-
-  it('says it cannot say for a mark it never handed out', async () => {
-    const fx = await fixture()
-    expect((await changesSince(storageOf(fx.root), 'not-a-mark')).places).toBeNull()
+    expect((await changesSince(store, mark)).places, 'nobody listens').toBeNull()
+    expect((await changesSince(store, 'not-a-mark')).places, 'a mark never handed out').toBeNull()
   })
 
   // Listening needs a change journal, which only the macOS provider has.

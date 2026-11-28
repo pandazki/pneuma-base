@@ -17,7 +17,7 @@ const JSON_FILES: Record<string, string> = {
 }
 
 describe('a JSON entry', () => {
-  it('goes in and comes out leaving the file byte for byte, however the file is written', () => {
+  it('goes in and comes out leaving the file byte for byte, however the file is written; one that did not exist is created, and taking the entry out leaves an empty object', () => {
     for (const [label, text] of Object.entries(JSON_FILES)) {
       const added = addJsonEntry(text, 'mcpServers', 'pneuma-base-cursor', VALUE)
       if (added.outcome !== 'added') throw new Error(`${label}: ${JSON.stringify(added)}`)
@@ -28,21 +28,11 @@ describe('a JSON entry', () => {
       expect(Object.keys(parsed).filter((k) => k !== 'mcpServers'), label).toEqual(Object.keys(JSON.parse(text) as object).filter((k) => k !== 'mcpServers'))
       expect(removeJsonEntry(added.text, 'mcpServers', 'pneuma-base-cursor', added), label).toBe(text)
     }
-  })
-
-  it('creates a file that did not exist, and taking the entry out leaves an empty object', () => {
-    const added = addJsonEntry(null, 'mcpServers', 'pneuma-base-x', VALUE)
-    if (added.outcome !== 'added') throw new Error('not added')
-    expect(added.created).toBe('file')
-    expect(JSON.parse(added.text)).toEqual({ mcpServers: { 'pneuma-base-x': VALUE } })
-    expect(removeJsonEntry(added.text, 'mcpServers', 'pneuma-base-x', added)).toBe('{}\n')
-  })
-
-  it('takes out only its own entry when the owner added another server after it', () => {
-    const added = addJsonEntry(JSON_FILES['empty object'] as string, 'mcpServers', 'mine', VALUE)
-    if (added.outcome !== 'added') throw new Error('not added')
-    const more = added.text.replace('"mine":', '"theirs": {"command": "t"},\n    "mine":')
-    expect(JSON.parse(removeJsonEntry(more, 'mcpServers', 'mine', added))).toEqual({ mcpServers: { theirs: { command: 't' } } })
+    const created = addJsonEntry(null, 'mcpServers', 'pneuma-base-x', VALUE)
+    if (created.outcome !== 'added') throw new Error('not added')
+    expect(created.created).toBe('file')
+    expect(JSON.parse(created.text)).toEqual({ mcpServers: { 'pneuma-base-x': VALUE } })
+    expect(removeJsonEntry(created.text, 'mcpServers', 'pneuma-base-x', created)).toBe('{}\n')
   })
 
   it('finds an entry of that name already there instead of adding a second, and refuses a file it cannot read as one JSON object', () => {
@@ -52,12 +42,17 @@ describe('a JSON entry', () => {
     }
   })
 
-  it('replaces only the value of its entry', () => {
+  it('replaces only the value of its entry, and takes out only its own entry when the owner added another server after it', () => {
     const text = '{\n  "mcpServers": {\n    "a": 1,\n    "mine": {"command": "old"}\n  },\n  "z": 2\n}\n'
     const replaced = replaceJsonEntry(text, 'mcpServers', 'mine', VALUE)
     expect(JSON.parse(replaced)).toEqual({ mcpServers: { a: 1, mine: VALUE }, z: 2 })
     expect(replaced.startsWith('{\n  "mcpServers": {\n    "a": 1,\n    "mine": ')).toBe(true)
     expect(replaced.endsWith('\n  },\n  "z": 2\n}\n')).toBe(true)
+
+    const added = addJsonEntry(JSON_FILES['empty object'] as string, 'mcpServers', 'mine', VALUE)
+    if (added.outcome !== 'added') throw new Error('not added')
+    const more = added.text.replace('"mine":', '"theirs": {"command": "t"},\n    "mine":')
+    expect(JSON.parse(removeJsonEntry(more, 'mcpServers', 'mine', added))).toEqual({ mcpServers: { theirs: { command: 't' } } })
   })
 })
 
@@ -80,14 +75,12 @@ describe('a TOML table', () => {
     }
   })
 
-  it('finds its own table already there, and refuses a name or a table it would clash with', () => {
+  it('finds its own table already there, refuses a name or a table it would clash with, and is not removed once the owner changed it', () => {
     expect(appendToml(`x = 1\n\n${block}`, 'mcp_servers', 'pneuma-base-codex', block).outcome).toBe('present')
     expect(appendToml('[mcp_servers.pneuma-base-codex]\ncommand = "other"\n', 'mcp_servers', 'pneuma-base-codex', block).outcome).toBe('taken')
     expect(appendToml('mcp_servers = { a = { command = "a" } }\n', 'mcp_servers', 'pneuma-base-codex', block).outcome).toBe('taken')
     expect(appendToml('[mcp_servers.pneuma-base-codex2]\ncommand = "x"\n', 'mcp_servers', 'pneuma-base-codex', block).outcome).toBe('added')
-  })
 
-  it('is not removed once the owner changed it', () => {
     const added = appendToml('a = 1\n', 'mcp_servers', 'pneuma-base-codex', block)
     if (added.outcome !== 'added') throw new Error('not added')
     const edited = added.text.replace('"@codex"', '"@codex", "--x"')

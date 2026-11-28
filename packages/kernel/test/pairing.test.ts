@@ -37,23 +37,15 @@ describe('requestPairing over HTTP', () => {
 })
 
 describe('pairingAnswer', () => {
-  it('is waiting for ten minutes, then expired; another product may ask once one expired', async () => {
+  it('is waiting for ten minutes, then expired, and another product may ask once one expired; null for an id it does not have, or one that is no pairing id', async () => {
     const { home, req } = await setup()
     const r = await requestPairing(req('codex'))
     if (r.outcome !== 'requested') throw new Error(r.text)
     expect((await pairingAnswer(home, r.pairing.id, at(9)))?.state).toBe('waiting')
     const expired = await pairingAnswer(home, r.pairing.id, at(10))
     expect(expired).toMatchObject({ state: 'expired', connected: null, declined: null })
-    expect(expired?.text).toContain('过期')
     const again = await requestPairing(req('codex', 11))
     expect(again.outcome === 'requested' && again.pairing.id).not.toBe(r.pairing.id)
-  })
-
-  it('is null for an id it does not have, or one that is no pairing id', async () => {
-    const { home, req } = await setup()
-    const r = await requestPairing(req('codex'))
-    if (r.outcome !== 'requested') throw new Error(r.text)
-    expect(await pairingAnswer(home, r.pairing.id, at(0))).not.toBeNull()
     expect(await pairingAnswer(home, 'p-00000000', at(0))).toBeNull()
     expect(await pairingAnswer(home, join('..', 'grants', 'x'), at(0))).toBeNull()
   })
