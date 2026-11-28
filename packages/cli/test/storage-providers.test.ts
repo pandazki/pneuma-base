@@ -30,7 +30,7 @@ function machine() {
 const coreSha = () => sha256(readFileSync(CORE))
 
 describe('storage list', () => {
-  it('shows the provider this installation carries, with no step taken: the local folder, its program and checksum; and the official providers not installed, each with the command that installs it', async () => {
+  it('shows the provider this installation carries, with no step taken: the local folder, its program and checksum; and the official providers not installed, each with the command that installs it; is the owner’s, as are storage install and init', async () => {
     const m = machine()
     const r = await m.run(['storage', 'list'])
     expect(r.code, r.stderr).toBe(0)
@@ -55,14 +55,12 @@ describe('storage list', () => {
     const official = await m.run(['storage', 'list'], { PNEUMA_BASE_OFFICIAL_PROVIDERS: list })
     expect(official.stdout).toContain('官方（未安装）：')
     expect(official.stdout).toContain('cloud-folder v2.0.0 · 地址：cloud · pneuma-base storage install example/cloud-folder')
-  })
 
-  it('is the owner’s, as are storage install and init: each is refused in an agent’s session; install is not one an agent may ask for, and init makes nothing', async () => {
-    const m = machine()
+    // The owner’s, as are storage install and init: each is refused in an agent’s session; install is not one an agent may ask for, and init makes nothing.
     const agent = { CLAUDE_CODE_SESSION_ID: 'agent-session' }
-    const list = await m.run(['storage', 'list'], agent)
-    expect(list.code).toBe(2)
-    expect(list.stdout).toContain('拒绝（agent-session）')
+    const listed = await m.run(['storage', 'list'], agent)
+    expect(listed.code).toBe(2)
+    expect(listed.stdout).toContain('拒绝（agent-session）')
     const install = await m.run(['storage', 'install', 'acme/alpha-folder'], agent)
     expect(install.stdout).toContain('拒绝（agent-session）')
     expect(install.stdout).not.toContain('pneuma-base ask')
@@ -82,76 +80,60 @@ describe('storage install', () => {
     return { sha: sha256(bytes) }
   }
 
-  it('before installing a third-party provider, says what a provider is and names the repository, version and checksum; not accepted, nothing is installed', async () => {
+  it('refuses, leaving nothing installed: a third-party provider whose trust statement the owner has not accepted, saying what a provider is and naming the repository, version and checksum; a checksum that is not the release’s any more; an executable whose bytes do not match it; another contract version, in its manifest before taking its executable or in what its program describes; a download that breaks off; a repository with no such release', async () => {
     const m = machine()
-    const { sha } = publish('acme/alpha-folder', { name: 'alpha-folder', version: 'v1.0.0' })
-    const r = await m.run(['storage', 'install', 'acme/alpha-folder'])
-    expect(r.code).toBe(2)
-    expect(r.stdout).toContain('拒绝（not-confirmed）')
-    expect(r.stdout).toContain('存储提供者是以当前用户身份运行的程序，可访问资料库中的全部内容。')
-    expect(r.stdout).toContain(`将安装 acme/alpha-folder 的 v1.0.0，校验和 sha256:${sha}。`)
-    expect(r.stdout).toContain(`pneuma-base storage install acme/alpha-folder@v1.0.0 --checksum ${sha}`)
+    const unaccepted = publish('acme/alpha-folder', { name: 'alpha-folder', version: 'v1.0.0' })
+    const offered = await m.run(['storage', 'install', 'acme/alpha-folder'])
+    expect(offered.code).toBe(2)
+    expect(offered.stdout).toContain('拒绝（not-confirmed）')
+    expect(offered.stdout).toContain('存储提供者是以当前用户身份运行的程序，可访问资料库中的全部内容。')
+    expect(offered.stdout).toContain(`将安装 acme/alpha-folder 的 v1.0.0，校验和 sha256:${unaccepted.sha}。`)
+    expect(offered.stdout).toContain(`pneuma-base storage install acme/alpha-folder@v1.0.0 --checksum ${unaccepted.sha}`)
     const offer = (await m.run(['storage', 'install', 'acme/alpha-folder', '--json'])).json().offer
-    expect(offer.call).toEqual({ face: 'owner', command: 'storage install', args: { positional: ['acme/alpha-folder@v1.0.0'], flags: { checksum: [sha] } } })
-    expect(offer.confirm).toContain(`sha256:${sha}`)
+    expect(offer.call).toEqual({ face: 'owner', command: 'storage install', args: { positional: ['acme/alpha-folder@v1.0.0'], flags: { checksum: [unaccepted.sha] } } })
+    expect(offer.confirm).toContain(`sha256:${unaccepted.sha}`)
     expect(m.installedNothing('alpha-folder')).toBe(true)
     expect(host.asked).not.toContain('/acme/alpha-folder/releases/download/v1.0.0/alpha-folder')
-  })
 
-  it('refuses when the checksum the owner accepted is not the release’s any more', async () => {
-    const m = machine()
     publish('acme/beta-folder', { name: 'beta-folder', version: 'v1.0.0' })
-    const r = await m.run(['storage', 'install', 'acme/beta-folder@v1.0.0', '--checksum', '0'.repeat(64)])
-    expect(r.stdout).toContain('拒绝（checksum-changed）')
-    expect(m.installedNothing('beta-folder')).toBe(true)
-  })
+    expect((await m.run(['storage', 'install', 'acme/beta-folder@v1.0.0', '--checksum', '0'.repeat(64)])).stdout).toContain('拒绝（checksum-changed）')
+    expect(m.installedNothing('beta-folder'), 'beta-folder').toBe(true)
 
-  it('refuses an executable whose bytes do not match the checksum, and leaves nothing installed', async () => {
-    const m = machine()
     const wrong = 'f'.repeat(64)
     publish('acme/gamma-folder', { name: 'gamma-folder', version: 'v1.0.0', sha: wrong })
-    const r = await m.run(['storage', 'install', 'acme/gamma-folder@v1.0.0', '--checksum', wrong])
-    expect(r.code).toBe(2)
-    expect(r.stdout).toContain('拒绝（checksum）')
-    expect(r.stdout).toContain(`sha256:${wrong}`)
-    expect(m.installedNothing('gamma-folder')).toBe(true)
-    expect((await m.run(['storage', 'list', '--json'])).json().data.providers.map((p: { name: string }) => p.name)).toEqual(['local-folder'])
-  })
+    const mismatch = await m.run(['storage', 'install', 'acme/gamma-folder@v1.0.0', '--checksum', wrong])
+    expect(mismatch.code).toBe(2)
+    expect(mismatch.stdout).toContain('拒绝（checksum）')
+    expect(mismatch.stdout).toContain(`sha256:${wrong}`)
+    expect(m.installedNothing('gamma-folder'), 'gamma-folder').toBe(true)
 
-  it('refuses a provider of another contract version: a newer one in its manifest before taking its executable, and a program whose describe says another than its manifest', async () => {
-    const m = machine()
     publish('acme/delta-folder', { name: 'delta-folder', version: 'v3.0.0', manifestContract: 2 })
-    const r = await m.run(['storage', 'install', 'acme/delta-folder'])
-    expect(r.stdout).toContain('拒绝（contract-version）')
-    expect(r.stdout).toMatch(/delta-folder.*第 2 版.*第 1 版/)
+    const newer = await m.run(['storage', 'install', 'acme/delta-folder'])
+    expect(newer.stdout).toContain('拒绝（contract-version）')
+    expect(newer.stdout).toMatch(/delta-folder.*第 2 版.*第 1 版/)
     expect(host.asked).not.toContain('/acme/delta-folder/releases/download/v3.0.0/delta-folder')
-    expect(m.installedNothing('delta-folder')).toBe(true)
-
+    expect(m.installedNothing('delta-folder'), 'delta-folder').toBe(true)
     const { sha } = publish('acme/eta-folder', { name: 'eta-folder', version: 'v1.0.0', contract: 2 })
     expect((await m.run(['storage', 'install', 'acme/eta-folder', '--checksum', sha])).stdout).toContain('拒绝（contract-version）')
-    expect(m.installedNothing('eta-folder')).toBe(true)
-  })
+    expect(m.installedNothing('eta-folder'), 'eta-folder').toBe(true)
 
-  it('a network failure midway leaves nothing half-installed', async () => {
-    const m = machine()
     publish('acme/zeta-folder', { name: 'zeta-folder', version: 'v1.0.0', cut: true })
     const manifest = (await (await fetch(`${host.url}/acme/zeta-folder/releases/download/v1.0.0/pneuma-base-provider.json`)).json()) as { executables: Record<string, { sha256: string }> }
-    const sha = Object.values(manifest.executables)[0]?.sha256 as string
-    const r = await m.run(['storage', 'install', 'acme/zeta-folder@v1.0.0', '--checksum', sha])
-    expect(r.code).toBe(2)
-    expect(r.stdout).toContain('拒绝（unreachable）')
-    expect(m.installedNothing('zeta-folder')).toBe(true)
-  })
+    const cut = await m.run(['storage', 'install', 'acme/zeta-folder@v1.0.0', '--checksum', Object.values(manifest.executables)[0]?.sha256 as string])
+    expect(cut.code).toBe(2)
+    expect(cut.stdout).toContain('拒绝（unreachable）')
+    expect(m.installedNothing('zeta-folder'), 'zeta-folder').toBe(true)
 
-  it('a repository with no such release is refused, saying so', async () => {
-    const r = await machine().run(['storage', 'install', 'acme/nothing-here'])
-    expect(r.stdout).toContain('拒绝（no-release）')
-    expect(r.stdout).toContain('acme/nothing-here')
+    const none = await m.run(['storage', 'install', 'acme/nothing-here'])
+    expect(none.stdout).toContain('拒绝（no-release）')
+    expect(none.stdout).toContain('acme/nothing-here')
+
+    expect((await m.run(['storage', 'list', '--json'])).json().data.providers.map((p: { name: string }) => p.name)).toEqual(['local-folder'])
   })
 })
 
 describe('init <地址>', () => {
-  it('a path is the local folder, recorded on this machine as the provider the library uses, which storage list names', async () => {
+  it('takes a path as the local folder, recorded on this machine as the provider the library uses, which storage list names; refuses an address no provider here answers, naming its form, and a provider named that does not answer the address', async () => {
     const m = machine()
     const lib = join(m.home, 'lib')
     const r = await m.run(['init', lib, '--bare', '--json'])
@@ -160,14 +142,11 @@ describe('init <地址>', () => {
     expect(records).toEqual([{ address: lib, provider: 'local-folder' }])
     expect((await m.run(['storage', 'list', '--library', lib])).stdout).toMatch(/^local-folder .* · 此资料库使用中$/m)
     expect((await m.run(['storage', 'list', '--library', lib, '--json'])).json().data.library).toEqual({ address: lib, provider: 'local-folder' })
-  })
 
-  it('refuses an address no provider here answers, naming its form, and a provider named that does not answer the address', async () => {
-    const m = machine()
-    const r = await m.run(['init', 'cloud://bucket/lib', '--bare'])
-    expect(r.code).toBe(2)
-    expect(r.stdout).toMatch(/拒绝（no-provider）：.*cloud/)
-    expect(existsSync(join(m.pbHome, 'storage/libraries'))).toBe(false)
-    expect((await m.run(['init', join(m.home, 'lib'), '--provider', 'cloud-folder'])).stdout).toContain('拒绝（no-such-provider）')
+    const cloud = await m.run(['init', 'cloud://bucket/lib', '--bare'])
+    expect(cloud.code).toBe(2)
+    expect(cloud.stdout).toMatch(/拒绝（no-provider）：.*cloud/)
+    expect(readdirSync(join(m.pbHome, 'storage/libraries'))).toHaveLength(1)
+    expect((await m.run(['init', join(m.home, 'other'), '--provider', 'cloud-folder'])).stdout).toContain('拒绝（no-such-provider）')
   })
 })

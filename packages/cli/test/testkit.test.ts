@@ -9,24 +9,20 @@ import { sandbox } from '@pneuma-base/sdk/testkit'
 const cli = fileURLToPath(new URL('../dist/bin.js', import.meta.url))
 
 describe('the sandbox', () => {
-  it('serves a stand-in for an outside HTTP service from a handler, which sees each request whole, until the sandbox is cleaned up', async () => {
-    const sb = await sandbox({ cli, bare: true })
-    const seen: string[] = []
-    const url = await sb.serve(async (request) => {
-      const { pathname, search } = new URL(request.url)
-      seen.push(`${request.method} ${pathname}${search} ${request.headers.get('authorization')} ${await request.text()}`)
-      return Response.json({ ok: true }, { status: 201, headers: { 'x-stand-in': 'yes' } })
-    })
-    const reply = await fetch(`${url}/api/apps?x=1`, { method: 'POST', headers: { authorization: 'Bearer t0ken' }, body: '你好' })
-    expect([reply.status, reply.headers.get('x-stand-in'), await reply.json()]).toEqual([201, 'yes', { ok: true }])
-    expect(seen).toEqual(['POST /api/apps?x=1 Bearer t0ken 你好'])
-    await sb.cleanup()
-    await expect(fetch(url, { signal: AbortSignal.timeout(5000) })).rejects.toThrow()
-  })
-
-  it('gives the item panel of a path, or only one plugin’s section of it with that plugin’s problems', async () => {
+  it('serves a stand-in for an outside HTTP service from a handler, which sees each request whole, until the sandbox is cleaned up; and gives the item panel of a path, or only one plugin’s section of it with that plugin’s problems', async () => {
     const sb = await sandbox({ cli, builtins: ['deploy'] })
+    let cleaned = false
     try {
+      const seen: string[] = []
+      const url = await sb.serve(async (request) => {
+        const { pathname, search } = new URL(request.url)
+        seen.push(`${request.method} ${pathname}${search} ${request.headers.get('authorization')} ${await request.text()}`)
+        return Response.json({ ok: true }, { status: 201, headers: { 'x-stand-in': 'yes' } })
+      })
+      const reply = await fetch(`${url}/api/apps?x=1`, { method: 'POST', headers: { authorization: 'Bearer t0ken' }, body: '你好' })
+      expect([reply.status, reply.headers.get('x-stand-in'), await reply.json()]).toEqual([201, 'yes', { ok: true }])
+      expect(seen).toEqual(['POST /api/apps?x=1 Bearer t0ken 你好'])
+
       mkdirSync(join(sb.work, 'shop'))
       writeFileSync(join(sb.work, 'shop', 'index.html'), '<h1>小店</h1>\n')
       expect((await sb.agent('claude-code', 's1', ['put', 'shop', '--to', 'sites/shop', '--generated'])).code).toBe(0)
@@ -44,8 +40,12 @@ describe('the sandbox', () => {
       expect(fields?.kind === 'fields' && fields.fields.find((f) => f.label === '地址')?.value.text).toMatch(/\/www\/sites-shop\/$/)
 
       expect(await viewer.item('sites/shop', { plugin: 'search' })).toMatchObject({ outcome: 'shown', blocks: [], problems: [] })
-    } finally {
+
       await sb.cleanup()
+      cleaned = true
+      await expect(fetch(url, { signal: AbortSignal.timeout(5000) })).rejects.toThrow()
+    } finally {
+      if (!cleaned) await sb.cleanup()
     }
   })
 })

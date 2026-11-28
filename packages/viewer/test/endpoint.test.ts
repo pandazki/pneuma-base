@@ -99,7 +99,7 @@ function recorder(): { endpoint: McpEndpoint; seen: { grant: string; request: Mc
 }
 
 describe('where the endpoint listens', () => {
-  it('binds 127.0.0.1 and ::1 with one port, and no other address of the machine', async () => {
+  it('binds 127.0.0.1 and ::1 with one port, and no other address of the machine; takes the next free port when the preferred one is taken, on either loopback address, and refuses an exact port that is taken; writes its address to machine state while it runs, never the token, and takes it away on close', async () => {
     const { root, home } = await library()
     const server = await serve(root, home)
     expect(server.endpoint).toBe(`http://127.0.0.1:${server.port}`)
@@ -111,35 +111,28 @@ describe('where the endpoint listens', () => {
     const others = addresses().filter((a) => !a.internal)
     const reached = await Promise.all(others.map((a) => reachable(a.address, server.port)))
     expect(others.filter((_, i) => reached[i]).map((a) => a.address)).toEqual([])
-  })
 
-  it('takes the next free port when the preferred one is taken, on either loopback address, and refuses an exact port that is taken', async () => {
-    const { root, home } = await library()
-    const preferred = await block('127.0.0.1')
-    if (hasIpv6Loopback()) await block('::1', preferred + 1)
-    const server = await serve(root, home, { port: undefined, preferredPort: preferred })
-    expect(server.port).toBeGreaterThan(hasIpv6Loopback() ? preferred + 1 : preferred)
-    expect(server.port).toBeLessThanOrEqual(preferred + 19)
-    expect(await reachable('127.0.0.1', server.port)).toBe(true)
-    await expect(serve(root, home, { port: preferred })).rejects.toMatchObject({ code: 'EADDRINUSE' })
-  })
-
-  it('writes its address to machine state while it runs, never the token, and takes it away on close', async () => {
-    const { root, home } = await library()
-    const server = await serve(root, home)
     const file = join(home, 'endpoints', `${server.port}.json`)
     const text = readFileSync(file, 'utf8')
     expect(JSON.parse(text)).toMatchObject({ format: 1, url: server.endpoint, port: server.port, pid: process.pid, library: root })
     expect(text).not.toContain(server.token)
     await server.close()
     expect(existsSync(file)).toBe(false)
+
+    const preferred = await block('127.0.0.1')
+    if (hasIpv6Loopback()) await block('::1', preferred + 1)
+    const next = await serve(root, home, { port: undefined, preferredPort: preferred })
+    expect(next.port).toBeGreaterThan(hasIpv6Loopback() ? preferred + 1 : preferred)
+    expect(next.port).toBeLessThanOrEqual(preferred + 19)
+    expect(await reachable('127.0.0.1', next.port)).toBe(true)
+    await expect(serve(root, home, { port: preferred })).rejects.toMatchObject({ code: 'EADDRINUSE' })
   })
 })
 
 describe('who may ask (DNS rebinding, cross-origin)', () => {
   const ROUTES = ['/', '/guide', '/pair', '/mcp/x', '/api/state']
 
-  it('answers 403 to a Host that is not a loopback name with this port, on every route', async () => {
+  it('answers 403 to a Host that is not a loopback name with this port, to another origin, Origin: null and a cross-site or same-site fetch, on every route but the frames’ files; lets no other origin read an agent route or /api; and still asks for the token on /api from the server’s own origin', async () => {
     const { root, home } = await library()
     const server = await serve(root, home, { mcp: recorder().endpoint })
     for (const host of ['evil.example', `evil.example:${server.port}`, `127.0.0.1:${server.port + 1}`, `localhost:${server.port + 1}`, `[::1]:${server.port + 1}`, `127.0.0.1.evil.example:${server.port}`]) {
@@ -148,11 +141,7 @@ describe('who may ask (DNS rebinding, cross-origin)', () => {
     for (const host of [`127.0.0.1:${server.port}`, `localhost:${server.port}`, `[::1]:${server.port}`]) {
       expect((await http(server, `/api/state?token=${server.token}`, { headers: { host } })).status, host).toBe(200)
     }
-  })
 
-  it('answers 403 to another origin, Origin: null and a cross-site or same-site fetch, everywhere but the frames’ files', async () => {
-    const { root, home } = await library()
-    const server = await serve(root, home, { mcp: recorder().endpoint })
     const foreign: Record<string, string>[] = [{ origin: 'http://evil.example' }, { origin: 'null' }, { origin: `http://127.0.0.1:${server.port + 1}` }, { 'sec-fetch-site': 'cross-site' }, { 'sec-fetch-site': 'same-site' }]
     for (const headers of foreign) {
       for (const path of ROUTES) expect((await http(server, `${path}?token=${server.token}`, { headers })).status, `${JSON.stringify(headers)} ${path}`).toBe(403)
@@ -163,11 +152,7 @@ describe('who may ask (DNS rebinding, cross-origin)', () => {
     for (const origin of [`http://127.0.0.1:${server.port}`, `http://localhost:${server.port}`, `http://[::1]:${server.port}`]) {
       expect((await http(server, `/api/state?token=${server.token}`, { headers: { origin, 'sec-fetch-site': 'same-origin' } })).status, origin).toBe(200)
     }
-  })
 
-  it('lets no other origin read an agent route or /api: no access-control-allow-origin on them', async () => {
-    const { root, home } = await library()
-    const server = await serve(root, home, { mcp: recorder().endpoint })
     const own = { origin: `http://127.0.0.1:${server.port}` }
     for (const r of [
       await http(server, '/guide', { headers: own }),
@@ -179,14 +164,9 @@ describe('who may ask (DNS rebinding, cross-origin)', () => {
     ]) {
       expect(r.headers['access-control-allow-origin']).toBeUndefined()
     }
-  })
-
-  it('still asks for the token on /api from the server’s own origin', async () => {
-    const { root, home } = await library()
-    const server = await serve(root, home)
-    const own = { origin: `http://127.0.0.1:${server.port}`, 'sec-fetch-site': 'same-origin' }
-    expect((await http(server, '/api/state', { headers: own })).status).toBe(401)
-    expect((await http(server, '/api/call', { method: 'POST', ...json({}), headers: { ...own, 'content-type': 'application/json' } })).status).toBe(401)
+    const same = { ...own, 'sec-fetch-site': 'same-origin' }
+    expect((await http(server, '/api/state', { headers: same })).status).toBe(401)
+    expect((await http(server, '/api/call', { method: 'POST', ...json({}), headers: { ...same, 'content-type': 'application/json' } })).status).toBe(401)
   })
 
   it('cannot reach the owner’s routes from the agent routes’ module: the lint refuses the import', async () => {
@@ -201,7 +181,7 @@ describe('who may ask (DNS rebinding, cross-origin)', () => {
 })
 
 describe('the guide', () => {
-  it('serves the kernel’s guide, generic or for a product, as markdown that is never cached or sniffed', async () => {
+  it('serves the kernel’s guide, generic or for a product, as markdown that is never cached or sniffed; answers 404 for a product that is no grant name, and 409 with a sentence where the directory is not a library', async () => {
     const { root, home } = await library()
     const server = await serve(root, home)
     const facts = { root, home, env: {}, url: server.endpoint }
@@ -213,11 +193,6 @@ describe('the guide', () => {
       expect(r.headers['x-content-type-options']).toBe('nosniff')
       expect(r.text, path).toBe(guideText(facts, product))
     }
-  })
-
-  it('answers 404 for a product that is no grant name, and 409 with a sentence where the directory is not a library', async () => {
-    const { root, home } = await library()
-    const server = await serve(root, home)
     for (const path of ['/guide/Claude', '/guide/a_b', '/guide?for=..%2Fx', '/guide/', '/guide?for=']) expect((await http(server, path)).status, path).toBe(404)
     const plain = await serve(tempDir('pb-e-plain-'), home)
     const r = await http(plain, '/guide')
@@ -227,7 +202,7 @@ describe('the guide', () => {
 })
 
 describe('pairing over HTTP', () => {
-  it('takes only a small JSON object with a product and a reason', async () => {
+  it('takes only a small JSON object with a product and a reason; answers 404 for a pairing it does not have, and for an id of another shape; a pairing written to machine state, and the decision on it, change /api/rev, so the open home page fetches again', async () => {
     const { root, home } = await library()
     const server = await serve(root, home)
     expect((await http(server, '/pair', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: '{"product":"a","why":"b"}' })).status).toBe(415)
@@ -236,20 +211,12 @@ describe('pairing over HTTP', () => {
       expect((await http(server, '/pair', { method: 'POST', headers: { 'content-type': 'application/json' }, body })).status, body).toBe(400)
     }
     expect((await http(server, '/pair')).status).toBe(405)
-  })
 
-  it('answers 404 for a pairing it does not have, and for an id of another shape', async () => {
-    const { root, home } = await library()
-    const server = await serve(root, home)
     const r = await http(server, '/pair/p-0000abcd')
     expect(r.status).toBe(404)
     expect(r.json()).toEqual({ error: 'no-such-pairing' })
     for (const id of ['x', 'p-123', '..%2F..%2Fsecret', 'p-0000ABCD']) expect((await http(server, `/pair/${id}`)).status, id).toBe(404)
-  })
 
-  it('a pairing written to machine state, and the decision on it, change /api/rev, so the open home page fetches again', async () => {
-    const { root, home } = await library()
-    const server = await serve(root, home)
     const rev = async () => (await http(server, `/api/rev?token=${server.token}`)).json().rev as string
     const before = await rev()
     mkdirSync(join(home, 'pairings'), { recursive: true })
@@ -281,7 +248,7 @@ describe('rate limits', () => {
 })
 
 describe('the MCP route', () => {
-  it('hands a POST, GET or DELETE for a grant name to the MCP endpoint, with the body and the scene named in the address', async () => {
+  it('hands a POST, GET or DELETE for a grant name to the MCP endpoint, with the body and the scene named in the address; refuses another method, another content type, a body over 8 MiB and a name that is no grant name, before the endpoint sees it; is 404 on a server started without one', async () => {
     const { root, home } = await library()
     const { endpoint, seen } = recorder()
     const server = await serve(root, home, { mcp: endpoint })
@@ -292,12 +259,8 @@ describe('the MCP route', () => {
       ['claude', 'DELETE', null],
     ])
     expect(JSON.parse(seen[0]?.request.body ?? '')).toEqual({ jsonrpc: '2.0', id: 1, method: 'ping' })
-  })
 
-  it('refuses another method, another content type, a body over 8 MiB and a name that is no grant name, before the endpoint sees it; is 404 on a server started without one', async () => {
-    const { root, home } = await library()
-    const { endpoint, seen } = recorder()
-    const server = await serve(root, home, { mcp: endpoint })
+    seen.length = 0
     expect((await http(server, '/mcp/claude', { method: 'PUT', ...json({}) })).status).toBe(405)
     expect((await http(server, '/mcp/claude', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: '{}' })).status).toBe(415)
     expect((await http(server, '/mcp/claude', { method: 'POST', headers: { 'content-type': 'application/json' }, body: Buffer.alloc(8 * 1024 * 1024 + 1, 0x20) })).status).toBe(413)

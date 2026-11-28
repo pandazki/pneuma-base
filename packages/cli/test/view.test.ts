@@ -28,7 +28,7 @@ async function stateOf(url: string): Promise<any> {
 
 describe('view', () => {
   // The guide and MCP at the address it prints are the endpoint story's and mcp-http.test.ts's; the sentence's words are guide.test.ts's.
-  it('serves the library on 127.0.0.1 with a token, and prints the sentence for an agent with its address, until stopped', async () => {
+  it('serves the library on 127.0.0.1 with a token, and prints the sentence for an agent with its address, until stopped; pneuma-base with a directory as its only argument is the same, even for a directory that is no library; a port that is not a number is a usage error', async () => {
     const sb = sandbox()
     const lib = join(tempDir(), 'lib')
     expect(sb.run(['init', lib, '--bare']).code).toBe(0)
@@ -42,21 +42,14 @@ describe('view', () => {
     const done = exited(child)
     child.kill('SIGINT')
     expect(await done).toBe(0)
-  })
 
-  it('with a directory as its only argument, pneuma-base opens the view of it, even when it is no library', async () => {
-    const sb = sandbox()
     const dir = tempDir('pb-plain-')
-    const child = sb.start([dir, '--no-open', '--port', '0'])
-    const url = await address(child)
-    expect(await stateOf(url)).toMatchObject({ dir, library: null, available: expect.arrayContaining([expect.objectContaining({ name: 'ledger' })]) })
-    const done = exited(child)
-    child.kill('SIGINT')
-    expect(await done).toBe(0)
-  })
+    const plain = sb.start([dir, '--no-open', '--port', '0'])
+    expect(await stateOf(await address(plain))).toMatchObject({ dir, library: null, available: expect.arrayContaining([expect.objectContaining({ name: 'ledger' })]) })
+    const plainDone = exited(plain)
+    plain.kill('SIGINT')
+    expect(await plainDone).toBe(0)
 
-  it('refuses a port that is not a number', () => {
-    const sb = sandbox()
     expect(sb.run(['view', tempDir(), '--port', 'eighty', '--no-open']).code).toBe(1)
   })
 })

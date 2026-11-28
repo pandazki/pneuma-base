@@ -1,7 +1,6 @@
 // Every page of the management UI is a read-only command: `pneuma-base show` prints it in words, or
-// with --json as the ViewResult the page gets. An agent reads every page the owner reads, except the
-// pages of management, which it is refused as it is refused an owner-only command.
-import { readdirSync } from 'node:fs'
+// with --json as the ViewResult the page gets. Which pages an agent is refused, and that showing one
+// sends no event, are packages/kernel/test/viewer.test.ts's; that every page prints, pages.test.ts's.
 import { join } from 'node:path'
 import { startServer } from '@pneuma-base/viewer'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -26,8 +25,6 @@ beforeAll(() => {
   expect(agent(['archive', 'notes/old.md']).code).toBe(0)
 })
 
-const facts = () => readdirSync(join(lib, '.pneuma-base/ledger/facts'), { recursive: true }).length
-
 describe('pneuma-base show', () => {
   it('with no view lists the views of the library, each with its title and who gives it', () => {
     const r = owner(['show'])
@@ -43,41 +40,6 @@ describe('pneuma-base show', () => {
     expect(list.views.find((v: { id: string }) => v.id === 'settings')).toMatchObject({ by: 'kernel', ownerOnly: true })
   })
 
-  // ARCHITECTURE.md「已归档（`archive`）」: the archive page lists one level at a time; a folder row opens the next level.
-  it('prints a page in words, every button as the command that does the same, marked when only the owner may and with the question it asks', () => {
-    const r = owner(['show', 'archive'])
-    expect(r.code, r.stderr).toBe(0)
-    const head = ['$ archive purge  # 清空归档（仅所有者）；需确认：清空归档？已归档的条目将全部删除，且无法撤销。', expect.stringMatching(/^原路径 +大小 +修改时间 +打开$/)]
-    expect(r.stdout.trimEnd().split('\n')).toEqual(['# 已归档', ...head, expect.stringMatching(/^notes\/ +→ show archive --dir _archive\/notes$/)])
-    const inside = owner(['show', 'archive', '--dir', '_archive/notes'])
-    expect(inside.code, inside.stderr).toBe(0)
-    expect(inside.stdout.trimEnd().split('\n')).toEqual([
-      '# 已归档',
-      '_archive/notes',
-      '.. → show archive',
-      ...head,
-      expect.stringMatching(/^notes\/old\.md +4 B +\d{4}-\d\d-\d\d \d\d:\d\dZ +→ show item --path _archive\/notes\/old\.md$/),
-      '  $ unarchive _archive/notes/old.md  # 取消归档',
-    ])
-  })
-
-  it('says once under a folder’s table what can be done with each thing in it, as commands taking its path, and the folder above it', () => {
-    const r = agent(['show', 'files', '--dir', 'notes'])
-    expect(r.code, r.stderr).toBe(0)
-    const lines = r.stdout.trimEnd().split('\n')
-    expect(lines.slice(0, 3)).toEqual(['# 文件', 'notes', '.. → show files'])
-    expect(lines.slice(-3)).toEqual(['其中每个条目：', '  $ archive <库内路径>  # 归档', '  $ put <库内路径> --to <新路径>  # 移动'])
-  })
-
-  it('opens the item panel of a path with every plugin’s section', () => {
-    const r = agent(['show', 'item', '--path', 'notes/a.md'])
-    expect(r.code, r.stderr).toBe(0)
-    expect(r.stdout).toContain('$ archive notes/a.md  # 归档')
-    expect(r.stdout).toContain('\n## 溯源\n')
-    expect(r.stdout).toContain('\n## 文件\n类型：文件\n')
-    expect(r.stdout).toContain('预览：notes/a.md')
-  })
-
   it('gives with --json the ViewResult the page gets', async () => {
     const server = await startServer({ dir: lib, builtins: builtinPlugins, home: join(sb.home, '.pneuma-base'), env: {}, port: 0 })
     try {
@@ -91,31 +53,17 @@ describe('pneuma-base show', () => {
       await server.close()
     }
   })
-
-  it('is open to an agent as inspect is and sends no event; config, the owner’s page, is refused in the words of an owner-only command', () => {
-    const before = facts()
-    for (const view of ['ledger.items', 'ledger.status', 'files', 'archive']) expect(agent(['show', view]).code, view).toBe(0)
-    expect(facts()).toBe(before)
-    const page = agent(['show', 'settings'])
-    expect(page.code).toBe(2)
-    // An owner-only command no agent may ask for: a page of management cannot be asked for either.
-    const command = agent(['request', 'list'])
-    expect(command.code).toBe(2)
-    const words = (text: string, name: string) => text.trim().replace(`「${name}」`, '「…」')
-    expect(words(page.stdout, 'show settings')).toBe(words(command.stdout, 'request list'))
-    expect(agent(['show', 'settings', '--json']).json()).toMatchObject({ outcome: 'refused', reason: 'agent-session' })
-    expect(owner(['show', 'settings']).code).toBe(0)
-  })
-
-  it('refuses a view the library does not have as a usage error', () => {
-    const r = owner(['show', 'version.items'])
-    expect(r.code).toBe(1)
-    expect(r.stderr).toContain('此资料库没有该页面：version.items。pneuma-base show 列出此资料库的页面。')
-  })
 })
 
 describe('the words of each kind of block', () => {
-  it('a section with its note and count, a table with its header and tags, fields, a list with a switch and its whole text, a timeline in UTC, a preview, an empty state, a plugin’s own block by its text', () => {
+  it('prints each kind of block: a section with its note and count, a table with its header and tags and what can be done with each thing in it, fields, a list with a switch and its whole text, a timeline in UTC, a preview, an empty state, a plugin’s own block by its text; a feed by its groups and rows, stats, a tree with its parameter, asks with their commands, a chart as its sentence and its numbers, counted filter options', () => {
+    // Under a folder’s table, once, what can be done with each thing in it, as commands taking its path; and the folder above it.
+    const folder = agent(['show', 'files', '--dir', 'notes'])
+    expect(folder.code, folder.stderr).toBe(0)
+    const lines = folder.stdout.trimEnd().split('\n')
+    expect(lines.slice(0, 3)).toEqual(['# 文件', 'notes', '.. → show files'])
+    expect(lines.slice(-3)).toEqual(['其中每个条目：', '  $ archive <库内路径>  # 归档', '  $ put <库内路径> --to <新路径>  # 移动'])
+
     const home = tempDir('pb-show-')
     const lib2 = join(home, 'lib')
     const run = (args: string[]) => sb.runWithTestPlugins(args, { cwd: home })
@@ -161,13 +109,8 @@ describe('the words of each kind of block', () => {
     expect(marks.code, marks.stderr).toBe(0)
     expect(marks.stdout).toContain('\n- shop  https://space.example.com/apps/pb-shop-with-a-rather-long-application-name/\n  sites\n')
     expect(marks.stdout).toContain('\n- blog [读不到（连不上 space.example.com）]  https://space.example.com/apps/pb-blog/\n')
-  })
 
-  it('a feed by its groups and rows, each row with who, what, whose, its meta and what it opens or does; stats; a tree with its parameter; asks with their commands, the suggested marked; a chart as its sentence and its numbers; counted filter options', () => {
-    const home = tempDir('pb-show-')
-    const lib2 = join(home, 'lib')
-    const run = (args: string[]) => sb.runWithTestPlugins(args, { cwd: home })
-    expect(run(['init', lib2, '--bare']).code).toBe(0)
+    // A feed by its groups and rows, each row with who, what, whose, its meta and what it opens or does; asks, the suggested marked.
     expect(run(['plugin', 'enable', 'asker', '--library', lib2]).code).toBe(0)
     const story = run(['show', 'asker.story', '--library', lib2])
     expect(story.code, story.stderr).toBe(0)
@@ -198,29 +141,6 @@ describe('the words of each kind of block', () => {
       '  11月24日  2               1',
       '  11月25日  0               2',
       '  11月26日  3               1',
-    ])
-  })
-
-  it('the home page in words: what waits on the owner, by the plugin’s title, then each plugin’s part', () => {
-    const home = tempDir('pb-show-')
-    const lib2 = join(home, 'lib')
-    const run = (args: string[]) => sb.runWithTestPlugins(args, { cwd: home })
-    expect(run(['init', lib2, '--bare']).code).toBe(0)
-    const bare = run(['show', 'home', '--library', lib2])
-    expect(bare.stdout).toContain('## 待处理\n暂无待处理事项')
-    expect(bare.stdout).toContain('此资料库未启用插件')
-    expect(run(['plugin', 'enable', 'asker', '--library', lib2]).code).toBe(0)
-    const r = run(['show', 'home', '--library', lib2])
-    expect(r.code, r.stderr).toBe(0)
-    // 快速开始 comes first while no agent is connected; start.test.ts has its words.
-    expect(r.stdout.startsWith('# 首页\n\n## 快速开始\n')).toBe(true)
-    expect(r.stdout.slice(r.stdout.indexOf('## 待处理')).trimEnd().split('\n')).toEqual([
-      '## 待处理（1）',
-      '- site 可以上线了，要上线吗？（问主人的测试插件）  关于 site → show item --path site',
-      '    $ asker yes  # 上线（仅所有者）（推荐）',
-      '    $ asker no  # 不上线（仅所有者）',
-      '',
-      '问主人的测试插件也在首页上。',
     ])
   })
 

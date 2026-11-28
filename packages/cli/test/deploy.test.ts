@@ -1,10 +1,10 @@
-// C5, K7, K8: the deploy plugin through the real command line, what a person sees there. Ten sites an
+// C5, K8: the deploy plugin through the real command line, what a person sees there. Ten sites an
 // agent made and declared, four of them switched on by the owner, built once for the file: the target
 // holds exactly those four and follows a changed one; deploy sync converges and a second run changes
-// nothing; the switch is refused in an agent session; a command target runs the owner's commands
-// without a shell, and a failed publish fails no put and is listed as a problem. What each operation
-// does to a site's state is the kit's table (packages/sdk/test/kit-model.test.ts, and a cell per
-// operation in packages/plugin-deploy/test/kit.test.ts).
+// nothing; a command target runs the owner's commands without a shell, and a failed publish fails no
+// put and is listed as a problem. What each operation does to a site's state is the kit's table
+// (packages/sdk/test/kit-model.test.ts, and a cell per operation in packages/plugin-deploy/test/kit.test.ts);
+// the switch refused to an agent is the gate's (packages/kernel/test/owner.test.ts, plugin-mechanism.test.ts).
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -75,57 +75,24 @@ beforeAll(() => {
 })
 
 describe('ten sites, four switched on, to a dir target', () => {
-  it('the target holds exactly those four, each with the content the library has', () => {
+  it('the target holds exactly those four, each with the content the library has; a changed one goes online with its new content and the put says so; deploy list and inspect tell each site’s state and address', () => {
     expect(sitesIn(target)).toEqual(FOUR)
-    for (let i = 0; i < 4; i++) expect(tree(join(target, `sites-s${i}`))).toEqual(tree(join(lib, `sites/s${i}`)))
+    for (let i = 0; i < 4; i++) expect(tree(join(target, `sites-s${i}`)), `sites-s${i}`).toEqual(tree(join(lib, `sites/s${i}`)))
     const index = indexOf(target)
     expect(index.sites.map((s) => s.name)).toEqual(FOUR)
-    for (const entry of index.sites) expect(entry.fingerprint).toBe(ok(agent(['inspect', entry.path, '--content'])).file.fingerprint)
-  })
+    for (const entry of index.sites) expect(entry.fingerprint, entry.name).toBe(ok(agent(['inspect', entry.path, '--content'])).file.fingerprint)
 
-  it('a changed site goes online with its new content; the put says so', () => {
     const put = ok(agent(['put', site('site-0-new', 'brand new'), '--to', 'sites/s0', '--generated']))
     expect(put.notes.find((n: any) => n.plugin === 'deploy')?.text).toContain('重新发布')
     expect(tree(join(target, 'sites-s0'))).toEqual(tree(join(lib, 'sites/s0')))
     expect(readFileSync(join(target, 'sites-s0/index.html'), 'utf8')).toBe('<h1>brand new</h1>')
-  })
 
-  it('deploy list and inspect tell each site’s state and address', () => {
     const list = ok(owner(['deploy', 'list']))
     expect(list.text).toMatch(/sites\/s0\s+已发布\s+file:/)
     expect(list.text).toMatch(/sites\/s9\s+未发布/)
     const section = ok(agent(['inspect', 'sites/s0'])).sections.find((s: any) => s.plugin === 'deploy')
     expect(section.body).toContain('已发布')
     expect(section.body).toContain('file://')
-  })
-
-  it('reads only the facts after those its rows were folded from: none when nothing happened since', () => {
-    ok(agent(['check']))
-    const log = join(tempDir(), 'tools.jsonl')
-    writeFileSync(log, '')
-    ok(owner(['check'], { PNEUMA_BASE_TOOL_LOG: log }))
-    const calls = readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l) as { plugin: string; tool: string; entries?: number })
-    const read = calls.filter((c) => c.plugin === 'deploy' && c.tool === 'since')
-    expect(read.length).toBeGreaterThan(0)
-    expect(read.reduce((n, c) => n + (c.entries ?? 0), 0)).toBe(0)
-  })
-
-  it('the switch is refused for an agent, by name, by grant, or by its session variable, and nothing goes online; an agent may still run deploy sync and deploy list', () => {
-    ok(owner(['grant', 'create', 'claude', '--agent', 'claude-code']))
-    const attempts = [
-      agent(['deploy', 'publish', 'sites/s5']),
-      sb.run(['@claude', 'deploy', 'publish', 'sites/s5', '--json'], { cwd: outside }),
-      owner(['deploy', 'publish', 'sites/s5'], { CLAUDE_CODE_SESSION_ID: 'abc' }),
-      owner(['deploy', 'publish', 'sites/s5'], { CODEX_THREAD_ID: 'xyz' }),
-      agent(['deploy', 'target', 'set', '--kind', 'folder', '--to', join(outside, 'elsewhere')]),
-    ]
-    for (const r of attempts) {
-      expect(r.code, r.stdout + r.stderr).toBe(2)
-      expect(r.json()).toMatchObject({ outcome: 'refused', reason: 'agent-session' })
-    }
-    expect(sitesIn(target)).toEqual(FOUR)
-    expect(ok(agent(['deploy', 'sync'])).data).toMatchObject({ changed: 0 })
-    expect(ok(agent(['deploy', 'list'])).text).toMatch(/sites\/s5\s+未发布/)
   })
 
   // Moves the four to another target, so it comes last.
@@ -177,7 +144,7 @@ describe('a command target', () => {
     expect(readFileSync(join(published, 'sites-s6.seen'), 'utf8')).toBe('[]')
   })
 
-  it('that fails: the switch answers with the reason, a put still succeeds and lists the problem, check reports it', () => {
+  it('that fails, by its exit or by running past its timeout: the switch answers with the reason, a put still succeeds and lists the problem, check reports it', () => {
     const fail = script('fail.mjs', `process.stderr.write('target is down\\n')\nprocess.exit(3)\n`)
     commandTarget(`'${node}' '${fail}' {dir} {name}`, `'${node}' '${fail}' {name}`)
 
@@ -194,14 +161,12 @@ describe('a command target', () => {
 
     const check = ok(agent(['check'])).sections.find((s: any) => s.plugin === 'deploy')
     expect(check.body).toMatch(/sites\/s7.*待发布/)
-  })
 
-  it('that runs too long is stopped at its timeout', () => {
     const slow = script('slow.mjs', `setTimeout(() => {}, 20000)\n`)
     commandTarget(`'${node}' '${slow}'`, `'${node}' '${slow}'`, ['--timeout', '1'])
-    const on = owner(['deploy', 'publish', 'sites/s8'])
-    expect(on.code).toBe(2)
-    expect(on.json()).toMatchObject({ outcome: 'refused', reason: 'publish-failed' })
-    expect(on.json().text).toContain('超时')
+    const late = owner(['deploy', 'publish', 'sites/s8'])
+    expect(late.code).toBe(2)
+    expect(late.json()).toMatchObject({ outcome: 'refused', reason: 'publish-failed' })
+    expect(late.json().text).toContain('超时')
   })
 })

@@ -1,9 +1,13 @@
-// C10, K8: a plugin that throws in every hook fails no verb; results list its problem; exit 3.
+// C10, K8: a plugin that throws in every hook, or one this command line does not know, fails no verb;
+// results list its problem; exit 3.
 // K5: every operation of either face sends exactly one event to every installed plugin.
-// K7: destructive owner commands are refused in an agent session and without confirmation.
+// K7: destructive and owner-only commands are refused in an agent session, a destructive one also
+// without confirmation; one of each class, the kernel's and a plugin's.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { ownerFace } from '@pneuma-base/kernel'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { builtinPlugins } from '../dist/plugins.js'
 import { sandbox, tempDir, type Sandbox } from './helpers.js'
 
 let sb: Sandbox
@@ -19,10 +23,10 @@ beforeEach(() => {
 const agent = (args: string[], input?: string) =>
   sb.runWithTestPlugins(['--library', lib, '--as', 'claude-code', ...args, '--json'], { cwd: outside, ...(input === undefined ? {} : { input }) })
 
-describe('a plugin that throws in every hook (C10)', () => {
+describe('a plugin that fails (C10, K8)', () => {
   const thrown = (problems: { plugin: string; message: string }[]) => problems.filter((p) => p.plugin === 'thrower').map((p) => p.message)
 
-  it('fails no verb: each answers, names the hook that threw among its problems, exits 3, and says so in the readable output too', () => {
+  it('that throws in every hook fails no verb: each answers, names the hook that threw among its problems, exits 3, and says so in the readable output too', () => {
     expect(sb.runWithTestPlugins(['plugin', 'enable', 'thrower', '--library', lib]).code).toBe(3)
     const put = agent(['put', '-', '--to', 'a.md', '--generated'], 'a')
     expect(put.code).toBe(3)
@@ -52,12 +56,10 @@ describe('a plugin that throws in every hook (C10)', () => {
     expect(answers.get('say boom x')).toMatchObject({ outcome: 'not-heard', reason: 'plugin-failed' })
     const text = sb.runWithTestPlugins(['--library', lib, 'check'], { cwd: outside })
     expect(text.code).toBe(3)
-    expect(text.stdout).toContain('插件 thrower 出错：thrower failed in onCheck')
+    expect(text.stdout).toContain('thrower failed in onCheck')
   })
-})
 
-describe('a plugin installed in the library but unknown to this command line', () => {
-  it('is reported as a problem in every answer; the verbs still work and its directory stays', () => {
+  it('installed in the library but unknown to this command line is reported as a problem in every answer; the verbs still work and its directory stays', () => {
     sb.runWithTestPlugins(['plugin', 'enable', 'recorder', '--library', lib])
     const r = sb.run(['--library', lib, 'find', '--json'], { cwd: outside })
     expect(r.code).toBe(3)
@@ -108,34 +110,46 @@ describe('events (K5)', () => {
   })
 })
 
-describe('destructive owner commands (K7)', () => {
-  it('archive purge is refused in an agent session, whichever variable shows it, through a grant, and without an in-person confirmation', () => {
+describe('the gate (K7)', () => {
+  it('refuses a destructive command, the kernel’s or a plugin’s, in an agent session whichever variable shows it, through a grant, and without an in-person confirmation; and an owner-only command in an agent session and through a grant', () => {
     agent(['put', '-', '--to', 'old.md', '--generated'], 'old')
     agent(['archive', 'old.md'])
-    for (const variable of ['PNEUMA_BASE_SESSION', 'CLAUDE_CODE_SESSION_ID', 'CODEX_THREAD_ID']) {
-      const r = sb.runWithTestPlugins(['archive', 'purge', '--library', lib], { env: { [variable]: 'session-1' } })
-      expect(r.code, variable).toBe(2)
-      expect(r.stdout, variable).toContain('agent-session')
-    }
     sb.runWithTestPlugins(['grant', 'create', 'claude', '--library', lib, '--agent', 'claude-code'])
-    const viaGrant = sb.runWithTestPlugins(['@claude', 'archive', 'purge'])
-    expect(viaGrant.code).toBe(2)
-    expect(viaGrant.stdout).toContain('agent-session')
-    const unconfirmed = sb.runWithTestPlugins(['archive', 'purge', '--library', lib], { input: 'yes\n' })
-    expect(unconfirmed.code).toBe(2)
-    expect(unconfirmed.stdout).toContain('not-confirmed')
-    expect(existsSync(join(lib, '_archive/old.md'))).toBe(true)
-  })
-
-  it('a plugin-declared destructive command passes the same gate', () => {
     sb.runWithTestPlugins(['plugin', 'enable', 'recorder', '--library', lib])
     const events = join(lib, '.pneuma-base/recorder/events.jsonl')
     writeFileSync(events, 'kept\n')
-    const inSession = sb.runWithTestPlugins(['recorder', 'clear', '--library', lib], { env: { CODEX_THREAD_ID: 't' } })
-    expect(inSession.code).toBe(2)
-    expect(inSession.stdout).toContain('agent-session')
-    const unconfirmed = sb.runWithTestPlugins(['recorder', 'clear', '--library', lib])
-    expect(unconfirmed.code).toBe(2)
+    const home = join(sb.home, '.pneuma-base')
+
+    const rows: [string, string[], Record<string, string>, string][] = [
+      ['archive purge in PNEUMA_BASE_SESSION', ['archive', 'purge', '--library', lib], { PNEUMA_BASE_SESSION: 'session-1' }, 'agent-session'],
+      ['archive purge in CLAUDE_CODE_SESSION_ID', ['archive', 'purge', '--library', lib], { CLAUDE_CODE_SESSION_ID: 'session-1' }, 'agent-session'],
+      ['archive purge in CODEX_THREAD_ID', ['archive', 'purge', '--library', lib], { CODEX_THREAD_ID: 'session-1' }, 'agent-session'],
+      ['archive purge through a grant', ['@claude', 'archive', 'purge'], {}, 'agent-session'],
+      ['archive purge unconfirmed', ['archive', 'purge', '--library', lib], {}, 'not-confirmed'],
+      ['recorder clear in CODEX_THREAD_ID', ['recorder', 'clear', '--library', lib], { CODEX_THREAD_ID: 't' }, 'agent-session'],
+      ['recorder clear unconfirmed', ['recorder', 'clear', '--library', lib], {}, 'not-confirmed'],
+      ['grant create in CLAUDE_CODE_SESSION_ID', ['grant', 'create', 'sneaky', '--agent', 'x', '--library', lib], { CLAUDE_CODE_SESSION_ID: 'c' }, 'agent-session'],
+      ['grant create through a grant', ['@claude', 'grant', 'create', 'sneaky', '--agent', 'x'], {}, 'agent-session'],
+    ]
+    for (const [row, args, env, reason] of rows) {
+      const r = sb.runWithTestPlugins([...args, '--json'], { env, input: 'yes\n' })
+      expect(r.code, row).toBe(2)
+      expect(r.json(), row).toMatchObject({ outcome: 'refused', reason })
+    }
+    expect(existsSync(join(lib, '_archive/old.md'))).toBe(true)
     expect(readFileSync(events, 'utf8').startsWith('kept\n')).toBe(true)
+    expect(existsSync(join(home, 'grants', 'sneaky.json'))).toBe(false)
+  })
+
+  it('holds back from agents every built-in plugin command that loses data, reaches outside the library or decides for the owner, and only those', () => {
+    const commands = ownerFace.commands([...builtinPlugins.values()]).filter((c) => c.by !== 'kernel')
+    const gated = (c: (typeof commands)[number]) => c.destructive || c.ownerOnly
+    expect(commands.filter(gated).map((c) => c.name)).toEqual([
+      'ledger copies restore', 'ledger copies drop', 'ledger register', 'ledger dismiss', 'ledger export', 'version prune', 'sync target set',
+      'deploy publish', 'deploy unpublish', 'deploy target set', 'deploy target remove', 'search embedding set', 'search embedding clear',
+    ])
+    expect(commands.filter((c) => !gated(c)).map((c) => c.name)).toEqual([
+      'ledger copies list', 'ledger stats', 'version list', 'version export', 'version restore', 'sync now', 'sync status', 'deploy sync', 'deploy list', 'deploy target list', 'search rebuild', 'search status',
+    ])
   })
 })

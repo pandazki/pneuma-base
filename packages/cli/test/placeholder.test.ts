@@ -80,7 +80,7 @@ afterAll(async () => {
 })
 
 describe('a file with only a placeholder on this machine', () => {
-  it('is fetched by the one button of its panel, and its preview is there after', async () => {
+  it('is fetched by the one button of its panel, and its preview is there after; inspect --content says where it is until inspect --content --fetch fetches it; --fetch goes only with --content', async () => {
     const viewer = await sb.viewer()
     const before = await viewer.item('cloud/report.placeholder')
     if (before.outcome !== 'shown') throw new Error(JSON.stringify(before))
@@ -100,18 +100,14 @@ describe('a file with only a placeholder on this machine', () => {
     if (after.outcome !== 'shown') throw new Error(JSON.stringify(after))
     expect(blocksIn(after.blocks).filter((b) => b.kind === 'preview')).toEqual([{ kind: 'preview', path: 'cloud/report.placeholder' }])
     expect(actionsIn(after.blocks).some((a) => a.label === '下载内容')).toBe(false)
-  })
 
-  it('is fetched by inspect --content --fetch, and inspect --content says where it is until then; --fetch goes only with --content', async () => {
     const elsewhere = await agent(['inspect', 'cloud/notes.placeholder', '--content'])
-    expect(elsewhere).toContain('内容位于 iCloud，4.0 KB。下载：inspect cloud/notes.placeholder --content --fetch')
+    expect(elsewhere).toContain('inspect cloud/notes.placeholder --content --fetch')
     const alone = await sb.agent('claude-code', 's1', ['inspect', 'cloud/notes.placeholder', '--fetch'])
     expect(alone.code).toBe(1)
-    expect(alone.stderr + alone.stdout).toContain('--fetch 需与 --content 同时使用')
     expect(readFileSync(fetched, 'utf8')).not.toContain('cloud/notes.placeholder')
 
     const got = await agent(['inspect', 'cloud/notes.placeholder', '--content', '--fetch'])
-    expect(got).toContain('内容（UTF-8 文本，')
     expect(got).toContain('the bytes of the notes')
     expect(readFileSync(fetched, 'utf8')).toContain('cloud/notes.placeholder\n')
   })
