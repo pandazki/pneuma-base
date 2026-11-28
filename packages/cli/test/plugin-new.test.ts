@@ -38,7 +38,7 @@ describe('plugin new', () => {
     const unpacked = join(tempDir('pb-new-'), 'unpacked')
     const loose = sb.run(['plugin', 'new', unpacked])
     expect(loose.code, loose.stderr).toBe(0)
-    // The standard it names is the one beside this command line; package-files.test.ts follows it into an installed package.
+    // The standard it names is the one beside this command line; package-files.slow.test.ts follows it into an installed package.
     expect(loose.stdout).toContain(fileURLToPath(new URL('../../../PLUGINS.md', import.meta.url)))
     expect(loose.stdout).toContain('--packages <包文件目录>')
     expect(loose.stdout).not.toMatch(toRepository)
