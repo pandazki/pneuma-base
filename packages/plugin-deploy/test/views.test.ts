@@ -55,49 +55,50 @@ beforeAll(async () => {
 const lists = (blocks: Block[]) => blocks.filter((b): b is Extract<Block, { kind: 'list' }> => b.kind === 'list')
 const ownerCall = (action: Action | undefined) => (action?.call.face === 'owner' ? { command: action.call.command, positional: action.call.args.positional } : null)
 
-describe('the deploy.sites view', () => {
-  it('is in the navigation with the board beside it; shows the folder it publishes to, each thing in the content with its address and switch, and publishes a thing', async () => {
-    expect(deploy.views).toEqual([expect.objectContaining({ id: 'deploy.sites', nav: true }), expect.objectContaining({ id: 'deploy.board', with: 'deploy.sites' })])
-    const view = await deploy.onView?.({ view: 'deploy.sites', params: {} }, pctx)
-    const [where, things] = lists(view?.blocks ?? [])
-    expect(where?.items[0]?.cell).toMatchObject({ text: expect.stringMatching(/\/www$/), icon: 'folder', local: true })
-    const byName = Object.fromEntries((things?.items ?? []).map((i) => [i.cell.text, i]))
-    // The archived one is offline, so it is not on the page.
-    expect(Object.keys(byName)).toEqual(['s1', 's3'])
-    expect(byName.s1).toMatchObject({ note: 'sites', aside: { text: expect.stringMatching(/^file:.*\/www\/sites-s1\/$/), copy: true }, toggle: { on: true } })
-    expect(byName.s1?.aside?.href).toBeUndefined()
-    expect(ownerCall(byName.s1?.toggle?.action)).toEqual({ command: 'deploy unpublish', positional: ['sites/s1'] })
-    expect(byName.s3?.aside).toBeUndefined()
-    expect(byName.s3?.cell.tag).toBeUndefined()
-    expect(ownerCall(byName.s3?.toggle?.action)).toEqual({ command: 'deploy publish', positional: ['sites/s3'] })
-    const head = view?.blocks[0]
-    expect(head?.kind === 'actions' && head.actions.map((a) => ownerCall(a))).toEqual([{ command: 'deploy publish', positional: ['{path}'] }])
-  })
-})
-
-describe('the deploy section of the item panel', () => {
-  it('for a declared thing online: its address, nothing said of its state, its switch in the menu', async () => {
-    const section = await deploy.onItemView?.('sites/s1' as LibraryPath, pctx)
-    expect(section?.title).toBe('部署')
-    const [line] = section?.blocks.filter((b): b is Extract<Block, { kind: 'fields' }> => b.kind === 'fields') ?? []
-    expect(line?.line).toBe(true)
-    expect(line?.fields.map((f) => f.label)).toEqual(['地址'])
-    expect(line?.fields[0]?.value.text).toMatch(/sites-s1\/$/)
-    expect(section?.blocks.some((b) => b.kind === 'actions')).toBe(false)
-    expect(section?.actions?.map((a) => [a.label, a.as, ownerCall(a)])).toEqual([['取消发布', 'menu', { command: 'deploy unpublish', positional: ['sites/s1'] }]])
-  })
-
-  it('for an archived declared thing switched off, under its archive path: nothing to say, and no 发布', async () => {
-    const section = await deploy.onItemView?.('_archive/sites/s2' as LibraryPath, pctx)
-    expect(section?.blocks.filter((b) => b.kind === 'fields')).toEqual([])
-    expect(section?.actions).toEqual([])
-  })
-
-  it('for a directory thing nobody declared: 发布… in its menu; for no thing, or a file inside a bundle, nothing', async () => {
-    const section = await deploy.onItemView?.('sites/other' as LibraryPath, pctx)
-    expect(section?.blocks).toEqual([])
-    expect(section?.actions?.map((a) => [a.label, ownerCall(a)])).toEqual([['发布…', { command: 'deploy publish', positional: ['sites/other'] }]])
-    expect(await deploy.onItemView?.('sites/nothing-here' as LibraryPath, pctx)).toBeNull()
-    expect(await deploy.onItemView?.('sites/other/index.html' as LibraryPath, pctx)).toBeNull()
+describe('the deploy plugin on a folder target', () => {
+  it('the page: in the navigation with the board beside it, the folder it publishes to, each thing in the content with its address and switch, a thing to publish; the item panel: an online thing’s address and its switch in the menu, nothing for an archived thing switched off, 发布… for a directory thing nobody declared, nothing for no thing or a file inside a bundle', async () => {
+    // is in the navigation with the board beside it; shows the folder it publishes to, each thing in the content with its address and switch, and publishes a thing
+    {
+      expect(deploy.views).toEqual([expect.objectContaining({ id: 'deploy.sites', nav: true }), expect.objectContaining({ id: 'deploy.board', with: 'deploy.sites' })])
+      const view = await deploy.onView?.({ view: 'deploy.sites', params: {} }, pctx)
+      const [where, things] = lists(view?.blocks ?? [])
+      expect(where?.items[0]?.cell).toMatchObject({ text: expect.stringMatching(/\/www$/), icon: 'folder', local: true })
+      const byName = Object.fromEntries((things?.items ?? []).map((i) => [i.cell.text, i]))
+      // The archived one is offline, so it is not on the page.
+      expect(Object.keys(byName)).toEqual(['s1', 's3'])
+      expect(byName.s1).toMatchObject({ note: 'sites', aside: { text: expect.stringMatching(/^file:.*\/www\/sites-s1\/$/), copy: true }, toggle: { on: true } })
+      expect(byName.s1?.aside?.href).toBeUndefined()
+      expect(ownerCall(byName.s1?.toggle?.action)).toEqual({ command: 'deploy unpublish', positional: ['sites/s1'] })
+      expect(byName.s3?.aside).toBeUndefined()
+      expect(byName.s3?.cell.tag).toBeUndefined()
+      expect(ownerCall(byName.s3?.toggle?.action)).toEqual({ command: 'deploy publish', positional: ['sites/s3'] })
+      const head = view?.blocks[0]
+      expect(head?.kind === 'actions' && head.actions.map((a) => ownerCall(a))).toEqual([{ command: 'deploy publish', positional: ['{path}'] }])
+    }
+    // for a declared thing online: its address, nothing said of its state, its switch in the menu
+    {
+      const section = await deploy.onItemView?.('sites/s1' as LibraryPath, pctx)
+      expect(section?.title).toBe('部署')
+      const [line] = section?.blocks.filter((b): b is Extract<Block, { kind: 'fields' }> => b.kind === 'fields') ?? []
+      expect(line?.line).toBe(true)
+      expect(line?.fields.map((f) => f.label)).toEqual(['地址'])
+      expect(line?.fields[0]?.value.text).toMatch(/sites-s1\/$/)
+      expect(section?.blocks.some((b) => b.kind === 'actions')).toBe(false)
+      expect(section?.actions?.map((a) => [a.label, a.as, ownerCall(a)])).toEqual([['取消发布', 'menu', { command: 'deploy unpublish', positional: ['sites/s1'] }]])
+    }
+    // for an archived declared thing switched off, under its archive path: nothing to say, and no 发布
+    {
+      const section = await deploy.onItemView?.('_archive/sites/s2' as LibraryPath, pctx)
+      expect(section?.blocks.filter((b) => b.kind === 'fields')).toEqual([])
+      expect(section?.actions).toEqual([])
+    }
+    // for a directory thing nobody declared: 发布… in its menu; for no thing, or a file inside a bundle, nothing
+    {
+      const section = await deploy.onItemView?.('sites/other' as LibraryPath, pctx)
+      expect(section?.blocks).toEqual([])
+      expect(section?.actions?.map((a) => [a.label, ownerCall(a)])).toEqual([['发布…', { command: 'deploy publish', positional: ['sites/other'] }]])
+      expect(await deploy.onItemView?.('sites/nothing-here' as LibraryPath, pctx)).toBeNull()
+      expect(await deploy.onItemView?.('sites/other/index.html' as LibraryPath, pctx)).toBeNull()
+    }
   })
 })

@@ -44,27 +44,19 @@ beforeAll(async () => {
   writeFileSync(join(root, 'notes/loose.md'), '没人登记过\n')
 })
 
-describe('a path only another plugin found', () => {
-  it('gets the scene it was made in and its origin from the ledger; a file nobody registered gets nothing', async () => {
+describe('what the ledger tells find', () => {
+  it('gives a path another plugin found the scene it was made in and its origin, and a file nobody registered nothing; finds its own things by origin, and by the words of a put’s note, the first put’s or a later one’s', async () => {
     const r = await find('怎么冲出好喝的咖啡')
     expect(r.problems).toEqual([])
     const ledgerHits = r.hits.filter((h) => h.by === 'ledger')
     expect(ledgerHits).toMatchObject([{ path: 'notes/coffee.md', title: 'coffee.md', detail: '生成' }])
     expect(ledgerHits[0]?.group).toMatch(/^场景 s1 · claude-code · \d{4}-\d\d-\d\d \d\d:\d\dZ · 任务：写咖啡笔记$/)
     expect(r.hits.filter((h) => h.path === 'notes/loose.md').map((h) => h.by)).toEqual(['finder'])
-  })
-})
 
-describe('a find by origin', () => {
-  it('gives the ledger’s things that came that way, and no other', async () => {
     const byLedger = async (origin: string) => (await find('', { origin })).hits.filter((h) => h.by === 'ledger').map((h) => h.path)
     expect((await byLedger('generated')).sort()).toEqual(['notes/coffee.md', 'tea/pot.md'])
     expect(await byLedger('imported')).toEqual(['misc/receipt.txt'])
-  })
-})
 
-describe('a put’s note', () => {
-  it('is matched by find, both from the first put and from a later one', async () => {
     const found = async (words: string) => (await find(words)).hits.filter((h) => h.by === 'ledger').map((h) => h.path)
     for (const words of ['陶瓷壶', '玻璃壶']) expect(await found(words), words).toContain('tea/pot.md')
     expect(await found('铁壶')).not.toContain('tea/pot.md')

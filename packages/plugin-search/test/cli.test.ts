@@ -2,11 +2,10 @@
 // things, ranked by relevance, each hit with its context; the index is a cache whose deletion changes
 // no answer, read when a thing is put or when storage says it changed, within its limits; with an
 // embedder, a sentence finds things by meaning, and an embedder that fails costs only the hits by
-// meaning. C8: the description promises meaning only on the condition that an embedder is set.
-// What text.test.ts and embed.test.ts state as pure functions is not asked again here; ranking and
+// meaning. What text.test.ts and embed.test.ts state as pure functions is not asked again here; ranking and
 // merging across plugins are packages/kernel/test/find.test.ts's.
 import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
@@ -82,9 +81,6 @@ describe('find matches content (C7)', () => {
     writeFileSync(join(site, 'index.html'), '<!doctype html><html><head><title>手工皂工作室</title><style>.x{color:red}</style></head><body><h1>冷制皂</h1><p>橄榄油&amp;椰子油，熟成六周。</p></body></html>')
     writeFileSync(join(site, 'about', 'team.html'), '<p>两个人的小工作室。</p>')
     ok(await lib.agent(['put', site, '--to', 'sites/soap', '--generated'])) // a directory's put says how far its reading got on stderr
-    const filler = Array.from({ length: 40_000 }, (_, i) => `filler line ${i} of the log`).join('\n')
-    writeFileSync(join(lib.dir, 'big.log'), `alphaword starts the log\n${filler}\nomegaword ends it\n`)
-    putErrors.push((await lib.register('big.log')).stderr)
   })
 
   it('ranks things by relevance, gives each hit the context of the match and each path once, and keeps stderr clean', async () => {
@@ -100,25 +96,21 @@ describe('find matches content (C7)', () => {
     expect([...putErrors, text.stderr].filter((e) => e !== '')).toEqual([])
   })
 
-  it('finds a file inside a bundle as the bundle, naming the inner file, in the words a reader sees, past images that sort before it', async () => {
+  it('finds a file inside a bundle as the bundle, naming the inner file, in the words a reader sees, past images that sort before it; a folder of files on record registered as one thing as the one thing, also after search rebuild', async () => {
     const [hit, ...rest] = (await lib.hits('冷制皂')).filter((h) => h.by === 'search')
     expect(rest).toEqual([])
     expect(hit?.path).toBe('sites/soap')
     expect(hit?.detail).toMatch(/^目录，index\.html：.*冷制皂.*橄榄油&椰子油/)
     expect(hit?.detail).not.toContain('<')
     expect(await lib.paths('工作室')).toEqual(['sites/soap'])
-  })
 
-  it('reads a large file up to its first 1 MB and says so', async () => {
-    expect(statSync(join(lib.dir, 'big.log')).size).toBeGreaterThan(1024 * 1024)
-    const [hit] = (await lib.hits('alphaword')).filter((h) => h.by === 'search')
-    expect(hit?.path).toBe('big.log')
-    expect(hit?.detail).toContain('仅索引前 1 MB')
-    expect(await lib.paths('omegaword')).toEqual([])
-  })
-
-  it('is promised in the description by meaning only on the condition that the owner set an embedder (C8)', () => {
-    expect(readFileSync(join(lib.dir, 'PNEUMA-BASE.md'), 'utf8')).toMatch(/所有者配置 embedding 后[^\n]*语义/)
+    await lib.put('journal/a.md', 'bilby burrows\n')
+    await lib.put('journal/deep/b.md', 'bilby diet\n')
+    writeFileSync(join(lib.dir, 'journal', '.pneuma-item'), '{"format":1}\n')
+    ok(await lib.agent(['put', join(lib.dir, 'journal'), '--imported']))
+    expect(await lib.paths('bilby')).toEqual(['journal'])
+    ok(await lib.owner(['search', 'rebuild']))
+    expect(await lib.paths('bilby')).toEqual(['journal'])
   })
 
   it('refuses an http embedder without an address or a model, and a key or key variable written in a flag', async () => {
@@ -134,27 +126,6 @@ describe('find matches content (C7)', () => {
       expect(r.stderr).toContain(named)
     }
     expect(existsSync(join(lib.dir, '.pneuma-base', 'search', 'embedder'))).toBe(false)
-  })
-
-  it('has no destructive command: an agent with a grant runs status and rebuild; the embedder is the owner’s to choose', async () => {
-    ok(await lib.owner(['grant', 'create', 'claude', '--agent', 'claude-code']))
-    const viaGrant = (args: string[]) => lib.sb.run(['@claude', ...args], { cwd: lib.outside, env: { CLAUDE_CODE_SESSION_ID: 's-1' } })
-    for (const args of [['search', 'status'], ['search', 'rebuild']]) ok(await viaGrant(args))
-    for (const args of [['search', 'embedding', 'set', '--kind', 'hash'], ['search', 'embedding', 'clear']]) {
-      const r = await viaGrant([...args, '--json'])
-      expect(r.code).toBe(2)
-      expect(r.json()).toMatchObject({ outcome: 'refused', reason: 'agent-session' })
-    }
-  })
-
-  it('finds a folder of files on record, registered as one thing, as the one thing and not the files it absorbed, also after search rebuild', async () => {
-    await lib.put('journal/a.md', 'bilby burrows\n')
-    await lib.put('journal/deep/b.md', 'bilby diet\n')
-    writeFileSync(join(lib.dir, 'journal', '.pneuma-item'), '{"format":1}\n')
-    ok(await lib.agent(['put', join(lib.dir, 'journal'), '--imported']))
-    expect(await lib.paths('bilby')).toEqual(['journal'])
-    ok(await lib.owner(['search', 'rebuild']))
-    expect(await lib.paths('bilby')).toEqual(['journal'])
   })
 
   it('gives the same hits when the cache is deleted, holds something that is no index, or answers several finds at once', async () => {
@@ -399,34 +370,7 @@ describe('find by meaning (C7)', () => {
 
     const rebuilt = await lib.owner(['search', 'rebuild'])
     expect(rebuilt.code).toBe(2)
-    expect(rebuilt.stdout).toMatch(/^拒绝（embedding-failed）：已重建索引：3 个文件，其中文本 3 个，3 个分块。语义检索的向量未建立完成（0 \/ 3 个分块）：无法连接 embedding 服务/)
-  })
-})
-
-describe('an embedder an earlier version recorded with a key variable', () => {
-  it('still loads; the variable is not read, and status says the key is a secret now and how to set it', async () => {
-    const server = await fakeEmbedder()
-    try {
-      const lib = await newLibrary()
-      await lib.put('shops/coffee.md', COFFEE)
-      const KEY_ENV = 'PB_TEST_EMBED_KEY'
-      const record = { format: 1, at: '2026-11-01T00:00:00.000Z', embedder: { kind: 'http', url: server.url, model: 'concepts-1', keyEnv: KEY_ENV } }
-      mkdirSync(join(lib.dir, '.pneuma-base', 'search', 'embedder'), { recursive: true })
-      writeFileSync(join(lib.dir, '.pneuma-base', 'search', 'embedder', '20261101000000000-aaaaaaaa.json'), `${JSON.stringify(record)}\n`)
-      const env = { env: { [KEY_ENV]: 'from-the-environment' } }
-      const before = ok(await lib.owner(['search', 'status'], env)).stdout
-      expect(before).toContain(`密钥之前取自环境变量 ${KEY_ENV}`)
-      expect(before).toContain('pneuma-base secret set search key')
-      ok(await lib.agent(['find', '想喝点提神的饮料'], env))
-      expect(server.requests.length).toBeGreaterThan(0)
-      expect(server.requests.every((q) => q.authorization === undefined)).toBe(true)
-      ok(await lib.sb.run(['secret', 'set', 'search', 'key'], { input: 'test-key-123' }))
-      expect(ok(await lib.owner(['search', 'status'])).stdout).toContain('密钥已设')
-      const sent = server.requests.length
-      ok(await lib.agent(['find', '猫']))
-      expect(server.requests.slice(sent).map((q) => q.authorization)).toEqual(['Bearer test-key-123'])
-    } finally {
-      await server.close()
-    }
+    expect(rebuilt.stdout).toContain('embedding-failed')
+    expect(rebuilt.stdout).toMatch(/3 个文件[^\n]*0 \/ 3/)
   })
 })

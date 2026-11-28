@@ -58,7 +58,7 @@ describe('rows derived again from nothing', () => {
     expect(await said(() => foldAll(recordsContext(few)))).toEqual([])
   })
 
-  it('are derived once when two processes start at once, and both answer the same cursor', async () => {
+  it('are derived once when two processes start at once, both answering the same cursor, and again when the rebuild that held them stopped part way', async () => {
     const facts = many(3000)
     const records = await appendedAlone(facts)
     const since = vi.spyOn(records, 'since')
@@ -69,21 +69,19 @@ describe('rows derived again from nothing', () => {
     expect(since.mock.calls.filter(([cursor]) => cursor === null)).toHaveLength(1)
     const whole = await folded(facts, 1000)
     for (const table of TABLES.filter((t) => t !== 'meta')) expect([table, rowsOf(records).all(table)]).toEqual([table, whole.all(table)])
-  })
 
-  it('are derived again when the rebuild that held them stopped part way', async () => {
-    const facts = many(500)
-    const whole = await folded(facts)
+    const few = many(500)
+    const wholeFew = await folded(few)
     const dead = spawnSync(process.execPath, ['-e', '']).pid as number
     const stopped = [
       { machine: hostname(), pid: dead, at: new Date().toISOString() },
       { machine: 'another-machine', pid: process.pid, at: new Date(Date.now() - 120_000).toISOString() },
     ]
     for (const holder of stopped) {
-      const records = await appendedAlone(facts)
-      await records.put({ meta: [{ key: 'build', value: { claim: 'rebuild:old', facts: 500, done: 100, ...holder } }], items: [{ key: 'i_half', value: { half: true } }] }, { cursor: 'rebuild:old', expect: null })
-      await foldAll(recordsContext(records))
-      for (const table of TABLES) expect([table, rowsOf(records).all(table)]).toEqual([table, whole.all(table)])
+      const half = await appendedAlone(few)
+      await half.put({ meta: [{ key: 'build', value: { claim: 'rebuild:old', facts: 500, done: 100, ...holder } }], items: [{ key: 'i_half', value: { half: true } }] }, { cursor: 'rebuild:old', expect: null })
+      await foldAll(recordsContext(half))
+      for (const table of TABLES) expect([holder.machine, table, rowsOf(half).all(table)]).toEqual([holder.machine, table, wholeFew.all(table)])
     }
   })
 })

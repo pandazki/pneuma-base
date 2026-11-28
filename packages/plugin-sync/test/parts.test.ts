@@ -76,33 +76,37 @@ describe('own content', () => {
 describe('the target a machine uses', () => {
   const set = (at: string, machine: string, path: string): SyncFact => ({ kind: 'target.set', id: at, at: at as Instant, machine, by: 'owner', target: { kind: 'dir', path } })
 
-  it('is the one this machine set last; a machine that set none uses the one set last anywhere', async () => {
+  it('is the one this machine set last; a machine that set none uses the one set last anywhere; the facts an earlier version wrote, one file each right in its facts folder, are read too', async () => {
     const f = await fixture()
     expect((await targetOf(f.pctx)).record).toBeNull()
     await writeFacts(f.pctx, [set('2026-11-25T02:00:00Z', 'test-machine', '/m1/new'), set('2026-11-25T01:00:00Z', 'test-machine', '/m1/old'), set('2026-11-25T03:00:00Z', 'm2', '/m2/t')])
     expect((await targetOf(f.pctx)).record?.target.path).toBe('/m1/new')
     const elsewhere = pluginContext(makeContext(f.pctx.library, { kind: 'owner' }, { ...session, machine: 'm3' }, f.pctx.home), sync.name)
     expect((await targetOf(elsewhere)).record?.target.path).toBe('/m2/t')
-  })
 
-  it('is read from the facts an earlier version wrote, one file each, right in its facts folder', async () => {
-    const f = await fixture()
-    f.write('.pneuma-base/sync/facts/20261125T020000Z-1a2b3c4d-9f.jsonl', `${JSON.stringify(set('2026-11-25T02:00:00Z', 'test-machine', '/m1/before'))}\n`)
-    expect((await targetOf(f.pctx)).record?.target.path).toBe('/m1/before')
+    const earlier = await fixture()
+    earlier.write('.pneuma-base/sync/facts/20261125T020000Z-1a2b3c4d-9f.jsonl', `${JSON.stringify(set('2026-11-25T02:00:00Z', 'test-machine', '/m1/before'))}\n`)
+    expect((await targetOf(earlier.pctx)).record?.target.path).toBe('/m1/before')
   })
 })
 
 describe('the sync.status view', () => {
-  it('without a target says so and offers to set one', async () => {
+  it('without a target says so and offers to set one; names a target missing on this machine', async () => {
     const f = await fixture()
     const v = await f.view()
     expect(v?.blocks).toMatchObject([
       { kind: 'empty', title: '未设置同步目标' },
       { kind: 'actions', head: true, actions: [{ as: 'primary', inputs: [{ name: 'to' }], call: { face: 'owner', command: 'sync target set', args: { flags: { kind: ['folder'], to: ['{to}'] } } } }] },
     ])
+
+    const gone = await fixture()
+    await gone.owner('sync target set', { kind: ['folder'], to: [gone.target] })
+    rmSync(gone.target, { recursive: true })
+    const blocks = (await gone.view())?.blocks ?? []
+    expect(flat(blocks).find((b) => b.kind === 'text')).toMatchObject({ tone: 'warn', text: expect.stringContaining(gone.target) })
   })
 
-  it('shows the target, what a sync would do with a 立即同步 button, and after the sync the last run and nothing pending', async () => {
+  it('shows the target, what a sync would do with a 立即同步 button, and after the sync the last run and nothing pending; lists the conflict copies a sync made that are still where it made them, each with an archive button', async () => {
     const f = await fixture()
     await f.owner('sync target set', { kind: ['folder'], to: [f.target] })
     await f.register('a.md', 'a')
@@ -124,19 +128,7 @@ describe('the sync.status view', () => {
     expect(after[1]).toMatchObject({ kind: 'fields', fields: [{ label: '上次同步', value: { text: expect.stringContaining('上传 1') } }, {}] })
     expect(sectionNamed(after, '待同步')).toMatchObject({ count: 0, note: '已同步' })
     expect(existsSync(join(f.target, 'stray.md'))).toBe(false)
-  })
 
-  it('names a target missing on this machine', async () => {
-    const f = await fixture()
-    await f.owner('sync target set', { kind: ['folder'], to: [f.target] })
-    rmSync(f.target, { recursive: true })
-    const blocks = (await f.view())?.blocks ?? []
-    expect(flat(blocks).find((b) => b.kind === 'text')).toMatchObject({ tone: 'warn', text: expect.stringContaining(`${f.target} 在本机不存在`) })
-  })
-
-  it('lists the conflict copies a sync made that are still where it made them, each with an archive button', async () => {
-    const f = await fixture()
-    await f.owner('sync target set', { kind: ['folder'], to: [f.target] })
     const copy = 'n/plan.conflict-other-20261125T080000Z.md'
     f.write(copy, 'theirs')
     f.write('n/look.conflict-other-20261125T080000Z.md', 'named like one, made by nobody')

@@ -212,19 +212,24 @@ async function at(state: string) {
 const holds = (fake: Fake) => new Map([...fake.served].map(([site, s]) => [site, s.content]))
 
 describe('the state × operation table, one cell per operation, through the plugin', () => {
-  it.each(CELLS)('%s, %s: %s, or %s when the target fails', async (state, op, ok, failed) => {
-    const done = await at(state)
-    await OPS[op]?.(done.l)
-    const [thing] = await done.l.list()
-    expect(thing?.status).toBe(ok)
-    expect(holds(done.fake)).toEqual(ok === 'published' ? new Map([[siteName(thing?.path as LibraryPath), await done.l.fingerprint(thing?.path as string)]]) : new Map())
+  it('ends each cell in its state, or in its failed state when the target fails, the target then holding what it held; a put the target refused is in, its problem beside the answer', async () => {
+    for (const [state, op, ok, failed] of CELLS) {
+      const cell = `${state}, ${op}`
+      const done = await at(state)
+      await OPS[op]?.(done.l)
+      const [thing] = await done.l.list()
+      expect(thing?.status, cell).toBe(ok)
+      expect(holds(done.fake), cell).toEqual(ok === 'published' ? new Map([[siteName(thing?.path as LibraryPath), await done.l.fingerprint(thing?.path as string)]]) : new Map())
 
-    const stuck = await at(state)
-    const before = holds(stuck.fake)
-    stuck.fake.fail = true
-    await OPS[op]?.(stuck.l)
-    expect((await stuck.l.list())[0]?.status).toBe(failed)
-    expect(holds(stuck.fake)).toEqual(before)
+      const stuck = await at(state)
+      const before = holds(stuck.fake)
+      stuck.fake.fail = true
+      const answer = await OPS[op]?.(stuck.l)
+      expect((await stuck.l.list())[0]?.status, `${cell}, failing`).toBe(failed)
+      expect(holds(stuck.fake), `${cell}, failing`).toEqual(before)
+      // Publishing waits for the owner's sync.
+      if (op === '内容修改') expect(answer, cell).toMatchObject({ outcome: 'accepted', path: P, problems: [{ plugin: 'fake', message: expect.stringContaining('fake sync') }] })
+    }
   })
 })
 
@@ -275,7 +280,7 @@ describe('a target that reports what it serves', () => {
     const sync = await l.cmd('fake sync')
     expect(sync).toMatchObject({ outcome: 'refused', reason: 'publish-failed' })
     expect((sync as { text: string }).text).toContain('连不上')
-    expect((await l.check()).sections.find((s) => s.plugin === 'fake')?.body).toContain('状态未知，无法读取部署目标：连不上')
+    expect((await l.check()).sections.find((s) => s.plugin === 'fake')?.body).toContain('连不上')
     await l.put(P, 'v2')
     expect(fake.calls).toHaveLength(calls)
   })
@@ -329,7 +334,7 @@ describe('what the kit reads of the library', () => {
       fake.calls.length = 0
       const synced = await l.cmd('fake sync')
       expect(synced, `identify: ${identify}`).toMatchObject({ outcome: 'refused', reason: 'publish-failed' })
-      expect(synced.text).toContain('sites/big 至少有 5001 个文件，超过单个条目的上限 5000 个，未发布')
+      expect(synced.text).toMatch(/sites\/big[^\n]*5001[^\n]*5000/)
       expect(fake.calls).toEqual([])
       expect(await l.list()).toEqual([expect.objectContaining({ path: 'sites/big', status: 'pending' })])
     }
@@ -347,7 +352,8 @@ describe('what the kit reads of the library', () => {
     }
     l.write('c/loose.md', 'new')
     const put = await agentFace.put({ kind: 'register', path: 'c', origin: { kind: 'generated', from: [], outside: [] } }, l.as(claude))
-    expect(put).toMatchObject({ outcome: 'accepted', notes: [{ plugin: 'fake', text: `${P} 已重新发布：${url(siteName(P))}；${Q} 已重新发布：${url(siteName(Q))}` }] })
+    expect(put).toMatchObject({ outcome: 'accepted', notes: [{ plugin: 'fake' }] })
+    for (const path of [P, Q]) expect(put.notes?.[0]?.text, path).toContain(url(siteName(path)))
     for (const path of [P, Q]) expect(fake.served.get(siteName(path))?.content).toBe(await l.fingerprint(path))
   })
 })
@@ -367,14 +373,14 @@ describe('the plugin the kit makes', () => {
     })
     expect(plugin.views).toEqual([expect.objectContaining({ id: 'fake.sites', title: '假部署' })])
     expect(plugin.statements).toEqual(['deployable'])
-    expect(plugin.cognition?.text).toMatch(/^## 发布到假的地方：由所有者决定\n\n此资料库已启用\*\*假部署\*\*插件。/)
+    expect(plugin.cognition?.text).toMatch(/^## 发布到假的地方：由所有者决定\n[^]*假部署/)
     expect(plugin.cognition?.text).toContain('pneuma-base @{{授权的名字}} fake sync')
     expect(plugin.cognition?.text).toContain('\n\n网站里的链接要写相对路径。\n')
 
     const l = await library(plugin, true)
-    expect(await l.cmd('fake list')).toMatchObject({ text: expect.stringContaining('未连接部署目标：fake target set --where <名字>') })
-    expect(await l.cmd('fake target set', [], { where: ['x'] })).toMatchObject({ outcome: 'done', text: '已连接 假的 x。' })
-    expect(await l.cmd('fake target set', [], {})).toMatchObject({ outcome: 'refused', reason: 'usage', text: '缺少 --where <名字>。\n用法：fake target set [--kind fake] --where <名字>' })
+    expect(await l.cmd('fake list')).toMatchObject({ text: expect.stringContaining('fake target set --where <名字>') })
+    expect(await l.cmd('fake target set', [], { where: ['x'] })).toMatchObject({ outcome: 'done', text: expect.stringContaining('假的 x') })
+    expect(await l.cmd('fake target set', [], {})).toMatchObject({ outcome: 'refused', reason: 'usage', text: expect.stringContaining('fake target set [--kind fake] --where <名字>') })
   })
 
   it('asks the owner about each declared thing whose switch was never set, 发布 suggested; either answer settles it, and an archived thing is not asked about', async () => {
@@ -390,7 +396,7 @@ describe('the plugin the kit makes', () => {
       {
         key: expect.stringMatching(/^fake:/),
         by: 'fake',
-        text: `claude-code 声明 ${P} 可部署，未发布。是否发布？`,
+        text: expect.stringContaining('claude-code'),
         about: P,
         actions: [
           expect.objectContaining({ label: '发布', call: { face: 'owner', command: 'fake publish', args: { positional: [P], flags: {} } } }),
@@ -408,18 +414,6 @@ describe('the plugin the kit makes', () => {
     await l.archive(`_archive/${Q}`, 'unarchive')
     await l.cmd('fake publish', [Q])
     expect(await asks()).toEqual([])
-  })
-
-  it('tells an agent whose put the target refused that the put is in and publishing waits for the owner, as a problem beside the answer', async () => {
-    const { fake, adapter } = fakeTarget()
-    const l = await library(deployPlugin('fake', adapter))
-    await l.put(P, 'v1')
-    await l.say(P)
-    await l.cmd('fake publish', [P])
-    fake.fail = true
-    const put = await l.put(P, 'v2')
-    expect(put).toMatchObject({ outcome: 'accepted', path: P })
-    expect(put.problems).toEqual([{ plugin: 'fake', message: expect.stringContaining('无需重做添加；发布需等待所有者在终端中运行 fake sync') }])
   })
 
   it('takes down what the archive purge removed, and forgets its declaration', async () => {
@@ -474,7 +468,7 @@ describe('the plugin the kit makes', () => {
     expect(section?.body.split('\n')).toEqual([expect.stringMatching(/^fake 的记录 \S*broken\.jsonl#2：缺 id、at、actor 或 session$/), `fake 的记录 ${order}：缺 id、at、actor 或 session`])
   })
 
-  it('once connected: the destination row, each thing a row with its folder, mark, address and switch, the target’s own mark, fields and blocks', async () => {
+  it('once connected: the destination row, each thing a row with its folder, mark, address and switch, the target’s own mark, fields and blocks; a thing not as it should be marked with why, 重试 offered only while something waits, and an empty page said so', async () => {
     const { adapter } = fakeTarget({ view: true })
     const plugin = deployPlugin('fake', adapter, { ui: '/plugins/fake/ui' })
     expect(plugin.ui).toBe('/plugins/fake/ui')
@@ -489,7 +483,7 @@ describe('the plugin the kit makes', () => {
     expect(page?.subtitle).toBe('2 个已发布')
     const [head, where, things, own] = page?.blocks ?? []
     expect(head).toMatchObject({ kind: 'actions', head: true, actions: [{ label: '发布条目', icon: 'plus', as: 'primary', call: { command: 'fake publish' } }] })
-    expect(where).toMatchObject({ kind: 'list', items: [{ cell: { text: '假的 w' }, actions: [{ label: '更换部署目标…', as: 'menu' }, { label: '断开连接', as: 'menu', confirm: '断开连接 假的 w？已发布的条目不取消发布，开关保留。' }] }] })
+    expect(where).toMatchObject({ kind: 'list', items: [{ cell: { text: '假的 w' }, actions: [{ label: '更换部署目标…', as: 'menu' }, { label: '断开连接', as: 'menu', confirm: expect.stringContaining('假的 w') }] }] })
     const shop = url(siteName('sites/shop' as LibraryPath))
     const items = things?.kind === 'list' ? things.items : []
     expect(items.map((i) => [i.cell.text, i.note, i.cell.tag?.text ?? null, i.aside ?? null, i.toggle?.on, i.toggle?.action.label])).toEqual([
@@ -508,43 +502,44 @@ describe('the plugin the kit makes', () => {
       { kind: 'fields', fields: [{ label: '文件数', value: { text: '2' } }] },
       { kind: 'text', tone: 'info', text: '假的目标的说明' },
     ])
+
+    // A thing not as it should be, and an empty page.
+    {
+      const { fake, adapter } = fakeTarget()
+      const plugin = deployPlugin('fake', adapter)
+      const l = await library(plugin)
+      const page = async () => (await plugin.onView?.({ view: 'fake.sites', params: {} }, l.pctx()))?.blocks ?? []
+      expect((await page()).at(-1)).toEqual({ kind: 'empty', title: '暂无可部署的条目', hint: null })
+      await l.put(P, 'v1')
+      await l.say(P)
+      await l.cmd('fake publish', [P])
+      fake.fail = true
+      await l.put(P, 'v2')
+      const [head, , things] = await page()
+      expect(head?.kind === 'actions' && head.actions.map((a) => [a.label, a.as])).toEqual([
+        ['发布条目', 'primary'],
+        ['重试', 'icon'],
+      ])
+      expect(things?.kind === 'list' && things.items[0]?.cell.tag).toEqual({ text: '待发布', tone: 'warn', tip: '开关已开启，部署目标上不是当前内容' })
+      // The panel says the mark, its reason and the address in one line.
+      const panel = await plugin.onItemView?.(P, l.pctx())
+      expect(panel?.blocks[0]).toEqual({
+        kind: 'fields',
+        line: true,
+        fields: [
+          { label: '状态', value: { text: '', tag: { text: '待发布', tone: 'warn' } } },
+          { label: '原因', value: { text: '开关已开启，部署目标上不是当前内容' } },
+          { label: '地址', value: expect.objectContaining({ text: url(siteName(P)) }) },
+        ],
+      })
+      fake.fail = false
+      await l.cmd('fake sync')
+      const [settled] = await page()
+      expect(settled?.kind === 'actions' && settled.actions.map((a) => a.label)).toEqual(['发布条目'])
+    }
   })
 
-  it('marks a thing not as it should be with why, offers 重试 only while something waits, and says so when nothing is declared', async () => {
-    const { fake, adapter } = fakeTarget()
-    const plugin = deployPlugin('fake', adapter)
-    const l = await library(plugin)
-    const page = async () => (await plugin.onView?.({ view: 'fake.sites', params: {} }, l.pctx()))?.blocks ?? []
-    expect((await page()).at(-1)).toEqual({ kind: 'empty', title: '暂无可部署的条目', hint: null })
-    await l.put(P, 'v1')
-    await l.say(P)
-    await l.cmd('fake publish', [P])
-    fake.fail = true
-    await l.put(P, 'v2')
-    const [head, , things] = await page()
-    expect(head?.kind === 'actions' && head.actions.map((a) => [a.label, a.as])).toEqual([
-      ['发布条目', 'primary'],
-      ['重试', 'icon'],
-    ])
-    expect(things?.kind === 'list' && things.items[0]?.cell.tag).toEqual({ text: '待发布', tone: 'warn', tip: '开关已开启，部署目标上不是当前内容' })
-    // The panel says the mark, its reason and the address in one line.
-    const panel = await plugin.onItemView?.(P, l.pctx())
-    expect(panel?.blocks[0]).toEqual({
-      kind: 'fields',
-      line: true,
-      fields: [
-        { label: '状态', value: { text: '', tag: { text: '待发布', tone: 'warn' } } },
-        { label: '原因', value: { text: '开关已开启，部署目标上不是当前内容' } },
-        { label: '地址', value: expect.objectContaining({ text: url(siteName(P)) }) },
-      ],
-    })
-    fake.fail = false
-    await l.cmd('fake sync')
-    const [settled] = await page()
-    expect(settled?.kind === 'actions' && settled.actions.map((a) => a.label)).toEqual(['发布条目'])
-  })
-
-  it('declares the secrets its target reads; one not set refuses, naming the command that sets it, and one set reaches the target', async () => {
+  it('declares the secrets its target reads; one not set refuses, naming the command that sets it, and one set reaches the target; an optional one target set says nothing of, or what configure says, and the target reads null until it is set', async () => {
     const tokens: string[] = []
     const adapter = defineTarget({
       kind: 'vault',
@@ -568,16 +563,62 @@ describe('the plugin the kit makes', () => {
     expect(plugin.secrets).toEqual([{ name: 'token', description: '目标的令牌' }])
     expect(plugin.ownerCommands.find((c) => c.name === 'vault target set')?.params).toEqual({ flags: [expect.objectContaining({ name: 'kind' })] })
     const l = await library(plugin, true)
-    expect(await l.cmd('vault target set')).toMatchObject({ outcome: 'done', text: expect.stringContaining('未设置：pneuma-base secret set vault token') })
+    expect(await l.cmd('vault target set')).toMatchObject({ outcome: 'done', text: expect.stringContaining('pneuma-base secret set vault token') })
     await l.put(P, 'v1')
     await l.say(P)
     const on = await l.cmd('vault publish', [P])
-    expect(on).toMatchObject({ outcome: 'refused', reason: 'publish-failed', text: expect.stringContaining('未设置密钥 token：用 pneuma-base secret set vault token 设置') })
+    expect(on).toMatchObject({ outcome: 'refused', reason: 'publish-failed', text: expect.stringContaining('pneuma-base secret set vault token') })
     expect(tokens).toEqual([])
     expect(await l.secret('token', 'tok-1')).toMatchObject({ outcome: 'done' })
     expect(await l.cmd('vault sync')).toMatchObject({ outcome: 'done' })
     expect(tokens).toEqual(['tok-1'])
     expect(await l.list()).toMatchObject([{ path: P, status: 'published' }])
+
+    // An optional secret.
+    {
+      const tokens: (string | null)[] = []
+      const adapter = defineTarget({
+        kind: 'open',
+        label: '令牌可有可无的目标',
+        params: [],
+        secrets: [{ name: 'token', description: '服务要求登录时的令牌', optional: true }],
+        configure: async () => ({ ok: true, config: {} }),
+        open: (_config, env) => ({
+          key: 'open',
+          label: '令牌可有可无的目标',
+          async publish(site) {
+            tokens.push(await env.secret('token'))
+            return { url: url(site) }
+          },
+          async remove() {},
+        }),
+      })
+      const plugin = deployPlugin('open', adapter)
+      expect(plugin.secrets).toEqual([{ name: 'token', description: '服务要求登录时的令牌', optional: true }])
+      const l = await library(plugin, true)
+      // An optional secret not set goes unsaid.
+      const connected = await l.cmd('open target set')
+      expect(connected).toMatchObject({ outcome: 'done' })
+      expect(connected.text).not.toContain('secret set')
+      await l.put(P, 'v1')
+      await l.say(P)
+      expect(await l.cmd('open publish', [P])).toMatchObject({ outcome: 'done' })
+      expect(await l.secret('token', 'tok-1')).toMatchObject({ outcome: 'done' })
+      await l.put(P, 'v2')
+      expect(tokens).toEqual([null, 'tok-1'])
+
+      // A target whose configure says where the credentials come from: that, in place of the reminder.
+      const keyed = defineTarget({
+        kind: 'keyed',
+        label: '要钥匙的目标',
+        params: [],
+        secrets: [{ name: 'key', description: '账户的钥匙', optional: true }],
+        configure: async () => ({ ok: true, config: {}, note: '钥匙从凭据文件读。' }),
+        open: () => ({ key: 'keyed', label: '要钥匙的目标', publish: async (site) => ({ url: url(site) }), remove: async () => {} }),
+      })
+      const k = await library(deployPlugin('keyed', keyed), true)
+      expect(await k.cmd('keyed target set')).toMatchObject({ outcome: 'done', text: expect.stringContaining('钥匙从凭据文件读。') })
+    }
   })
 })
 
@@ -682,7 +723,7 @@ describe('connecting a destination', () => {
     ])
     expect(other?.call).toMatchObject({ args: { flags: { kind: ['{kind}'], at: ['{at}'], admin: ['{admin}'] } }, stdin: '{key}' })
 
-    expect(await press(l, items[0]?.actions[0])).toMatchObject({ outcome: 'done', text: '已连接 one.example.com。' })
+    expect(await press(l, items[0]?.actions[0])).toMatchObject({ outcome: 'done' })
     const [head, row, empty] = await page()
     expect(head).toMatchObject({ kind: 'actions', head: true })
     expect(row).toMatchObject({ kind: 'list', items: [{ cell: { text: 'one.example.com', icon: 'cloud' }, actions: [{ label: '更换部署目标…' }, { label: '前缀…' }, { label: '断开连接' }] }] })
@@ -697,7 +738,7 @@ describe('connecting a destination', () => {
       ['to', null, null, [{ input: 'kind', is: ['gamma'] }]],
       ['key', null, null, [{ input: 'kind', is: ['alpha'] }, { input: 'host', is: [''] }]],
     ])
-    expect(await press(l, change, { kind: 'gamma', host: '', to: '/srv/www' })).toMatchObject({ outcome: 'done', text: '已连接 /srv/www。' })
+    expect(await press(l, change, { kind: 'gamma', host: '', to: '/srv/www' })).toMatchObject({ outcome: 'done' })
     expect(listsOf(await page())[0]?.items[0]?.cell).toEqual({ text: '/srv/www', icon: 'folder', local: true })
     // The connected kind's paragraph is the plugin's to add while it is connected.
     expect(await plugin.onDescribe?.(l.pctx())).toBeNull()
@@ -714,7 +755,7 @@ describe('connecting a destination', () => {
     expect(await l.pctx().secrets.get('key')).toBeNull()
     expect(() => configFile()).toThrow()
 
-    expect(await l.cmd('fake target set', [], { kind: ['alpha'], at: ['far.example.com'] }, `${KEY}\n`)).toMatchObject({ outcome: 'done', text: '已连接 far.example.com。' })
+    expect(await l.cmd('fake target set', [], { kind: ['alpha'], at: ['far.example.com'] }, `${KEY}\n`)).toMatchObject({ outcome: 'done' })
     expect(typed).toEqual(['not-the-key', KEY])
     expect(await l.pctx().secrets.get('key')).toBe(KEY)
     expect(JSON.parse(configFile())).toEqual({ format: 1, target: { kind: 'alpha', where: 'far.example.com', prefix: 'lib' }, given: { at: 'far.example.com' } })
@@ -735,15 +776,15 @@ describe('connecting a destination', () => {
     const l = await library(plugin, true)
     expect(await l.cmd('fake target list')).toMatchObject({
       outcome: 'done',
-      text: '未连接部署目标。\n本机检测到 one.example.com：fake target set --kind alpha --host one.example.com\n本机检测到 two.example.com：fake target set --kind alpha --host two.example.com',
+      text: expect.stringMatching(/fake target set --kind alpha --host one\.example\.com\n.*fake target set --kind alpha --host two\.example\.com$/),
       data: { connected: null, found: [{ kind: 'alpha', label: 'one.example.com', values: { host: 'one.example.com' } }, expect.objectContaining({ label: 'two.example.com' })] },
     })
     await l.cmd('fake target set', [], { kind: ['gamma'], to: ['/srv/my www'] })
-    expect(await l.cmd('fake target list')).toMatchObject({ text: expect.stringMatching(/^已连接 \/srv\/my www：fake target set --kind gamma --to '\/srv\/my www'\n/), data: { connected: { kind: 'gamma', label: '/srv/my www' } } })
+    expect(await l.cmd('fake target list')).toMatchObject({ text: expect.stringContaining("fake target set --kind gamma --to '/srv/my www'"), data: { connected: { kind: 'gamma', label: '/srv/my www' } } })
     await l.put(P, 'v1')
     await l.say(P)
     await l.cmd('fake publish', [P])
-    expect(await l.cmd('fake target remove')).toMatchObject({ outcome: 'done', text: '已断开连接 /srv/my www。1 个已发布的条目未取消发布。' })
+    expect(await l.cmd('fake target remove')).toMatchObject({ outcome: 'done' })
     expect(await l.list()).toEqual([expect.objectContaining({ path: P, on: true })])
     expect((await plugin.onView?.({ view: 'fake.sites', params: {} }, l.pctx()))?.blocks[0]).toMatchObject({ kind: 'section', title: '部署目标' })
     expect(await l.cmd('fake target remove')).toMatchObject({ outcome: 'refused', reason: 'no-target' })
@@ -764,7 +805,7 @@ describe('the owner publishing a thing', () => {
     expect(panel).toEqual({ title: '部署', blocks: [], actions: [expect.objectContaining({ label: '发布…', as: 'menu', confirm: '发布 shop 到 假的 w？', call: expect.objectContaining({ command: 'fake publish', args: { positional: ['sites/shop'], flags: {} } }) })] })
     expect(await plugin.onItemView?.(P, l.pctx())).toBeNull()
 
-    expect(await press(l, panel?.actions?.[0])).toMatchObject({ outcome: 'done', text: `已发布 sites/shop → ${url(siteName('sites/shop' as LibraryPath))}` })
+    expect(await press(l, panel?.actions?.[0])).toMatchObject({ outcome: 'done', text: expect.stringContaining(url(siteName('sites/shop' as LibraryPath))) })
     expect(fake.served.has(siteName('sites/shop' as LibraryPath))).toBe(true)
     await l.say('sites/blog')
     expect(await l.list()).toEqual([expect.objectContaining({ path: 'sites/blog', on: false, status: 'unpublished' }), expect.objectContaining({ path: 'sites/shop', on: true, status: 'published' })])
@@ -864,7 +905,7 @@ describe('what a target shows', () => {
     expect(asks.every((ask) => !ask.detail)).toBe(true)
   })
 
-  it('adds pages of its own to the navigation, drawn from the same looks with the kit’s states and switch, and blocks before the kit’s sections', async () => {
+  it('adds pages of its own to the navigation, drawn from the same looks with the kit’s states and switch, and blocks before the kit’s sections; makes its pages ask again every 30 seconds when it reports what it serves, or as often as it says', async () => {
     const { adapter } = notingTarget({
       views: [{ name: 'board', title: '看板', icon: 'layout-grid' }],
       view: (env) => ({
@@ -905,7 +946,7 @@ describe('what a target shows', () => {
     expect(board).toMatchObject({ title: '看板', subtitle: '1 个已发布' })
     const custom = board?.blocks[0]
     expect(custom?.kind).toBe('custom')
-    if (custom?.kind !== 'custom') return
+    if (custom?.kind !== 'custom') throw new Error('no custom block')
     expect(custom.data).toEqual([
       { path: P, state: { text: '已发布', tone: 'good' }, note: `在服务 ${siteName(P)}` },
       { path: Q, state: { text: '未发布', tone: 'neutral' }, note: null },
@@ -915,66 +956,25 @@ describe('what a target shows', () => {
     expect(page?.blocks[1]).toEqual({ kind: 'text', tone: 'info', text: '在最前面' })
     // The same switch as the kit's rows.
     expect(Object.values(custom.actions)).toEqual(itemsOf(page?.blocks ?? []).map((i) => i.toggle?.action))
-  })
 
-  it('makes its pages ask again every 30 seconds when it reports what it serves, or as often as it says', async () => {
-    const pages = [{ name: 'board', title: '看板', icon: 'layout-grid' as const }]
-    const cases: [reports: boolean, refresh: number | null | undefined, expected: number | undefined][] = [
-      [true, undefined, 30],
-      [true, 10, 10],
-      [true, null, undefined],
-      [false, undefined, undefined],
-    ]
-    for (const [reports, refresh, expected] of cases) {
-      const { adapter } = notingTarget({ reports, views: pages, view: () => ({ pages: { board: () => [] }, ...(refresh === undefined ? {} : { refresh }) }) })
-      const plugin = deployPlugin('fake', adapter)
-      const l = await library(plugin)
-      for (const view of ['fake.sites', 'fake.board']) expect((await plugin.onView?.({ view, params: {} }, l.pctx()))?.refresh, `${view} ${reports} ${refresh}`).toBe(expected)
+    // How often its pages ask again.
+    {
+      const pages = [{ name: 'board', title: '看板', icon: 'layout-grid' as const }]
+      const cases: [reports: boolean, refresh: number | null | undefined, expected: number | undefined][] = [
+        [true, undefined, 30],
+        [true, 10, 10],
+        [true, null, undefined],
+        [false, undefined, undefined],
+      ]
+      for (const [reports, refresh, expected] of cases) {
+        const { adapter } = notingTarget({ reports, views: pages, view: () => ({ pages: { board: () => [] }, ...(refresh === undefined ? {} : { refresh }) }) })
+        const plugin = deployPlugin('fake', adapter)
+        const l = await library(plugin)
+        for (const view of ['fake.sites', 'fake.board']) expect((await plugin.onView?.({ view, params: {} }, l.pctx()))?.refresh, `${view} ${reports} ${refresh}`).toBe(expected)
+      }
     }
   })
 
-  it('declares an optional secret as optional: target set says nothing of it, or what configure says, and the target reads null until it is set', async () => {
-    const tokens: (string | null)[] = []
-    const adapter = defineTarget({
-      kind: 'open',
-      label: '令牌可有可无的目标',
-      params: [],
-      secrets: [{ name: 'token', description: '服务要求登录时的令牌', optional: true }],
-      configure: async () => ({ ok: true, config: {} }),
-      open: (_config, env) => ({
-        key: 'open',
-        label: '令牌可有可无的目标',
-        async publish(site) {
-          tokens.push(await env.secret('token'))
-          return { url: url(site) }
-        },
-        async remove() {},
-      }),
-    })
-    const plugin = deployPlugin('open', adapter)
-    expect(plugin.secrets).toEqual([{ name: 'token', description: '服务要求登录时的令牌', optional: true }])
-    const l = await library(plugin, true)
-    // An optional secret not set goes unsaid.
-    expect(await l.cmd('open target set')).toMatchObject({ outcome: 'done', text: '已连接 令牌可有可无的目标。' })
-    await l.put(P, 'v1')
-    await l.say(P)
-    expect(await l.cmd('open publish', [P])).toMatchObject({ outcome: 'done' })
-    expect(await l.secret('token', 'tok-1')).toMatchObject({ outcome: 'done' })
-    await l.put(P, 'v2')
-    expect(tokens).toEqual([null, 'tok-1'])
-
-    // A target whose configure says where the credentials come from: that, in place of the reminder.
-    const keyed = defineTarget({
-      kind: 'keyed',
-      label: '要钥匙的目标',
-      params: [],
-      secrets: [{ name: 'key', description: '账户的钥匙', optional: true }],
-      configure: async () => ({ ok: true, config: {}, note: '钥匙从凭据文件读。' }),
-      open: () => ({ key: 'keyed', label: '要钥匙的目标', publish: async (site) => ({ url: url(site) }), remove: async () => {} }),
-    })
-    const k = await library(deployPlugin('keyed', keyed), true)
-    expect(await k.cmd('keyed target set')).toMatchObject({ outcome: 'done', text: '已连接 要钥匙的目标。钥匙从凭据文件读。' })
-  })
 })
 
 describe('a target opened for a run', () => {

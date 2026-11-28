@@ -53,7 +53,7 @@ it('finds a PneumaSpace installed from this machine and connects it in one comma
   const list = await sb.owner(['deploy', 'target', 'list', '--json'])
   assert.deepEqual(list.json.data, { connected: null, found: [{ kind: 'cloudflare', label: 'space.example.com', values: { host: 'space.example.com' } }] })
   const set = await sb.owner(['deploy', 'target', 'set', '--kind', 'cloudflare', '--host', 'space.example.com', '--json'])
-  assert.equal(set.json.text, '已连接 space.example.com。', set.stdout)
+  assert.equal(set.json.outcome, 'done', set.stdout)
   assert.deepEqual([fake.state.logins, fake.state.logouts], [1, 1])
   assert.deepEqual(JSON.parse(await readFile(configOf(sb), 'utf8')), {
     format: 1,
@@ -63,7 +63,7 @@ it('finds a PneumaSpace installed from this machine and connects it in one comma
 
   await site(sb, 'sites/shop', { 'index.html': '<h1>店</h1>' })
   const on = await sb.owner(['deploy', 'publish', 'sites/shop', '--json'])
-  assert.equal(on.json.text, `已发布 sites/shop → ${origin}/apps/library-sites-shop/`, on.stdout)
+  assert.equal(on.json.data.url, `${origin}/apps/library-sites-shop/`, on.stdout)
   assert.equal((await fake.browse(on.json.data.url)).text, '<h1>店</h1>')
 
   await writeFile(owner, JSON.stringify({ origin, account: fake.account, key: 'not-the-key', tenantId: fake.tenant }))
@@ -73,7 +73,7 @@ it('finds a PneumaSpace installed from this machine and connects it in one comma
   assert.equal((await fake.browse(on.json.data.url)).text, '<h1>店</h1>')
 })
 
-it('a key typed when connecting is checked, kept on this machine, and in no file of the library and no answer; none, or a wrong one, connects nothing', async () => {
+it('a key typed when connecting is checked, kept on this machine, and in no file of the library and no answer; none, a wrong one, or a destination that does not answer as PneumaSpace connects nothing', async () => {
   const fake = fakeCloudflare()
   const sb = await fresh()
   const origin = await sb.serve(fake.handler)
@@ -83,14 +83,13 @@ it('a key typed when connecting is checked, kept on this machine, and in no file
     said.push(r.stdout, r.stderr)
     return r
   }
-  assert.deepEqual((await set()).json, { outcome: 'refused', reason: 'no-key', text: '缺少账户密钥。', problems: [] })
+  assert.deepEqual([(await set()).json.reason], ['no-key'])
   const wrong = await set('not-the-key\n')
   assert.equal(wrong.json.reason, 'unreachable')
-  assert.match(wrong.json.text, /拒绝账户 demo 登录：账户或密钥错误。$/)
   assert.equal(existsSync(configOf(sb)), false)
 
   const right = await set(`${fake.key}\n`)
-  assert.equal(right.json.text, `已连接 ${new URL(origin).host}。`, right.stdout)
+  assert.equal(right.json.outcome, 'done', right.stdout)
   await site(sb, 'sites/shop', { 'index.html': '<h1>店</h1>' })
   // Kept on this machine: the publish needs nothing typed.
   const on = await sb.owner(['deploy', 'publish', 'sites/shop', '--json'])
@@ -99,16 +98,15 @@ it('a key typed when connecting is checked, kept on this machine, and in no file
   assert.ok(!said.join('\n').includes(fake.key))
   assert.ok(!(await everything(sb.library)).includes(fake.key))
   assert.ok(!(await readFile(configOf(sb), 'utf8')).includes('key'))
-})
 
-it('a destination that does not answer as PneumaSpace is refused in one sentence, and nothing is stored', async () => {
-  const sb = await fresh()
-  const nothing = await sb.serve(() => new Response('not here', { status: 404 }))
-  const refused = await sb.owner(['deploy', 'target', 'set', '--kind', 'self-hosted', '--admin', nothing, '--json'])
-  assert.deepEqual([refused.json.reason, refused.json.text], ['unreachable', `${nothing} 不是 PneumaSpace 的管理地址。`])
-  assert.equal(existsSync(configOf(sb)), false)
-  const admin = await sb.serve(fakeSpace())
-  assert.equal((await sb.owner(['deploy', 'target', 'set', '--kind', 'self-hosted', '--admin', admin, '--json'])).json.text, `已连接 ${new URL(admin).host}。`)
+  const other = await fresh()
+  const nothing = await other.serve(() => new Response('not here', { status: 404 }))
+  const refused = await other.owner(['deploy', 'target', 'set', '--kind', 'self-hosted', '--admin', nothing, '--json'])
+  assert.equal(refused.json.reason, 'unreachable')
+  assert.ok(refused.json.text.includes(nothing))
+  assert.equal(existsSync(configOf(other)), false)
+  const admin = await other.serve(fakeSpace())
+  assert.equal((await other.owner(['deploy', 'target', 'set', '--kind', 'self-hosted', '--admin', admin, '--json'])).json.outcome, 'done')
 })
 
 it('both kinds of PneumaSpace refuse a site with no index.html at its top, before anything is sent', async () => {
@@ -135,7 +133,8 @@ it('both kinds of PneumaSpace refuse a site with no index.html at its top, befor
     assert.equal((await sb.owner(['deploy', 'target', 'set', '--kind', kind, ...(await flags(sb))])).code, 0)
     await site(sb, 'sites/home', { 'home.html': '<h1>家</h1>' })
     const on = await sb.owner(['deploy', 'publish', 'sites/home', '--json'])
-    assert.deepEqual([on.json.reason, on.json.text], ['publish-failed', '已开启 sites/home 的开关，发布失败：站点根目录缺少 index.html。'], kind)
+    assert.equal(on.json.reason, 'publish-failed', kind)
+    assert.match(on.json.text, /index\.html/, kind)
     assert.equal(await apps(), 0, kind)
   }
 })

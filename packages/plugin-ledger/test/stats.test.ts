@@ -36,7 +36,7 @@ const made = (rows: [string, string][], outside: string[] = []) => ({ kind: 'mad
 const said = (flavor: 'doing' | 'decided' | 'note', text: string): FactBody => ({ kind: 'said', flavor, text, about: null })
 
 describe('the period and its buckets', () => {
-  it('counts nothing in a library with no facts: thirty empty days, or for all, today alone', async () => {
+  it('counts nothing in a library with no facts: thirty empty days, or for all, today alone; starts each period at local midnight, the last 7 days today and the six before; counts all of one day as one bucket, a couple of months by week and years by month, the bars adding up to the totals', async () => {
     const month = await statsOf([], '30d', NOW)
     expect(month).toMatchObject({ facts: 0, grain: 'day', put: { imported: 0, generated: 0 }, sessions: { total: 0, byAgent: [] }, agents: [], reuse: { generated: 0, top: [] } })
     expect(month.buckets).toHaveLength(30)
@@ -45,9 +45,7 @@ describe('the period and its buckets', () => {
     const all = await statsOf([], 'all', NOW)
     expect(all.buckets).toEqual(['11月26日'])
     expect(all.from).toBe(new Date('2026-11-26T00:00:00+08:00').toISOString())
-  })
 
-  it('starts each period at local midnight: the last 7 days are today and the six before', async () => {
     const facts = [
       on('2026-11-19 23:59', enter('i_out', 'out.md', 'o')),
       on('2026-11-20 00:00', enter('i_first', 'first.md', 'f')),
@@ -60,19 +58,17 @@ describe('the period and its buckets', () => {
     expect(week.put.byBucket.imported).toEqual([1, 0, 0, 0, 0, 0, 1])
     // 01:00 on the 26th in Shanghai is the 25th in UTC: the local day decides.
     expect((await statsOf(facts, '30d', NOW)).put.byBucket.imported.slice(-8)).toEqual([1, 1, 0, 0, 0, 0, 0, 1])
-  })
 
-  it('counts all of one day as one bucket, a couple of months by week and years by month, the bars adding up to the totals', async () => {
     const day = await statsOf([on('2026-11-26 08:00', enter('i_a', 'a.md', 'a')), on('2026-11-26 09:00', enter('i_b', 'b.md', 'b', made([['i_a', 'a']])))], 'all', NOW)
     expect(day.buckets).toEqual(['11月26日'])
     expect(day.put).toMatchObject({ imported: 1, generated: 1, byBucket: { imported: [1], generated: [1] } })
     const years = Array.from({ length: 40 }, (_, i) => on(`${2023 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}-15 12:00`, enter(`i_${i}`, `n/${i}.md`, `${i}`), { scene: `s${i}` }))
-    const all = await statsOf(years.filter((f) => f.at <= NOW), 'all', NOW)
-    expect(all.grain).toBe('month')
-    expect(all.buckets[0]).toBe('2023年1月')
-    expect(all.buckets.at(-1)).toBe('2026年11月')
-    expect(all.put.imported).toBe(all.put.byBucket.imported.reduce((a, b) => a + b, 0))
-    expect(all.sessions.total).toBe(all.put.imported)
+    const byMonth = await statsOf(years.filter((f) => f.at <= NOW), 'all', NOW)
+    expect(byMonth.grain).toBe('month')
+    expect(byMonth.buckets[0]).toBe('2023年1月')
+    expect(byMonth.buckets.at(-1)).toBe('2026年11月')
+    expect(byMonth.put.imported).toBe(byMonth.put.byBucket.imported.reduce((a, b) => a + b, 0))
+    expect(byMonth.sessions.total).toBe(byMonth.put.imported)
     const weeks = await statsOf([on('2026-09-30 12:00', enter('i_a', 'a.md', 'a')), on('2026-11-25 12:00', enter('i_b', 'b.md', 'b'))], 'all', NOW)
     expect(weeks.grain).toBe('week')
     expect(weeks.buckets[0]).toBe('9月28日当周')
@@ -81,7 +77,7 @@ describe('the period and its buckets', () => {
 })
 
 describe('is it used', () => {
-  it('counts each thing once when it first enters, by how it came; aliases, adoptions and the owner registering what was there are not puts', async () => {
+  it('counts each thing once when it first enters, by how it came, aliases, adoptions and the owner registering what was there not being puts; and a session on the day an agent first acted in it, under that agent, a look alone and a session begun before the period not counted', async () => {
     const facts = [
       on('2026-11-25 09:00', enter('i_a', 'a.md', 'a')),
       on('2026-11-25 09:01', enter('i_b', 'b.md', 'b', made([['i_a', 'a']]))),
@@ -94,10 +90,8 @@ describe('is it used', () => {
     expect(s.put).toMatchObject({ imported: 2, generated: 1 })
     expect(s.owner).toMatchObject({ imported: 1, registered: 2 })
     expect(s.agents).toMatchObject([{ name: 'claude-code', imported: 1, generated: 1 }])
-  })
 
-  it('counts a session on the day an agent first acted in it, under that agent; a look alone, and a session begun before the period, are not counted', async () => {
-    const facts = [
+    const sessions = [
       on('2026-11-10 09:00', said('doing', '旧的一件事'), { scene: 'old' }),
       on('2026-11-24 09:00', said('doing', '还在做旧的'), { scene: 'old' }),
       on('2026-11-24 10:00', said('doing', '比价'), { scene: 'a1' }),
@@ -106,9 +100,9 @@ describe('is it used', () => {
       on('2026-11-25 12:00', { kind: 'checked' }, { scene: 'g1', actor: gemini }),
       on('2026-11-25 13:00', { kind: 'owner.op', command: 'grant create', summary: '已发', destructive: false }, { scene: 'adhoc-owner', actor: owner }),
     ]
-    const s = await statsOf(facts, '7d', NOW)
-    expect(s.sessions.total).toBe(3)
-    expect(s.sessions.byAgent).toEqual([
+    const counted = await statsOf(sessions, '7d', NOW)
+    expect(counted.sessions.total).toBe(3)
+    expect(counted.sessions.byAgent).toEqual([
       { agent: 'codex', total: 2, byBucket: [0, 0, 0, 0, 1, 1, 0] },
       { agent: 'claude-code', total: 1, byBucket: [0, 0, 0, 0, 1, 0, 0] },
     ])
@@ -126,21 +120,17 @@ describe('is earlier work built on', () => {
     on('2026-11-23 09:30', enter('i_e', 'e.md', 'e', made([], ['主人说的'])), { scene: 's3', actor: codex }),
   ]
 
-  it('says how many things made in the period were made from the library, from another session, from another agent', async () => {
+  it('says how many things made in the period were made from the library, from another session, from another agent, counting a source given later with say basis and never the thing itself; ranks the most built-upon things by how many things made in the period name them, with who built on them', async () => {
     const s = await statsOf(facts, '7d', NOW)
     expect(s.reuse).toMatchObject({ generated: 4, fromLibrary: 3, otherSession: 2, otherAgent: 1 })
     expect(s.reuse.byBucket).toEqual({ otherSession: [0, 0, 1, 1, 0, 0, 0], rest: [0, 1, 0, 1, 0, 0, 0] })
     // Three days later, the 21st and the 22nd have left the period.
     const later = await statsOf(facts, '7d', new Date('2026-11-29T10:00:00+08:00').toISOString() as Instant)
     expect(later.reuse).toMatchObject({ generated: 2, fromLibrary: 1, otherSession: 1, otherAgent: 1 })
-  })
 
-  it('counts a source given later with say basis, and never the thing itself', async () => {
-    const later = [...facts, on('2026-11-24 09:00', { kind: 'item.basis', item: id('i_e'), fingerprint: fp('e'), basis: basis([['i_b', 'b'], ['i_e', 'e']]) }), on('2026-11-24 10:00', enter('i_f', 'f.md', 'f', made([['i_f', 'f']])), { scene: 's4', actor: gemini })]
-    expect((await statsOf(later, '7d', NOW)).reuse).toMatchObject({ generated: 5, fromLibrary: 4, otherSession: 3, otherAgent: 2 })
-  })
+    const based = [...facts, on('2026-11-24 09:00', { kind: 'item.basis', item: id('i_e'), fingerprint: fp('e'), basis: basis([['i_b', 'b'], ['i_e', 'e']]) }), on('2026-11-24 10:00', enter('i_f', 'f.md', 'f', made([['i_f', 'f']])), { scene: 's4', actor: gemini })]
+    expect((await statsOf(based, '7d', NOW)).reuse).toMatchObject({ generated: 5, fromLibrary: 4, otherSession: 3, otherAgent: 2 })
 
-  it('ranks the most built-upon things by how many things made in the period name them, with who built on them', async () => {
     expect((await statsOf(facts, '7d', NOW)).reuse.top).toEqual([
       { item: 'i_a', path: 'src/a.md', uses: 2, by: ['claude-code', 'codex'] },
       { item: 'i_b', path: 'b.md', uses: 1, by: ['claude-code'] },
@@ -201,7 +191,7 @@ describe('is it kept in order', () => {
     on('2026-11-25 09:02', { kind: 'item.move', item: id('i_x'), from: p('x.md'), to: p('_archive/x.md'), archive: 'in' }),
   ]
 
-  it('counts what needs looking at as recorded at the end of each day, and now, starting from how things stood when the period began', async () => {
+  it('counts what needs looking at as recorded at the end of each day, and now, starting from how things stood when the period began; a thing whose source is gone as possibly out of date, leaving out what was removed', async () => {
     const s = await statsOf(facts, '7d', NOW)
     expect(s.order.byBucket.map((o) => [o.stale, o.changed, o.unknown, o.archived])).toEqual([
       [0, 0, 0, 0],
@@ -216,9 +206,7 @@ describe('is it kept in order', () => {
     expect(s.order.now).toEqual({ stale: 0, changed: 0, unknown: 0, archived: 1 })
     expect(s.order).toMatchObject({ archived: 2, takenBack: 1, purged: 0, changes: 2 })
     expect((await statsOf(facts.slice(0, 6), '7d', new Date('2026-11-30T10:00:00+08:00').toISOString() as Instant)).order.start).toEqual({ stale: 1, changed: 1, unknown: 1, archived: 0 })
-  })
 
-  it('counts a thing whose source is gone as possibly out of date, and leaves out what was removed', async () => {
     const gone = [...facts.slice(0, 4), on('2026-11-23 09:00', { kind: 'item.remove', item: id('i_s') })]
     expect((await statsOf(gone, '7d', NOW)).order.now).toMatchObject({ stale: 1, unknown: 1 })
   })

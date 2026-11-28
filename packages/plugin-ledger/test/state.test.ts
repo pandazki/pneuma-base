@@ -38,12 +38,40 @@ const itemsOf = (rows: Awaited<ReturnType<typeof folded>>) =>
 const TABLES = ['items', 'paths', 'dirs', 'alias', 'left', 'history', 'log', 'scenes', 'sceneOrder', 'actors', 'held', 'find', 'bytime', 'marks', 'stats']
 
 describe('the rows however the facts arrive', () => {
-  it('are the same when the facts come 4 at a time or one at a time', async () => {
+  it('are the same whatever order the facts come in, 4 at a time or one at a time, with a batch seen twice, and derived again from the facts when their cursor no longer fits or their shape changed', async () => {
+    const few = [
+      f(1, enter('i_s', 's.md', 's')),
+      f(2, enter('i_a', 'a.md', 'a', made([['i_s', 's']]))),
+      f(3, { kind: 'item.move', item: id('i_a'), from: p('a.md'), to: p('b.md'), archive: null }),
+      f(4, { kind: 'item.revise', item: id('i_a'), base: fp('a'), fingerprint: fp('a2'), size: 2, held: null, claimed: false }),
+      f(5, { kind: 'said', flavor: 'note', text: 'n', about: id('i_a') }),
+    ]
+    const forward = await folded(few)
+    const backward = await folded([...few].reverse())
+    for (const table of ['items', 'paths', 'history', 'log', 'scenes', 'marks']) expect(backward.all(table), `reversed ${table}`).toEqual(forward.all(table))
+
     const whole = await folded(HISTORY)
     for (const size of [4, 1]) {
       const parts = await folded(HISTORY, size)
       for (const table of TABLES) expect([size, table, parts.all(table)]).toEqual([size, table, whole.all(table)])
     }
+
+    // A batch seen twice is folded once.
+    const records = memoryRecords()
+    const ctx = recordsContext(records)
+    await records.append(HISTORY)
+    await foldAll(ctx)
+    const before = rowsOf(records)
+    const once = { log: before.all('log'), items: before.all('items'), counts: before.counts() }
+    await records.append(HISTORY.slice(4, 8))
+    await foldAll(ctx)
+    const after = rowsOf(records)
+    expect({ log: after.all('log'), items: after.all('items'), counts: after.counts() }).toEqual(once)
+
+    // Rows of another shape are derived again.
+    await records.put({ meta: [{ key: 'version', value: -1 }] })
+    await foldAll(ctx)
+    expect(rowsOf(records).all('items')).toEqual(once.items)
   })
 
   it('say where each item is and whether it counts', async () => {
@@ -65,19 +93,6 @@ describe('the rows however the facts arrive', () => {
     expect([...rows.all('left').keys()]).toEqual(['stray.md'])
   })
 
-  it('fold a fact already seen once only', async () => {
-    const records = memoryRecords()
-    const ctx = recordsContext(records)
-    await records.append(HISTORY)
-    await foldAll(ctx)
-    const before = rowsOf(records)
-    const once = { log: before.all('log'), items: before.all('items'), counts: before.counts() }
-    await records.append(HISTORY.slice(4, 8))
-    await foldAll(ctx)
-    const after = rowsOf(records)
-    expect({ log: after.all('log'), items: after.all('items'), counts: after.counts() }).toEqual(once)
-  })
-
   it('keep the scenes with what was said and the owner’s operations, and the news newest first', async () => {
     const rows = await folded(HISTORY)
     expect([...rows.all('scenes').keys()]).toEqual(['s1', 's2', 's3'])
@@ -89,16 +104,5 @@ describe('the rows however the facts arrive', () => {
     expect(keys).toHaveLength(news.length)
     expect(keys[0]).toBe(newsKey(news.at(-1) as Fact))
     expect(keys.at(-1)).toBe(newsKey(news[0] as Fact))
-  })
-
-  it('are derived again from the facts when their cursor no longer fits, or their shape changed', async () => {
-    const records = memoryRecords()
-    const ctx = recordsContext(records)
-    await records.append(HISTORY)
-    await foldAll(ctx)
-    const whole = rowsOf(records).all('items')
-    await records.put({ meta: [{ key: 'version', value: -1 }] })
-    await foldAll(ctx)
-    expect(rowsOf(records).all('items')).toEqual(whole)
   })
 })
