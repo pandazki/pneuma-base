@@ -20,6 +20,7 @@ import {
   ownerFace,
   pairingAnswer,
   PNEUMA_BASE_VERSION,
+  releaseStorage,
   requestPairing,
   resolveGrant,
   sentenceFor,
@@ -193,6 +194,13 @@ export function memoryIo(opts: { env: Env; cwd: string; program: string; input?:
   }
   return { io, printed: () => ({ stdout: stdout.join(''), stderr: stderr.join('') }) }
 }
+
+/**
+ * What the end of a process does to what a call left behind, for a program that runs one call after
+ * another in its own process with memoryIo: the storage programs the call started end, so the next
+ * call starts them afresh and reads again which provider answers each library.
+ */
+export const endCall = (): void => releaseStorage()
 
 const USAGE = `用法：
   pneuma-base @<授权名称> <命令> …

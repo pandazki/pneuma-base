@@ -15,6 +15,7 @@ type Printed = { stdout: string; stderr: string }
 type Io = Record<string, unknown>
 type Cli = {
   main(argv: string[], plugins: unknown, io: Io): Promise<number>
+  endCall?(): void
   memoryIo?(opts: { env: Record<string, string>; cwd: string; program: string; input: string | Uint8Array }): { io: Io; printed(): Printed }
 }
 
@@ -58,6 +59,7 @@ async function run(call: Call): Promise<void> {
   const { io, printed } = cli.memoryIo({ env: call.env, cwd: call.cwd, program: data.program, input: call.input })
   running.set(call, printed)
   const code = await cli.main(call.args, plugins, call.confirm ? { ...io, confirm: async () => true } : io)
+  cli.endCall?.()
   if (running.has(call)) answer(call, { code, ...printed() })
 }
 
