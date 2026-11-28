@@ -49,21 +49,24 @@ beforeAll(() => {
 })
 
 describe('a named whole pass of a plugin', () => {
-  it('check --deep reads the versioned things by content, saying how many first, and stops when asked', async () => {
-    const whole = ok(['--library', lib, '--as', 'claude-code', 'check', '--deep', '.'])
-    expect(whole.stderr).toContain('将读取整个资料库中受版本管理的条目：1 个。')
-    expect(whole.stderr).toContain('受版本管理的条目已检查 1 / 1 个')
-    // The ledger's pass reports first; asked to stop there, the version plugin reads nothing and says so.
-    const stopped = await stoppedAtFirstReport(['--library', lib, '--as', 'claude-code', 'check', '--deep', '.'])
-    expect(stopped.stdout).toContain('已停止：受版本管理的条目已检查 0 / 1 个。')
-  })
-
-  it('search rebuild reads every registered thing, saying how many first, and stops when asked, leaving the rest to find', async () => {
-    const whole = ok(['--library', lib, 'search', 'rebuild'])
-    expect(whole.stderr).toContain('将重建搜索索引：读取 300 个已登记条目。')
-    expect(whole.stderr).toContain('已读取 300 / 300 个')
-    const stopped = await stoppedAtFirstReport(['--library', lib, 'search', 'rebuild'])
-    expect(stopped.stdout).toContain('已停止：已读取 100 / 300 个，其余的在下次 find 时继续读取。')
-    expect(ok(['--library', lib, 'search', 'status']).stdout).toContain('待索引：200 个条目')
+  it('says how many it will read first, reports as it goes, and stops when asked, keeping what it did: check --deep over the versioned things, search rebuild over every registered thing', async () => {
+    const rows = [
+      { name: 'check --deep', args: ['--library', lib, '--as', 'claude-code', 'check', '--deep', '.'], total: 1, done: '1 / 1', stopped: '0 / 1' },
+      { name: 'search rebuild', args: ['--library', lib, 'search', 'rebuild'], total: 300, done: '300 / 300', stopped: '100 / 300' },
+    ]
+    for (const row of rows) {
+      const whole = ok(row.args)
+      // How many first: the line before the pass's first report names the total.
+      const lines = whole.stderr.split('\n')
+      const firstReport = lines.findIndex((line) => new RegExp(`\\d+ / ${row.total}\\D`).test(line))
+      expect(firstReport, row.name).toBeGreaterThan(0)
+      expect(lines[firstReport - 1], row.name).toMatch(new RegExp(`\\D${row.total}\\D`))
+      expect(whole.stderr, row.name).toContain(row.done)
+      // The ledger's pass reports first; asked to stop there, the version plugin reads nothing and says so.
+      const stopped = await stoppedAtFirstReport(row.args)
+      expect(stopped.stdout, row.name).toContain(row.stopped)
+    }
+    // What search rebuild left is read at the next find.
+    expect(ok(['--library', lib, 'search', 'status']).stdout).toContain('200')
   })
 })

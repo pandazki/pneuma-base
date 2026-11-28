@@ -65,6 +65,6 @@ it('check never reports a path being put as nobody’s or as changed directly', 
   }
   const moves = rows.filter((row: any) => row.act === 'moved')
   expect(moves.map((row: any) => row.actor.name)).toEqual(Array(puts / 4).fill('race-agent'))
-}, 180_000)
+})
 
 const STRAYS = ['未登记', '外部修改', '已缺失', '已移动']

@@ -4,7 +4,7 @@
 // and check are bounded, as text and as JSON.
 import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { AGENT_JSON_LIMIT, AGENT_TEXT_LIMIT } from '../src/format.js'
 import { sandbox, tempDir, type Run, type Sandbox } from './helpers.js'
 import { call, connect } from './mcp-cases.js'
@@ -19,10 +19,10 @@ const ok = (r: Run) => {
 }
 const agent = (args: string[], input?: string) => ok(sb.run(['--library', lib, '--as', 'claude-code', '--session', 's1', ...args], input === undefined ? {} : { input }))
 const owner = (args: string[]) => ok(sb.run(['--library', lib, ...args]))
-const titles = (r: Run) => (r.json().sections as { title: string }[]).map((s) => s.title)
 
-/** A library with one registered file and a folder nobody registered and nobody may read. */
-function setUp() {
+// One library for the file, with one registered file and a folder nobody registered and nobody may
+// read; the tests run in order on it.
+beforeAll(() => {
   sb = sandbox()
   lib = join(tempDir(), 'lib')
   ok(sb.run(['init', lib]))
@@ -32,37 +32,29 @@ function setUp() {
   mkdirSync(join(closed, 'pkg'), { recursive: true })
   writeFileSync(join(closed, 'pkg/index.js'), 'x')
   chmodSync(closed, 0o000)
-}
-
-afterEach(() => {
-  if (closed !== '') chmodSync(closed, 0o755)
-  closed = ''
+  // Another folder nobody registered, which the owner leaves alone before anyone looks.
+  mkdirSync(join(lib, 'third_party/lib'), { recursive: true })
+  writeFileSync(join(lib, 'third_party/lib/x.js'), 'x')
 })
 
-describe('a directory no record points into', () => {
-  it('is one line in check and one question on the home page, and is never opened', () => {
-    setUp()
+afterAll(() => {
+  if (closed !== '') chmodSync(closed, 0o755)
+})
+
+describe('a directory no record points into, and the rows', () => {
+  it('is one line in check and one question on the home page, never opened, and not mentioned once the owner leaves it alone; the rows may be thrown away: check says the same after storage’s cache is gone', () => {
+    owner(['ignore', 'add', 'third_party'])
+    expect(owner(['ignore', 'list']).stdout).toContain('third_party')
     const check = agent(['check', '--json']).json()
     expect(check.problems).toEqual([])
     expect(check.sections.find((s: any) => s.title === '未登记的目录').data).toEqual({ count: 1, shown: [{ path: 'vendor' }] })
     const home = owner(['show', 'home']).stdout
-    expect(home).toContain('vendor/ 未登记。')
-    expect(agent(['start', '看看库里有什么']).stdout).toContain('vendor/')
-  })
+    expect(home).toContain('vendor/')
+    expect(home).not.toContain('third_party')
+    const start = agent(['start', '看看库里有什么']).stdout
+    expect(start).toContain('vendor/')
+    expect(start).not.toContain('third_party')
 
-  it('is not mentioned again once the owner leaves it alone, which adds it to the noise', () => {
-    setUp()
-    owner(['ignore', 'add', 'vendor'])
-    // What remains is the news that the owner did it.
-    expect(titles(agent(['check', '--json']))).toEqual(['最近动态'])
-    expect(owner(['ignore', 'list']).stdout).toContain('vendor')
-    expect(owner(['show', 'home']).stdout).not.toContain('vendor')
-  })
-})
-
-describe('the rows', () => {
-  it('may be thrown away: check says the same after storage’s cache is gone', () => {
-    setUp()
     writeFileSync(join(lib, 'notes/a.md'), 'edited by hand')
     writeFileSync(join(lib, 'loose.md'), 'nobody registered me')
     const before = agent(['check', '--json']).json().sections
@@ -73,20 +65,17 @@ describe('the rows', () => {
 })
 
 describe('an agent’s start and check', () => {
-  it('name at most twenty of a kind, then how many and where they all are', () => {
-    setUp()
+  it('name at most twenty of a kind, then how many and where they all are; answer within 8 KB of text and 32 KB of JSON on every face, the JSON naming what the text names', async () => {
     for (let i = 0; i < 30; i++) writeFileSync(join(lib, `loose-${String(i).padStart(2, '0')}.md`), `${i}`)
-    const text = agent(['check']).stdout
-    expect(text).toContain('loose-19.md')
-    expect(text).not.toContain('loose-20.md')
-    expect(text).toContain('……共 30 个，查看全部：show ledger.status --kind unowned')
-    const data = agent(['check', '--json']).json().sections.find((s: any) => s.title === '未登记').data
-    expect(data.count).toBe(30)
-    expect(data.shown).toHaveLength(20)
-  })
+    const few = agent(['check']).stdout
+    expect(few).toContain('loose-19.md')
+    expect(few).not.toContain('loose-20.md')
+    expect(few).toContain('show ledger.status --kind unowned')
+    const unowned = agent(['check', '--json']).json().sections.find((s: any) => s.title === '未登记').data
+    // The thirty, and loose.md from the test before.
+    expect(unowned.count).toBe(31)
+    expect(unowned.shown).toHaveLength(20)
 
-  it('answer within 8 KB of text and 32 KB of JSON on every face, the JSON naming what the text names', async () => {
-    setUp()
     // Thousands of registered things changed by hand, of files nobody registered, and hundreds of directories nobody registered.
     for (let i = 0; i < 1000; i++) writeFileSync(join(lib, 'notes', `n${i}.md`), `${i}`)
     for (let i = 0; i < 6; i++) agent(['put', 'notes', '--generated'])

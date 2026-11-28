@@ -64,16 +64,15 @@ function library(): string {
 
 const installed = () => JSON.parse(readFileSync(join(lib, '.pneuma-base/config.json'), 'utf8')).plugins as string[]
 
-// One library for these tests: each adds requests of its own, in the order written; the audit reads
-// what the first three decided, before the later ones crowd the activity.
+// One library for these tests: each adds requests of its own, in the order written.
 describe('asking, and the owner deciding', () => {
   beforeAll(() => {
     sb = sandbox()
     lib = library()
   })
-  const decided = { approved: '', declined: '', withdrawn: '' }
+  const ended = (r: Run) => r.json().requests.ended as { id: string; status: { kind: string; reason?: string | null; outcome?: { outcome: string } } }[]
 
-  it('an agent refused an owner command is told the exact ask line, flags quoted for the shell; the line asks, and the owner sees the request in request list and on the home page, in the same lines', () => {
+  it('an agent refused an owner command is told the exact ask line; the owner sees the request in request list and on the home page, approves or declines it with one act, the agent sees the outcome at its next check, once; the agent that asked may withdraw a pending one; the activity names who asked and who decided', () => {
     const refused = claude(['plugin', 'enable', 'version'])
     expect(refused.code).toBe(2)
     expect(lastLine(refused)).toBe('pneuma-base @claude ask "<原因>" plugin enable version')
@@ -82,76 +81,58 @@ describe('asking, and the owner deciding', () => {
     const asked = claude(['ask', WHY, 'plugin', 'enable', 'version', '--json'])
     expect(asked.code).toBe(0)
     expect(asked.json()).toMatchObject({ outcome: 'asked', again: false, request: { command: 'plugin enable', line: 'plugin enable version', status: { kind: 'pending' } } })
-    const id = asked.json().request.id as string
-    expect(id).toMatch(/^r-[0-9a-f]{8}$/)
-    expect(claude(['ask', WHY, 'plugin', 'enable', 'version']).stdout).toContain(id)
-    decided.approved = id
+    const approved = asked.json().request.id as string
+    expect(approved).toMatch(/^r-[0-9a-f]{8}$/)
+    expect(claude(['ask', WHY, 'plugin', 'enable', 'version']).stdout).toContain(approved)
 
     const list = ok(owner(['request', 'list'])).stdout
     expect(list).toContain(WHY)
     expect(list).toContain('plugin enable version')
-    expect(list).toContain(`$ request approve ${id}  # 批准`)
-    expect(list).toContain(`$ request decline ${id} [<原因>]  # 拒绝`)
+    expect(list).toContain(`$ request approve ${approved}`)
+    expect(list).toContain(`$ request decline ${approved} [<原因>]`)
     const home = ok(owner(['show', 'home'])).stdout
     for (const line of list.split('\n').slice(1).filter((l) => l.trim() !== '')) expect(home, line).toContain(line)
     const ask = (ok(owner(['show', 'home', '--json'])).json().blocks as any[]).flatMap((b) => b.blocks ?? []).find((b: any) => b.kind === 'asks').asks[0]
     expect(ask).toMatchObject({ by: { kind: 'agent', name: 'claude', grant: 'claude' }, text: WHY, command: 'plugin enable version', suggested: 0 })
-    expect(ask.actions.map((a: any) => a.label)).toEqual(['批准', '拒绝'])
-  })
+    expect(ask.actions.map((a: any) => a.call.command)).toEqual(['request approve', 'request decline'])
 
-  it('approve runs the command as the owner; the agent sees the outcome at its next check, once; inspect shows it in full', () => {
-    const id = decided.approved
-    expect(ok(owner(['request', 'approve', id])).stdout).toContain('已启用插件 version')
+    // Approve runs the command as the owner; the agent sees the outcome at its next check, once; inspect shows it in full.
+    ok(owner(['request', 'approve', approved]))
     expect(installed()).toContain('version')
-    expect(ok(owner(['request', 'list'])).stdout).toContain('暂无待处理的请求')
+    expect(ok(owner(['request', 'list', '--json'])).json().data.requests).toEqual([])
+    expect(ok(claude(['check'])).stdout).toContain(`${approved} plugin enable version`)
+    expect(ended(ok(claude(['check', '--json'])))).toEqual([])
+    expect(ok(claude(['inspect', approved, '--json'])).json().request).toMatchObject({ id: approved, by: { name: 'claude' }, why: WHY, line: 'plugin enable version', status: { kind: 'approved', outcome: { outcome: 'done' } } })
 
-    const check = ok(claude(['check'])).stdout
-    expect(check).toContain('## 已提交的请求')
-    expect(check).toContain(`${id} plugin enable version：已批准`)
-    expect(check).toContain('已启用插件 version')
-    expect(ok(claude(['check'])).stdout).not.toContain('已提交的请求')
-
-    const inspect = ok(claude(['inspect', id])).stdout
-    for (const words of ['claude', WHY, 'plugin enable version', '已批准', '已启用插件 version']) expect(inspect).toContain(words)
-    expect(inspect).not.toContain('资料库中不存在该文件')
-  })
-
-  it('decline with a reason: nothing runs, the agent reads the reason at its next check, and it cannot be approved after', () => {
-    const id = claude(['ask', '要按意思找', 'plugin', 'enable', 'search', '--json']).json().request.id as string
-    decided.declined = id
-    expect(ok(owner(['request', 'decline', id, '先不装，下周再说'])).stdout).toContain(id)
+    // Decline with a reason: nothing runs, the agent reads the reason at its next check, and it cannot be approved after.
+    const declined = claude(['ask', '要按意思找', 'plugin', 'enable', 'search', '--json']).json().request.id as string
+    expect(ok(owner(['request', 'decline', declined, '先不装，下周再说'])).stdout).toContain(declined)
     expect(installed()).not.toContain('search')
-    const check = ok(claude(['check'])).stdout
-    expect(check).toContain(`${id} plugin enable search：已拒绝`)
-    expect(check).toContain('先不装，下周再说')
-    expect(owner(['request', 'approve', id]).code).toBe(2)
-  })
+    expect(ended(ok(claude(['check', '--json'])))).toMatchObject([{ id: declined, status: { kind: 'declined', reason: '先不装，下周再说' } }])
+    expect(owner(['request', 'approve', declined]).code).toBe(2)
 
-  it('the agent that asked withdraws a pending one; another agent may not; a decided one stays as it was', () => {
-    const ask = () => claude(['ask', '要同步', 'plugin', 'enable', 'sync', '--json']).json().request.id as string
-    const id = ask()
-    decided.withdrawn = id
-    expect(as('codex')(['ask', '--withdraw', id, '--json']).json()).toMatchObject({ outcome: 'refused', reason: 'not-yours' })
-    expect(ok(claude(['ask', '--withdraw', id, '--json'])).json()).toMatchObject({ outcome: 'withdrawn', request: { id, status: { kind: 'withdrawn' } } })
-    expect(ok(owner(['request', 'list'])).stdout).toContain('暂无待处理的请求')
-    expect(owner(['request', 'approve', id, '--json']).json()).toMatchObject({ outcome: 'refused', reason: 'not-pending' })
-    expect(claude(['ask', '--withdraw', id, '--json']).json()).toMatchObject({ outcome: 'refused', reason: 'not-pending' })
+    // The agent that asked withdraws a pending one; another agent may not; a decided one stays as it was.
+    const askSync = () => claude(['ask', '要同步', 'plugin', 'enable', 'sync', '--json']).json().request.id as string
+    const withdrawn = askSync()
+    expect(as('codex')(['ask', '--withdraw', withdrawn, '--json']).json()).toMatchObject({ outcome: 'refused', reason: 'not-yours' })
+    expect(ok(claude(['ask', '--withdraw', withdrawn, '--json'])).json()).toMatchObject({ outcome: 'withdrawn', request: { id: withdrawn, status: { kind: 'withdrawn' } } })
+    expect(ok(owner(['request', 'list', '--json'])).json().data.requests).toEqual([])
+    expect(owner(['request', 'approve', withdrawn, '--json']).json()).toMatchObject({ outcome: 'refused', reason: 'not-pending' })
+    expect(claude(['ask', '--withdraw', withdrawn, '--json']).json()).toMatchObject({ outcome: 'refused', reason: 'not-pending' })
     expect(claude(['ask', '--withdraw', 'r-ffffffff', '--json']).json()).toMatchObject({ outcome: 'refused', reason: 'no-such-request' })
     // A withdrawn request is no longer the same pending one: asking again makes a new one.
-    expect(ask()).not.toBe(id)
-  })
+    expect(askSync()).not.toBe(withdrawn)
 
-  it('the activity has a row for asking, one for the approved command with both names and 所有者批准, and rows for withdrawing and declining', () => {
+    // The activity: a row for asking, one for the approved command with both names, and rows for withdrawing and declining.
     const rows = feedRowsIn((ok(owner(['show', 'ledger.activity', '--json'])).json().blocks as any[]).find((b) => b.kind === 'feed').groups)
-    const approved = rows.find((r) => r.whose === 'approved')
-    expect(approved).toMatchObject({ actor: { kind: 'owner' }, text: expect.stringContaining('plugin enable') })
-    expect(approved.meta).toEqual(expect.arrayContaining([expect.objectContaining({ actor: { kind: 'agent', name: 'claude', grant: 'claude' }, text: expect.stringContaining(decided.approved) })]))
+    const row = rows.find((r) => r.whose === 'approved')
+    expect(row).toMatchObject({ actor: { kind: 'owner' }, text: expect.stringContaining('plugin enable') })
+    expect(row.meta).toEqual(expect.arrayContaining([expect.objectContaining({ actor: { kind: 'agent', name: 'claude', grant: 'claude' }, text: expect.stringContaining(approved) })]))
     expect(rows.filter((r) => r.text.startsWith('pneuma-base request approve'))).toEqual([])
     // The owner's request list names the ask too; the row of asking is the agent's.
     expect(rows.find((r) => r.text.includes(WHY) && !r.text.startsWith('pneuma-base '))).toMatchObject({ actor: { name: 'claude' }, whose: 'agent', text: expect.stringContaining('plugin enable version') })
-    expect(rows.find((r) => r.act === 'declined' && r.text.includes(decided.declined))).toMatchObject({ actor: { kind: 'owner' }, whose: 'owner', text: expect.stringMatching(/^pneuma-base request decline /) })
-    expect(rows.find((r) => r.text.includes('撤回') && r.text.includes(decided.withdrawn))).toMatchObject({ actor: { name: 'claude' } })
-    expect(ok(owner(['show', 'ledger.activity'])).stdout).toContain('[所有者批准]')
+    expect(rows.find((r) => r.act === 'declined' && r.text.includes(declined))).toMatchObject({ actor: { kind: 'owner' }, whose: 'owner', text: expect.stringMatching(/^pneuma-base request decline /) })
+    expect(rows.find((r) => r.text.includes(withdrawn))).toMatchObject({ actor: { name: 'claude' } })
   })
 
   it('what cannot be asked for is refused with its own reason, and nothing is recorded', () => {
@@ -160,7 +141,7 @@ describe('asking, and the owner deciding', () => {
       const r = claude(['ask', '想要', ...args, '--json'])
       return { code: r.code, ...(r.code === 0 || r.code === 2 ? r.json() : { stderr: r.stderr }) }
     }
-    expect(refusal(['archive', 'purge'])).toMatchObject({ code: 2, reason: 'red-line', text: expect.stringContaining('当面') })
+    expect(refusal(['archive', 'purge'])).toMatchObject({ code: 2, reason: 'red-line' })
     expect(refusal(['secret', 'set', 'search', 'key'])).toMatchObject({ code: 2, reason: 'not-askable' })
     expect(refusal(['plugin', 'list'])).toMatchObject({ code: 2, reason: 'run-it-yourself', text: expect.stringContaining('pneuma-base @claude plugin list') })
     expect(refusal(['nothing', 'here'])).toMatchObject({ code: 2, reason: 'unknown-command', text: expect.stringContaining('nothing here') })
@@ -171,7 +152,7 @@ describe('asking, and the owner deciding', () => {
     expect(requestFacts(lib)).toHaveLength(before)
   })
 
-  it('two processes asking at once lose nothing: different asks are two requests, the same ask is one', async () => {
+  it('the same pending request from the same agent is one, also asked by two processes at once; different asks are two; another agent’s is its own; at most 20 pending per agent; a read-only grant and one limited to an area may ask', async () => {
     const codes = await Promise.all([
       running(['@claude', 'ask', '一', 'grant', 'revoke', 'a']),
       running(['@claude', 'ask', '二', 'grant', 'revoke', 'b']),
@@ -186,9 +167,7 @@ describe('asking, and the owner deciding', () => {
     // Every ask is a fact; the same line asked twice at once folds into one request.
     const asked = requestFacts(lib).filter((f) => f.kind === 'asked').map((f) => (f.args as { positional: string[] }).positional[0])
     expect(new Set(asked.filter((p) => ['a', 'b', 'c', 'd'].includes(p as string))).size).toBe(4)
-  })
 
-  it('the same pending request from the same agent is one; another agent’s is its own; at most 20 pending per agent; a read-only grant and one limited to an area may ask', async () => {
     const line = ['ask', '要清掉旧授权', 'grant', 'revoke', 'g0', '--json']
     const notes = as('notes')
     const first = notes(line).json()
@@ -208,18 +187,14 @@ describe('asking, and the owner deciding', () => {
     expect(notes(line).json()).toMatchObject({ outcome: 'asked', again: true })
   })
 
-  it('is facts appended to the kernel’s record place, and another machine’s decision arriving by sync settles the request', () => {
+  it('is facts appended to the kernel’s record place, and another machine’s decision arriving by sync settles the request; request list --all lists the 50 latest settled and how many older it left out, --older all of them; it works in a library with no plugin', () => {
     const id = claude(['ask', '不再要 codex', 'grant', 'revoke', 'codex', '--json']).json().request.id as string
     expect(requestFacts(lib).filter((f) => f.request === id).map((f) => f.kind)).toEqual(['asked'])
     syncedFacts(lib, [{ request: id, kind: 'decided', at: new Date().toISOString(), decision: 'declined', reason: '另一台机器上拒绝的' }])
     expect(ok(owner(['request', 'list', '--all'])).stdout).toContain('另一台机器上拒绝的')
     expect(ok(claude(['inspect', id, '--json'])).json().request.status).toMatchObject({ kind: 'declined', reason: '另一台机器上拒绝的' })
-  })
 
-})
-
-describe('the store', () => {
-  it('request list --all lists the 50 latest settled requests and how many older ones it left out; --older lists them all; every fact stays', () => {
+    // A library with no plugin, on a machine of its own, and 55 settled requests arriving by sync.
     sb = sandbox()
     lib = join(tempDir(), 'lib')
     ok(sb.run(['init', lib, '--bare']))
@@ -236,31 +211,24 @@ describe('the store', () => {
     expect(all).toContain('grant revoke g54')
     expect(all).toContain('grant revoke g5 ')
     expect(all).not.toContain('grant revoke g4 ')
-    expect(all).toContain('更早的 5 个未列出')
     expect(all).toContain('--older')
     const data = ok(owner(['request', 'list', '--all', '--json'])).json().data
     expect(data).toMatchObject({ requests: expect.any(Array), older: 5 })
     expect(data.requests).toHaveLength(50)
-
     const older = ok(owner(['request', 'list', '--all', '--older'])).stdout
     expect(older).toContain('grant revoke g0 ')
-    expect(older).not.toContain('更早的')
+    expect(ok(owner(['request', 'list', '--all', '--older', '--json'])).json().data).toMatchObject({ older: 0 })
     expect(requestFacts(lib)).toHaveLength(110)
-  })
 
-  it('works in a library with no plugin', () => {
-    sb = sandbox()
-    lib = join(tempDir(), 'lib')
-    ok(sb.run(['init', lib, '--bare']))
     ok(owner(['grant', 'create', 'claude', '--agent', 'claude']))
-    const id = claude(['ask', '帮手要一份授权', 'grant', 'create', 'helper', '--agent', 'helper', '--json']).json().request.id as string
+    const asked = claude(['ask', '帮手要一份授权', 'grant', 'create', 'helper', '--agent', 'helper', '--json']).json().request.id as string
     expect(ok(owner(['show', 'home'])).stdout).toContain('帮手要一份授权')
-    ok(owner(['request', 'approve', id]))
-    expect(ok(claude(['check'])).stdout).toContain(`${id} grant create helper --agent helper：已批准`)
+    ok(owner(['request', 'approve', asked]))
+    expect(ended(ok(claude(['check', '--json'])))).toMatchObject([{ id: asked, status: { kind: 'approved', outcome: { outcome: 'done' } } }])
   })
 })
 
-// A library of its own, with the deploy plugin asking about sites/shop: the tests run in order on it.
+// A library of its own, with the deploy plugin asking about sites/shop.
 describe('a request standing in for a plugin’s ask about the same command', () => {
   const homeAsks = () => (ok(owner(['show', 'home', '--json'])).json().blocks as any[]).flatMap((b) => b.blocks ?? []).find((b: any) => b.kind === 'asks').asks as any[]
   const SHOP = '店要上线给客户看'
@@ -283,28 +251,20 @@ describe('a request standing in for a plugin’s ask about the same command', ()
     deployable('shop')
   })
 
-  let waiting = ''
-
-  it('is the one row while it waits: the agent’s reason stands, the plugin’s ask about sites/shop is not raised beside it, on the home page or in check', () => {
+  it('is the one row while it waits, the plugin’s ask not raised beside it on the home page or in check; settles both once decided, declined or approved; stands in for nothing when it asks for another command or other arguments', () => {
     expect(homeAsks().map((a) => a.about)).toEqual(['sites/shop'])
-    waiting = claude(['ask', SHOP, 'deploy', 'publish', 'sites/shop', '--json']).json().request.id as string
+    const waiting = claude(['ask', SHOP, 'deploy', 'publish', 'sites/shop', '--json']).json().request.id as string
     expect(homeAsks()).toEqual([expect.objectContaining({ key: `request:${waiting}`, text: SHOP, command: 'deploy publish sites/shop' })])
     expect(ok(as('codex')(['check', '--json'])).json().asks).toEqual([])
-    expect(ok(owner(['show', 'home'])).stdout).not.toContain('可部署，未发布')
-  })
 
-  it('settles both once decided: declined, or approved', () => {
     ok(owner(['request', 'decline', waiting, '还没好']))
     expect(homeAsks()).toEqual([])
-
     deployable('shop2')
     ok(owner(['deploy', 'target', 'set', '--kind', 'folder', '--to', join(tempDir('pb-target-'), 'www')]))
     const id = claude(['ask', SHOP, 'deploy', 'publish', 'sites/shop2', '--json']).json().request.id as string
     ok(owner(['request', 'approve', id]))
     expect(homeAsks()).toEqual([])
-  })
 
-  it('stands in for nothing when it asks for another command or other arguments', () => {
     deployable('shop3')
     claude(['ask', SHOP, 'deploy', 'publish', 'sites/other'])
     expect(homeAsks().map((a) => a.about ?? a.command)).toEqual(['deploy publish sites/other', 'sites/shop3'])

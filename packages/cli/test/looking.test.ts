@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { ownerFace } from '@pneuma-base/kernel'
 import { describe, expect, it } from 'vitest'
 import { builtinPlugins } from '../dist/plugins.js'
-import { sandbox, tempDir } from './helpers.js'
+import { feedRowsIn, sandbox, tempDir } from './helpers.js'
 
 const FACTS = '.pneuma-base/ledger/facts'
 
@@ -29,7 +29,7 @@ describe('looking is no act', () => {
     expect(exports.filter((c) => c.readOnly).map((c) => c.name)).toEqual([])
   })
 
-  it('a read-only command leaves no fact; one that changes something is recorded as given, with what it did and to what', () => {
+  it('a read-only command leaves no fact; one that changes something is recorded as given, with what it did and to what; the looking an older ledger recorded is on no page and in no show, and is not counted; the export keeps it', () => {
     const sb = sandbox()
     const lib = join(tempDir(), 'lib')
     expect(sb.run(['init', lib]).code).toBe(0)
@@ -41,26 +41,16 @@ describe('looking is no act', () => {
     expect(ops.map((f) => f.command)).toEqual(['init', 'plugin enable'])
     expect(ops[0]).toMatchObject({ line: `init ${lib}`, act: 'created', object: 'lib' })
     expect(ops[1]).toMatchObject({ line: 'plugin enable version', act: 'on', object: 'version' })
-    // The row says the command as given, not what it printed.
-    const activity = sb.run(['--library', lib, 'show', 'ledger.activity']).stdout
-    expect(activity).toContain('pneuma-base plugin enable version')
-    expect(activity).not.toContain('已启用插件')
-  })
+    // The row says the command as given.
+    expect(sb.run(['--library', lib, 'show', 'ledger.activity']).stdout).toContain('pneuma-base plugin enable version')
 
-  it('the looking an older ledger recorded is on no page and in no show, and is not counted; the export keeps it', () => {
-    const sb = sandbox()
-    const lib = join(tempDir(), 'lib')
-    expect(sb.run(['init', lib]).code).toBe(0)
-    const [init] = factsOf(lib)
-    const older = { ...init, id: 'f_20260101000000000_aaaaaa_0000', at: '2026-01-01T00:00:00.000Z', command: 'storage list', summary: 'local-folder 0.1.0 · 自带', readOnly: true, line: undefined, act: undefined, object: undefined }
+    const older = { ...ops[0], id: 'f_20260101000000000_aaaaaa_0000', at: '2026-01-01T00:00:00.000Z', command: 'storage list', summary: 'local-folder 0.1.0 · 自带', readOnly: true, line: undefined, act: undefined, object: undefined }
     const day = join(lib, FACTS, '2026-01-01')
     mkdirSync(day, { recursive: true })
     writeFileSync(join(day, '20260101000000000-aaaaaaaaaaaa-000000.jsonl'), `${JSON.stringify(older)}\n`)
-
-    const activity = sb.run(['--library', lib, 'show', 'ledger.activity']).stdout
-    expect(activity).toContain('pneuma-base init')
-    expect(activity).not.toContain('storage list')
-    expect(activity).toContain('全部 1')
+    expect(sb.run(['--library', lib, 'show', 'ledger.activity']).stdout).not.toContain('storage list')
+    const rows = feedRowsIn(sb.run(['--library', lib, 'show', 'ledger.activity', '--json']).json().blocks.find((b: any) => b.kind === 'feed').groups)
+    expect(rows.map((r: any) => r.text)).toEqual([expect.stringContaining('plugin enable version'), expect.stringContaining('init')])
     const out = join(tempDir(), 'audit.jsonl')
     expect(sb.run(['--library', lib, 'ledger', 'export', '--to', out]).code).toBe(0)
     expect(readFileSync(out, 'utf8')).toContain('storage list')

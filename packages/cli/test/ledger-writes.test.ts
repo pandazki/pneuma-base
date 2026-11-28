@@ -46,7 +46,7 @@ async function runAll(argsList: string[][]): Promise<(number | null)[]> {
 }
 
 describe('concurrent writers (C12)', () => {
-  it('twelve processes saying something in one session at once: every fact kept, one file each, from one process', async () => {
+  it('twelve processes saying something in one session at once: every fact kept, one file each, from one process; two adopting the same unregistered file at once end with one item that both build on', async () => {
     const notes = Array.from({ length: 12 }, (_, i) => `note ${i}`)
     const codes = await runAll(notes.map((note) => ['--as', 'claude-code', '--session', 'same', 'say', 'note', note]))
     expect(codes).toEqual(notes.map(() => 0))
@@ -57,15 +57,13 @@ describe('concurrent writers (C12)', () => {
     const facts = files.flatMap(([, text]) => parse(text))
     expect(facts.map((f) => f.text).sort()).toEqual([...notes].sort())
     expect(new Set(facts.map((f) => f.id)).size).toBe(notes.length)
-  })
 
-  it('two processes adopting the same unregistered file at once end with one item that both build on', async () => {
     writeFileSync(join(lib, 'shared.md'), 'shared')
     for (const name of ['a', 'b']) writeFileSync(join(outside, `${name}.md`), name)
-    const codes = await runAll(
+    const adopted = await runAll(
       ['a', 'b'].map((name) => ['--as', 'claude-code', '--session', `s-${name}`, 'put', join(outside, `${name}.md`), '--to', `${name}.md`, '--generated', '--from', 'shared.md']),
     )
-    expect(codes).toEqual([0, 0])
+    expect(adopted).toEqual([0, 0])
     const inspect = (path: string) => sb.run(['--library', lib, 'inspect', path, '--json'], { cwd: outside }).json().sections[0].data
     const shared = inspect('shared.md')
     expect(shared.origin).toEqual({ kind: 'unknown' })
@@ -79,27 +77,23 @@ describe('fact files', () => {
   const agent = (args: string[], input?: string) =>
     sb.run(['--library', lib, '--as', 'claude-code', '--session', 's1', ...args], { cwd: outside, ...(input === undefined ? {} : { input }) })
 
-  it('never change once written', () => {
+  it('never change once written; a call with no session id gets one minted, grouped by agent and day, and its facts say so; a writer killed midway leaves no half fact, and a leftover temporary file is ignored', async () => {
     agent(['start', '整理资料'])
-    agent(['put', '-', '--to', 'a.md', '--generated'], 'a')
+    agent(['put', '-', '--to', 'c.md', '--generated'], 'c')
     const before = factFiles()
-    agent(['put', '-', '--to', 'b.md', '--generated', '--from', 'a.md'], 'b')
-    agent(['say', 'note', 'a.md', '一条备注'])
+    agent(['put', '-', '--to', 'd.md', '--generated', '--from', 'c.md'], 'd')
+    agent(['say', 'note', 'c.md', '一条备注'])
     agent(['check'])
     const after = factFiles()
     for (const [path, text] of before) expect(after.get(path), path).toBe(text)
     expect(after.size).toBeGreaterThan(before.size)
-  })
 
-  it('a call with no session id gets one minted, grouped by agent and day, and the facts say it was minted', () => {
     const r = sb.run(['--library', lib, '--as', 'claude-code', 'say', 'note', '没有会话标识'], { cwd: outside })
     expect(r.code, r.stderr).toBe(0)
     const day = new Date().toISOString().slice(0, 10)
-    const facts = filesOf(`adhoc-claude-code-${day}`).flatMap(([, text]) => parse(text))
-    expect(facts).toMatchObject([{ kind: 'said', text: '没有会话标识', where: { sessionSource: 'minted' } }])
-  })
+    const minted = filesOf(`adhoc-claude-code-${day}`).flatMap(([, text]) => parse(text))
+    expect(minted).toMatchObject([{ kind: 'said', text: '没有会话标识', where: { sessionSource: 'minted' } }])
 
-  it('a writer killed midway leaves no half fact, and a leftover temporary file is ignored', async () => {
     for (const delay of [0, 5, 10, 20, 30, 40, 50, 60, 80, 120]) {
       const child = sb.start(['--library', lib, '--as', 'claude-code', '--session', 'killed', 'say', 'note', `n${delay}`])
       child.stdin.end()
@@ -111,8 +105,8 @@ describe('fact files', () => {
     mkdirSync(join(FACTS(), 'killed'), { recursive: true })
     writeFileSync(join(FACTS(), 'killed', '.tmp-20261125000000000-deadbeef.jsonl'), '{"id":"f_half","at":"2026')
     for (const [path, text] of factFiles()) if (!isTemporary(path)) expect(() => parse(text), path).not.toThrow()
-    const r = agent(['check', '--json'])
-    expect(r.code, r.stderr).toBe(0)
-    expect(r.json().problems).toEqual([])
+    const check = agent(['check', '--json'])
+    expect(check.code, check.stderr).toBe(0)
+    expect(check.json().problems).toEqual([])
   })
 })
