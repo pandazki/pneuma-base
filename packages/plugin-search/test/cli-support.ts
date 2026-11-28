@@ -1,13 +1,13 @@
-// Runs the real built `pneuma-base` without blocking, so a server the test starts in this process
-// can answer it.
-import { spawn } from 'node:child_process'
+// Runs the real built `pneuma-base` in this process without blocking, so a server the test starts
+// here can answer it.
 import { mkdtempSync, readFileSync, realpathSync } from 'node:fs'
 import { createServer, type IncomingMessage } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { commandLine } from '../../sdk/dist/testkit/run.js'
 
-const BIN = fileURLToPath(new URL('../../cli/dist/bin.js', import.meta.url))
+const CLI = commandLine(fileURLToPath(new URL('../../cli/dist/bin.js', import.meta.url)))
 
 export function tempDir(prefix = 'pb-s-'): string {
   return realpathSync(mkdtempSync(join(process.env.PNEUMA_BASE_TEST_TMP ?? tmpdir(), prefix)))
@@ -23,20 +23,12 @@ export function sandbox(): Sandbox {
   const home = tempDir('pb-s-home-')
   return {
     home,
-    run: (args, opts = {}) =>
-      new Promise((resolve, reject) => {
-        const child = spawn(process.execPath, [BIN, ...args], {
-          cwd: opts.cwd ?? home,
-          env: { PATH: process.env.PATH ?? '', HOME: home, PNEUMA_BASE_HOME: join(home, '.pneuma-base'), ...opts.env },
-        })
-        let stdout = ''
-        let stderr = ''
-        child.stdout.setEncoding('utf8').on('data', (d: string) => (stdout += d))
-        child.stderr.setEncoding('utf8').on('data', (d: string) => (stderr += d))
-        child.on('error', reject)
-        child.on('close', (code) => resolve({ code: code ?? -1, stdout, stderr, json: () => JSON.parse(stdout) }))
-        child.stdin.end(opts.input ?? '')
-      }),
+    run: async (args, opts = {}) => {
+      const env = { PATH: process.env.PATH ?? '', HOME: home, PNEUMA_BASE_HOME: join(home, '.pneuma-base'), ...opts.env }
+      const r = await CLI.run(args, { cwd: opts.cwd ?? home, env, input: opts.input ?? '', timeout: 60_000 })
+      if (r === null) throw new Error('the built command line cannot run in this process: run pnpm build')
+      return { code: r.code, stdout: r.stdout, stderr: r.stderr, json: () => JSON.parse(r.stdout) }
+    },
   }
 }
 

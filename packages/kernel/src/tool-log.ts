@@ -3,6 +3,8 @@
 // many entries came back. The file is the test harness's, outside every library; unset, nothing is written.
 import { appendFileSync } from 'node:fs'
 import { isFailure, type PlaceReader, type PluginStorage, type RecordPlace } from '@pneuma-base/sdk'
+import type { Env } from './products.js'
+import { machineEnv } from './providers.js'
 
 /** One call: the plugin, the area (`content`, `own`, or the record place it named), the tool, the place, how many entries it answered, and whether a look went deep. */
 export type ToolCall = { plugin: string; area: string; tool: string; place?: string; entries?: number; reason?: string; deep?: true }
@@ -67,7 +69,7 @@ function records(file: string, plugin: string, area: string, place: RecordPlace)
 }
 
 /** The plugin's storage tools, each listing written down when PNEUMA_BASE_TOOL_LOG names a file; as they are otherwise. */
-export function loggedStorage(storage: PluginStorage, plugin: string, env: NodeJS.ProcessEnv = process.env): PluginStorage {
+export function loggedStorage(storage: PluginStorage, plugin: string, env: Env = machineEnv()): PluginStorage {
   const file = env.PNEUMA_BASE_TOOL_LOG
   if (!file) return storage
   return {

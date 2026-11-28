@@ -4,7 +4,7 @@
 // process (`serve`) and speaks to one JSON line at a time. STORAGE.md is the contract; core/README.md
 // is the wire form, and PROVIDERS.md how a provider is run.
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
-import { providerOf, type Runnable } from './providers.js'
+import { machineEnv, providerOf, type Runnable } from './providers.js'
 import {
   isFailure,
   type ContentAnswer,
@@ -88,7 +88,7 @@ class Served {
 
   private start(): ChildProcessWithoutNullStreams {
     this.provider ??= providerOf(this.root)
-    const child = spawn(this.provider.executable, ['serve', '--root', this.root], { stdio: ['pipe', 'pipe', 'pipe'] })
+    const child = spawn(this.provider.executable, ['serve', '--root', this.root], { stdio: ['pipe', 'pipe', 'pipe'], env: machineEnv() })
     this.child = child
     child.stdout.on('data', (chunk: Buffer) => this.read(chunk))
     child.stderr.on('data', (chunk: Buffer) => {

@@ -61,6 +61,7 @@ async function cli(args: string[]): Promise<{ code: number; out: string; err: st
   const io: Io = {
     env: env(),
     cwd: work,
+    program: '',
     out: (t) => void out.push(t),
     err: (t) => void err.push(t),
     readStdin: async () => new Uint8Array(),

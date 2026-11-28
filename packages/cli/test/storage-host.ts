@@ -1,15 +1,14 @@
 // A stand-in for GitHub's releases, served on this machine, and test-only storage providers to put in
 // them: the local folder's own program under another name, answering another address form. No test
 // fetches from the real internet: PNEUMA_BASE_RELEASE_HOST points the command line here.
-import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { CLI } from './helpers.js'
 
 export const CORE = process.env.PNEUMA_BASE_CORE ?? fileURLToPath(new URL('../../../core/target/release/pneuma-base-core', import.meta.url))
-const BIN = fileURLToPath(new URL('../dist/bin.js', import.meta.url))
 
 /** A file the host serves: its bytes, or bytes it starts to send and then drops the connection halfway through. */
 export type Served = Buffer | { cut: Buffer }
@@ -119,19 +118,9 @@ export function manifestFor(o: { name: string; version: string; form: string; as
 
 export type Ran = { code: number; stdout: string; stderr: string; json: () => any }
 
-/** Runs the real built `pneuma-base` without blocking this process, which serves the releases meanwhile. */
-export function runCli(home: string, args: string[], env: Record<string, string> = {}): Promise<Ran> {
-  return new Promise((done, fail) => {
-    const child = spawn(process.execPath, [BIN, ...args], {
-      cwd: home,
-      env: { PATH: process.env.PATH ?? '', HOME: home, PNEUMA_BASE_HOME: join(home, '.pneuma-base'), ...env },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
-    let stdout = ''
-    let stderr = ''
-    child.stdout.on('data', (c: Buffer) => (stdout += c.toString('utf8')))
-    child.stderr.on('data', (c: Buffer) => (stderr += c.toString('utf8')))
-    child.on('error', fail)
-    child.on('close', (code) => done({ code: code ?? -1, stdout, stderr, json: () => JSON.parse(stdout) }))
-  })
+/** Runs the real built `pneuma-base` in this process without blocking it, so it serves the releases meanwhile. */
+export async function runCli(home: string, args: string[], env: Record<string, string> = {}): Promise<Ran> {
+  const r = await CLI.run(args, { cwd: home, env: { PATH: process.env.PATH ?? '', HOME: home, PNEUMA_BASE_HOME: join(home, '.pneuma-base'), ...env }, timeout: 60_000 })
+  if (r === null) throw new Error('the built command line cannot run in this process: run pnpm build')
+  return { code: r.code, stdout: r.stdout, stderr: r.stderr, json: () => JSON.parse(r.stdout) }
 }
