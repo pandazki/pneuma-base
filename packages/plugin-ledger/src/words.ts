@@ -1,7 +1,8 @@
 // The one table between the records and the faces. Facts and rows keep the words they were written
 // with (ARCHITECTURE.md「记什么」): an origin is brought, made or adopted, a sentence's flavor doing,
 // decided or note. The faces say imported, generated, unknown and task, decision, note. Facts written
-// before the commands were renamed name the old commands; they read as the new ones.
+// before the commands were renamed name the old commands; they read as the new ones. The earlier
+// spellings below stay because libraries in use hold facts written with them.
 import type { FeedAct } from '@pneuma-base/kernel'
 import type { LedgerOrigin } from './facts.js'
 import type { SaidRow } from './model.js'
