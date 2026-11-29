@@ -1,7 +1,7 @@
-// C6: putting different content at a path keeps the old content, a file's or a directory thing's; the
+// Putting different content at a path keeps the old content, a file's or a directory item's; the
 // owner gets it back with the same bytes; at a terminal, input that ends is no confirmation (the gate
-// itself is plugin-mechanism.test.ts's). C7: owner operations show up in an agent's check. C15 with the
-// ledger: an archived item stays out of the stale lists, its origin still readable.
+// itself is plugin-mechanism.test.ts's). Owner operations show up in an agent's check. With the
+// ledger, an archived item stays out of the stale lists, its origin still readable.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
@@ -62,14 +62,14 @@ const OLD = Buffer.from(Array.from({ length: 256 }, (_, i) => i))
 const NEW = Buffer.from('the new version\n')
 
 // One library: the tests run in order, each on what the one before left.
-describe('a new version over an old one (C6)', () => {
+describe('a new version over an old one', () => {
   beforeAll(() => {
     fresh()
     ok(agent(['put', '-', '--to', 'report.bin', '--generated'], OLD))
     writeFileSync(join(outside, 'report.bin'), NEW)
   })
 
-  it('keeps the old content of a file, a file nobody registered and a directory thing; ledger copies restore gives the owner the same bytes at a new path, and refuses to overwrite', () => {
+  it('keeps the old content of a file, a file nobody registered and a directory item; ledger copies restore gives the owner the same bytes at a new path, and refuses to overwrite', () => {
     const r = ok(agent(['put', 'report.bin', '--to', 'report.bin', '--generated', '--json']))
     expect(r.json()).toMatchObject({ outcome: 'accepted', copied: true })
     expect(readFileSync(join(lib, 'report.bin'))).toEqual(NEW)
@@ -140,10 +140,10 @@ function inTerminal(answer: 'EOF' | 'yes', args: string[]): { code: number; stdo
   return { code: r.status ?? -1, stdout: r.stdout }
 }
 
-describe('owner operations (C7)', () => {
+describe('owner operations', () => {
   beforeAll(fresh)
 
-  it('are news in an agent’s check after its last visit when they change the content, the capabilities or the online state; setup before an agent’s first visit is not, unless it asks since a moment', () => {
+  it('are news in an agent’s check after its last visit when they change the content, the capabilities or the published state; setup before an agent’s first visit is not, unless it asks since a moment', () => {
     const setup = ['plugin enable', 'deploy target set']
     const target = () => join(tempDir('pb-www-'), 'www')
     ok(owner(['plugin', 'enable', 'deploy']))
@@ -154,7 +154,7 @@ describe('owner operations (C7)', () => {
     ok(agent(['say', 'deployable', 'brief.md'], undefined, 'claude-1'))
     ok(owner(['deploy', 'publish', 'brief.md']))
 
-    // A brand-new agent arriving via start or check sees the put, say and deploy publish, not the prior setup noise.
+    // A brand-new agent arriving via start or check sees the put, say and deploy publish, not the setup before them.
     const started = ok(sb.run(['--library', lib, '--as', 'codex', '--session', 'codex-1', 'start', '接着做'], { cwd: outside })).stdout
     for (const setupOp of setup) expect(started).not.toContain(setupOp)
     expect(started).toContain('导入 brief.md')
@@ -173,7 +173,7 @@ describe('owner operations (C7)', () => {
     const returning = ok(sb.run(['--library', lib, '--as', 'codex', '--session', 'codex-2', 'check'], { cwd: outside })).stdout
     expect(returning).toContain('pneuma-base deploy target set')
 
-    // Adding and removing a plugin is news to an agent that was here; issuing and revoking a grant is not.
+    // Enabling and disabling a plugin is news to an agent that was here; creating and revoking a grant is not.
     ok(agent(['check'], undefined, 's1'))
     const withTest = (args: string[]) => ok(sb.runWithTestPlugins([...args, '--library', lib], { cwd: outside }))
     withTest(['plugin', 'enable', 'recorder'])
@@ -196,7 +196,7 @@ describe('owner operations (C7)', () => {
 
 // In process, with the built ledger: the command line adds nothing to what check, find and inspect answer
 // here, and each call is a fresh context, as each command is a fresh process.
-describe('archive with the ledger (C15)', () => {
+describe('archive with the ledger', () => {
   let root: string
   let home: string
   let library: Library

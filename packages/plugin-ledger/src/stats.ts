@@ -126,7 +126,7 @@ export async function requestTo(tx: Tx, id: string, outcome: Outcome): Promise<v
   tx.set('requests', id, { ...req, outcome })
 }
 
-/** Counts a made item's sources into the hour it was made in, after taking out what was counted before. */
+/** Counts a generated item's sources into the hour it was generated in, after taking out what was counted before. */
 export async function countReuse(tx: Tx, item: ItemRow, next: ItemRow['reuse']): Promise<void> {
   for (const [r, sign] of [
     [item.reuse, -1],

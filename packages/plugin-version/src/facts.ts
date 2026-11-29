@@ -1,5 +1,5 @@
 // The version plugin's records: immutable facts, appended through storage to its record place, one
-// write per hook. Facts the plugin wrote before storage, under facts/<scene>/, are read with the rest.
+// write per hook. Facts in the older layout, under facts/<scene>/, are read with the rest.
 import { randomBytes } from 'node:crypto'
 import type { Actor, Context, Fingerprint, Instant, LibraryPath, ManifestEntry, PluginContext, ItemKind } from '@pneuma-base/kernel'
 
@@ -7,7 +7,7 @@ export type ItemId = string & { readonly __brand: 'ItemId' }
 export type FactId = string & { readonly __brand: 'FactId' }
 
 /**
- * A version's content as a file, or as a directory version recorded before storage: each file's path
+ * A version's content as a file, or as a directory version of the older layout: each file's path
  * in the item and its sha256, each file kept as its own object. A single file has one row, whose path is ''.
  */
 export type Manifest = { kind: ItemKind; rows: ManifestEntry[] }

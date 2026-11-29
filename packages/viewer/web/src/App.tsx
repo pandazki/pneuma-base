@@ -357,7 +357,7 @@ function InitScreen({ state, onInit }: { state: State; onInit(plugins: string[])
   )
 }
 
-/** The action an owner command's refusal offers instead, such as removing a plugin that refused anyway. */
+/** The action an owner command's refusal offers instead, such as disabling a plugin anyway when it refused. */
 function offerOf(result: unknown): Action | null {
   const offer = (result as { offer?: unknown } | null)?.offer
   return typeof offer === 'object' && offer !== null && 'call' in offer ? (offer as Action) : null

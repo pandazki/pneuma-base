@@ -507,7 +507,7 @@ function machineCall(inv: Invocation): OwnerCall {
   return { ctx, table: inv.table, env: io.env, viaGrant: false, confirm: (q) => io.confirm(q), readSecret: (q) => io.readSecret(q) }
 }
 
-/** An owner command, the kernel's or an installed plugin's, run through the owner face's one entry. */
+/** An owner command, the kernel's or an enabled plugin's, run through the owner face's one entry. */
 async function ownerCommand(inv: Invocation, line: Line): Promise<Answer> {
   const typed = leadingWords(line)
   const unknown = () => new UsageError(`未知命令：${typed.join(' ') || '（空）'}`)

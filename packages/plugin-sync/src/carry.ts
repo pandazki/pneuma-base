@@ -123,7 +123,7 @@ export async function unpulledSyncFacts(ctx: PluginContext, target: TargetDir, b
 /**
  * Pushes the facts written on this library since each place's cursor, those pulls appended left out,
  * as one new file of this library's stream per place. Without a cursor, the facts its stream already
- * holds are left out too. Every place the kernel names: its own and each installed plugin's.
+ * holds are left out too. Every place the kernel names: its own and each enabled plugin's.
  */
 export async function pushFacts(ctx: PluginContext, target: TargetDir, base: Baseline, me: string): Promise<void> {
   for (const place of await ctx.tools.storage.recordPlaces()) {

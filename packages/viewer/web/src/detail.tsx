@@ -29,7 +29,6 @@ type Props = {
   active: number
   /** A tab's name: its view's title once it was shown, else what the address says. */
   labelOf(req: ViewRequest): string
-  /** The icon of a tab's view. */
   iconOf(req: ViewRequest): string
   result: ViewResult | null
   /** What can be done with what the front tab shows, drawn beside its title. */

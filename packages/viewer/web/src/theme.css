@@ -74,7 +74,7 @@
   --info-soft: rgba(1, 144, 254, 0.1);
   /* A chart's line or a heat map's shade. */
   --chart: #0190fe;
-  /* A chart block's series, in this order: four hues kept apart under colour blindness (the dataviz validator, on --surface). */
+  /* A chart block's series, in this order: four hues kept apart under colour blindness, on --surface. */
   --series-1: #2a78d6;
   --series-2: #eb6834;
   --series-3: #1baf7a;

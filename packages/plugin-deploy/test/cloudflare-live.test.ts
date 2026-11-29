@@ -43,7 +43,7 @@ describe.skipIf(why !== null)('the lifecycle on PneumaSpace on Cloudflare', () =
   const space_ = (...args: string[]) => sb.owner(['deploy', ...args, '--json'])
   let url = ''
 
-  it('the whole lifecycle: target set from the credentials file, release 1 online, release 2 on a change, no upload for unchanged content, off removes and does not purge, on again resumes, archive keeps the releases', async () => {
+  it('the whole lifecycle: target set from the credentials file, release 1 published, release 2 on a change, no upload for unchanged content, unpublishing removes and does not purge, publishing again resumes, archive keeps the releases', async () => {
     // target set reads the account from the credentials file, the key too, and stores no key
     {
       const set = await space_('target', 'set', '--kind', 'cloudflare', '--credentials', CREDENTIALS as string, '--prefix', prefix)
@@ -72,21 +72,21 @@ describe.skipIf(why !== null)('the lifecycle on PneumaSpace on Cloudflare', () =
       assert.equal(await space.tickets(prefix, app), 2)
       console.log('changed: release 2, 2 upload tickets used')
     }
-    // on with unchanged content uploads nothing
+    // publish with unchanged content uploads nothing
     {
       assert.equal((await space_('publish', 'sites/demo')).json.outcome, 'done')
       assert.equal((await space.detail(prefix, app)).current.number, 2)
       assert.equal(await space.tickets(prefix, app), 2)
       console.log('unchanged: still release 2, still 2 tickets')
     }
-    // off: the app is removed, not purged, and its address says it is not active
+    // unpublish: the app is removed, not purged, and its address says it is not active
     {
       assert.equal((await space_('unpublish', 'sites/demo')).json.outcome, 'done')
       assert.equal(await space.browse(url), '409 inactive')
       assert.equal((await space.detail(prefix, app)).status, 'removed')
       console.log('off: removed; the address answers 409 inactive')
     }
-    // on again resumes it: release 2 again, no upload
+    // publish again resumes it: release 2 again, no upload
     {
       assert.equal((await space_('publish', 'sites/demo')).json.outcome, 'done')
       assert.equal(await space.browse(url), '200 <h1>two</h1>')

@@ -7,7 +7,7 @@ import { embeddingFor, HASH_DIMENSIONS, httpEmbedding } from '../src/embed.js'
 
 const dot = (a: Float32Array, b: Float32Array) => a.reduce((sum, x, i) => sum + x * (b[i] as number), 0)
 
-describe('the hash embedder', () => {
+describe('the hash embedding', () => {
   const hash = embeddingFor({ kind: 'hash' }, null)
 
   it('gives the same unit vector of 256 dimensions for the same text, nearer to a text that shares its words or character pairs than to one that shares none', async () => {
@@ -21,7 +21,7 @@ describe('the hash embedder', () => {
   })
 })
 
-describe('the http embedder', () => {
+describe('the http embedding', () => {
   let server: Server | null = null
   afterEach(() => new Promise<void>((resolve) => (server ? server.close(() => resolve()) : resolve())))
 

@@ -9,7 +9,7 @@ import type { Tx } from './rows.js'
 /** The shape of the rows; rows of another shape are derived again from the facts. */
 export const ROWS_VERSION = 4
 
-/** An origin as a row keeps it: a made one's sources are the item's `basis`. */
+/** An origin as a row keeps it: a generated one's sources are the item's `basis`. */
 export type OriginLike = Exclude<LedgerOrigin, { kind: 'made' }> | { kind: 'made' }
 export const lean = (origin: LedgerOrigin): OriginLike => (origin.kind === 'made' ? { kind: 'made' } : origin)
 
@@ -27,10 +27,10 @@ export type ItemState =
   | { kind: 'removed' }
   | { kind: 'absorbed'; into: ItemId; now: Fingerprint | 'unknown' | null } // its file is part of a bundle now; `now` is its recorded content while the bundle is as recorded, unknown once the bundle changed, null when the bundle is gone
 
-/** What needs looking at in the items not archived, as recorded, and whether it is archived: one item's part of the statistics' 「库收拾得怎么样」. */
+/** What needs looking at in the items not archived, as recorded, and whether it is archived: one item's part of the statistics' 「资料库健康度」. */
 export type OpenFlags = { stale: boolean; changed: boolean; unknown: boolean; archived: boolean }
 
-/** A made item's part of 「以前的东西被接着用了吗」, as last counted into the hour it was made in. */
+/** A generated item's part of 「复用情况」, as last counted into the hour it was generated in. */
 export type Reuse = { hour: string; actor: string; fromLibrary: boolean; otherSession: boolean; otherAgent: boolean; uses: ItemId[] }
 
 /** An item as the rows keep it. */
@@ -90,7 +90,7 @@ export type SceneRow = {
   put: ItemId[] // the first ones entered here
   puts: number
   brought: number
-  sources: ItemId[] // what the items entered here were made from, each once
+  sources: ItemId[] // what the items entered here were generated from, each once
   outside: string[]
   decided: number
   lastDecided: string | null
@@ -104,7 +104,7 @@ export type Entry = { name: string; kind: 'file' | 'dir' | 'other' | 'none'; siz
 /**
  * An open directory as last listed: its token then (`empty` while nothing is there, '' while it was
  * never listed or could not be read), its first entries by name, at least how many more, its strays'
- * mark keys, and its loose files nobody registered or left.
+ * mark keys, and its loose files nobody registered or dismissed.
  */
 export type SeenRow = { token: string; entries: Entry[]; more: number; unreadable?: true; strays: string[]; loose: LibraryPath[] }
 /** An open directory not listed yet: storage's look answers it as changed, and it is listed. */
@@ -184,14 +184,14 @@ export function versionNow(item: ItemRow | undefined, bundle?: ItemRow): { token
   return { token: item.token, fingerprint: item.fingerprint }
 }
 
-/** What an item as recorded counts toward 「库收拾得怎么样」; null for an item removed or part of a bundle. */
+/** What an item as recorded counts toward 「资料库健康度」; null for an item removed or part of a bundle. */
 export function openOf(item: ItemRow, stale: boolean): OpenFlags | null {
   if (!live(item)) return null
   if (archived(item)) return { stale: false, changed: false, unknown: false, archived: true }
   return { stale, changed: item.last.claimed && item.last.how === 'observed', unknown: item.unknownOrigin, archived: false }
 }
 
-/** Whether a source, as recorded, holds other content than a made item's basis row recorded of it, or is gone. */
+/** Whether a source, as recorded, holds other content than a generated item's basis row recorded of it, or is gone. */
 export function staleAsRecorded(row: Basis['items'][number], source: ItemRow | undefined): boolean {
   if (!source || source.removed) return true
   if (row.fingerprint && source.fingerprint) return row.fingerprint !== source.fingerprint

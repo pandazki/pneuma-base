@@ -1,5 +1,5 @@
-// C5, K8: the deploy plugin through the real command line, what a person sees there. Ten sites an
-// agent made and declared, four of them switched on by the owner, built once for the file: the target
+// K8: the deploy plugin through the real command line, what a person sees there. Ten sites an
+// agent generated and declared, four of them published by the owner, built once for the file: the target
 // holds exactly those four and follows a changed one; deploy sync converges and a second run changes
 // nothing; a command target runs the owner's commands without a shell, and a failed publish fails no
 // put and is listed as a problem. What each operation does to a site's state is the kit's table
@@ -58,7 +58,7 @@ const indexOf = (dir: string) => JSON.parse(readFileSync(join(dir, 'index.json')
 const factFiles = () => readdirSync(join(lib, '.pneuma-base/deploy/facts')).length
 const FOUR = ['sites-s0', 'sites-s1', 'sites-s2', 'sites-s3']
 
-/** Ten sites placed by an agent and declared deployable, a dir target, s0 to s3 switched on. Tests use their own sites past s4. */
+/** Ten sites placed by an agent and declared deployable, a dir target, s0 to s3 published. Tests use their own sites past s4. */
 beforeAll(() => {
   sb = sandbox()
   lib = join(tempDir(), 'lib')
@@ -75,7 +75,7 @@ beforeAll(() => {
 })
 
 describe('ten sites, four switched on, to a dir target', () => {
-  it('the target holds exactly those four, each with the content the library has; a changed one goes online with its new content and the put says so; deploy list and inspect tell each site’s state and address', () => {
+  it('the target holds exactly those four, each with the content the library has; a changed one is published with its new content and the put says so; deploy list and inspect tell each site’s state and address', () => {
     expect(sitesIn(target)).toEqual(FOUR)
     for (let i = 0; i < 4; i++) expect(tree(join(target, `sites-s${i}`)), `sites-s${i}`).toEqual(tree(join(lib, `sites/s${i}`)))
     const index = indexOf(target)

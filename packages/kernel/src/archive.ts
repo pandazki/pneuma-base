@@ -11,7 +11,7 @@ type ArchiveState = 'missing' | 'main' | 'archived' | 'both'
 type ArchiveAction = 'move-in' | 'move-out' | 'stay' | { refuse: ArchiveRefusal }
 
 /**
- * ARCHITECTURE "归档". "已在归档区" splits into `archived` (original path free) and `both`
+ * ARCHITECTURE.md「归档」. "已在归档区" splits into `archived` (original path free) and `both`
  * (original path taken). Archiving with both present moves the main item in, as from `main`.
  * An item is a file or a bundle. For unarchive the original path is taken by anything there, a
  * directory without the marker included. Each move is storage's, with what it expects at both ends.

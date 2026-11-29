@@ -1,5 +1,5 @@
-// put: placing content in the library, registering what is already there, moving an item. ARCHITECTURE
-// "放". Every change goes through storage with its expectation, under a hold from the write until every
+// put: placing content in the library, registering what is already there, moving an item. ARCHITECTURE.md
+// 「放」. Every change goes through storage with its expectation, under a hold from the write until every
 // plugin's records are in; a register reads no content: a glance for a file, the marker for a directory.
 import { createHash } from 'node:crypto'
 import { isAbsolute, relative, sep } from 'node:path'
@@ -37,7 +37,7 @@ type TargetState = 'missing' | 'same' | 'different' | 'folder' | 'other-kind'
 type PutAction = 'accept' | 'copy' | 'move' | 'revise' | 'mark' | { refuse: PutRefusal }
 
 /**
- * ARCHITECTURE "放". The "outside the library or the grant" column is decided before the table by
+ * ARCHITECTURE.md 第 6 节「放」. The "outside the library or the grant" column is decided before the table by
  * `writableContent`, a path inside a bundle by `enclosingBundle`, an ignored path by storage. A place's
  * incoming item is a file for a file or standard input, a bundle for a directory. For `register` the
  * incoming item is the target itself, so an item there is always "same", and `different` cannot happen.

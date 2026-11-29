@@ -20,7 +20,7 @@ function standsIn(r: OwnerRequest, ask: Pick<Ask, 'actions'>): boolean {
 }
 
 /**
- * Every installed plugin's asks, in configuration order, each stamped with its plugin's name as
+ * Every enabled plugin's asks, in configuration order, each stamped with its plugin's name as
  * `by`, but those an agent's request stands in for. An answer that is no list, an ask of the wrong
  * shape, or one with an action that calls nothing the library runs is left out and listed as that
  * plugin's problem (K8).

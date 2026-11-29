@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { facetFields } from '../src/item-page.js'
 
 describe('the facets of a place, for people', () => {
-  it('say where a file was downloaded from, which program brought it, its tags and when it was made; that only a placeholder is on this machine, where the content is and how big; and every field of a facet the page does not know as it is, leaving out what is not a facet', () => {
+  it('say where a file was downloaded from, which program downloaded it, its tags and when it was created; that only a placeholder is on this machine, where the content is and how big; and every field of a facet the page does not know as it is, leaving out what is not a facet', () => {
     const fields = facetFields({
       fs: { inode: 1, device: 2, created: '2026-11-20T08:00:00.000Z', mode: 33188 },
       macos: { where_from: ['https://example.com/report.pdf', 'https://example.com/'], quarantine: 'Safari', tags: ['红色', '工作'] },

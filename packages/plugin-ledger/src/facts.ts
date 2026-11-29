@@ -9,7 +9,7 @@ import { commandNow } from './words.js'
 export type ItemId = string & { readonly __brand: 'ItemId' }
 export type SceneId = string & { readonly __brand: 'SceneId' }
 
-/** One source of a made item, as it was when the item was made from it: its state token and, when known, its fingerprint. */
+/** One source of a generated item, as it was when the item was generated from it: its state token and, when known, its fingerprint. */
 export type BasisRow = { item: ItemId; fingerprint: Fingerprint | null; token?: string }
 export type Basis = { items: BasisRow[]; outside: string[] }
 
@@ -34,14 +34,14 @@ export type FactBody =
   | (Seen & { kind: 'item.move'; item: ItemId; from: LibraryPath; to: LibraryPath; archive: 'in' | 'out' | null })
   | { kind: 'item.basis'; item: ItemId; fingerprint: Fingerprint | null; basis: Basis }
   | { kind: 'item.remove'; item: ItemId }
-  | { kind: 'owner.op'; command: string; summary: string; destructive: boolean; readOnly?: true; setup?: true; request?: { id: string; by: FactActor }; refused?: string; declined?: { id: string; by: FactActor | null }; line?: string; act?: FeedAct | 'brought'; object?: string } // request: the owner approved it at an agent's request; refused: the command's reason when it then refused; declined: the request a `request decline` turned down, and who had asked; line: the command as given, its name and arguments, under the name it had then (words.ts reads it as now); act and object: what it did and to what, as the command declares (`brought`: what `ledger register` declared before it was `imported`) (readOnly: one an older ledger wrote; looking is no longer recorded)
+  | { kind: 'owner.op'; command: string; summary: string; destructive: boolean; readOnly?: true; setup?: true; request?: { id: string; by: FactActor }; refused?: string; declined?: { id: string; by: FactActor | null }; line?: string; act?: FeedAct | 'brought'; object?: string } // request: the owner approved it at an agent's request; refused: the command's reason when it then refused; declined: the request a `request decline` turned down, and who had asked; line: the command as given, its name and arguments, under the name it had then (words.ts reads it as now); act and object: what it did and to what, as the command declares (`brought`: what `ledger register` declared before it was `imported`) (readOnly: only in facts an older ledger wrote; looking is not recorded)
   | { kind: 'request'; act: 'asked' | 'withdrawn'; request: string; line: string; why?: string } // an agent asked the owner to run a command, or took the request back
   | { kind: 'checked' } // the actor looked at what changed: its check, or the owner's 全部标为已读 on the home page
-  | { kind: 'unowned.left'; paths: LibraryPath[] } // the owner left these items unregistered, not to be asked about them again
+  | { kind: 'unowned.left'; paths: LibraryPath[] } // the owner dismissed these items: they stay unregistered and are not asked about again
 
 export type FactActor = { kind: 'agent' | 'owner' | 'plugin'; name: string; grant: string | null }
 
-/** The request a fact asked, took back or answered: approved, or turned down by a decline, which before it named the request said so only in its summary. */
+/** The request a fact asked, took back or answered: approved, or turned down by a decline, whose request an older ledger named only in its summary. */
 export function requestOf(f: Fact): string | null {
   if (f.kind === 'request') return f.request
   if (f.kind !== 'owner.op') return null
@@ -119,7 +119,7 @@ const QUIET_OWNER_COMMANDS: ReadonlySet<string> = new Set(['init', 'grant create
 /** Whether a feed tells a fact: every one but the looks, which are no news, and what the row of an owner command tells. */
 export const isTold = (f: Fact) => f.kind !== 'checked' && !toldByItsCommand(f)
 
-/** Whether a fact is an act, a row of the activity page and counted there: a told fact, but not a scene saying what it is doing, which is its context, nor an older record of looking. */
+/** Whether a fact is an act, a row of the activity page and counted there: a told fact, but not a scene's task, which is its context, nor an older record of looking. */
 export const isAct = (f: Fact) => isTold(f) && !(f.kind === 'said' && f.flavor === 'doing') && !(f.kind === 'owner.op' && f.readOnly === true)
 
 /** Whether a fact can be news to anyone: setup commands are judged against each reader when asked; an export takes data out and changes nothing anyone works on. */

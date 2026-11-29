@@ -48,8 +48,8 @@ export type LibraryConfig = {
 export type Library = {
   readonly root: string // absolute real path
   readonly config: LibraryConfig
-  readonly plugins: readonly Plugin[] // installed and present in the plugin table, in config order
-  readonly unavailable: readonly PluginName[] // installed but absent from the plugin table
+  readonly plugins: readonly Plugin[] // enabled in this library and present in the plugin table, in config order
+  readonly unavailable: readonly PluginName[] // enabled in this library but absent from the plugin table
   /** Names a later plugin claims that an earlier one holds, left out of the later one: a problem in every answer (K8). */
   readonly clashes: readonly PluginProblem[]
 }
@@ -159,7 +159,7 @@ export interface PluginTools {
   put(req: PutRequest): Promise<PutResult>
   /**
    * What is registered in the library, a page at a time by the bytes of the places (500 a page, at
-   * most 1000), as the plugin that keeps the register answers: the first installed one with
+   * most 1000), as the plugin that keeps the register answers: the first enabled one with
    * `registered`. With no such plugin the page is empty and `keeper` is null.
    */
   registered(opts?: { after?: string; limit?: number }): Promise<RegisteredPage & { keeper: PluginName | null }>
@@ -187,7 +187,7 @@ export type PluginNoteAnswer = PluginNote | { note: PluginNote | null; problems:
 
 /**
  * `P` is `string` in a request (as the caller wrote it) and `LibraryPath` once the kernel parsed it.
- * `imported`: brought in from outside (`put --imported`); `generated`: made from other items (`put --generated`).
+ * `imported`: taken in from outside the library (`put --imported`); `generated`: derived from other items (`put --generated`).
  */
 export type Origin<P = LibraryPath> =
   | { kind: 'imported'; source: string | null; by: string | null }
@@ -458,7 +458,7 @@ export type OwnerResult =
 
 /**
  * What an owner command's `run` answers. The kernel adds `problems`. A refusal may `offer` one
- * action the person can take instead, such as removing a plugin that refused anyway: the page shows
+ * action the person can take instead, such as disabling a plugin that refused anyway: the page shows
  * it beside the refusal, and it runs as any button does, asking its `confirm` first.
  */
 export type OwnerAnswer = { outcome: 'done'; text: string; data?: unknown } | { outcome: 'refused'; reason: string; text: string; offer?: Action }
@@ -628,7 +628,7 @@ export interface Plugin {
   readonly observe?: (event: Event, ctx: PluginContext) => Promise<void>
   /** After `archive purge` deleted items, with their library paths as they were in the archive. */
   readonly onPurged?: (paths: readonly LibraryPath[], ctx: PluginContext) => Promise<void>
-  /** Once, after `plugin enable` installed it. A problem it answers, or a throw, is shown in the answer of `plugin enable`, which still succeeds. */
+  /** Once, after `plugin enable` enabled it in a library. A problem it answers, or a throw, is shown in the answer of `plugin enable`, which still succeeds. */
   readonly onAdd?: (ctx: PluginContext) => Promise<void | { problems: string[] }>
   /**
    * Before `plugin disable` takes it out. It may refuse with a Chinese sentence saying why and what to
@@ -636,7 +636,7 @@ export interface Plugin {
    */
   readonly onRemove?: (ctx: PluginContext) => Promise<void | { refuse: string }>
   /**
-   * One page of what was registered before it was added, as `tools.registered` gives it: what it would
+   * One page of what was registered before it was enabled, as `tools.registered` gives it: what it would
    * have learned from the puts it did not hear. The kernel's backfill calls it page after page, on
    * `plugin enable` of a library that has registered items and on `plugin backfill`; a page may come
    * again after an interruption, so learning one twice must change nothing.
@@ -650,7 +650,7 @@ export interface Plugin {
   readonly openDirs?: (ctx: PluginContext) => Promise<LibraryPath[]>
   /**
    * It keeps the register: a page of what is registered, by the bytes of the places after `after`, at
-   * most `limit` items. The kernel asks the first installed plugin that has it whenever a plugin calls
+   * most `limit` items. The kernel asks the first enabled plugin that has it whenever a plugin calls
    * `tools.registered`.
    */
   readonly registered?: (req: { after: string | null; limit: number }, ctx: PluginContext) => Promise<RegisteredPage>
@@ -800,12 +800,12 @@ export type Paging = { first: number; shown: number; total: number; atLeast?: tr
 export type TableColumn = { key: string; label: string; optional?: boolean }
 
 /**
- * The kind of act a feed row tells, which a page shows as an icon instead of a word: an item put in by
- * the one who made it, an item brought in from outside, new content, a move, archived, taken back from
- * the archive, a note or a decision written about something, what a session says it is doing, sources
- * added to an item, an item gone with the archive it was in, a command run, a request to the owner.
+ * The kinds of act a feed row draws as an icon instead of a word: an agent's on the content (an item
+ * generated, an item imported from outside, new content, a move, archived, taken back from the
+ * archive, a note or a decision written about something, the task a session says it is on, sources
+ * added to an item, an item gone with the archive it was in, a command run, a request to the owner),
+ * and what an owner command did (`OwnerAct`).
  */
-/** The kinds of act a feed row draws as an icon: an agent's on the content, and what an owner command did (`OwnerAct`). */
 export const FEED_ACTS = [
   'generated',
   'imported',
@@ -838,7 +838,7 @@ export const FEED_ACTS = [
 ] as const
 export type FeedAct = (typeof FEED_ACTS)[number]
 /**
- * One item that happened, as a feed tells it: when, who, one sentence, a grey line of `meta`, and
+ * Something that happened, as a feed tells it: when, who, one sentence, a grey line of `meta`, and
  * `whose` act it was, where that says something: an agent's on its own, the owner's, one the owner
  * approved at an agent's request, or one the app only observed. It carries one quiet `action`, such
  * as the one that undoes it, or `settled`, a grey word saying how it ended, such as that it was taken
@@ -847,7 +847,7 @@ export type FeedAct = (typeof FEED_ACTS)[number]
  * `act`, `path` and `note` say the same row in parts, so a page can say less: the kind of act, the
  * library path of the item it is about (for an owner command, what it was done to, as given), and
  * the words the actor wrote with it (a put's note, the text
- * of a note or a decision, what a session says it is doing). With `act`, the page draws the act as an
+ * of a note or a decision, the task a session says it is on). With `act`, the page draws the act as an
  * icon and the item as its name, its folder grey beside it, and the note, when there is one, as the
  * row's second line in place of `meta`; with no `path` the note is the row's line. `text` stays the
  * whole sentence: in the row's tooltip, in the text form and wherever the parts are not drawn.
@@ -919,7 +919,7 @@ export type Step = { key: string; title: string; done: boolean; summary: string 
  * sentence shown when there is nothing. `tree`: choosing a folder sets the view's parameter `param`
  * to its value and shows the view again, as a filter does; `selected` is the value it has now.
  * `steps`: the steps of getting started, each with its own blocks, checked as a section's are.
- * `drop`: where the owner brings files in. In the Mac app it is an area files and folders are dropped
+ * `drop`: where the owner imports files. In the Mac app it is an area files and folders are dropped
  * on, or chosen from, and they are put into the library folder `to` as imported by the owner;
  * elsewhere the page cannot take a dropped file, and it offers `action`, which puts a file of this
  * machine by its path. The text form prints `command`, which does the same in a terminal.
@@ -990,11 +990,11 @@ export type ViewRequest = { view: string; params: Record<string, string>; size?:
  */
 export type ViewAnswer = { title: string; subtitle: string | null; blocks: Block[]; refresh?: number; filters?: { name: string; options: FilterOption[] }[]; open?: Link; trail?: Crumb[] }
 export type ViewResult =
-  /** `icon`: the kernel's item panel gives the icon of the kind of thing it shows, instead of the view's. */
+  /** `icon`: the kernel's item panel gives the icon of what it shows, instead of the view's. */
   | ({ outcome: 'shown' } & ViewAnswer & { problems: PluginProblem[]; icon?: IconName })
   | { outcome: 'no-such-view'; problems: PluginProblem[] }
   | { outcome: 'refused'; reason: 'agent-session'; text: string; problems: PluginProblem[] }
 /** Every view of a library: the plugins' first, in configuration order, then the kernel's. */
 export type ViewList = { views: ListedView[]; problems: PluginProblem[] }
-/** A plugin's part of the item panel: its own section title and blocks, and `actions` for the thing, which stand in the panel's bottom row. */
+/** A plugin's part of the item panel: its own section title and blocks, and `actions` for the item, which stand in the panel's bottom row. */
 export type ItemSection = { title: string; blocks: Block[]; actions?: Action[] }

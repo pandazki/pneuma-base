@@ -1,8 +1,8 @@
 // What needs looking at, kept as rows and settled after every change: the strays of an open directory
-// (loose files and directories nobody looked into), each item's state and the marks on what was made
+// (loose files and directories nobody looked into), each item's state and the marks on what was generated
 // from it (stale, source gone, marked upstream), items nobody knows the origin of, and a missing item
 // found again where exactly one stray of its kind, size and moment is. Only the items a change touched
-// and what was made from them are worked out again. ARCHITECTURE.md「怎么看资料库」.
+// and what was generated from them are worked out again. ARCHITECTURE.md「怎么看资料库」.
 import { KERNEL_ENTRIES, placeIn, type LibraryPath, type Place } from '@pneuma-base/kernel'
 import type { Basis, ItemId } from './facts.js'
 import { live, markKey, putItem, putMark, putSeen, sigOf, versionNow, type ItemRow, type MarkKind, type MarkRow, type Ref, type SeenRow } from './model.js'
@@ -99,7 +99,7 @@ export async function basisMarks(tx: Pick<Tx, 'get'>, item: ItemRow): Promise<{ 
 const refOf = (id: ItemId, row: ItemRow | undefined): Ref => ({ item: id, path: row?.path ?? id })
 
 /**
- * Settles the marks of these items and of what was made from them: each one's state, its stale and gone
+ * Settles the marks of these items and of what was generated from them: each one's state, its stale and gone
  * sources, its origin nobody knows; then, where whether an item carries a mark changed, what lies
  * downstream of it, marked upstream. Answers the rows it settled.
  */

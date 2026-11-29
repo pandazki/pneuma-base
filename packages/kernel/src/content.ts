@@ -1,5 +1,5 @@
 // An item's content, which inspect gives when asked, for an agent that cannot read files itself (an
-// MCP client). ARCHITECTURE "找、看、说、查、归档". Read through storage, only because asked.
+// MCP client). ARCHITECTURE.md「找、看、说、查、归档」. Read through storage, only because asked.
 import { extname, posix } from 'node:path'
 import { mayRead } from './access.js'
 import { parseLibraryPath, regionOf } from './paths.js'

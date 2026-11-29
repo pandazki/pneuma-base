@@ -1,5 +1,5 @@
 // Help lists the owner commands the owner face has for the library at hand: the kernel's without a
-// library, and with one, those of the plugins it has installed. Which commands are gated, and how, is
+// library, and with one, those of the plugins enabled in it. Which commands are gated, and how, is
 // packages/kernel/test/owner.test.ts's.
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'

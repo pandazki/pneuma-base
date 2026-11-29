@@ -74,7 +74,7 @@
 }
 
 /*
- * ---- a feed: groups under a heading; a row is the mark, what (an act's icon and a thing's name with
+ * ---- a feed: groups under a heading; a row is the mark, what (an act's icon and an item's name with
  * its folder grey, or a sentence) and a grey second line, with the moment in a column at the left. A
  * row with nothing for its grey line is one line high. Narrow, as in the panel, the moment opens the
  * grey line and a sentence wraps. Dense, as in the menu bar panel, a row is one line, the moment at its right. ----

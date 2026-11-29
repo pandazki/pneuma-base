@@ -199,7 +199,7 @@ export async function status(ctx: PluginContext) {
 /** What a plan would do, by kind, and how many steps in all. */
 export const pendingOf = (p: Plan) => ({ ...countsOf(p.steps, p.conflicts.length, 0), steps: p.steps.length })
 
-/** Deletions the owner made on purpose show only when there are some; a run recorded before they existed has none. */
+/** Deletions the owner made on purpose show only when there are some; a legacy run record has none. */
 export function countsText(c: Omit<Counts, 'skipped'>): string {
   const deleted = c.deleted > 0 ? ` · 删除 ${c.deleted}（所有者用破坏性命令删除）` : ''
   return `上传 ${c.pushed} · 下载 ${c.pulled} · 删除 ${c.removed}（其他位置仍有内容）${deleted} · 保留 ${c.kept} · 冲突 ${c.conflicts}`

@@ -1,4 +1,4 @@
-// A plugin added to a library already in use learns what was registered before it from the register,
+// A plugin enabled in a library already in use learns what was registered before it from the register,
 // a page at a time, as a named act that says how far it got, stops when asked and goes on later.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -68,7 +68,7 @@ describe('a plugin added to a library already in use', () => {
     expect(after).toContain('notes/n1998.md')
     expect(after).not.toContain(resume)
     expect(run(lib, ['find', 'deepword']).stdout).toContain('web/site')
-    // Catching up again changes nothing it knows.
+    // Backfilling again changes nothing it knows.
     owner(lib, ['plugin', 'backfill', 'search'])
     expect(run(lib, ['find', 'word1998']).stdout.match(/notes\/n1998\.md/g)).toHaveLength(1)
 

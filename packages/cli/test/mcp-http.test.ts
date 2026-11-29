@@ -5,7 +5,7 @@
 // - a connection is one scene: legacy, one connection; 2026-07-28, the scene `?session=` names;
 // - legacy: an unknown session 404, DELETE ends it, at most 32 held; 2026-07-28: mirrored headers
 //   checked against the body, an unknown method 404;
-// - a plugin added is heard on the legacy GET stream and on a 2026-07-28 `subscriptions/listen`.
+// - a plugin enabled is heard on the legacy GET stream and on a 2026-07-28 `subscriptions/listen`.
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import { join } from 'node:path'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'

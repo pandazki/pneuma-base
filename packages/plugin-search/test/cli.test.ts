@@ -1,4 +1,4 @@
-// C7 through the real command line. With the search plugin, find matches the content of registered
+// Through the real command line. With the search plugin, find matches the content of registered
 // items, ranked by relevance, each hit with its context; the index is a cache whose deletion changes
 // no answer, read when an item is put or when storage says it changed, within its limits; with an
 // embedding, a sentence finds items by meaning, and an embedding that fails costs only the hits by
@@ -65,7 +65,7 @@ const PETS = '# 宠物医院\n\n猫狗疫苗接种、绝育手术和日常体检
 const BOOKS = '# 旧书交换\n\n把看完的小说带来，换一本别人读过的书。每月第一个周六在社区图书角。\n'
 
 // One library the tests read in order; the last two change only the index and the embedding.
-describe('find matches content (C7)', () => {
+describe('find matches content', () => {
   let lib: Library
   const putErrors: string[] = []
 
@@ -83,7 +83,7 @@ describe('find matches content (C7)', () => {
     ok(await lib.agent(['put', site, '--to', 'sites/soap', '--generated'])) // a directory's put says how far its reading got on stderr
   })
 
-  it('ranks things by relevance, gives each hit the context of the match and each path once, and keeps stderr clean', async () => {
+  it('ranks items by relevance, gives each hit the context of the match and each path once, and keeps stderr clean', async () => {
     const found = (await lib.hits('退款')).filter((h) => h.by === 'search')
     expect(found.map((h) => h.path)).toEqual(['refunds/policy.md', 'refunds/faq.md'])
     expect(found[1]?.detail).toMatch(/^全文：.*能退款吗？可以/)
@@ -96,7 +96,7 @@ describe('find matches content (C7)', () => {
     expect([...putErrors, text.stderr].filter((e) => e !== '')).toEqual([])
   })
 
-  it('finds a file inside a bundle as the bundle, naming the inner file, in the words a reader sees, past images that sort before it; a folder of files on record registered as one thing as the one thing, also after search rebuild', async () => {
+  it('finds a file inside a bundle as the bundle, naming the inner file, in the words a reader sees, past images that sort before it; a folder of files on record registered as one item as the one item, also after search rebuild', async () => {
     const [hit, ...rest] = (await lib.hits('冷制皂')).filter((h) => h.by === 'search')
     expect(rest).toEqual([])
     expect(hit?.path).toBe('sites/soap')
@@ -113,7 +113,7 @@ describe('find matches content (C7)', () => {
     expect(await lib.paths('bilby')).toEqual(['journal'])
   })
 
-  it('refuses an http embedder without an address or a model, and a key or key variable written in a flag', async () => {
+  it('refuses an http embedding without an address or a model, and a key or key variable written in a flag', async () => {
     for (const [flags, named] of [
       [['--kind', 'http', '--model', 'm'], '--url'],
       [['--kind', 'http', '--url', 'http://127.0.0.1:9'], '--model'],
@@ -154,14 +154,14 @@ describe('find matches content (C7)', () => {
   })
 })
 
-// With the ledger, a put over a file is accepted and the replaced content held.
-describe('what find indexes: the registered things, read when put or when storage says they changed', () => {
+// With the ledger, a put over a file is accepted and the replaced content kept as a copy.
+describe('what find indexes: the registered items, read when put or when storage says they changed', () => {
   let lib: Library
   beforeAll(async () => {
     lib = await newLibrary('ledger+search')
   })
 
-  it('reads a thing when it is put and when it changes, through put or outside the tool, and forgets its old words', async () => {
+  it('reads an item when it is put and when it changes, through put or outside the tool, and forgets its old words', async () => {
     writeFileSync(join(lib.dir, 'loose.md'), 'quokka sightings on the island\n')
     expect(await lib.paths('quokka')).toEqual([])
     await lib.register('loose.md')
@@ -181,7 +181,7 @@ describe('what find indexes: the registered things, read when put or when storag
     expect(await lib.paths('鸭嘴兽')).toEqual([])
   })
 
-  it('finds a moved and an archived thing at its new path, a directory thing without reading its files again', async () => {
+  it('finds a moved and an archived item at its new path, a directory item without reading its files again', async () => {
     await lib.put('notes/a.md', 'platypus notes\n')
     const site = join(lib.outside, 'site')
     mkdirSync(site, { recursive: true })
@@ -223,7 +223,7 @@ describe('how much find reads', () => {
     expect(await lib.paths('echidna')).toEqual(['many'])
   })
 
-  it('does not read a directory thing of more than 5000 files, and says so on the item panel and the status', async () => {
+  it('does not read a directory item of more than 5000 files, and says so on the item panel and the status', async () => {
     mkdirSync(join(lib.dir, 'huge', 'sub'), { recursive: true })
     for (let i = 0; i < 5001; i++) writeFileSync(join(lib.dir, 'huge', 'sub', `f${i}.md`), `dingo ${i}\n`)
     expect(await readsBy((opts) => lib.agent(['put', join(lib.dir, 'huge'), '--generated'], opts))).toEqual([])
@@ -304,7 +304,7 @@ describe('who tells find what changed', () => {
 })
 
 // One library and one embedding server, in order: no embedding, the hash embedding, the http one, the http one down.
-describe('find by meaning (C7)', () => {
+describe('find by meaning', () => {
   let lib: Library
   let server: FakeEmbedding
   let serverUp = false
@@ -321,7 +321,7 @@ describe('find by meaning (C7)', () => {
     if (serverUp) await server.close()
   })
 
-  it('with no embedder there is no hit by meaning; with the hash embedder a sentence finds the closest thing; its configuration is in the library and its vectors in the cache', async () => {
+  it('with no embedding there is no hit by meaning; with the hash embedding a sentence finds the closest item; its configuration is in the library and its vectors in the cache', async () => {
     const sentence = '我想喝杯现磨咖啡' // no word of it is a word of the shops; 咖啡 is half of 咖啡豆
     expect(await lib.hits(sentence)).toEqual([])
     ok(await lib.owner(['search', 'embedding', 'set', '--kind', 'hash']))
@@ -337,7 +337,7 @@ describe('find by meaning (C7)', () => {
     expect(await lib.hits(sentence)).toEqual([])
   })
 
-  it('finds by meaning through an OpenAI-compatible server, embedding each piece once per embedder; the key is a secret of this machine, never in the library', async () => {
+  it('finds by meaning through an OpenAI-compatible server, embedding each piece once per embedding; the key is a secret of this machine, never in the library', async () => {
     const set = () => lib.owner(['search', 'embedding', 'set', '--kind', 'http', '--url', `${server.url}/v1`, '--model', 'concepts-1'])
     expect(ok(await set()).stdout).toContain('pneuma-base secret set search key')
     ok(await lib.sb.run(['secret', 'set', 'search', 'key'], { input: 'test-key-123' }))
@@ -350,7 +350,7 @@ describe('find by meaning (C7)', () => {
     expect(ok(await lib.agent(['find', '想喝点提神的饮料', '--json'])).json().hits[0]).toMatchObject({ path: 'shops/coffee.md', by: 'search', detail: '语义：# 豆子与烘焙' })
     const sent = server.requests.slice(from)
     expect(sent.every((q) => q.authorization === 'Bearer test-key-123' && q.model === 'concepts-1')).toBe(true)
-    // The hash embedding's vectors are another embedder's: each of the three pieces goes to the server.
+    // The hash embedding's vectors are another embedding's: each of the three pieces goes to the server.
     expect(sent.flatMap((q) => q.input).filter((text) => text.startsWith('# '))).toHaveLength(3)
     const later = server.requests.length
     ok(await lib.agent(['find', '猫']))

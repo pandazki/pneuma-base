@@ -1,4 +1,4 @@
-// The owner's choice of embedder: a record in the plugin's own place in the library, reached through
+// The owner's choice of embedding: a record in the plugin's own place in the library, reached through
 // storage. Each change is a new file with a unique name, written once; the greatest name whose record
 // is valid is the one in force. Files an earlier version wrote there load as they are.
 import { randomBytes } from 'node:crypto'
@@ -20,7 +20,7 @@ function parseRecord(text: string): EmbeddingRecord | null {
     const e = raw.embedder as Record<string, unknown> | null | undefined
     if (raw.format !== 1 || e === undefined) return null
     if (e === null || e.kind === 'hash') return raw as EmbeddingRecord
-    // keyEnv: a record written before the key moved to a secret; still valid, read only to say so.
+    // keyEnv: the environment variable an older record names for the key, which is a secret; such a record is valid, keyEnv read only to say so.
     const valid = e.kind === 'http' && typeof e.url === 'string' && typeof e.model === 'string' && (e.keyEnv === undefined || e.keyEnv === null || typeof e.keyEnv === 'string')
     return valid ? (raw as EmbeddingRecord) : null
   } catch {

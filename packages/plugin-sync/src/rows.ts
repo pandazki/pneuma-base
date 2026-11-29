@@ -7,7 +7,7 @@ import { parseFact, type DeletedFact, type RunFact, type SyncFact, type TargetFa
 
 /**
  * Registered items, by library path. Field `token`: the state sync last read, of a directory item every
- * file's (its deep token); `fp` its fingerprint (null: nothing there); `level` a directory thing's own
+ * file's (its deep token); `fp` its fingerprint (null: nothing there); `level` a directory item's own
  * token then, which a write expects.
  */
 export const ITEMS = 'things'

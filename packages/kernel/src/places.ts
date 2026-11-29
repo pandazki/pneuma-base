@@ -49,10 +49,10 @@ export const KERNEL_ENTRIES: ReadonlySet<string> = new Set([KERNEL_DIR, DESCRIPT
 /** The place of an entry of the directory `dir`. */
 export const placeIn = (dir: Place, name: string): Place => (dir === '' ? name : `${dir}/${name}`)
 
-/** The open directories every plugin's records make, and the root: where the management UI's change poll looks. */
 /** Whether a plugin of the library keeps records of what is registered; without one no directory is opened by them, and folders are only folders. */
 export const keepsRecords = (library: Library): boolean => library.plugins.some((p) => p.openDirs !== undefined)
 
+/** The open directories every plugin's records make, and the root: where the management UI's change poll looks. */
 export async function openDirectories(ctx: Context): Promise<Place[]> {
   const heard = await eachPlugin(ctx, (plugin, pctx) => plugin.openDirs?.(pctx))
   return [...new Set<Place>(['', ...heard.values.flatMap(({ value }) => value)])].sort()

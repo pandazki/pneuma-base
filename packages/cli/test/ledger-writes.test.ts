@@ -1,4 +1,4 @@
-// C12: processes writing facts to one session at the same time lose none, and no file is written
+// Processes writing facts to one session at the same time lose none, and no file is written
 // by two of them. The ledger rows of the invariants and failure semantics: a fact file never
 // changes once written; a writer killed midway leaves no half fact; a minted session says so.
 // One library for the file, its tests in order: the writer killed midway, which leaves a temporary
@@ -45,7 +45,7 @@ async function runAll(argsList: string[][]): Promise<(number | null)[]> {
   )
 }
 
-describe('concurrent writers (C12)', () => {
+describe('concurrent writers', () => {
   it('twelve processes saying something in one session at once: every fact kept, one file each, from one process; two adopting the same unregistered file at once end with one item that both build on', async () => {
     const notes = Array.from({ length: 12 }, (_, i) => `note ${i}`)
     const codes = await runAll(notes.map((note) => ['--as', 'claude-code', '--session', 'same', 'say', 'note', note]))

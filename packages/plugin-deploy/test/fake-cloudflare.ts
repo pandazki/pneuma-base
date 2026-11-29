@@ -1,6 +1,6 @@
 // PneumaSpace on Cloudflare in memory, as the test kit's stand-in serves it: the control API calls the
-// plugin makes, answering as the owner's deployment answered them (scripts in the brief's run, and
-// pneuma-space cf/src/worker.ts, artifacts.ts, app.ts): sign-in with a session cookie and a CSRF token,
+// plugin makes, answering as the owner's deployment answers them (pneuma-space cf/src/worker.ts,
+// artifacts.ts, app.ts): sign-in with a session cookie and a CSRF token,
 // the exact Origin on every write, upload tickets PUT to their own address, releases, the remove,
 // resume, rollback and purge actions, the manager's name on managed writes, and the app's own address
 // served only to a signed-in session. It counts what a test asserts on: sign-ins, sign-outs, tickets,

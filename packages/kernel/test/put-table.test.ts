@@ -1,4 +1,4 @@
-// C2, K1: the put totalization table (ARCHITECTURE "放"), one row per cell.
+// K1: the put totalization table (ARCHITECTURE.md 第 6 节「放」), one row per cell.
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { agentFace, ownerFace, type AcceptedPut, type GrantId, type Origin, type PlaceOverExisting, type Plugin, type PutResult, type ReviseOutcome } from '../src/index.js'
@@ -11,7 +11,7 @@ function refused(r: PutResult) {
   return r.outcome === 'refused' ? r.reason : `accepted:${r.path}`
 }
 
-/** Issues a grant on `area` and reopens the fixture as the agent holding it. */
+/** Creates a grant on `area` and reopens the fixture as the agent holding it. */
 async function asGrantee(f: Fixture, area: string | null, readOnly = false) {
   const r = await ownerFace.dispatch(
     { ctx: f.ctx, table: new Map(), env: {}, viaGrant: false, confirm: async () => false },
@@ -156,7 +156,7 @@ describe('revise asks every plugin that has the hook', () => {
   const held = (note: string | null): ReviseOutcome => ({ outcome: 'held', note })
   const declined: ReviseOutcome = { outcome: 'declined', reason: 'not mine' }
 
-  it('asks both revisers whatever the first answers; one holding is enough, each holder’s note kept, a thrower counted as not held and listed; none holding refuses, the target unchanged', async () => {
+  it('asks both revisers whatever the first answers; one keeping a copy is enough, each one’s note kept, a thrower counted as keeping none and listed; none keeping a copy refuses, the target unchanged', async () => {
     const rows: { name: string; first: Answer; second: Answer; r: object; content: string }[] = [
       { name: 'one declines, two holds', first: declined, second: held('kept by two'), r: { outcome: 'accepted', copied: true, notes: [{ plugin: 'two', text: 'kept by two' }], problems: [] }, content: 'new' },
       { name: 'both hold', first: held('kept by one'), second: held('kept by two'), r: { outcome: 'accepted', notes: [{ plugin: 'one', text: 'kept by one' }, { plugin: 'two', text: 'kept by two' }] }, content: 'new' },

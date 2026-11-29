@@ -1,4 +1,4 @@
-// The deploy kit's decision, cell by cell of src/kit/deploy/README.md "状态 × 操作": each state is a
+// The deploy kit's decision, cell by cell of packages/sdk/src/kit/deploy/README.md「状态 × 操作」: each state is a
 // world of switch, archive flag, content and what the target holds; each operation changes the world;
 // then the plan runs against a target that answers every step, or one that fails every step.
 import { describe, expect, it } from 'vitest'

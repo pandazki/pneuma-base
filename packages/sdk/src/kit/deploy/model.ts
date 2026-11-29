@@ -31,7 +31,7 @@ export function want(site: SiteName | null, s: Standing): Want {
 /**
  * The steps that make the target hold what is wanted: publish the wanted content when the target
  * lacks it, then take down the item's other sites. Publishing comes first so a moved site is never
- * offline in between; the reconciler stops at the first failed step. Empty when the target already
+ * down in between; the reconciler stops at the first failed step. Empty when the target already
  * matches, so running it again changes nothing.
  */
 export function plan(w: Want, held: Held): Step[] {

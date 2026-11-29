@@ -79,7 +79,7 @@ describe.skipIf(down !== null)('the lifecycle against PneumaSpace', () => {
       assert.equal((await agent('deploy', 'publish', 'sites/demo')).json.outcome, 'refused')
       assert.equal((await owner('deploy', 'target', 'set', '--kind', 'self-hosted', '--admin', front.url, '--prefix', prefix)).json.outcome, 'done')
     }
-    // on: release 1, managed by pneuma-base, owned by this library, with the token as a bearer
+    // publish: release 1, managed by pneuma-base, owned by this library, with the token as a bearer
     {
       assert.equal((await sb.run(['secret', 'set', 'deploy', 'token'], { input: 't0ken' })).code, 0)
       const on = await owner('deploy', 'publish', 'sites/demo')
@@ -100,7 +100,7 @@ describe.skipIf(down !== null)('the lifecycle against PneumaSpace', () => {
       assert.equal(await served(url), '200 <h1>two</h1>')
       assert.equal((await detail()).app.current, 2)
     }
-    // off gives 404, and on again restores release 2
+    // unpublish gives 404, and publish again restores release 2
     {
       assert.equal((await owner('deploy', 'unpublish', 'sites/demo')).json.outcome, 'done')
       assert.match(await served(url), /^404/)

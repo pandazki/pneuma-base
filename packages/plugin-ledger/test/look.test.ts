@@ -93,7 +93,7 @@ describe('check, by position', () => {
     expect(told(back)).not.toContain('c.md')
   })
 
-  it('a registered directory-thing: a change in it is said of the thing, never of its files', async () => {
+  it('a registered directory item: a change in it is said of the item, never of its files', async () => {
     const { write, agent, check } = await library()
     write('site/index.html', '<h1>hi</h1>')
     write('site/.pneuma-item', '')
@@ -156,7 +156,7 @@ describe('check --deep, by position', () => {
     return l
   }
 
-  it('reads every registered thing and nothing else; says which changed by content, which were only touched; stays within the directory named', async () => {
+  it('reads every registered item and nothing else; says which changed by content, which were only touched; stays within the directory named', async () => {
     const { root, check, reads } = await arranged()
     reads.length = 0
     const whole = await check({ dir: null })

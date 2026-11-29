@@ -157,8 +157,8 @@ type LibraryFaceOptions = { grant: string; home: string; builtins: PluginTable; 
 
 /**
  * The library a grant names, as a `Face`. Each request rebuilds the plugin table and reopens the
- * library through the grant, as each command line does, so a plugin added, removed or revoked grant
- * is seen at once. The actor is the grant's agent and the session is the connection's.
+ * library through the grant, as each command line does, so a plugin installed, enabled or disabled,
+ * or a grant revoked, is seen at once. The actor is the grant's agent and the session is the connection's.
  */
 export function libraryFace({ grant, home, builtins, env, cwd, session }: LibraryFaceOptions): Face {
   async function now(): Promise<{ bound: Bound; table: PluginTable } | Answer> {

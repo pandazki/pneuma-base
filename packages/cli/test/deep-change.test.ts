@@ -77,7 +77,7 @@ const changedOutside = (lib: string): string[] => {
 /** How deep inspect says the last look at web/site went, as data. */
 const lastLook = (lib: string) => JSON.parse(run(lib, ['inspect', 'web/site', '--json'])).sections.find((s: { plugin: string }) => s.plugin === 'ledger').data.looked
 
-describe('a file three levels down in a directory thing, edited in place', () => {
+describe('a file three levels down in a directory item, edited in place', () => {
   // One library for the file; each test starts from what the one before left and edits the file anew.
   let lib: string
   let synced: string

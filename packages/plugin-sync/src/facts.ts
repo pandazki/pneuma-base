@@ -9,7 +9,7 @@ export type TargetSpec = { kind: 'dir'; path: string }
 
 /**
  * What one run did. `removed`: copies whose content stays elsewhere; `deleted`: what the owner
- * deleted on purpose (absent from records written before it existed); `kept`: contents that
+ * deleted on purpose (absent from legacy run records); `kept`: contents that
  * would have vanished, archived or restored.
  */
 export type Counts = { pushed: number; pulled: number; removed: number; deleted: number; kept: number; conflicts: number; skipped: number }

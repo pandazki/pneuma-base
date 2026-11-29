@@ -32,7 +32,7 @@ export const carried = (path: LibraryPath) => !path.startsWith(`${RECORDS}/`) &&
 
 /**
  * The directories of a record place's own content that are not carried: those its plugin, when
- * installed here, declares as a cache. Relative to the place's own content.
+ * enabled in this library, declares as a cache. Relative to the place's own content.
  */
 export const cacheDirsOf = (plugins: readonly Plugin[], place: string): string[] =>
   plugins.filter((p) => p.name === place).flatMap((p) => p.storage.filter((s) => s.kind === 'cache').map((s) => posix.normalize(s.dir)))

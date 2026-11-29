@@ -78,7 +78,7 @@ const grantCreate = command({
     if (existing && (existing.agent !== agent || existing.area !== area || existing.readOnly !== readOnly)) {
       return refused('grant-exists', `此资料库已有名为 ${name} 的授权，授权对象为 ${existing.agent}。请先撤销再新建。`)
     }
-    // Issuing the same grant again keeps its id and rewrites the local copy.
+    // Creating the same grant again keeps its id and rewrites the local copy.
     const grant: Grant = existing ?? { id: randomUUID() as GrantId, name, agent, area, readOnly }
     const saved = existing ? { library, problems: [] } : await saveConfig(library.root, { ...library.config, grants: [...library.config.grants, grant] }, call.table, call.ctx)
     const file = await writeGrantFile(call.ctx.home, { name: grant.name, library: library.root, grant: grant.id })
@@ -183,7 +183,7 @@ export const KERNEL_COMMANDS: readonly KernelCommand[] = [
     ownerOnly: true,
     setup: true,
     scope: 'library',
-    /** Asks the plugin first; it may refuse, saying why. `--force` disables it all the same: the owner may always drop a plugin. */
+    /** Asks the plugin first; it may refuse, saying why. `--force` disables it all the same: the owner may always disable a plugin. */
     async run({ plugin: name, force }, call) {
       const { library } = call.ctx
       if (!library.config.plugins.includes(name as PluginName)) return refused('not-enabled', `此资料库未启用插件 ${name}`)
@@ -419,8 +419,7 @@ async function machineListing(home: string, table: PluginTable, library: Library
   return out
 }
 
-/** One plugin's lifecycle hook, if it is installed here and has it: what it answered, or the problem it threw (K8). */
-/** A plugin's catching up as a command answers it: one line, the counts, and the plugin's problem when its hook threw. */
+/** A plugin's backfill as a command answers it: one line, the counts, and the plugin's problem when its hook threw. */
 async function backfilled(ctx: Context, plugin: Plugin | undefined, how: 'fresh' | 'resume'): Promise<{ text: string | null; data?: unknown; problems: PluginProblem[] }> {
   if (!plugin) return { text: null, problems: [] }
   try {
@@ -432,6 +431,7 @@ async function backfilled(ctx: Context, plugin: Plugin | undefined, how: 'fresh'
   }
 }
 
+/** One plugin's lifecycle hook, if it is enabled in this library and has it: what it answered, or the problem it threw (K8). */
 async function hear<T>(plugin: Plugin | undefined, call: (p: Plugin, pctx: PluginContext) => Promise<T> | undefined, ctx: Context): Promise<{ answer: T | undefined; problems: PluginProblem[] }> {
   if (!plugin) return { answer: undefined, problems: [] }
   try {

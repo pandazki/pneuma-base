@@ -36,7 +36,7 @@ export function relayedPass(pass: Pass): { pass: Pass; heard: StorageHeard } {
   }
 }
 
-/** A deep look counts a directory's files as a thing's content counts them, up to as many as an item may have. */
+/** A deep look counts a directory's files as an item's content counts them, up to as many as an item may have. */
 const DEEP = { rule: ITEM_RULE, limit: ITEM_FILES }
 
 /** One area as a plugin sees it: a directory's content always counted by the rule items follow. */
@@ -63,7 +63,7 @@ const reader = ({ glance, overview, look, lookRows, content, read }: PlaceStore)
 /**
  * What a plugin gets of storage: the content, its own record place and its content, holds, change
  * learned from the kernel's cursor, and the library's other record places by name (`places`, the
- * installed plugins), to read, and to copy in as bytes. `heard` carries storage's progress on a
+ * enabled plugins), to read, and to copy in as bytes. `heard` carries storage's progress on a
  * content read or write to a pass.
  */
 function pluginStorage(store: Storage, name: PluginName, places: readonly string[], heard?: StorageHeard): PluginStorage {

@@ -42,7 +42,7 @@ export const read = (root: string, path: string) => readFileSync(join(root, path
 
 /**
  * The items under `root` and their text, a library's or a target's: every file but the library's
- * record area and description and the target's own folder. A directory thing's marker is one of them.
+ * record area and description and the target's own folder. A directory item's marker is one of them.
  */
 export function contents(root: string): Map<string, string> {
   const out = new Map<string, string>()
@@ -59,7 +59,7 @@ export function contents(root: string): Map<string, string> {
   return new Map([...out].sort(([a], [b]) => (a < b ? -1 : 1)))
 }
 
-/** Every fact of a record place of the library at `root`, in whatever layout storage or an earlier version wrote it. */
+/** Every fact of a record place of the library at `root`: each line of every `.jsonl` file under its `facts/`, at any depth. */
 export function factsOf(root: string, place: string): Record<string, unknown>[] {
   const dir = join(root, '.pneuma-base', place, 'facts')
   if (!existsSync(dir)) return []

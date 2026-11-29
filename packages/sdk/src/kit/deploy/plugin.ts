@@ -131,7 +131,7 @@ export function deployPlugin(name: string, targets: TargetAdapter | readonly Tar
       })
     },
 
-    /** What is switched on but not served as it is now, and what should be offline but is still served. Archived ones too: they are on the target. */
+    /** What is switched on but not served as it is now, and what should be unpublished but is still served. Archived ones too: they are on the target. */
     async onCheck(_req, ctx) {
       return withRun(kit, ctx, async (run) => {
         const unsettled = unsettledText(kit, await looks(run), run.target !== null)

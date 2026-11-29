@@ -73,7 +73,7 @@ describe('the Cloudflare kind against a stand-in', () => {
       })
       assert.equal(n, 1)
     }
-    // on: release 1 at the app’s address, each file served with its type, managed by pneuma-base for this library
+    // publish: release 1 at the app’s address, each file served with its type, managed by pneuma-base for this library
     {
       const files = { 'index.html': '<h1>one</h1>\n', 'style.css': 'h1{color:red}', 'font.woff2': Buffer.from([0x77, 0x4f, 0x46, 0x32]), 'photo.jpg': Buffer.from([0xff, 0xd8, 0xff]) }
       assert.equal((await agent('put', await site(sb, 'v1', files), '--to', 'sites/demo', '--generated')).json.outcome, 'accepted')
@@ -111,7 +111,7 @@ describe('the Cloudflare kind against a stand-in', () => {
       assert.equal((await fake.browse(url)).text, '<h1>two</h1>')
       assert.deepEqual([live(), tickets()], [2, 2])
     }
-    // off removes the app and never purges it; on again resumes it with no upload
+    // unpublish removes the app and never purges it; publish again resumes it with no upload
     {
       assert.equal((await owner('deploy', 'unpublish', 'sites/demo')).json.outcome, 'done')
       assert.equal(fake.app(app)?.status, 'removed')
@@ -170,7 +170,7 @@ describe('the Cloudflare kind against a stand-in', () => {
     }
   })
 
-  it('the pages: no framed preview, who can see the site, the release online, a board card without a preview; the upload allowance unsaid while most of it is left', async () => {
+  it('the pages: no framed preview, who can see the site, the published release, a board card without a preview; the upload allowance unsaid while most of it is left', async () => {
     const viewer = await sb.viewer()
     const page = await viewer.view('deploy.sites')
     assert.equal(page.outcome === 'shown' && page.refresh, 60)

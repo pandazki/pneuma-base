@@ -31,7 +31,7 @@ beforeAll(() => {
   sb = sandbox()
 })
 
-describe('things nobody registered, settled by the owner at once', () => {
+describe('items nobody registered, settled by the owner at once', () => {
   it('show home asks about each directory with the three answers as commands; registering everything inside settles it in one run, five hundred to a fact, the owner’s import', () => {
     lib = folder(2_000)
     ok(sb.run(['init', lib]))

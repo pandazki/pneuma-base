@@ -1,6 +1,6 @@
-// The sync rule table (design.md 五) as a pure decision per path, the plan that keeps every content
-// that would vanish but what the owner deleted on purpose, and the executor over two in-memory
-// sides. C6: never lose content; CONTEXT 2.14: the owner may drop it.
+// The sync rule table (ARCHITECTURE.md「同步」) as a pure decision per path, the plan that keeps every
+// content that would vanish but what the owner deleted on purpose, and the executor over two
+// in-memory sides. No content is lost; the owner may drop it (CONTEXT 2.14).
 import { createHash, randomUUID } from 'node:crypto'
 import type { Fingerprint, LibraryPath } from '@pneuma-base/kernel'
 import { describe, expect, it } from 'vitest'

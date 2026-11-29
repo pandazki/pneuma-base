@@ -1,5 +1,5 @@
 // 溯源: the ledger plugin, on storage (plugin contract 2). Facts are appended through
-// `tools.storage.records`; every answer is read from the rows derived from them, a page at a time; a
+// `tools.storage.records`; every answer is read from the rows derived from them, a page at a time; an
 // item is known by its state token, and its content is read only where a fingerprint decides
 // something or the owner names a whole pass. ARCHITECTURE.md「溯源与核对」.
 import {
@@ -73,7 +73,7 @@ type Target = { id: ItemId; token: string | null; fingerprint: ItemRow['fingerpr
 
 /**
  * The item a library path names, with the version it has now: the item at the path, else its archived
- * copy. An item nobody registered is adopted first. Null when there is no such item or item. No
+ * copy. An item nobody registered is adopted first. Null when there is no such item. No
  * content is read: the version is the token storage gives.
  */
 async function itemAt(w: Writing, path: LibraryPath): Promise<Target | null> {
@@ -115,7 +115,7 @@ async function basisOf(w: Writing, from: readonly string[], outside: readonly st
 
 const basisNote = (basis: Basis) => `，依据 ${basis.items.length} 个条目${basis.outside.length ? `、${basis.outside.length} 条外部依据` : ''}`
 
-/** The origin a put said, in the records' words; a generated thing's sources as basis rows, its own old content no basis of itself. */
+/** The origin a put said, in the records' words; a generated item's sources as basis rows, its own old content no basis of itself. */
 async function originOf(w: Writing, origin: Extract<AcceptedPut, { origin: unknown }>['origin'], self: ItemId | undefined): Promise<LedgerOrigin> {
   if (origin.kind === 'imported') return { kind: 'brought', source: origin.source, by: origin.by }
   const basis = await basisOf(w, origin.from, origin.outside)
@@ -360,9 +360,9 @@ async function holdsItem(ctx: PluginContext, path: LibraryPath): Promise<boolean
   return (await ctx.tools.what(paths)).some((t) => t.kind === 'file' || t.kind === 'bundle')
 }
 
-/** The library page's rows: by latest change for the whole library, by path within a folder, a page at a time. */
 const TREE_MAX = 2000
 
+/** The library page's rows: by latest change for the whole library, by path within a folder, a page at a time. */
 async function itemsPage(ctx: PluginContext, params: Record<string, string>, size: number): Promise<ItemsPage> {
   const recs = records(ctx)
   const show = params.show ?? ''
@@ -583,7 +583,7 @@ export const ledger: Plugin = {
     return { things: registered, more: page.more, total: await scopeOf(ctx, null) }
   },
 
-  /** Items nobody registered, one ask for each place, until they are registered or the owner leaves them so. */
+  /** Items nobody registered, one ask for each place, until they are registered, dismissed or ignored. */
   onAsks: unownedAsks,
 
   async onArchive(req, ctx) {

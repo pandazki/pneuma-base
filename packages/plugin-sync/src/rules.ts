@@ -1,4 +1,4 @@
-// The sync rules (design.md 五): no merging of contents, no lost contents. Pure functions only.
+// The sync rules (ARCHITECTURE.md「同步」): no merging of contents, no lost contents. Pure functions only.
 import { posix } from 'node:path'
 import { regionOf, type Fingerprint, type LibraryPath } from '@pneuma-base/kernel'
 

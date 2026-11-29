@@ -19,11 +19,10 @@ export const actorNames = (actors: readonly FactActor[], owner = OWNER) => [...n
 /** A scene id as text shows it: its first 8 characters; an ad hoc scene's id whole. */
 export const shortScene = (id: SceneId) => (id.startsWith(ADHOC_SCENE) ? id : id.slice(0, 8))
 
-/** What the views need of the rows: the items and the scenes they name, read for the view. */
-/** `titles`: each enabled plugin's name and the title a page shows for it. */
+/** What the views need of the rows: the items and the scenes they name, read for the view. `titles`: each enabled plugin's name and the title a page shows for it. */
 export type Lookup = { items: ReadonlyMap<ItemId, ItemRow>; scenes: ReadonlyMap<SceneId, SceneRow>; titles?: ReadonlyMap<string, string> }
 
-/** Who was in a scene, when it began, what it was doing. */
+/** Who was in a scene, when it began, its task. */
 function sceneParts(scene: SceneRow): string[] {
   const task = [...new Set(scene.said.filter((s) => s.flavor === 'doing').map((s) => s.text))]
   return [actorNames(scene.actors), when(scene.first), ...(task.length ? [`任务：${task.join('；')}`] : [])]
@@ -73,7 +72,7 @@ export const MARK_LABEL: Record<'stale' | 'source-gone', string> = { stale: '可
 
 const pathOf = (lookup: Lookup, id: ItemId) => lookup.items.get(id)?.path ?? id
 
-/** What the scene was doing when `at` came: its latest `doing` up to then, else its first. */
+/** The scene's task when `at` came: its latest `doing` sentence up to then, else its first. */
 export function taskAt(scene: SceneRow | undefined, at: Instant): string | null {
   const tasks = scene?.said.filter((s) => s.flavor === 'doing') ?? []
   return (tasks.filter((s) => s.at <= at).at(-1) ?? tasks[0])?.text ?? null

@@ -40,7 +40,7 @@ export type Fixture = {
   reopen(actor?: Actor): Promise<void>
 }
 
-/** A fresh library with the given plugins installed, opened as the owner. */
+/** A fresh library with the given plugins enabled, opened as the owner. */
 export async function fixture(plugins: Plugin[] = []): Promise<Fixture> {
   const root = join(tempDir(), 'lib')
   const home = tempDir('pb-k-home-')

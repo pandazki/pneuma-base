@@ -30,7 +30,7 @@ const HISTORY: Fact[] = [
   f(15, { kind: 'owner.op', command: 'grant create', summary: '已发', destructive: false }, { scene: 's3' }),
 ]
 
-/** What the rows say about each item: where it is, whether it counts, what it holds and was made from. */
+/** What the rows say about each item: where it is, whether it counts, what it holds and was generated from. */
 const itemsOf = (rows: Awaited<ReturnType<typeof folded>>) =>
   new Map(rows.items().map((i) => [i.id, { path: i.path, removed: i.removed, absorbedInto: i.absorbedInto, fingerprint: i.fingerprint, origin: i.origin.kind, unknownOrigin: i.unknownOrigin, basis: i.basis.items.map((b) => b.item), dependents: i.dependents }]))
 

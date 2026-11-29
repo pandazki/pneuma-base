@@ -264,13 +264,13 @@ function setState(tx: Tx, settling: Settling, item: ItemRow, state: ItemRow['sta
   settling.remark.add(item.id)
 }
 
-/** A directory's first level as a directory-thing's record keeps it. */
+/** A directory's first level as a directory item's record keeps it. */
 async function levelOf(store: Store, path: LibraryPath): Promise<ItemRow['entries']> {
   const page = await store.overview(path, { limit: OVERVIEW })
   return isFailure(page) ? [] : page.entries.map((e) => ({ name: nameOf(e.place), token: e.token ?? '' }))
 }
 
-/** Takes what storage says is at the item's place as what was recorded there: its token, moment and size, and a directory-thing's first level. */
+/** Takes what storage says is at the item's place as what was recorded there: its token, moment and size, and a directory item's first level. */
 async function takeAsRecorded(store: Store, tx: Tx, settling: Settling, item: ItemRow, d: Description, read?: ContentAnswer): Promise<void> {
   Object.assign(item, { token: read?.token ?? d.token ?? item.token, modified: d.modified ?? item.modified })
   if (!item.bundle) item.size = read?.kind === 'file' ? read.size : (d.size ?? item.size)
@@ -281,7 +281,7 @@ async function takeAsRecorded(store: Store, tx: Tx, settling: Settling, item: It
   setState(tx, settling, item, 'consistent')
 }
 
-/** Whether a changed item's content is worth reading: it has a fingerprint to compare with, or a made item recorded one of it. */
+/** Whether a changed item's content is worth reading: it has a fingerprint to compare with, or a generated item recorded one of it. */
 async function wantsContent(tx: Tx, item: ItemRow): Promise<boolean> {
   if (item.fingerprint !== null) return true
   for (const d of (await tx.getMany<ItemRow>('items', item.dependents)).values()) if (d.basis.items.some((r) => r.item === item.id && r.fingerprint !== null)) return true

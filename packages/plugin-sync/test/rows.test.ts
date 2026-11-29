@@ -1,4 +1,4 @@
-// C6: one row of the sync rule table (design.md 五) per kind of step, through the real command line
+// One row of the sync rule table (ARCHITECTURE.md「同步」) per kind of step, through the real command line
 // on real storage: a push, a pull, each archiving what it replaced on its side; a conflict copy; an old
 // path removed after a move; an emptied target; a run that fails midway. rules.test.ts walks the whole
 // table. The library registers what it holds; the other side's changes are made directly in the target

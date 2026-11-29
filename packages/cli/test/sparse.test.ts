@@ -32,7 +32,7 @@ beforeAll(() => {
   mkdirSync(join(closed, 'pkg'), { recursive: true })
   writeFileSync(join(closed, 'pkg/index.js'), 'x')
   chmodSync(closed, 0o000)
-  // Another folder nobody registered, which the owner leaves alone before anyone looks.
+  // Another folder nobody registered, which the owner adds to the ignore rules before anyone looks.
   mkdirSync(join(lib, 'third_party/lib'), { recursive: true })
   writeFileSync(join(lib, 'third_party/lib/x.js'), 'x')
 })

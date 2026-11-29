@@ -25,7 +25,7 @@ export type Written =
 export type Connection = {
   format: 1
   grant: string
-  /** The grant's id, so a grant of the same name issued again later is not taken for this one. */
+  /** The grant's id, so a grant of the same name created again later is not taken for this one. */
   grantId: string
   product: string
   library: string

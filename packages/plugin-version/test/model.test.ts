@@ -20,7 +20,7 @@ const v = (n: number, item: string, print: string, path = 'a.md'): Fact =>
   f(n, { kind: 'version', thing: t(item), path: p(path), fingerprint: fp(print), manifest: { kind: 'file', rows: [{ path: '', fingerprint: fp(print), size: 1 }] }, via: 'put' })
 
 describe('fold', () => {
-  it('orders by fact id, whatever order the files gave, and ignores facts about a thing never declared and a second declaration of one', () => {
+  it('orders by fact id, whatever order the files gave, and ignores facts about an item never declared and a second declaration of one', () => {
     const facts = [v(3, 't1', 'c'), f(1, { kind: 'declare', thing: t('t1'), path: p('a.md') }), v(2, 't1', 'b'), v(4, 't1', 'b')]
     const item = at(folded(facts), 'a.md')
     expect(item?.versions.map((x) => [x.n, x.fingerprint.slice(0, 1), x.same])).toEqual([

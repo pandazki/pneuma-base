@@ -45,7 +45,7 @@ function refusal(reason: string, subject: string): string {
 
 export function putText(req: PutRequest, r: PutResult): string[] {
   if (r.outcome === 'refused') {
-    // Plugins that could have held the replaced content say why they did not, and what would let them.
+    // Plugins that could have kept a copy of the replaced content say why they did not, and what would let them.
     const head = r.notes.length > 0 ? `拒绝（${r.reason}）：${r.subject} 已存在内容不同的条目，且没有插件可保留旧内容，未作修改。` : refusal(r.reason, r.subject)
     return [head, ...tail(r.notes, r.problems)]
   }

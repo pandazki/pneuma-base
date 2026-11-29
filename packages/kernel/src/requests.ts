@@ -213,7 +213,6 @@ export async function requestNamed(root: string, target: string): Promise<OwnerR
 
 const append = (root: string, id: RequestId, line: Line) => storageOf(root).records(PLACE).append([{ request: id, ...line }])
 
-/** Records the owner's decision on a request. */
 export const recordDecision = (root: string, id: RequestId, at: Instant, decision: { decision: 'approved'; outcome: RequestOutcome } | { decision: 'declined'; reason: string | null }) =>
   append(root, id, { kind: 'decided', at, ...decision })
 

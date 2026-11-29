@@ -1,4 +1,4 @@
-// Run 2 C3 at the ledger: the items view and the ledger's section of the item panel, through the
+// The ledger's library page and its section of the item panel, through the
 // kernel's viewer face, from the same fold and reconcile that inspect and check use. Views write nothing.
 import { mkdirSync, mkdtempSync, readdirSync, realpathSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -87,7 +87,7 @@ const fieldIn = (blocks: Block[], label: string) => flat(blocks).flatMap((b) => 
 const fieldsText = (block: Block | undefined) => (block?.kind === 'fields' ? block.fields.map((f) => `${f.label}:${[f.value.text, f.value.tag?.text].filter(Boolean).join(' ')}`) : null)
 
 describe('the library page', () => {
-  it('lists each item under its folder with its name, origin, who, its state and time, a usual origin and state marked as such; a folder tree first and filters, each saying how many; a row opens the panel; marks what changed and what was made from it, as tags, and the changed thing’s panel offers to accept it as a new version, as say revised', async () => {
+  it('lists each item under its folder with its name, origin, who, its state and time, a usual origin and state marked as such; a folder tree first and filters, each saying how many; a row opens the panel; marks what changed and what was made from it, as tags, and the changed item’s panel offers to accept it as a new version, as say revised', async () => {
     const { root, show } = await relayed()
     const r = shown(await show('ledger.items'))
     const rows = rowsOf(r)
@@ -99,7 +99,7 @@ describe('the library page', () => {
     // A row stands under the folder it is in, said once by the group; the name is all its cell says.
     expect(rows.map((r) => r.group)).toEqual([undefined, undefined, 'src'])
     expect(rows[0]?.cells.who).toMatchObject({ actor: { kind: 'agent', name: 'claude-code' } })
-    // Made and consistent are what most items are: the page leaves them unsaid, the text form says them.
+    // Generated and consistent are what most items are: the page leaves them unsaid, the text form says them.
     expect(rows[0]?.cells.state).toEqual({ text: '一致', muted: true, normal: true })
     expect(rows[0]?.cells.origin).toEqual({ text: '生成', muted: true, normal: true })
     expect(rows[2]?.cells.origin).toEqual({ text: '导入', muted: true })
@@ -143,7 +143,7 @@ describe('the library page', () => {
 })
 
 describe('the ledger’s part of the item panel', () => {
-  it('says who, how it came and when, then in which scene, as lines; each source with its state, a brought one with where it came from; what happened, 决策 said once, and where a note is written; what built on it; folded, whether its content was read, where and by which grant; says a file nobody registered has no known origin and offers to give it one, brought in or made from things of the library; gives no section where neither file nor item is', async () => {
+  it('says who, how it came and when, then in which scene, as lines; each source with its state, an imported one with where it came from; what happened, 决策 said once, and where a note is written; what built on it; folded, whether its content was read, where and by which grant; says a file nobody registered has no known origin and offers to give it one, brought in or made from items of the library; gives no section where neither file nor item is', async () => {
     const { root, show } = await relayed()
     const r = shown(await show('item', { path: 'comparison.md' }))
     const provenance = sectionNamed(r.blocks, '溯源')
@@ -218,7 +218,7 @@ describe('the ledger’s part of the item panel', () => {
 })
 
 describe('the scenes page', () => {
-  it('has one row per session, newest first, by day: who, what it was doing, how many things it put; a row opens its scene, whose page gives its figures that are not nothing, what happened in it, then, folded, who and where', async () => {
+  it('has one row per session, newest first, by day: who, what it was doing, how many items it put; a row opens its scene, whose page gives its figures that are not nothing, what happened in it, then, folded, who and where', async () => {
     const { show, codex } = await relayed()
     await agentFace.say({ kind: 'task', about: null, text: '把支付服务接进小店', args: {} }, codex())
     await agentFace.put({ kind: 'place', from: text('int'), to: 'integration.md', origin: { kind: 'generated', from: ['recommendation.md'], outside: [] } }, codex())
@@ -267,8 +267,8 @@ describe('the scenes page', () => {
   })
 })
 
-describe('the standing view', () => {
-  it('says there is nothing to look at when all is in order; then has a section for each kind of thing to look at, each row opening the item panel and offering what settles it', async () => {
+describe('the status view', () => {
+  it('says there is nothing to look at when all is in order; then has a section for each kind of item to look at, each row opening the item panel and offering what settles it', async () => {
     const { root, show, codex } = await relayed()
     expect(shown(await show('ledger.status')).blocks).toMatchObject([{ kind: 'actions', head: true, actions: [{ label: '深度检查', call: { verb: 'check', request: { deep: { dir: null } } } }] }, { kind: 'empty', title: '暂无待处理事项' }])
 
@@ -315,7 +315,7 @@ describe('the standing view', () => {
 
   // ARCHITECTURE.md「怎么看资料库」: nothing below a directory no record points into is opened, so an item moved there is
   // not followed: it is not where it was, and the directory is one line to answer.
-  it('does not follow a thing into a directory nobody looked into', async () => {
+  it('does not follow an item into a directory nobody looked into', async () => {
     const { root, show, codex } = await relayed()
     await agentFace.put({ kind: 'place', from: text('moving'), to: 'moving.md', origin: { kind: 'imported', source: null, by: null } }, codex())
     mkdirSync(join(root, 'moved'))
@@ -327,7 +327,7 @@ describe('the standing view', () => {
 })
 
 describe('the activity page', () => {
-  it('has the acts newest first by day and in a day by scene, owner operations included: who, the act, the thing and the note, the sentence, by which grant; a scene of several acts under what it was doing, which is no row; a fact about a thing opens it; it keeps the agents’ or the owner’s, or one agent’s, each option saying how many rows', async () => {
+  it('has the acts newest first by day and in a day by scene, owner operations included: who, the act, the item and the note, the sentence, by which grant; a scene of several acts under what it was doing, which is no row; a fact about an item opens it; it keeps the agents’ or the owner’s, or one agent’s, each option saying how many rows', async () => {
     const { show, codex } = await relayed()
     const rows = feedRows(shown(await show('ledger.activity')).blocks)
     // The library was made at the real time, after the test's session at 02:00Z, so its init is newest.
@@ -379,7 +379,7 @@ describe('the ledger’s part of the home page', () => {
     expect(seen).toMatchObject({ actions: [], note: '上次查看：2026-11-25 02:00Z', blocks: [{ kind: 'feed', groups: [], empty: '暂无新动态' }, { kind: 'list' }] })
     expect(listIn(seen).map((i) => [i.cell.text, i.cell.link])).toEqual([['查看全部活动', { view: 'ledger.activity', params: {}, target: 'main' }]])
 
-    // A scene saying what it is doing is no act, so nothing yet; its one act is then that row, naming the scene, in a list without a heading; the section counts it.
+    // A scene's task is no act, so nothing yet; its one act is then that row, naming the scene, in a list without a heading; the section counts it.
     await agentFace.say({ kind: 'task', about: null, text: '整理首页文案', args: {} }, claudeIn('sess-c'))
     expect(sectionNamed(shown(await asCodex()).blocks, '最近动态')).toMatchObject({ count: null, blocks: [{ kind: 'feed', groups: [] }, { kind: 'list' }] })
     await agentFace.say({ kind: 'note', about: null, text: '首页先不动', args: {} }, claudeIn('sess-c'))
@@ -401,7 +401,7 @@ describe('the ledger’s part of the home page', () => {
   })
 })
 
-describe('things nobody registered', () => {
+describe('items nobody registered', () => {
   /** A folder with files in it that becomes a library, and the owner's way to its pages and commands. */
   async function folderWithFiles(count: number) {
     second = 0
@@ -424,7 +424,7 @@ describe('things nobody registered', () => {
 
   // ARCHITECTURE.md「问所有者」: asked per place. The loose files of an open directory are one question; a
   // directory nothing registered is in is another, with its three answers, and is never opened.
-  it('are one question per place on the home page, not something to look at; registered place by place, each is the owner’s, brought in, the activity has one row for each act, and nothing is asked any more; left as they are, not asked about again and still on the standing page, a later pile asked about anew', async () => {
+  it('are one question per place on the home page, not something to look at; registered place by place, each is the owner’s, imported, the activity has one row for each act, and nothing is asked any more; dismissed, not asked about again and still on the status page, a later pile asked about anew', async () => {
     const { show, run, asks } = await folderWithFiles(3)
     const [loose, closed, ...more] = await asks()
     expect(more).toEqual([])
@@ -457,7 +457,7 @@ describe('things nobody registered', () => {
       'pneuma-base ledger register notes --recursive',
       'pneuma-base ledger register .',
     ])
-    // Each says what it did to what: brought in, the folder.
+    // Each says what it did to what: imported, the folder.
     expect(rows.filter((r) => r.text.includes('ledger register')).map((r) => [r.act, r.path])).toEqual([
       ['imported', 'notes'],
       ['imported', '.'],
@@ -476,8 +476,8 @@ describe('things nobody registered', () => {
   })
 })
 
-describe('held copies and changes in the ledger’s blocks', () => {
-  it('say whose content each was: a held copy can be taken back to a new path, as ledger copies restore; a put’s note ends its entry and its activity row; an edit the owner made and an agent recorded names both', async () => {
+describe('copies and changes in the ledger’s blocks', () => {
+  it('say whose content each was: a copy can be taken back to a new path, as ledger copies restore; a put’s note ends its entry and its activity row; an edit the owner made and an agent recorded names both', async () => {
     const { root, show, codex } = await relayed()
     await agentFace.put({ kind: 'place', from: text('cmp v2'), to: 'comparison.md', origin: { kind: 'generated', from: ['src/stripe.html'], outside: [] }, note: '换了结论' }, codex())
     const provenance = sectionNamed(shown(await show('item', { path: 'comparison.md' })).blocks, '溯源')
@@ -517,7 +517,7 @@ describe('held copies and changes in the ledger’s blocks', () => {
 })
 
 describe('bundles in the ledger’s blocks', () => {
-  it('the items table marks a bundle and leaves out the things it absorbed; the panel of a file inside it says what it is part of, absorbed or never registered', async () => {
+  it('the items table marks a bundle and leaves out the items it absorbed; the panel of a file inside it says what it is part of, absorbed or never registered', async () => {
     const { root, show, codex } = await relayed()
     mkdirSync(join(root, 'site'))
     writeFileSync(join(root, 'site/index.html'), '<h1>hi</h1>')

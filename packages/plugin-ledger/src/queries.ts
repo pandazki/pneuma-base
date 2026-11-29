@@ -66,7 +66,7 @@ export async function scenesNamed(records: Read, input: string, limit = 10): Pro
 /** How many rows of an item's history inspect and the panel read at most. */
 const HISTORY = 1000
 
-/** An item as inspect and the item panel show it, from its rows: its sources with their marks, what was made from it, its versions and what was said, its copies. */
+/** An item as inspect and the item panel show it, from its rows: its sources with their marks, what was generated from it, its versions and what was said, its copies. */
 export async function itemViewOf(records: Read, item: ItemRow): Promise<ItemView> {
   const tx = { get: async <V>(table: string, key: string) => (await getAll<V>(records, table, [key])).get(key) }
   const bundle = item.absorbedInto === null ? undefined : await tx.get<ItemRow>('items', item.absorbedInto)
@@ -171,7 +171,7 @@ export async function partialDirs(records: Read): Promise<{ dir: string; atLeast
   return page.rows.map((r) => ({ dir: r.key, atLeast: r.value.more }))
 }
 
-/** The open directories with loose files nobody registered or left, page by page. */
+/** The open directories with loose files nobody registered or dismissed, page by page. */
 export async function* looseDirs(records: Read): AsyncGenerator<Row<SeenRow>[]> {
   yield* wherePages<SeenRow>(records, 'seen', 'loose', 'y', 200)
 }
@@ -183,7 +183,7 @@ const SCAN_LIMIT = 2000
 const NEWS_PAGE = 200
 
 /**
- * When this actor was last here: its latest look (a check, or the owner's 都看过了), else, before it
+ * When this actor was last here: its latest look (a check, or the owner's 全部标为已读), else, before it
  * ever looked, its latest fact in another scene; null when it never was.
  */
 function lastHereOf(row: ActorRow | undefined, current: SceneId): Instant | null {

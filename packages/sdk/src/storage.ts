@@ -219,7 +219,7 @@ export interface PluginStorage extends PlaceStore {
   /** The plugin's own record place's content: places under `.pneuma-base/<plugin>/`, `facts` aside. */
   readonly own: PlaceStore
   readonly records: RecordPlace
-  /** The record places the kernel knows in this library, by name: its own (`requests`) and each installed plugin's. */
+  /** The record places the kernel knows in this library, by name: its own (`requests`) and each enabled plugin's. */
   recordPlaces(): Promise<string[]>
   /** The record place `name` to read, which need not be one `recordPlaces` names: one a plugin of another machine wrote. */
   recordPlace(name: string): OtherRecordPlace

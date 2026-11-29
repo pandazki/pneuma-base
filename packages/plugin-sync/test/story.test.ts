@@ -1,4 +1,4 @@
-// C6: two libraries against one target; the second gets the same files and records, so the ledger
+// Two libraries against one target; the second gets the same files and records, so the ledger
 // in it gives the same provenance. A conflict through the command line is rows.test.ts's; check
 // reporting it, parts.test.ts's. CONTEXT 2.14: what the owner deletes with a destructive command stays deleted; what is removed by
 // hand is kept. Plus the commands' refusals. Each describe's libraries are made once and its tests
@@ -53,7 +53,7 @@ const readdirSafe = (path: string) => {
   }
 }
 
-describe('two libraries, one target (C6)', () => {
+describe('two libraries, one target', () => {
   const w = world()
   let a: Library
   let b: Library
@@ -85,7 +85,7 @@ describe('two libraries, one target (C6)', () => {
     expect(ok(b.owner(['sync', 'now'])).stdout).toContain('已同步')
   })
 
-  it('carries a file, a directory thing with its marker, a moved and an archived thing, the ledger facts, a held copy and a version object, and never the library’s configuration; the second tells their provenance as the first does', () => {
+  it('carries a file, a directory item with its marker, a moved and an archived item, the ledger facts, a copy and a version object, and never the library’s configuration; the second tells their provenance as the first does', () => {
     expect(read(b.dir, 'notes/n.md')).toBe('note')
     expect(read(b.dir, 'sources/s.md')).toBe('source text')
     expect(read(b.dir, 'sites/one/index.html')).toBe('<h1>hi</h1>')
@@ -196,7 +196,7 @@ describe('what the owner deletes with a destructive command stays deleted (CONTE
     }
   })
 
-  it('what a destructive command deletes on A leaves the target and B, and stays gone: archive purge, and ledger copies drop for the held copies, a record place’s own content', () => {
+  it('what a destructive command deletes on A leaves the target and B, and stays gone: archive purge, and ledger copies drop for the copies, a record place’s own content', () => {
     expect(read(b.dir, '_archive/notes/old.md')).toBe('archived before the sync')
     ok(a.agent(['archive', 'notes/late.md']))
     ok(a.confirmed(['archive', 'purge']))

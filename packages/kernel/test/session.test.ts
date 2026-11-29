@@ -1,4 +1,4 @@
-// Session identity order (spec failure semantics, "未知"): flag, PNEUMA_BASE_SESSION,
+// Session identity order (ARCHITECTURE.md「动词」): flag, PNEUMA_BASE_SESSION,
 // CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID, otherwise minted and marked so. Which variables show an agent
 // session is the gate's: owner.test.ts here, plugin-mechanism.test.ts on the command line.
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'

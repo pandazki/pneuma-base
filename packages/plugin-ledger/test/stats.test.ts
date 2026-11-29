@@ -77,7 +77,7 @@ describe('the period and its buckets', () => {
 })
 
 describe('is it used', () => {
-  it('counts each thing once when it first enters, by how it came, aliases, adoptions and the owner registering what was there not being puts; and a session on the day an agent first acted in it, under that agent, a look alone and a session begun before the period not counted', async () => {
+  it('counts each item once when it first enters, by how it came, aliases, adoptions and the owner registering what was there not being puts; and a session on the day an agent first acted in it, under that agent, a look alone and a session begun before the period not counted', async () => {
     const facts = [
       on('2026-11-25 09:00', enter('i_a', 'a.md', 'a')),
       on('2026-11-25 09:01', enter('i_b', 'b.md', 'b', generated([['i_a', 'a']]))),
@@ -110,8 +110,8 @@ describe('is it used', () => {
 })
 
 describe('is earlier work built on', () => {
-  // claude-code brings a and makes b from it in one session; later it makes c from b; codex makes d
-  // from c and a, and e from what was said outside the library alone.
+  // claude-code imports a and generates b from it in one session; later it generates c from b; codex
+  // generates d from c and a, and e from what was said outside the library alone.
   const facts = [
     on('2026-11-21 09:00', enter('i_a', 'src/a.md', 'a'), { scene: 's1' }),
     on('2026-11-21 09:10', enter('i_b', 'b.md', 'b', generated([['i_a', 'a']])), { scene: 's1' }),
@@ -120,7 +120,7 @@ describe('is earlier work built on', () => {
     on('2026-11-23 09:30', enter('i_e', 'e.md', 'e', generated([], ['主人说的'])), { scene: 's3', actor: codex }),
   ]
 
-  it('says how many things made in the period were made from the library, from another session, from another agent, counting a source given later with say basis and never the thing itself; ranks the most built-upon things by how many things made in the period name them, with who built on them', async () => {
+  it('says how many items generated in the period were made from the library, from another session, from another agent, counting a source given later with say basis and never the item itself; ranks the most built-upon items by how many items made in the period name them, with who built on them', async () => {
     const s = await statsOf(facts, '7d', NOW)
     expect(s.reuse).toMatchObject({ generated: 4, fromLibrary: 3, otherSession: 2, otherAgent: 1 })
     expect(s.reuse.byBucket).toEqual({ otherSession: [0, 0, 1, 1, 0, 0, 0], rest: [0, 1, 0, 1, 0, 0, 0] })
@@ -140,7 +140,7 @@ describe('is earlier work built on', () => {
 })
 
 describe('who did what', () => {
-  it('counts each agent’s sessions, things, decisions and notes, and how its requests were decided; the owner’s own acts', async () => {
+  it('counts each agent’s sessions, items, decisions and notes, and how its requests were decided; the owner’s own acts', async () => {
     const op = (command: string, extra: object = {}): FactBody => ({ kind: 'owner.op', command, summary: '做了', destructive: false, ...extra })
     const ask = (request: string, act: 'asked' | 'withdrawn' = 'asked'): FactBody => ({ kind: 'request', act, request, line: 'deploy online site' })
     const facts = [
@@ -181,7 +181,7 @@ describe('is it kept in order', () => {
     // The 23rd: the source changes, so m may be out of date; x is changed directly and only seen.
     on('2026-11-23 09:00', revise('i_s', 's', 's2')),
     on('2026-11-23 09:01', revise('i_x', 'x', 'x2', { claimed: true }), { actor: owner, scene: 'adhoc-owner', how: 'observed' }),
-    // The 24th: m is made again from the new source; u gets its origin; codex says it changed x.
+    // The 24th: m is generated again from the new source; u gets its origin; codex says it changed x.
     on('2026-11-24 09:00', revise('i_m', 'm', 'm2', { basis: basis([['i_s', 's2']]) })),
     on('2026-11-24 09:01', enter('i_u2', 'u.md', 'u')),
     on('2026-11-24 09:02', revise('i_x', 'x', 'x2', { claimed: true }), { actor: codex, scene: 'b1', how: 'reported' }),
@@ -191,7 +191,7 @@ describe('is it kept in order', () => {
     on('2026-11-25 09:02', { kind: 'item.move', item: id('i_x'), from: p('x.md'), to: p('_archive/x.md'), archive: 'in' }),
   ]
 
-  it('counts what needs looking at as recorded at the end of each day, and now, starting from how things stood when the period began; a thing whose source is gone as possibly out of date, leaving out what was removed', async () => {
+  it('counts what needs looking at as recorded at the end of each day, and now, starting from how items stood when the period began; an item whose source is gone as possibly out of date, leaving out what was removed', async () => {
     const s = await statsOf(facts, '7d', NOW)
     expect(s.order.byBucket.map((o) => [o.stale, o.changed, o.unknown, o.archived])).toEqual([
       [0, 0, 0, 0],

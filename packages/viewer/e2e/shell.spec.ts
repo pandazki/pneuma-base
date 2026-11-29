@@ -4,7 +4,7 @@
 import { join } from 'node:path'
 import { expect, tempDir, test, write } from './support.ts'
 
-test('by keyboard: ⌘K goes to a page or finds a thing by its text; in a table the arrows move, one row in the Tab order, Enter opens and Escape closes', async ({ page, relayUrl: url }) => {
+test('by keyboard: ⌘K goes to a page or finds an item by its text; in a table the arrows move, one row in the Tab order, Enter opens and Escape closes', async ({ page, relayUrl: url }) => {
   await page.goto(url)
   await expect(page.getByRole('heading', { level: 1, name: '首页' })).toBeVisible()
   const palette = page.getByRole('dialog', { name: '命令面板' })

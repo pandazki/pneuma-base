@@ -124,7 +124,7 @@ export async function closedAnswers(ctx: Context, dirs: readonly LibraryPath[]):
   return new Map(dirs.map((dir) => [dir, asked.find((a) => a.about === dir && a.actions.length > 0)?.actions ?? [asOneItem(dir), ignoreAction(dir)]]))
 }
 
-/** Bringing a file of this machine into the library, as put of a file outside does; the page cannot hand over standard input. */
+/** Importing a file of this machine into the library, as put of a file outside does; the page cannot hand over standard input. */
 export const placeAction = (dir: string | null): Action => ({
   label: '从本机添加',
   tone: 'default',

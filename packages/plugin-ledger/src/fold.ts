@@ -1,6 +1,6 @@
 // The fold: facts into rows, a batch at a time, each fact taken after the ones before it (by time, then
 // id). It reads only the rows the batch names (prefetched in a few asks) and the few that a fact reaches
-// through them: a bundle's absorbed things, a source's dependents. ARCHITECTURE.md「存放和行」.
+// through them: a bundle's absorbed items, a source's dependents. ARCHITECTURE.md「存放和行」.
 import { originalPath, type LibraryPath, type Place } from '@pneuma-base/kernel'
 import { actorKey, inOrder, isAct, isTold, mayBeNews, newsKey, requestOf, turned, type Basis, type Fact, type FactActor, type ItemId, type LedgerOrigin } from './facts.js'
 import { commandNow } from './words.js'
@@ -135,7 +135,7 @@ export async function foldFacts(tx: Tx, input: readonly Fact[], out: FoldOut): P
 }
 
 class Folding {
-  /** Made items whose sources' recorded versions changed: their 「可能过期」 as recorded is worked out again at the end of the hour. */
+  /** Generated items whose sources' recorded versions changed: their 「可能已过期」 as recorded is worked out again at the end of the hour. */
   private restale = new Set<ItemId>()
   /** The enters of an `items.enter` under way: the owner registering what was there, which is no put. */
   private bulk = false
@@ -509,7 +509,7 @@ class Folding {
     }
   }
 
-  /** Gives an item a new basis, keeping each source's list of what was made from it. */
+  /** Gives an item a new basis, keeping each source's list of what was generated from it. */
   private async rebasis(item: ItemRow, basis: Basis): Promise<void> {
     const before = new Set(item.basis.items.map((r) => r.item))
     const after = new Set(basis.items.map((r) => r.item))
@@ -523,7 +523,7 @@ class Folding {
     }
   }
 
-  /** What an item made when it first entered was built on, counted into the hour it was made in. */
+  /** What an item generated when it first entered was built on, counted into the hour it was generated in. */
   private async recountReuse(item: ItemRow, fresh = false): Promise<void> {
     if (!fresh && item.reuse === null) return
     const sources = (await Promise.all(item.basis.items.filter((r) => r.item !== item.id).map((r) => this.item(r.item)))).filter((s): s is ItemRow => s !== undefined)

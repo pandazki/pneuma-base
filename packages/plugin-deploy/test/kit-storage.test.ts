@@ -1,5 +1,5 @@
 // The kit's record store and configuration file on storage, through the real kernel: stores that
-// share one record place, what the earlier kit wrote on disk read with them, facts read page by page,
+// share one record place, legacy files on disk read with them, facts read page by page,
 // and a configuration replaced whole with the expectation of what was read.
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -24,7 +24,7 @@ async function fresh(): Promise<PluginContext> {
 }
 
 const ns = (records: readonly Body[]) => records.map((r) => r.n)
-/** The plugin's record place on disk, where the earlier kit wrote with node:fs. */
+/** The plugin's record place on disk, where the tests write legacy files with node:fs. */
 const own = (ctx: PluginContext) => join(ctx.library.root, '.pneuma-base', 'notes')
 
 describe('the record store on storage', () => {
@@ -38,7 +38,7 @@ describe('the record store on storage', () => {
     expect(ns((await activity.read()).records)).toEqual([1, 2])
     expect(ns((await facts.read()).records)).toEqual([4, 3])
 
-    // As the earlier kit wrote them: one file per write, one object per line, in a directory of the store's name.
+    // Legacy files: one file per write, one object per line, in a directory of the store's name.
     const earlier = await fresh()
     const line = (id: string, n: number) => `${JSON.stringify({ id, at: '2026-11-25T00:00:00.000Z', actor: { kind: 'owner', name: 'owner' }, session: 's', n })}\n`
     mkdirSync(join(own(earlier), 'activity'), { recursive: true })
@@ -94,7 +94,7 @@ describe('the configuration file on storage', () => {
     const ctx = await fresh()
     const config = configFile(ctx, 'config.json', parseConfig)
     expect(await config.read()).toBeNull()
-    // As the earlier kit wrote it; `config` read nothing, so its write meets this file and writes over it.
+    // A file already on disk, written with node:fs; `config` read nothing, so its write meets this file and writes over it.
     mkdirSync(own(ctx), { recursive: true })
     writeFileSync(file(ctx), `${JSON.stringify({ format: 1, to: 'old' }, null, 2)}\n`)
     expect(await configFile(ctx, 'config.json', parseConfig).read()).toEqual({ format: 1, to: 'old' })

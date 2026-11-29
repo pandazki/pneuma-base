@@ -60,7 +60,7 @@ describe('「快速开始」 on the home page', () => {
     run(['@claude-code', 'start', '看看库里有什么'])
     expect(stepsOf(home())).toBeNull()
 
-    // A grant issued by hand is an agent connected, as the agents page lists it.
+    // A grant created by hand is an agent connected, as the agents page lists it.
     const byHand = join(tempDir(), 'by-hand')
     run(['init', byHand])
     run(['grant', 'create', 'grok', '--library', byHand, '--agent', 'grok-bot'])

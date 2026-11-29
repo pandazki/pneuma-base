@@ -94,7 +94,7 @@ describe('version prune, confirmed', () => {
 })
 
 describe('archive purge', () => {
-  it('a purged thing is gone from the library: check does not report it missing, and its path is free', async () => {
+  it('a purged item is gone from the library: check does not report it missing, and its path is free', async () => {
     const { owned, put, declare, as } = await library()
     await put('v1', 'a.md')
     await declare('a.md')
@@ -113,7 +113,7 @@ const kinds = (blocks: Block[]) => blocks.map((b) => b.kind)
 const only = <K extends Block['kind']>(blocks: Block[], kind: K) => blocks.find((b): b is Extract<Block, { kind: K }> => b.kind === kind)
 
 describe('the item panel section', () => {
-  it('a declared thing: its versions newest first, the current one tagged, export and restore as owner commands; content changed outside the tool is said, and that version tagged once recorded', async () => {
+  it('a declared item: its versions newest first, the current one tagged, export and restore as owner commands; content changed outside the tool is said, and that version tagged once recorded', async () => {
     const { root, put, declare, plugin, as } = await library()
     await put('v1', 'a.md')
     await declare('a.md')
@@ -145,7 +145,7 @@ describe('the item panel section', () => {
     expect(only(after?.blocks ?? [], 'timeline')?.entries[0]?.lines).toContain('外部修改')
   })
 
-  it('a path inside a bundle shows the bundle; an archived thing offers export and pruning only; an undeclared thing offers the declaration, which works as a say; no thing, no section', async () => {
+  it('a path inside a bundle shows the bundle; an archived item offers export and pruning only; an undeclared item offers the declaration, which works as a say; no item, no section', async () => {
     const { dir, put, plugin, as } = await library()
     writeTree(join(dir, 'site'), { 'index.html': '1' })
     await agentFace.put({ kind: 'place', from: { kind: 'directory', path: join(dir, 'site') }, to: 'sites/a', origin: { kind: 'generated', from: [], outside: [] } }, as())
@@ -168,8 +168,8 @@ describe('the item panel section', () => {
   })
 })
 
-describe('the page of versioned things', () => {
-  it('one row per thing with its state; archived ones only when asked; a page at a time, with the way to the next page', async () => {
+describe('the page of versioned items', () => {
+  it('one row per item with its state; archived ones only when asked; a page at a time, with the way to the next page', async () => {
     const { root, put, declare, plugin, as } = await library()
     for (const name of ['a.md', 'b.md', 'c.md', 'd.md']) {
       await put(name, name)
@@ -204,7 +204,7 @@ describe('the page of versioned things', () => {
   })
 })
 
-/** The plugin's context, with every call that reads a thing's content counted: a copy from a place, a fingerprint, a read. */
+/** The plugin's context, with every call that reads an item's content counted: a copy from a place, a fingerprint, a read. */
 function counting(ctx: PluginContext): { ctx: PluginContext; reads: string[] } {
   const reads: string[] = []
   const READS = new Set(['write', 'content', 'read'])
@@ -223,8 +223,8 @@ function counting(ctx: PluginContext): { ctx: PluginContext; reads: string[] } {
   return { ctx: { ...ctx, tools: { ...ctx.tools, storage: wrap(ctx.tools.storage, 'content') } }, reads }
 }
 
-describe('check over many declared things', () => {
-  it('reads content only for the things whose token changed: none when nothing did, one new version for the one changed', async () => {
+describe('check over many declared items', () => {
+  it('reads content only for the items whose token changed: none when nothing did, one new version for the one changed', async () => {
     const { root, put, declare, plugin, owned } = await library()
     const names = Array.from({ length: 40 }, (_, i) => `notes/n${String(i).padStart(2, '0')}.md`)
     for (const name of names) {

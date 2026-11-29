@@ -1,8 +1,8 @@
-// A library the deploy plugin wrote before it was built on the kit, and before its commands and kinds
-// were renamed, still loads: these records and this configuration are what that version wrote (two
-// sites switched on, one moved), with only the target's directory replaced. They read as before, a
-// target stored as `dir` or `machine` opens as `folder` or `self-hosted`, deploy sync finds nothing to
-// change, and requests asked as `deploy on`, `deploy off` or with the old kinds run under the new names.
+// A library in the plugin's legacy layout and names still loads: these records and this configuration
+// are a real legacy library's (two sites switched on, one moved), with only the target's directory
+// replaced. They read as written, a target stored as `dir` or `machine` opens as `folder` or
+// `self-hosted`, deploy sync finds nothing to change, and requests asked as `deploy on`, `deploy off`
+// or with the kinds `dir` and `machine` run under the current names.
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -33,7 +33,7 @@ const RECORDS = {
   ],
 }
 const CONFIG = `{\n  "format": 1,\n  "target": {\n    "kind": "dir",\n    "to": "/OLD/www"\n  }\n}\n`
-/** A self-hosted PneumaSpace as the version before the rename stored it; nothing answers at its address. */
+/** A self-hosted PneumaSpace stored under the kind `machine`; nothing answers at its address. */
 const MACHINE_CONFIG = `{\n  "format": 1,\n  "target": {\n    "kind": "machine",\n    "admin": "http://127.0.0.1:9",\n    "prefix": "old",\n    "public": null\n  }\n}\n`
 
 /** A library with the two sites and the old records and configuration, and how to call its owner commands. */
@@ -99,6 +99,6 @@ it('loads the records and the target an earlier version wrote, a target stored a
   const www2 = join(asked.dir, 'www2')
   expect(await asked.approve('deploy target set', { positional: [], flags: { kind: ['dir'], to: [www2] } })).toMatchObject({ outcome: 'done' })
   expect(await asked.cmd('deploy target list')).toMatchObject({ data: { connected: { kind: 'folder', label: www2 } } })
-  // Run as self-hosted, it asks the address, where nothing answers; under an unknown kind it would no longer fit.
+  // Run as self-hosted, it asks the address, where nothing answers; under an unknown kind it would not fit the command.
   expect(await asked.approve('deploy target set', { positional: [], flags: { kind: ['machine'], admin: ['http://127.0.0.1:9'] } })).toMatchObject({ outcome: 'refused', reason: 'unreachable' })
 })

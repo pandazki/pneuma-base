@@ -17,7 +17,7 @@ export const shown = (title: string, subtitle: string | null, blocks: Block[], p
 export const answered = (a: unknown): a is { title: string; blocks: Block[] } =>
   typeof a === 'object' && a !== null && typeof (a as { title?: unknown }).title === 'string' && Array.isArray((a as { blocks?: unknown }).blocks)
 
-/** Each installed plugin's views, in configuration order. A view whose id does not start with `<plugin name>.` is left out as a problem. */
+/** Each enabled plugin's views, in configuration order. A view whose id does not start with `<plugin name>.` is left out as a problem. */
 export function pluginViews(library: Library): { views: { plugin: Plugin; decl: ViewDecl }[]; problems: PluginProblem[] } {
   const views: { plugin: Plugin; decl: ViewDecl }[] = []
   const problems: PluginProblem[] = []

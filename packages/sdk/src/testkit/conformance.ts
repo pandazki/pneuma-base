@@ -42,7 +42,7 @@ const SESSION = 'conformance'
 export type SetupContext = {
   /** The sandbox of the library being checked: its owner, agent and viewer calls. */
   sandbox: Sandbox
-  /** The agent's working directory: the examples run here, so files they bring in go here. */
+  /** The agent's working directory: the examples run here, so files they import go here. */
   cwd: string
   /** A directory first on the examples' PATH, for stand-ins of outside commands such as curl. */
   bin: string
@@ -169,7 +169,7 @@ function checkCognition(p: Plugin, fail: (c: CheckName, what: string) => void, r
   )
 }
 
-// ---- one library: hooks, writes, blocks, cache, removal ----
+// ---- one library: hooks, writes, blocks, cache, disabling ----
 
 type Install = { plugins: readonly string[] } | { builtins: readonly string[] }
 
@@ -245,7 +245,7 @@ async function checkLibrary(p: Plugin, install: Install, options: ConformanceOpt
     const owner = (args: string[]) => sb.owner([...args, '--json']).then((r) => jsonOf(r))
     const watch = boundedWatch(sb.toolLog, p.name, fail)
 
-    // On the empty library: being added and removed, and every hook that needs no content.
+    // On the empty library: being enabled and disabled, and every hook that needs no content.
     hooksOn('plugin enable（onAdd）', await expectDone(owner(['plugin', 'enable', p.name]), 'plugin enable', fail))
     const viewer = await sb.viewer()
     const empty: Step[] = [
@@ -384,7 +384,7 @@ const WORD: Record<Change['change'], string> = { added: '被创建', changed: '�
 const OPEN_DIR = 'conformance/open'
 const OPENER = 'conformance-opener'
 
-/** Installs and adds the check's own plugin, whose only part is `openDirs`. */
+/** Installs and enables the check's own plugin, whose only part is `openDirs`. */
 async function addOpener(sb: Sandbox, owner: (args: string[]) => Promise<unknown>, fail: (c: CheckName, what: string) => void): Promise<void> {
   const dir = join(sb.work, '.opener')
   await mkdir(dir, { recursive: true })
@@ -643,7 +643,7 @@ async function answersAbout(p: Plugin, sb: Sandbox): Promise<[string, string][]>
 }
 
 /**
- * A library where the plugin heard two items put, and one where they were put before it was added:
+ * A library where the plugin heard two items put, and one where they were put before it was enabled:
  * after backfilling, its answers about them are the same. The plugin that keeps the register is not
  * checked: there is nothing it could learn the register from but itself.
  */

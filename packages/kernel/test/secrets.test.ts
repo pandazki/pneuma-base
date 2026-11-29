@@ -1,4 +1,4 @@
-// C9 at the kernel: a plugin's credential is set by the owner, kept per machine under
+// At the kernel, a plugin's credential is set by the owner, kept per machine under
 // $PNEUMA_BASE_HOME in a file only the user can read, outside every library, never in an answer
 // or an event, and read by the plugin with ctx.secrets.get.
 import { readdirSync, readFileSync, statSync } from 'node:fs'

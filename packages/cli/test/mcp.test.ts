@@ -5,7 +5,7 @@
 // - a tool answers what the command line answers with the same arguments, the text and the result object;
 // - a real MCP client of either protocol era works through a whole task, and the ledger puts it all
 //   on the grant's agent in one scene;
-// - a plugin added while connected is told as a changed tool list and resources.
+// - a plugin enabled while connected is told as a changed tool list and resources.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Client } from '@modelcontextprotocol/client'

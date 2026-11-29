@@ -61,7 +61,7 @@ export function reachOf(launcher: string, grant: string, endpoint: Pick<Endpoint
   return { command, mcp: { url: endpoint === null ? null : mcpUrl(endpoint.url, grant), stdio: `${command} mcp` } }
 }
 
-/** What connecting will write, found before the grant is issued so a refusal leaves nothing behind; or that it is there already. */
+/** What connecting will write, found before the grant is created so a refusal leaves nothing behind; or that it is there already. */
 type Plan = { kind: 'write'; write: (call: LibraryCall) => Promise<Written>; changes: string | null } | { kind: 'same'; written: Written } | { kind: 'refused'; outcome: Outcome }
 
 type Planning = { product: AgentProduct; grant: string; root: string; call: LibraryCall; mine: Connection | null; skillInstall: KernelCommand }
@@ -122,7 +122,7 @@ function writeOver(call: LibraryCall, grant: string, file: string, text: string 
   }
 }
 
-/** A refusal for a file that cannot be edited safely, with what to paste by hand and the grant to issue first. */
+/** A refusal for a file that cannot be edited safely, with what to paste by hand and the grant to create first. */
 function pasteInstead(where: string, why: string, snippet: string, grant: string, product: AgentProduct, root: string): Plan {
   const create = `pneuma-base grant create ${grant} --agent ${product.name} --library ${root}`
   return { kind: 'refused', outcome: refused('unreadable-config', `${where} ${why}，未修改。\n如需连接，请先新建授权：\n  ${create}\n再手动添加以下内容：\n${snippet}`) }

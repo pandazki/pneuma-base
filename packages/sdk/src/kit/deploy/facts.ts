@@ -1,5 +1,6 @@
 // The deploy kit's records, in the plugin's `facts/`, and the pure fold that turns them into what is
-// declared and what each target holds. The format is the built-in deploy plugin's, unchanged.
+// declared and what each target holds. The stored format, `thing` and `on` included, stays as it is:
+// libraries already hold records in it.
 import { randomBytes } from 'node:crypto'
 import type { Instant, LibraryPath } from '../../types.js'
 import type { Envelope } from '../records.js'

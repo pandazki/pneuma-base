@@ -1,4 +1,4 @@
-// B7: the two package files a plugin project depends on, installed into an empty directory with no
+// The two package files a plugin project depends on, installed into an empty directory with no
 // registry, run as a third party runs them.
 import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'

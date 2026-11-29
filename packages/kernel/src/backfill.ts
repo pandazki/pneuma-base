@@ -1,7 +1,7 @@
-// Catching up (ARCHITECTURE.md「补录」): a plugin learns what is registered from the puts it
-// hears, so one added to a library in use learns what was registered before it from the register. The
+// Backfill (ARCHITECTURE.md「补录」): a plugin learns what is registered from the puts it
+// hears, so one enabled in a library in use learns what was registered before it from the register. The
 // register is the plugin's that keeps it, asked through the kernel, since plugins do not know each
-// other. Catching up is a named whole pass of the plugin added: it says how much, reports each page,
+// other. Backfill is a named whole pass of the plugin enabled: it says how much, reports each page,
 // stops when asked and goes on later from where it stopped. How far each plugin got is facts in the
 // kernel's own record place `kernel`, folded into rows there; until a plugin's has finished, its
 // answers say so in one line.
@@ -39,7 +39,7 @@ function itemOf(raw: unknown): RegisteredItem | null {
 }
 
 /**
- * A page of the register: the first installed plugin with `registered` answers, without the pass of
+ * A page of the register: the first enabled plugin with `registered` answers, without the pass of
  * the operation under way. With none, the page is empty and `keeper` null.
  */
 export async function registerPage(ctx: Context, opts: { after?: string; limit?: number }): Promise<RegisteredPage & { keeper: PluginName | null }> {
@@ -55,7 +55,7 @@ export async function registerPage(ctx: Context, opts: { after?: string; limit?:
   return { things: page.things.flatMap((t) => itemOf(t) ?? []), more, total: isCount(page.total) ? page.total : null, keeper: keeper.name }
 }
 
-/** How far each of these plugins' catching up got, from the facts after the rows' cursor folded in first. */
+/** How far each of these plugins' backfill got, from the facts after the rows' cursor folded in first. */
 async function progressOf(root: string, names: readonly string[]): Promise<Map<string, Backfilling>> {
   const records = storageOf(root).records(PLACE)
   for (let tries = 0; ; tries++) {
@@ -77,7 +77,7 @@ async function progressOf(root: string, names: readonly string[]): Promise<Map<s
   }
 }
 
-/** The installed plugins whose backfilling has not finished, and how far each got. */
+/** The enabled plugins whose backfilling has not finished, and how far each got. */
 export async function backfilling(ctx: Context): Promise<Map<PluginName, Backfilling>> {
   const hooked = ctx.library.plugins.filter((p) => p.catchUp !== undefined).map((p) => p.name)
   if (hooked.length === 0) return new Map()

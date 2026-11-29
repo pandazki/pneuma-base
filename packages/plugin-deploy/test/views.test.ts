@@ -29,7 +29,7 @@ const temp = () => realpathSync(mkdtempSync(join(process.env.PNEUMA_BASE_TEST_TM
 
 let pctx: PluginContext
 
-/** A library with deploy only: three declared sites and one undeclared, a dir target, s1 switched on, s2 archived. */
+/** A library with deploy only: three declared sites and one undeclared, a folder target, s1 switched on, s2 archived. */
 beforeAll(async () => {
   const dir = temp()
   const root = join(dir, 'lib')
@@ -56,7 +56,7 @@ const lists = (blocks: Block[]) => blocks.filter((b): b is Extract<Block, { kind
 const ownerCall = (action: Action | undefined) => (action?.call.face === 'owner' ? { command: action.call.command, positional: action.call.args.positional } : null)
 
 describe('the deploy plugin on a folder target', () => {
-  it('the page: in the navigation with the board beside it, the folder it publishes to, each thing in the content with its address and switch, a thing to publish; the item panel: an online thing’s address and its switch in the menu, nothing for an archived thing switched off, 发布… for a directory thing nobody declared, nothing for no thing or a file inside a bundle', async () => {
+  it('the page: in the navigation with the board beside it, the folder it publishes to, each item in the content with its address and switch, an item to publish; the item panel: a published item’s address and its switch in the menu, nothing for an archived item switched off, 发布… for a directory item nobody declared, nothing for no item or a file inside a bundle', async () => {
     // is in the navigation with the board beside it; shows the folder it publishes to, each item in the content with its address and switch, and publishes an item
     {
       expect(deploy.views).toEqual([expect.objectContaining({ id: 'deploy.sites', nav: true }), expect.objectContaining({ id: 'deploy.board', with: 'deploy.sites' })])
@@ -64,7 +64,7 @@ describe('the deploy plugin on a folder target', () => {
       const [where, items] = lists(view?.blocks ?? [])
       expect(where?.items[0]?.cell).toMatchObject({ text: expect.stringMatching(/\/www$/), icon: 'folder', local: true })
       const byName = Object.fromEntries((items?.items ?? []).map((i) => [i.cell.text, i]))
-      // The archived one is offline, so it is not on the page.
+      // The archived one is not published, so it is not on the page.
       expect(Object.keys(byName)).toEqual(['s1', 's3'])
       expect(byName.s1).toMatchObject({ note: 'sites', aside: { text: expect.stringMatching(/^file:.*\/www\/sites-s1\/$/), copy: true }, toggle: { on: true } })
       expect(byName.s1?.aside?.href).toBeUndefined()

@@ -2,7 +2,7 @@
 // state × operation table for each operation (the sdk's kit-model test walks every cell), a target
 // that reports what it serves (a site removed behind the plugin's back, a publish that crashed
 // halfway, a target that cannot be read), a target's own content id and site names, its additions to
-// the page, and removing the plugin while sites are published.
+// the page, and disabling the plugin while sites are published.
 import { createHash } from 'node:crypto'
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -323,7 +323,7 @@ describe('what the kit reads of the library', () => {
     }
   })
 
-  it('refuses to publish a bundle with more files than one thing takes, saying so, and takes nothing down, whether or not the target identifies content', async () => {
+  it('refuses to publish a bundle with more files than one item takes, saying so, and takes nothing down, whether or not the target identifies content', async () => {
     for (const identify of [false, true]) {
       const { fake, adapter } = fakeTarget({ identify })
       const l = await library(deployPlugin('fake', adapter))
@@ -383,7 +383,7 @@ describe('the plugin the kit makes', () => {
     expect(await l.cmd('fake target set', [], {})).toMatchObject({ outcome: 'refused', reason: 'usage', text: expect.stringContaining('fake target set [--kind fake] --where <名字>') })
   })
 
-  it('asks the owner about each declared thing whose switch was never set, 发布 suggested; either answer settles it, and an archived thing is not asked about', async () => {
+  it('asks the owner about each declared item whose switch was never set, 发布 suggested; either answer settles it, and an archived item is not asked about', async () => {
     const { adapter } = fakeTarget()
     const l = await library(deployPlugin('fake', adapter))
     await l.put(P, 'v1')
@@ -468,7 +468,7 @@ describe('the plugin the kit makes', () => {
     expect(section?.body.split('\n')).toEqual([expect.stringMatching(/^fake 的记录 \S*broken\.jsonl#2：缺 id、at、actor 或 session$/), `fake 的记录 ${order}：缺 id、at、actor 或 session`])
   })
 
-  it('once connected: the destination row, each thing a row with its folder, mark, address and switch, the target’s own mark, fields and blocks; a thing not as it should be marked with why, 重试 offered only while something waits, and an empty page said so', async () => {
+  it('once connected: the destination row, each item a row with its folder, mark, address and switch, the target’s own mark, fields and blocks; an item not as it should be marked with why, 重试 offered only while something waits, and an empty page said so', async () => {
     const { adapter } = fakeTarget({ view: true })
     const plugin = deployPlugin('fake', adapter, { ui: '/plugins/fake/ui' })
     expect(plugin.ui).toBe('/plugins/fake/ui')
@@ -791,8 +791,8 @@ describe('connecting a destination', () => {
   })
 })
 
-describe('the owner publishing a thing', () => {
-  it('declares a thing nobody declared and switches it on in one act; an agent’s declaration stays off; the panel offers 发布… for a directory thing while connected', async () => {
+describe('the owner publishing an item', () => {
+  it('declares an item nobody declared and switches it on in one act; an agent’s declaration stays off; the panel offers 发布… for a directory item while connected', async () => {
     const { fake, adapter } = fakeTarget()
     const plugin = deployPlugin('fake', adapter)
     const l = await library(plugin, true)
@@ -877,7 +877,7 @@ const itemsOf = (blocks: Block[]) => blocks.filter((b): b is Extract<Block, { ki
 describe('what a target shows', () => {
   const R = 'c/r.html' as LibraryPath
 
-  it('hands every view the detail its serving told, an archived thing’s too, asking once for a page and for details only when drawn', async () => {
+  it('hands every view the detail its serving told, an archived item’s too, asking once for a page and for details only when drawn', async () => {
     const { adapter, asks } = notingTarget()
     const plugin = deployPlugin('fake', adapter)
     const l = await library(plugin)

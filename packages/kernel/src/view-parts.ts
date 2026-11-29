@@ -1,4 +1,4 @@
-// The pieces the kernel's own pages share: moments and sizes in words, links to a thing's panel and to
+// The pieces the kernel's own pages share: moments and sizes in words, links to an item's panel and to
 // a folder's page, the buttons of the kernel's commands, and the answers to a directory nobody looked into.
 import type { KernelCommandName } from './claims.js'
 import { KERNEL_COMMANDS } from './owner-commands.js'

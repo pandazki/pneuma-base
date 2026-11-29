@@ -132,7 +132,7 @@ export async function agentsPage(_params: Record<string, string>, call: ViewerCa
       actions: [{ ...kernelAction('agent disconnect', '断开连接', { grant: c.grant, 'keep-grant': false }, { tone: 'danger', confirm: `断开 ${c.title} 的连接？连接时写入的内容将被移除，授权 ${c.grant} 将被撤销，${c.title} 将无法再使用此资料库。` }), icon: 'unplug' }],
     })
   }
-  // A grant issued by hand, or left by a connection undone with --keep-grant: the agent it was given to.
+  // A grant created by hand, or left by a connection undone with --keep-grant: the agent it was given to.
   for (const g of config.grants.filter((g) => !connections.some((c) => c.grant === g.name))) {
     const note = line([g.name === g.agent ? null : `授权 ${g.name}`, area(g.area), await known(g.name)])
     rows.push({

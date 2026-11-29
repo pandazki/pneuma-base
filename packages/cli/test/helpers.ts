@@ -18,7 +18,7 @@ export const feedRowsIn = (groups: readonly any[]): any[] => feedGroupsIn(groups
 
 /**
  * Every fact a plugin's records hold, as written: every .jsonl file under its facts/, in the dated
- * layout storage writes (STORAGE.md「放记录的地方：操作」) and the layout by scene it still reads.
+ * layout storage writes (STORAGE.md「放记录的地方：操作」) and the layout by scene, which it reads as well.
  */
 export function factsOf(lib: string, plugin = 'ledger'): any[] {
   const dir = join(lib, '.pneuma-base', plugin, 'facts')

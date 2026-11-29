@@ -32,7 +32,7 @@ const target = (plugin: string) => async ({ sandbox }: SetupContext) => {
   expect((await sandbox.owner([plugin, 'target', 'set', '--kind', 'folder', '--to', await tempDir(`pb-${plugin}-`)])).code).toBe(0)
 }
 
-/** What each built-in's examples stand on. The ledger's bring a page with curl, which here prints instead of fetching. */
+/** What each built-in's examples stand on. The ledger's import a page with curl, which here prints instead of fetching. */
 const SETUP: Record<string, ConformanceOptions['setup']> = {
   async ledger({ sandbox, cwd, bin }) {
     write(join(bin, 'curl'), '#!/bin/sh\nfor last; do :; done\nprintf "<html>%s</html>" "$last"\n')

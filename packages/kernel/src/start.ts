@@ -30,7 +30,7 @@ function connectAction(product: string): Action {
 /**
  * Connect your agent: each product found on this machine, with 连接, or 已连接 and how; while an
  * endpoint runs for this library, the sentence any agent connects itself by. Done once an agent can
- * use the library: a product connected, or a grant issued by hand, as the agents page lists both.
+ * use the library: a product connected, or a grant created by hand, as the agents page lists both.
  */
 async function connectStep({ ctx, table, env }: ViewerCall): Promise<Step> {
   const connections = await connectionFacts(ctx.home, env, table, ctx.library.root)

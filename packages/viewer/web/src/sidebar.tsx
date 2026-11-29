@@ -32,7 +32,7 @@ export function entryOf(views: readonly ListedView[], view: string | null): List
 
 /**
  * The entries of the navigation: the home page, the first plugin's pages and the kernel's on top; the
- * other plugins' below a line; the configuration at the bottom. A view that shares another's entry
+ * other plugins' below a line; the settings page at the bottom. A view that shares another's entry
  * has none of its own. Each in the order the server lists them.
  */
 function navGroups(views: ListedView[]): { groups: NavGroup[]; foot: ListedView[] } {

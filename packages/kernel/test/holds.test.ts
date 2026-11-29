@@ -1,6 +1,6 @@
 // A put holds the places it changes from before the write until every plugin's onPut is done, so
 // whoever looks meanwhile sees them held, not as items nobody registered or items gone; once the put
-// is over, nothing is held. (This replaces the kernel's own marks of puts in progress.)
+// is over, nothing is held.
 import { describe, expect, it } from 'vitest'
 import { agentFace, isDescribed, type Looked } from '../src/index.js'
 import { storageOf } from '../src/storage.js'

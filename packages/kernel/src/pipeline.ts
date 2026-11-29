@@ -36,7 +36,7 @@ export function messageOf(error: unknown): string {
 export type Collected<T> = { values: { plugin: PluginName; value: T }[]; problems: PluginProblem[] }
 
 /**
- * Calls one hook on every installed plugin in configuration order. A plugin without the hook
+ * Calls one hook on every enabled plugin in configuration order. A plugin without the hook
  * answers `undefined` and is skipped. A plugin that throws becomes a problem; the rest still run (K8).
  */
 export async function eachPlugin<T>(
@@ -90,7 +90,7 @@ export async function performVerb<V extends Verb>(verb: V, request: RequestOf<V>
 
 /**
  * Runs one owner-face operation and ends it at the single exit. A command that changes the
- * configuration hands back the reopened library, so the event reaches the plugins installed after it;
+ * configuration hands back the reopened library, so the event reaches the plugins enabled after it;
  * a kernel command that called plugins' hooks hands back their problems. An operation that runs an
  * approved request carries it on its event.
  */
@@ -110,7 +110,7 @@ export async function performOwner(
 
 /**
  * The single exit of both faces (K5). Every operation, accepted, refused or failed, ends here by
- * sending exactly one event to every installed plugin's `observe`. Problems from installed plugins
+ * sending exactly one event to every enabled plugin's `observe`. Problems from enabled plugins
  * that are missing from the plugin table, from names a later plugin could not claim, and from
  * `observe` itself join the result (K8).
  */

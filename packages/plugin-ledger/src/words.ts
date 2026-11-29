@@ -32,7 +32,7 @@ export const saidKind = (flavor: Flavor): SaidKind => SAID_KIND[flavor]
 /** The flavor a `say` kind writes; null for a kind that is no sentence. */
 export const flavorOf = (kind: string): Flavor | null => (Object.keys(SAID_KIND) as Flavor[]).find((f) => SAID_KIND[f] === kind) ?? null
 
-/** The act an older fact recorded under a word the feeds no longer draw: `ledger register` recorded `brought`. */
+/** The act an older fact recorded under a word the feeds do not draw: `ledger register` recorded `brought`. */
 const ACT_NOW: Readonly<Record<string, FeedAct>> = { brought: 'imported', made: 'generated', doing: 'task' }
 export const actNow = (act: string): FeedAct => ACT_NOW[act] ?? (act as FeedAct)
 

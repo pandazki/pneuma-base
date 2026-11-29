@@ -45,7 +45,7 @@ beforeAll(async () => {
 })
 
 describe('what the ledger tells find', () => {
-  it('gives a path another plugin found the scene it was made in and its origin, and a file nobody registered nothing; finds its own things by origin, and by the words of a put’s note, the first put’s or a later one’s', async () => {
+  it('gives a path another plugin found the scene it was made in and its origin, and a file nobody registered nothing; finds its own items by origin, and by the words of a put’s note, the first put’s or a later one’s', async () => {
     const r = await find('怎么冲出好喝的咖啡')
     expect(r.problems).toEqual([])
     const ledgerHits = r.hits.filter((h) => h.by === 'ledger')

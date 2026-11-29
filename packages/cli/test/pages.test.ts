@@ -191,7 +191,7 @@ beforeAll(async () => {
   agent(['say', 'deployable', 'sites/shop'])
   agent(['say', 'deployable', 'sites/blog'])
   owner(['deploy', 'publish', 'sites/shop'])
-  // Another folder: the shop, switched on, is not there yet, so the deploy page offers 重试.
+  // Another folder: the shop, published, is not there yet, so the deploy page offers 重试.
   owner(['deploy', 'target', 'set', '--kind', 'folder', '--to', join(tempDir('pb-www3-'), 'www')])
   agent(['put', '-', '--to', 'sources/pricing.html', '--imported', '--source', 'https://example.com/pricing'], '<p>价格</p>\n')
   agent(['put', '-', '--to', 'notes/plan.md', '--generated', '--from', 'sources/pricing.html', '--note', '第一版'], '# 计划\n')
@@ -205,7 +205,7 @@ beforeAll(async () => {
   agent(['ask', '要给博客也设一个部署目标', 'deploy', 'target', 'set', '--kind', 'folder', '--to', join(tempDir('pb-www2-'), 'www')])
   // An agent asking to be connected, so the home page has 允许 and 拒绝.
   expect(sb.run(['pair', 'request', 'codex', '想接上这个库', '--library', lib], { cwd: work }).code).toBe(0)
-  // A plugin on this machine the library has not installed, and a secret set, so their buttons are on the settings page.
+  // A plugin on this machine the library has not enabled, and a secret set, so their buttons are on the settings page.
   await write(join(work, 'extra/index.js'), "export default { contract: 2, name: 'extra', cognition: null, storage: [], statements: [], ownerCommands: [] }\n")
   expect(sb.run(['plugin', 'install', join(work, 'extra')], { cwd: work }).code).toBe(0)
   expect(sb.run(['secret', 'set', 'search', 'key'], { cwd: work, input: 'sk-test\n' }).code).toBe(0)

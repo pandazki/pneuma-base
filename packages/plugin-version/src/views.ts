@@ -1,4 +1,4 @@
-// What the management UI shows, in the kernel's block types only: a thing's section of the item
+// What the management UI shows, in the kernel's block types only: its section of the item
 // panel, and the page of every versioned item. Pure.
 import { formOf, type Action, type Block, type Cell, type ItemSection, type LibraryPath, type Link, type Paging, type Tag, type TableRow, type ViewAnswer, type ViewDecl } from '@pneuma-base/kernel'
 import { VERSION_EXPORT, VERSION_PRUNE, VERSION_RESTORE } from './commands.js'
@@ -45,7 +45,7 @@ function actions(item: Item): Action[] {
     confirm: `将所选版本恢复到 ${item.path}，并记录为新版本。当前内容已是一个版本，不会丢失。`,
     ...formOf(VERSION_RESTORE, { fixed, ...versionChoice(item) }),
   }
-  // 「说 version」 writes the current version's note, as the command line's say version does.
+  // 「为当前版本添加说明」 writes the current version's note, as the command line's say version does.
   const noted: Action = {
     label: '为当前版本添加说明',
     tone: 'default',

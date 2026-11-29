@@ -63,7 +63,7 @@ async function setUp() {
 
 // One test per action, walking the kinds of place it meets.
 describe('put, copying in from outside the library', () => {
-  it('replaces a registered file with what it expects there and a directory registered as one thing by the content rule, puts into an open directory and into one nobody looked into, and refuses an ignored place', async () => {
+  it('replaces a registered file with what it expects there and a directory registered as one item by the content rule, puts into an open directory and into one nobody looked into, and refuses an ignored place', async () => {
     const { f, seen, revised } = await setUp()
     const stdin = (text: string) => ({ kind: 'stdin', content: Buffer.from(text) }) as const
     expect(outcome(await agentFace.put({ kind: 'place', from: stdin('new'), to: 'a.md', origin: imported }, f.ctx))).toBe('accepted')
@@ -89,7 +89,7 @@ describe('put, copying in from outside the library', () => {
 })
 
 describe('put, registering what is already there', () => {
-  it("corrects the origin of a registered file and registers a bundle again, reading none of either; registers an open directory's loose files of its one level as files; registers a directory nobody looked into as one thing, reading none of it; refuses an ignored place", async () => {
+  it("corrects the origin of a registered file and registers a bundle again, reading none of either; registers an open directory's loose files of its one level as files; registers a directory nobody looked into as one item, reading none of it; refuses an ignored place", async () => {
     const { f, seen } = await setUp()
     unreadable(f, 'a.md')
     expect(outcome(await agentFace.put({ kind: 'register', path: 'a.md', origin: { kind: 'imported', source: 'mail', by: null } }, f.ctx))).toBe('accepted')
@@ -146,7 +146,7 @@ describe('inspect', () => {
 })
 
 describe('archive', () => {
-  it('moves a registered file with what it expects at both ends, and a directory registered as one thing; refuses an open directory and one nobody looked into, neither being one thing, and an ignored place', async () => {
+  it('moves a registered file with what it expects at both ends, and a directory registered as one item; refuses an open directory and one nobody looked into, neither being one item, and an ignored place', async () => {
     const { f } = await setUp()
     const archive = (path: string) => agentFace.archive({ kind: 'archive', path }, f.ctx)
     expect(await archive('a.md')).toMatchObject({ outcome: 'accepted', from: 'a.md', to: '_archive/a.md', moved: true })

@@ -5,8 +5,8 @@ import { searchTerms } from '@pneuma-base/kernel'
 
 /**
  * What the owner sets. An http embedding's key is the plugin's secret `key`, on this machine and never
- * in the library. `keyEnv`: the environment variable a record written before named for the key; it is
- * read only to tell the owner the key now lives in the secret.
+ * in the library. `keyEnv`: the environment variable an older record names for the key; it is
+ * read only to tell the owner the key is the secret.
  */
 export type EmbeddingConfig = { kind: 'hash' } | { kind: 'http'; url: string; model: string; keyEnv?: string | null }
 
@@ -115,7 +115,7 @@ export function embeddingFor(config: EmbeddingConfig, key: string | null): Embed
   return config.kind === 'hash' ? hashEmbedding : httpEmbedding(config, key)
 }
 
-/** For a record that named an environment variable for the key while the secret is not set: where the key lives now. */
+/** For a record that named an environment variable for the key while the secret is not set: where the key lives. */
 export function movedKey(config: EmbeddingConfig | null, key: boolean): string | null {
   if (key || config?.kind !== 'http' || !config.keyEnv) return null
   return `密钥之前取自环境变量 ${config.keyEnv}，现改为保存在此插件的密钥中，不再读取环境变量：用 ${SET_KEY} 设置，值从标准输入读取`

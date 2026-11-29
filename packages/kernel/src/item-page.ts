@@ -60,7 +60,7 @@ const section = (title: string, blocks: Block[], plugin?: PluginName, count: num
 type Parts = { blocks: Block[]; actions: Action[]; problems: PluginProblem[] }
 
 /**
- * Each installed plugin's section about `path`, in configuration order, and the actions each gives
+ * Each enabled plugin's section about `path`, in configuration order, and the actions each gives
  * for the panel's bottom row. A plugin that fails gets a section that says so (K8).
  */
 async function pluginSections(ctx: Context, path: LibraryPath, callable: Callable, panel: { params: Record<string, string>; size: number }): Promise<Parts> {
@@ -96,7 +96,7 @@ const plain = (v: unknown): string => (typeof v === 'string' ? v : JSON.stringif
 
 /**
  * The facets storage gave of a place, as fields for people: where it was downloaded from, which
- * program brought it in, its tags, that only a placeholder is here, when it was made unless that is
+ * program downloaded it, its tags, that only a placeholder is here, when it was created unless that is
  * when it last changed; every field of a facet the page does not know, as it is.
  */
 export function facetFields(facets: Record<string, unknown> | undefined, modifiedAt: string | null = null): { label: string; value: Cell }[] {
@@ -104,7 +104,7 @@ export function facetFields(facets: Record<string, unknown> | undefined, modifie
   for (const [name, facet] of Object.entries(facets ?? {})) {
     if (!isObject(facet)) continue
     if (name === 'fs') {
-      // Made in the same minute it was last changed says nothing more than 修改时间 does.
+      // Created in the same minute it was last changed says nothing more than 修改时间 does.
       if (typeof facet.created === 'string' && (modifiedAt === null || when(facet.created) !== when(modifiedAt))) out.push({ label: '创建时间', value: { text: when(facet.created), at: facet.created as FileFacts['modifiedAt'] } })
     } else if (name === 'macos') {
       for (const url of strings(facet.where_from)) out.push({ label: '下载来源', value: /^https?:\/\//.test(url) ? { text: url, href: url } : { text: url, mono: true } })

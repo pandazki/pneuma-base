@@ -81,7 +81,7 @@ export async function syncRows(records: Records, seen: ReadonlyMap<Place, Seen> 
   }
 }
 
-/** The token on record at an item's path, and a directory thing's deep token; null when none is. */
+/** The token on record at an item's path, and a directory item's deep token; null when none is. */
 export async function tokensAt(records: Records, path: Place): Promise<{ token: string | null; deep: string | null }> {
   const row = (await records.get<TokenRow>('tokens', [path])).rows[0]
   return { token: row?.fields?.token ?? null, deep: row?.value.deep ?? null }
@@ -92,7 +92,6 @@ export async function itemWhere(records: Records, field: 'path' | 'gone', path: 
   return (await records.where<Item>('things', field, path, { limit: 1 })).rows[0]?.value
 }
 
-/** The items with these ids. */
 async function itemsOf(records: Records, ids: readonly ItemId[]): Promise<Item[]> {
   return (await getAll<Item>(records, 'things', ids)).map((r) => r.value)
 }

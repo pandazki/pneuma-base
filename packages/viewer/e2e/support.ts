@@ -207,7 +207,7 @@ const SOURCES = {
   'payments/sources/lemonsqueezy-pricing.html': 'https://www.lemonsqueezy.com/pricing',
 }
 
-/** Session A (claude-code) brings four sources and makes two items; session B (codex) makes one from A's output. */
+/** Session A (claude-code) imports four sources and generates two items; session B (codex) generates one from A's output. */
 export function relay(pb: Cli): string {
   const lib = join(tempDir(), 'lib')
   const dirA = tempDir('pb-e2e-a-')

@@ -67,8 +67,8 @@ beforeAll(async () => {
 afterAll(() => sb.cleanup())
 
 describe('the buttons that give each verb and command a place', () => {
-  it('each does what its call does: bring in a file of this machine, move, record a decision, a note and a basis, publish, note and prune versions, take back and drop held copies, install and uninstall a plugin', async () => {
-    // The files page brings in a file of this machine as brought in, with where it came from, or none when left empty.
+  it('each does what its call does: import a file of this machine, move, record a decision, a note and a basis, publish, note and prune versions, restore and drop copies, install and uninstall a plugin', async () => {
+    // The files page adds a file of this machine as imported, with where it came from, or none when left empty.
     await press(await viewer.view('files'), '从本机添加', { from: join(sb.work, 'paper.txt'), to: 'sources/paper.txt', source: 'https://example.org/paper' })
     expect(await originOf('sources/paper.txt'), '从本机添加').toMatchObject({ kind: 'imported', source: 'https://example.org/paper' })
     await press(await viewer.view('files'), '从本机添加', { from: join(sb.work, 'paper.txt'), to: 'sources/copy.txt' })

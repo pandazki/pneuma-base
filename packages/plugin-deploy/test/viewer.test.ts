@@ -84,7 +84,7 @@ describe.skipIf(down !== null)('the page, the item section and the board page', 
       assert.equal(boardPage.outcome === 'shown' && boardPage.refresh, 30)
       assert.ok((await viewer.state()).views.some((v) => v.id === 'deploy.board' && v.title === '看板'))
     }
-    // the board draws a card per site that is on and lists the one that is off
+    // the board draws a card per site switched on and lists the one switched off
     {
       const board = blocks(boardPage).find((b) => b.kind === 'custom')
       assert.ok(board?.kind === 'custom')

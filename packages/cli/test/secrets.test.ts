@@ -1,4 +1,4 @@
-// C9 on the command line: the owner sets a plugin's credential from standard input, never from the
+// On the command line: the owner sets a plugin's credential from standard input, never from the
 // arguments. Where it is kept, that the plugin reads it, that it is refused to agents, listed by name
 // only and never in the library are the kernel's (packages/kernel/test/secrets.test.ts).
 import { existsSync, readFileSync } from 'node:fs'

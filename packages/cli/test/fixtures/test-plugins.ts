@@ -87,7 +87,7 @@ const LONG_URL = 'http://127.0.0.1:18080/apps/a-rather-long-application-name-for
 const bump: Action = { label: '加一', tone: 'default', confirm: '把计数加一？', inputs: [], call: owner('pager bump') }
 const counter = (data: unknown, entry = 'counter.html'): Block => ({ kind: 'custom', entry, height: 140, text: `计数：${JSON.stringify(data)}`, data, actions: { bump } })
 
-/** The view with each item the first tier added, and the second tier's own page. */
+/** Links, an outside page, a timeline with actions, an input with a pattern, and the plugin's own page, found and missing. */
 async function newItems(ctx: PluginContext): Promise<Block[]> {
   const toFile = { view: 'item', params: { path: 'pager.md' }, target: 'panel' as const }
   const site = (key: string, url: string, link: typeof toFile | null = null) => ({ key, cells: { name: { text: key }, address: { text: url, mono: true, href: url, copy: true as const } }, link, actions: [] })
@@ -145,7 +145,7 @@ const pick: OwnerCommand = {
   run: async (args) => ({ outcome: 'done', text: `选了 ${JSON.stringify(args.values)}，密钥 ${((await args.secret()) ?? '').length} 个字` }),
 }
 
-/** The newest marks: a tag that says why, a row's second cell, and a form whose fields follow a choice. */
+/** Marks: a tag that says why, a row's second cell, and a form whose fields follow a choice. */
 function marks(): Block[] {
   const address = (path: string) => ({ text: `https://space.example.com/apps/${path}/`, href: `https://space.example.com/apps/${path}/`, copy: true as const, mono: true as const })
   const sites = Array.from({ length: 30 }, (_, i) => ({ value: `sites/site-${i + 1}`, label: `sites/site-${i + 1}` }))
@@ -164,7 +164,7 @@ function marks(): Block[] {
   ]
 }
 
-/** Declares one view that uses every kind of block, and one kind no page knows; one with each newer item; and two for how often a view is asked. */
+/** Declares one view that uses every kind of block, and one kind no page knows; one of links and its own page; one of marks; and two for how often a view is asked. */
 export const pager: Plugin = {
   contract: 2,
   name: pluginName('pager'),
@@ -258,7 +258,7 @@ const yes: Action = { label: '上线', tone: 'default', confirm: null, inputs: [
 const no: Action = { label: '不上线', tone: 'default', confirm: null, inputs: [], call: owner('asker no') }
 const undo: Action = { label: '取回', tone: 'default', confirm: null, inputs: [], call: { face: 'agent', verb: 'archive', request: { kind: 'unarchive', path: '_archive/old.md' } } }
 
-/** Asks the owner one thing until answered, adds a line to the home page, and has one page of the newer blocks with counted filter options. */
+/** Asks the owner one thing until answered, adds a line to the home page, and has one page of stats, a tree, feeds, asks and a chart, with counted filter options. */
 export const asker: Plugin = {
   contract: 2,
   name: pluginName('asker'),

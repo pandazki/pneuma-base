@@ -1,5 +1,5 @@
 // What was seen can be corrected by what is said. The app registers a file the owner copied in as
-// observed: brought by the owner, registered automatically. That can be wrong, so a later explicit
+// observed: imported by the owner, registered automatically. That can be wrong, so a later explicit
 // origin replaces it, keeping both in the history. The same for a direct change seen by the app and a
 // later say revised. Which one replaces which is the fold's (packages/plugin-ledger/test/fold.test.ts,
 // "what was seen and what was said"), and how the pages word it the ledger's; here, the refusal in an

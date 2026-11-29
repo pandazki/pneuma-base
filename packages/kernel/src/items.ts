@@ -129,7 +129,7 @@ export function fingerprintOfManifest(entries: readonly Pick<ManifestEntry, 'pat
 /**
  * Every item under `dir`: its files outside bundles, and its bundles, not entered. A walk, one level of
  * one directory at a time through storage: only for a named whole act the owner chose, such as purging
- * the archive, and for contract 1's `things`.
+ * the archive.
  */
 export async function itemsUnder(store: Storage, dir: Place): Promise<{ path: LibraryPath; kind: 'file' | 'bundle' }[]> {
   const out: { path: LibraryPath; kind: 'file' | 'bundle' }[] = []

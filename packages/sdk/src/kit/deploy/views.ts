@@ -28,7 +28,7 @@ export const viewDecls = (kit: Kit, icon: IconName): ViewDecl[] => [
 const action = (label: string, call: Call, inputs: Action['inputs'] = []): Action => ({ label, tone: 'default', confirm: null, inputs, call })
 
 /**
- * The owner's switch for a thing, as the plugin `plugin`'s page offers it: 取消发布 an item switched on,
+ * The owner's switch for an item, as the plugin `plugin`'s page offers it: 取消发布 an item switched on,
  * 发布 one switched off. Null for an archived item switched off: it is unpublished whatever its switch
  * says, so it offers no 发布.
  */
@@ -133,7 +133,7 @@ async function undeclaredDirs(run: Run): Promise<{ value: string; label: string 
     .map((p) => ({ value: p, label: p }))
 }
 
-/** 发布条目: one of the library's directory things, chosen, declared in the owner's name and switched on in one act; a typed path when there is none to choose. */
+/** 发布条目: one of the library's directory items, chosen, declared in the owner's name and switched on in one act; a typed path when there is none to choose. */
 async function publishItem(run: Run): Promise<Action> {
   const options = await undeclaredDirs(run)
   const { inputs, call } = formOf({ name: switchName(run.kit.name, true), params: SWITCH_PARAMS }, options.length === 0 ? {} : { choices: { path: options }, values: { path: options[0]?.value ?? '' } })
@@ -190,7 +190,7 @@ type Fields = Extract<Block, { kind: 'fields' }>['fields']
 const shownOnly = (fields: Fields): Fields => fields.filter((f) => f.value.normal !== true)
 
 /**
- * The item panel's section for a thing at `path`: a declared one's mark and address, what its target
+ * The item panel's section for `path`: a declared one's mark and address, what its target
  * shows of it, and its switch in the panel's menu; a directory item in the content nobody declared,
  * while a destination is connected, publishing it from the panel's menu; null for anything else.
  */

@@ -4,7 +4,7 @@ import type { Fact, FactId, ItemId, VersionFact, Via, Who } from './facts.js'
 
 /**
  * Where a version's content lies in the plugin's own place. `file`: one object; `tree`: one directory;
- * `files`: a directory version recorded before storage, each file its own object.
+ * `files`: a directory version of the older layout, each file its own object.
  */
 export type Kept = { kind: 'file'; size: number } | { kind: 'tree'; files: number; bytes: number } | { kind: 'files'; rows: ManifestEntry[] }
 
@@ -83,7 +83,7 @@ export function step(item: Item | undefined, f: Fact): Item | undefined {
 
 const byId = (a: Fact, b: Fact) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 
-/** Folds the facts, in id order, into the items they are about: `things` holds those known so far and gains those declared. */
+/** Folds the facts, in id order, into the items they are about: `items` holds those known so far and gains those declared. */
 export function fold(items: Map<ItemId, Item>, facts: readonly Fact[]): void {
   for (const f of [...facts].sort(byId)) {
     const item = step(items.get(f.thing), f)

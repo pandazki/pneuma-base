@@ -37,7 +37,7 @@ export const copyPath = (ctx: PluginContext, item: ItemId, key: string, path: Li
 /**
  * Copies the item at `path`, a file or a whole directory item, into the copy of its version,
  * through storage. Null, and nothing kept, when what was copied is not the content `fingerprint` says
- * because it changed meanwhile. A copy already held is kept as it is.
+ * because it changed meanwhile. A copy already there is kept as it is.
  */
 export async function keep(ctx: PluginContext, item: ItemId, path: LibraryPath, key: string, fingerprint: Fingerprint | null): Promise<string | null> {
   const own = ctx.tools.storage.own

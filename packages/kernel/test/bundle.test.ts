@@ -1,4 +1,4 @@
-// A directory with the marker is one item (ARCHITECTURE "一个目录算一样东西"): its fingerprint,
+// A directory with the marker is one item (ARCHITECTURE.md「一个目录算一个条目」): its fingerprint,
 // what is left out, and the put table's directory cells at the kernel's own interface: a path inside
 // a bundle, a directory placed onto what is there, a target of another kind, a bundle moved whole.
 import { execFileSync } from 'node:child_process'
@@ -31,7 +31,7 @@ async function printOf(files: Record<string, string>, path = 'site'): Promise<st
   return (await agentFace.inspect({ target: path, content: { file: null } }, f.ctx)).file?.fingerprint
 }
 
-describe('the fingerprint of a thing, when its content is asked for', () => {
+describe('the fingerprint of an item, when its content is asked for', () => {
   it('of a bundle is the sha256 of "<path>\\0<sha256 of content>\\n" per counted file, sorted by the UTF-8 bytes of the path, leaving out the marker, the noise at any depth and what its .gitignore excludes; of a single file the sha256 of its bytes', async () => {
     expect(await printOf(SITE)).toBe(sha(`css/site.css\0${sha('body{}')}\nindex.html\0${sha('home')}\nz/é.txt\0${sha('e')}\n`))
     expect(await printOf({ ...SITE, ...JUNK }), 'noise').toBe(await printOf(SITE))

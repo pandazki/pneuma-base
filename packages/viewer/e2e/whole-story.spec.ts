@@ -1,4 +1,4 @@
-// C9 and C10 in the UI: the library of the whole story, every plugin installed, seen and worked from
+// The library of the whole story in the UI, every plugin enabled, seen and worked from
 // the page. Every plugin's page is in the navigation; the deploy page lists the seven sites in the
 // content with their addresses and its switch publishes one, which an agent then sees in check; a site's panel gathers
 // the ledger's provenance, the version timeline and the deploy section; the sync and search pages
@@ -70,10 +70,10 @@ test('the whole story in the UI: every plugin’s page, the deploy switch, a sit
   await expect(sites).toHaveCount(7)
   const state = (name: string) => sites.filter({ has: page.getByRole('switch', { name, exact: true }) })
   for (const name of ['coffee', 'hiking', 'books']) await expect(state(name)).toContainText(`sites-${name}`)
-  // Offline is where a site rests until the owner turns it on: its row says no state.
+  // Unpublished is where a site rests until the owner publishes it: its row says no state.
   for (const name of ['pets', 'cycling', 'recipes', 'photo']) await expect(state(name)).not.toContainText(/sites-|待发布/)
 
-  // Turn pets on from the page: the target gets it, and an agent's check reports the owner's operation.
+  // Publish pets from the page: the target gets it, and an agent's check reports the owner's operation.
   await state('pets').getByRole('switch').click()
   await expect(page.getByRole('status')).toContainText('已发布 sites/pets')
   await expect(state('pets')).toContainText('sites-pets')
@@ -93,7 +93,7 @@ test('the whole story in the UI: every plugin’s page, the deploy switch, a sit
   const versions = panel.getByRole('region', { name: '版本', exact: true })
   await expect(versions).toContainText('版本 2')
   await expect(versions).toContainText('版本 1')
-  // Online is how it should be: the section says its address and nothing of its state.
+  // Published is how it should be: the section says its address and nothing of its state.
   const deploy = panel.getByRole('region', { name: '部署', exact: true })
   await expect(deploy).toContainText('sites-coffee')
   await expect(deploy).not.toContainText('在线')

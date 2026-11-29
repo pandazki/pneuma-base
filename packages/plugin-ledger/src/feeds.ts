@@ -83,6 +83,9 @@ function askedBy(f: Fact, grants: readonly Grant[]): Cell[] {
 
 const where = (lookup: Lookup, id: Fact & { item: unknown }) => lookup.items.get(id.item as never)?.path ?? null
 
+/** The acts whose object is a plugin, named on a page by its title. */
+const PLUGIN_ACTS: ReadonlySet<string> = new Set(['on', 'off', 'synced', 'uninstalled'])
+
 /**
  * The fact in parts, for a page that says less than its sentence: the kind of act, the path of the
  * item (where it is now; for an archive or a move, where the act left it or took it from), and the
@@ -90,9 +93,6 @@ const where = (lookup: Lookup, id: Fact & { item: unknown }) => lookup.items.get
  * ledger recorded without that is the command by its name. A fact a sentence says better, such as a
  * request or a command refused, has no parts.
  */
-/** The acts whose object is a plugin, named on a page by its title. */
-const PLUGIN_ACTS: ReadonlySet<string> = new Set(['on', 'off', 'synced', 'uninstalled'])
-
 function partsOf(lookup: Lookup, f: Fact): Pick<FeedRow, 'act' | 'path' | 'note'> {
   const note = (text: string | undefined) => (text ? { note: text } : {})
   const at = (path: string | null) => (path === null ? {} : { path: path as LibraryPath })
@@ -165,7 +165,7 @@ const SEEN_ALL: Action = { label: '全部标为已读', tone: 'default', confirm
 /**
  * The ledger's part of the home page: what others did since `me` last looked, by scene, with 全部标为已读,
  * which is `me` checking; then what needs looking at, one line for each kind with how many, opening
- * the status page on that kind. A scene of several acts is headed by what it said it was doing; a
+ * the status page on that kind. A scene of several acts is headed by its task; a
  * scene of one act is that one row, naming its scene, and scenes of one act next to each other share
  * one list without a heading.
  */
@@ -219,8 +219,8 @@ function sayStep(agents: readonly FactActor[]): Block {
 
 /**
  * The latest acts, newest first, owner operations included, by day and in each day by scene, as home
- * shows them, a page at a time: `who` keeps the agents' or the owner's, `agent` one agent's. A scene
- * saying what it is doing is no act: it heads its acts or is their second line. Each filter's options
+ * shows them, a page at a time: `who` keeps the agents' or the owner's, `agent` one agent's. A scene's
+ * task is no act: it heads its acts or is their second line. Each filter's options
  * carry how many acts each would show, from the counts the rows keep, so they count the rows.
  */
 export async function activityAnswer(records: Read, params: Record<string, string>, grants: readonly Grant[], titles: ReadonlyMap<string, string>, now: Instant, head: readonly Action[], size = PAGE_ROWS): Promise<ViewAnswer> {
@@ -254,7 +254,7 @@ export async function activityAnswer(records: Read, params: Record<string, strin
 
 // ---- scenes ----
 
-/** Every session, newest first, by the day it began, a page at a time: who, what it said it was doing, how many items it put, where. */
+/** Every session, newest first, by the day it began, a page at a time: who, its task, how many items it put, where. */
 export async function scenesAnswer(records: Read, params: Record<string, string>, grants: readonly Grant[], now: Instant, size = PAGE_ROWS): Promise<ViewAnswer> {
   const { after } = pageAt(params)
   const page = await records.under<{ id: SceneId }>('sceneOrder', '', { limit: size, ...(after === undefined ? {} : { after }) })

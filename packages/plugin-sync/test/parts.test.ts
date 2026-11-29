@@ -1,5 +1,5 @@
 // The own content a sync carries, the target each machine uses, and the blocks the sync gives the UI
-// and check, called directly on a real library (the viewer's wiring is another slice's).
+// and check, called directly on a real library.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import {

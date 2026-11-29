@@ -26,7 +26,7 @@ export type Run = { kit: Kit; ctx: PluginContext; store: RecordStore<FactBody>; 
 
 /** The flags `target set` was given, `--kind` and the secret aside: what changing one of them sends again. */
 export type Given = Readonly<Record<string, string | readonly string[] | true>>
-/** How the target was set: its kind, and the flags it was given (none for a file an earlier version wrote). */
+/** How the target was set: its kind, and the flags it was given (none when the stored file has none). */
 export type SetAs = { readonly kind: string; readonly given: Given }
 
 /** The configuration file as stored: the target's own configuration with the kind of target it is, and the flags it was set with. */
@@ -44,7 +44,7 @@ function parseStored(raw: unknown): StoredTarget {
 export const targetFile = (ctx: PluginContext) => configFile(ctx, 'config.json', parseStored)
 const stageRoot = (ctx: PluginContext) => join(ctx.cacheDir, 'stage')
 
-/** The adapter for a stored kind: the one of that kind, else the one that had it before a rename. */
+/** The adapter for a stored kind: the one of that kind, else the one whose `formerly` lists it. */
 export const adapterOf = (kit: Kit, kind: string): TargetAdapter | undefined => kit.targets.find((t) => t.kind === kind) ?? kit.targets.find((t) => t.formerly?.includes(kind))
 
 /** The target a stored configuration opens: by its kind, through that adapter's own parser. */
@@ -86,7 +86,7 @@ export async function closeTarget(target: Target | null): Promise<void> {
   }
 }
 
-/** The plugin's records: the store `facts` of its record place, where the kit always kept them, folded into rows (folded.ts). */
+/** The plugin's records: the store `facts` of its record place, the one a fact without a store's name belongs to, folded into rows (folded.ts). */
 export const factsOf = (ctx: PluginContext): RecordStore<FactBody> => recordStore(ctx, 'facts', parseFact)
 
 /** Loads the records and the target, runs `body`, writes the facts it added and closes the target, also when it throws. `view`: it draws a page or the item panel. */

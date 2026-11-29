@@ -33,7 +33,7 @@ async function overlaps(ctx: PluginContext, dir: string): Promise<boolean> {
 
 /**
  * `<to>/<site>/…` and `<to>/index.json`. A site is copied to a dot-named temporary name and swapped in.
- * Its kind was `dir`; its key still is, so the records of a folder connected before count.
+ * Its key starts with `dir`, the kind's name in `formerly`, so the records of a folder connected as `dir` count.
  */
 export const folderTarget: TargetAdapter = defineTarget({
   kind: 'folder',

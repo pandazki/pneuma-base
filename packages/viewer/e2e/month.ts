@@ -1,8 +1,8 @@
 // A library's ledger as weeks of real use would leave it, written straight into its facts folder: the
 // command line always writes the present moment, and the statistics need days gone by. Three agents
-// bring sources and make items from them, often from what another session or another agent left;
+// import sources and generate items from them, often from what another session or another agent left;
 // they decide, note, ask the owner; the owner approves, declines, drops files in, archives; sources
-// change and some made items go stale until they are made again; a few files are changed directly.
+// change and some generated items go stale until they are generated again; a few files are changed directly.
 // The files on disk hold the content the facts record, so every other page agrees with it. The facts
 // are laid out as storage writes them: a directory per day, a file per write named by its moment, its
 // writer and a sequence number (core/README.md).
@@ -141,7 +141,7 @@ export function writeHistory(lib: string, shape: Shape): { things: number; facts
       const mine: Item[] = []
       for (let b = Math.floor(rnd() * 3.2); b > 0; b--) mine.push(enter(tick(), scene, actor, newPath(`${topic.dir}/sources`, pick(topic.sources), 'md'), { kind: 'brought', source: `https://example.com/${pick(topic.sources)}`, by: null }, [], false))
       for (let m = 1 + Math.floor(rnd() * 2.4); m > 0; m--) {
-        // Most made items rest on what is in the library: often this session's sources, often earlier work.
+        // Most generated items rest on what is in the library: often this session's sources, often earlier work.
         const earlier = live.slice(-80).filter((t) => t.scene !== scene)
         const from = [...(mine.length > 0 && rnd() < 0.55 ? [pick(mine)] : []), ...(earlier.length > 0 && rnd() < 0.62 ? [pick(earlier)] : []), ...(earlier.length > 0 && rnd() < 0.25 ? [pick(earlier)] : [])]
         const basis = [...new Set(from)].map((t) => ({ item: t.id, fingerprint: t.print }))
@@ -159,7 +159,7 @@ export function writeHistory(lib: string, shape: Shape): { things: number; facts
         const about = rnd() < 0.5 && mine.length > 0 ? (pick(mine).id as string) : null
         emit(tick(), scene, actor, rnd() < 0.4 ? { kind: 'said', flavor: 'decided', text: pick(DECISIONS), about } : { kind: 'said', flavor: 'note', text: pick(NOTES), about }, 'reported')
       }
-      // A source changes now and then, and what was made from it may be out of date until made again.
+      // A source changes now and then, and what was generated from it may be out of date until generated again.
       if (rnd() < 0.18) {
         const source = pick(live.slice(-120).filter((t) => !t.made))
         if (source) revise(tick(), scene, actor, source)

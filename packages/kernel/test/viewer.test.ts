@@ -84,7 +84,7 @@ describe('the views', () => {
 })
 
 describe('the kernel’s pages', () => {
-  it('files lists one folder by name, the kernel’s files and the archive left out, each row standing for its place with its state token: a folder opens in the page, a file or a bundle (one row, its icon, how many entries its first level has) the item panel; the table offers archive, move and rename for each thing; its trail runs from the root, each folder a link', async () => {
+  it('files lists one folder by name, the kernel’s files and the archive left out, each row standing for its place with its state token: a folder opens in the page, a file or a bundle (one row, its icon, how many entries its first level has) the item panel; the table offers archive, move and rename for each item; its trail runs from the root, each folder a link', async () => {
     const f = await fixture()
     f.write('notes/a.md', 'a')
     f.write('notes/deep/b.md', 'b')
@@ -198,7 +198,7 @@ describe('the kernel’s pages', () => {
     expect(flat(r.blocks).filter((b) => b.kind === 'table')).toEqual([])
     const itemsOf = (b: Block | undefined) => (b?.kind === 'section' && b.blocks[0]?.kind === 'list' ? b.blocks[0].items : [])
 
-    // In a stable order, whether on or off: the display name, opening its page; a short line; the long
+    // In a stable order, whether enabled or not: the display name, opening its page; a short line; the long
     // text with the identifier; a switch that turns it the other way. A built-in plugin has no version.
     const plugins = itemsOf(r.blocks[0])
     expect(plugins.map((i) => [i.cell.text, i.toggle?.on])).toEqual([['记账', true], ['光秃秃的', false], ['meter', false], ['gone', true]])
@@ -210,7 +210,7 @@ describe('the kernel’s pages', () => {
       actions: [],
     })
     expect(plugins[0]?.cell.mono).toBeUndefined()
-    // Without a summary, its cognition's title; off, the switch installs it.
+    // Without a summary, its cognition's title; not enabled, the switch enables it.
     expect(plugins[1]).toMatchObject({ cell: { text: '光秃秃的', icon: 'package' }, note: '光秃秃的', toggle: { action: { call: { command: 'plugin enable', args: { positional: ['bare'] } } } }, actions: [] })
     expect(plugins[1]?.cell.link).toBeUndefined()
     // Installed on this machine: its version said quietly, and it can leave the machine from its 「···」.
@@ -567,7 +567,7 @@ describe('the home page', () => {
     const f = await fixture()
     f.write('a.md', 'a')
     const r = shown(await show(f, 'home'))
-    // Getting started, what waits on the owner, the line that no plugin is on, the files.
+    // Getting started, what waits on the owner, the line that no plugin is enabled, the files.
     expect(kinds(r.blocks)).toEqual(['section', 'section', 'text', 'section'])
     expect(r.blocks[1]).toMatchObject({ count: null, blocks: [{ kind: 'asks', asks: [] }] })
     expect(r.blocks[2]).toMatchObject({ tone: 'neutral' })

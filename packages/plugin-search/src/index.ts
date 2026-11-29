@@ -78,7 +78,7 @@ export const search: Plugin = {
   },
   onFind: findHits,
 
-  /** A page of what was registered before it was added: the items it did not know are recorded as heard, and read, every one of them. */
+  /** A page of what was registered before it was enabled: the items it did not know are recorded as heard, and read, every one of them. */
   async catchUp(items, ctx) {
     await heard(
       ctx,

@@ -1,7 +1,7 @@
 // What the search plugin knows of the library: the items it heard registered, from facts in its record
 // place, and what it read of each, in rows derived from them. The facts are the body; the rows are a
 // cache storage keeps, derived from the facts after a cursor and saved with it in one commit (STORAGE.md
-// section 5). What was registered before the plugin was added it learns by backfilling, from the register.
+// section 5). What was registered before the plugin was enabled it learns by backfilling, from the register.
 //
 //   items   each registered item by its path: a file, or a directory item (`bundle`)
 //   pending  the items to read: heard of, or changed, and not read since

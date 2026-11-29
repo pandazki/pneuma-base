@@ -7,7 +7,7 @@ import { carried } from './scope.js'
 import { recordDeletions } from './sync.js'
 import { checkSections, itemSection, STATUS_VIEW, statusView } from './views.js'
 
-/** 同步: a library and a target in two-way sync, without merging contents and without losing any. design.md 五. */
+/** 同步: a library and a target in two-way sync, without merging contents and without losing any. ARCHITECTURE.md「同步」. */
 export const sync: Plugin = {
   contract: CONTRACT,
   name: pluginName('sync'),
@@ -40,7 +40,7 @@ export const sync: Plugin = {
     await writeFacts(ctx, [{ ...envelope(ctx), kind: 'gone', paths: [...paths] }])
   },
 
-  /** A page of what was registered before it was added: the items it did not know are one fact, carried by the next sync. */
+  /** A page of what was registered before it was enabled: the items it did not know are one fact, carried by the next sync. */
   async catchUp(items, ctx) {
     await foldAll(ctx)
     const known = new Set((await ctx.tools.storage.records.get(ITEMS, items.map((t) => t.place))).rows.map((r) => r.key))

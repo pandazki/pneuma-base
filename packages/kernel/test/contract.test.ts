@@ -160,7 +160,7 @@ describe('the tools on a plugin’s context', () => {
     for (const v1 of ['thing', 'things', 'files', 'copyOut', 'fingerprint', 'manifest', 'fingerprintOfManifest', 'fingerprintOfFile', 'putting']) expect(v1 in t, v1).toBe(false)
   })
 
-  it('agree with each other and with the verbs that a symbolic link in the library is no thing: none follows one', async () => {
+  it('agree with each other and with the verbs that a symbolic link in the library is no item: none follows one', async () => {
     const { f, ctx } = await probe()
     const t = ctx.tools
     const outside = tempDir('pb-k-outside-')
@@ -195,7 +195,7 @@ describe('the tools on a plugin’s context', () => {
     expect(await kernel.agentFace.inspect({ target: 'out.md' }, ctx)).toMatchObject({ file: null })
   })
 
-  it('mark a directory as one thing with the kernel’s marker, compare the places its own rows expect, hand back a bundle’s manifest, and put through the agent face so every plugin hears it', async () => {
+  it('mark a directory as one item with the kernel’s marker, compare the places its own rows expect, hand back a bundle’s manifest, and put through the agent face so every plugin hears it', async () => {
     const { f, ctx, heard } = await probe()
     const t = ctx.tools
     f.write('made/page.html', '<p>')

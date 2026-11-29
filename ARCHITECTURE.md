@@ -1286,7 +1286,7 @@ $PNEUMA_BASE_HOME/
 | K12 | 存储守 `STORAGE.md` 的十条规则 | 契约测试 `pneuma-base-contract`：只驱动程序，按 `STORAGE.md` 逐句核对；`core/cli/tests/contract.rs` 对自带的程序跑它，`storage install` 对每个安装的提供者跑它 |
 | K13 | 命令行、页面、MCP 一一对应 | `packages/cli/test/pages.test.ts`、`mcp.test.ts`、`mcp-http.test.ts`、`endpoint-story.test.ts`（第 9 节） |
 
-**K10 的门。** lint 守着每个包的运行时源码：`packages/*/src`、`plugins/*/src` 和 `plugin new` 的模板（`packages/cli/templates/*/src`）。那里的文件不导入 `node:child_process`；用文件系统只为读自己包里的文件（`readFileSync(new URL(…, import.meta.url))`），也不经动态导入、`require` 或 `getBuiltinModule` 拿到它们。内核的文件不导入 `machine-files.ts`，不用 `paths.ts` 的 `abs`、`canonical`；插件不从内核取直接碰文件夹的助手（`thingAt`、`fingerprintOf` 这些）；谁都不用插件契约第 1 版的工具和上下文的 `dir`。
+**K10 的门。** lint 守着每个包的运行时源码：`packages/*/src`、`plugins/*/src` 和 `plugin new` 的模板（`packages/cli/templates/*/src`）。那里的文件不导入 `node:child_process`；用文件系统只为读自己包里的文件（`readFileSync(new URL(…, import.meta.url))`），也不经动态导入、`require` 或 `getBuiltinModule` 拿到它们。内核的文件不导入 `machine-files.ts`，不用 `paths.ts` 的 `canonical`。
 
 `eslint.config.js` 的 `MAY_TOUCH_FILES` 列出可以用文件系统、起程序的文件，各写着为什么。它们碰的都不是资料库的文件夹和记录区：门本身和这台机器上的存储提供者，存储能答之前的资料库的地址和调用方写的绝对路径，放的来源，包自己的文字，本机 `$PNEUMA_BASE_HOME` 下的状态，agent 产品的配置、技能目录和对话，插件在资料库外的缓存、目标和导出处，面读的网页和插件的 `ui` 目录，测试工具的沙箱。
 

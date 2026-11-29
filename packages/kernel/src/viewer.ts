@@ -40,7 +40,7 @@ import {
  */
 export type ViewerCall = { ctx: Context; table: PluginTable; env: Env; viaGrant: boolean }
 
-/** The secrets each installed plugin declares, a row each, by its title: set is the usual state and goes unsaid; 设置 or, once set, 更换 and 删除. The value goes to the command as its standard input. */
+/** The secrets each enabled plugin declares, a row each, by its title: set is the usual state and goes unsaid; 设置 or, once set, 更换 and 删除. The value goes to the command as its standard input. */
 async function secretsSection(ctx: Context): Promise<Block | null> {
   const items: ListItem[] = []
   for (const plugin of ctx.library.plugins) {
@@ -76,9 +76,9 @@ async function secretsSection(ctx: Context): Promise<Block | null> {
 }
 
 /**
- * Every plugin this pneuma-base knows and every one the library has installed, a row each in a stable
+ * Every plugin this pneuma-base knows and every one the library has enabled, a row each in a stable
  * order: the name a person says, opening the plugin's page when it has one; a short line; the whole
- * text with the identifier behind an ⓘ; a switch that installs or removes it. A plugin installed on
+ * text with the identifier behind an ⓘ; a switch that enables or disables it. A plugin installed on
  * this machine from elsewhere says its version; the built-in ones are the app's version.
  */
 function pluginsSection({ library }: Context, table: PluginTable): Block {

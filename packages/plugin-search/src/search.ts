@@ -45,7 +45,7 @@ export async function embedMissing(index: SearchIndex, embedding: Embedding, aft
 type Fused = Ranked & { how: 'words' | 'meaning' }
 
 /**
- * One ranking from the ranking by words and the ranking by meaning: reciprocal rank fusion, so a
+ * One ranking from the ranking by words and the ranking by meaning: reciprocal rank fusion, so an
  * item high in both comes first. An item found by words is shown by its words. Ties: words first,
  * then by path.
  */

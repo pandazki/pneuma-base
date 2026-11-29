@@ -1,7 +1,7 @@
-// C3, the relay. Session A (claude-code, directory X) puts four brought-in files and two made
-// ones, says what it is doing and records a decision. Session B (codex, directory Y, told nothing)
+// The relay. Session A (claude-code, directory X) puts four imported files and two generated
+// ones, says its task and records a decision. Session B (codex, directory Y, told nothing)
 // learns all of it from start, find and inspect, puts back a file made from A's output, and inspect
-// leads from B's file step by step back to A's brought-in sources. How start, find and inspect lay
+// leads from B's file step by step back to A's imported sources. How start, find and inspect lay
 // out their text is agent-text.test.ts's; a find by origin is packages/plugin-ledger/test/find.test.ts's.
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -59,7 +59,7 @@ beforeAll(() => {
 })
 
 describe('session B, told nothing', () => {
-  it('learns from start, find and inspect what session A did, where, why and what it decided, and the related things; puts back a file made from A’s output; inspect leads step by step back to A’s brought-in sources; A, coming back later, sees in start what B did', () => {
+  it('learns from start, find and inspect what session A did, where, why and what it decided, and the related items; puts back a file made from A’s output; inspect leads step by step back to A’s imported sources; A, coming back later, sees in start what B did', () => {
     // start tells it what session A did, where, why, and what it decided, and finds the related items.
     const json = B(['start', '把支付服务接进电子书小店', '--json']).json()
     // That start was a look; the text asks from the same moment the look did, as a start would.
@@ -108,7 +108,7 @@ describe('session B, told nothing', () => {
     const own = B(['inspect', 'payments/integration-notes.md', '--json']).json().sections[0].data
     expect(own.entered).toMatchObject({ scene: 'sess-b', actor: { name: 'codex' }, where: { cwd: dirB, sessionSource: 'env' } })
 
-    // Follow the basis, one inspect per step, until only brought-in items remain.
+    // Follow the basis, one inspect per step, until only imported items remain.
     const imported = new Map<string, string | null>()
     const seen = new Set<string>()
     const walk = (path: string): void => {

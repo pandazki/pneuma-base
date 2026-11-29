@@ -47,7 +47,7 @@ export const ACTIVITY_VIEW = 'ledger.activity'
 export const COPIES_VIEW = 'ledger.copies'
 export const STATS_VIEW = 'ledger.stats'
 
-/** What the library page shows: the items not archived, those brought in or made of them, or the archived ones. */
+/** What the library page shows: the items not archived, the imported or the generated ones of them, or the archived ones. */
 const SHOWS: { value: string; label: string }[] = [
   { value: '', label: '全部' },
   { value: 'imported', label: '导入' },
@@ -89,8 +89,6 @@ export const sceneLink = (scene: SceneId): Link => ({ view: SCENE_VIEW, params: 
 const moment = (at: Instant): Cell => ({ text: when(at), muted: true, at })
 const none: Cell = { text: '—', muted: true }
 
-/** The link that continues a long page after its last row. */
-
 // ---- who ----
 
 /** The owner as the pages name it, which the owner reads; text an agent or the command line reads says 所有者 (views.ts OWNER). */
@@ -127,7 +125,7 @@ export function grantCell(a: FactActor, grants: readonly Grant[]): Cell | null {
   return { text: `授权 ${grants.find((g) => g.id === a.grant)?.name ?? a.grant}`, muted: true, normal: true }
 }
 
-/** What a scene was doing: what it said it was doing, else the owner operations done in it; null when neither. */
+/** What a scene was doing: the task it said, else the owner operations done in it; null when neither. */
 export function sceneTask(scene: SceneRow): string | null {
   const task = [...new Set(scene.said.filter((s) => s.flavor === 'doing').map((s) => s.text))]
   if (task.length > 0) return task.join('；')
@@ -209,7 +207,7 @@ const sayAction = (path: string, kind: 'decision' | 'note', label: string, place
   icon: kind === 'note' ? 'message-square-plus' : 'scale',
 })
 
-/** Adding to what an item was made from, an icon button: say basis, with paths in the library and sentences about what is outside. */
+/** Adding to what an item was generated from, an icon button: say basis, with paths in the library and sentences about what is outside. */
 const basisAction = (path: string): Action => ({
   label: '补充依据',
   tone: 'default',
@@ -299,7 +297,6 @@ const COLUMNS = [
   { key: 'at', label: '时间' },
 ]
 
-/** One page of the library page: its rows, where the next page starts, and the counts and the tree it shows. */
 /** One page of the library: the rows, the cursor of what follows, the counts and folders, the view's parameters and how many rows a page holds. */
 export type ItemsPage = {
   show: string
@@ -404,10 +401,10 @@ function panelPage<T>(all: readonly T[], panel: PanelPage, path: LibraryPath, na
 }
 
 /**
- * The ledger's part of the item panel, in the panel's order: who brought or made it, when, in which
+ * The ledger's part of the item panel, in the panel's order: who imported or generated it, when, in which
  * scene, said as one line; its state only when it departs from the record; how it came, from where or
  * from what, each source with its state; what happened to it, each change and what was said, with the
- * line where one more note is written; what was made from it; its copies; and, folded, the record
+ * line where one more note is written; what was generated from it; its copies; and, folded, the record
  * behind the line: whether its content was read, where the agent worked, by which grant. Each long list
  * a page at a time. Its other actions go to the panel's head.
  */
@@ -422,7 +419,7 @@ export function itemSection(v: ItemView, lookup: Lookup, grants: readonly Grant[
   ]
   if (v.state.kind !== 'consistent') blocks.push({ kind: 'fields', fields: [{ label: '状态', value: stateWords(v) }] })
 
-  // How it came: brought from where, or made from what, each source with its state now; nothing to say when made from nothing named.
+  // How it came: imported from where, or generated from what, each source with its state now; nothing to say when generated from nothing named.
   const came: Block[] = []
   const said = [
     ...(v.origin.kind === 'brought' && v.origin.source ? [{ label: '原始来源', value: { text: v.origin.source, ...(/^https?:\/\//.test(v.origin.source) ? { href: v.origin.source } : {}) } }] : []),

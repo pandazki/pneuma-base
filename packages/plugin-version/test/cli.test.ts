@@ -1,4 +1,4 @@
-// C4 through the real command line. Two libraries are made once for the file, one with only the version
+// The version plugin through the real command line. Two libraries are made once for the file, one with only the version
 // plugin (so what holds an old version over a put is this plugin and nothing else) and one with the ledger
 // beside it; each test works under its own paths. A library a test changes for good gets its own.
 // Without the plugin, say versioned is heard by nobody (packages/cli/test/bare-library.test.ts) and the
@@ -48,8 +48,8 @@ beforeAll(() => {
   ledgered = library(['version', 'ledger'])
 })
 
-describe('versions of a declared thing (C4)', () => {
-  it('with no ledger, an undeclared thing cannot be overwritten; once declared, each put of different content adds a version and the same content adds none', () => {
+describe('versions of a declared item', () => {
+  it('with no ledger, an undeclared item cannot be overwritten; once declared, each put of different content adds a version and the same content adds none', () => {
     const { put, declare, versions, text } = plain
     ok(put('mine', 'a/notes.md'))
     const refused = put('theirs', 'a/notes.md')

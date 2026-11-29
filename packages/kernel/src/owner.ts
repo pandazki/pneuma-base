@@ -170,7 +170,7 @@ async function isLibrary(address: string, provider: Runnable): Promise<boolean> 
 const NEEDS_LIBRARY = '需用 @<授权名称> 或 --library <资料库目录> 指定资料库。'
 
 export const ownerFace = {
-  /** The owner commands with these plugins installed: the kernel's, then each plugin's in order. A name already taken is not listed again. */
+  /** The owner commands with these plugins enabled: the kernel's, then each plugin's in order. A name already taken is not listed again. */
   commands(plugins: readonly Plugin[]): OwnerCommandInfo[] {
     const kernel = KERNEL_COMMANDS.map((c): OwnerCommandInfo => ({
       name: c.name,
@@ -203,7 +203,7 @@ export const ownerFace = {
   },
 
   /**
-   * Runs the owner command `name`, the kernel's or an installed plugin's, through the gate. An
+   * Runs the owner command `name`, the kernel's or an enabled plugin's, through the gate. An
    * unknown name, or a command that needs a library called without one, is refused before any
    * operation begins, so it sends no event.
    */

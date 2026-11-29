@@ -1,4 +1,4 @@
-// What is open, kept in the address's fragment, so a reload or a pasted address opens the same item
+// What is open, kept in the address's fragment, so a reload or a pasted address opens the same views
 // and the browser's back and forward step through it:
 // `#view=<id>&view.<param>=…&panel=<id>&panel.<param>=…&panel2=<id>&panel2.<param>=…&tab=2`.
 // `panel`, `panel2`, … are the panel's tabs in order, each with the view it shows now; `tab` is the

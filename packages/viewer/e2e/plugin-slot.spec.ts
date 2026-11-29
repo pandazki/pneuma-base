@@ -1,5 +1,5 @@
 // How each kind of block draws and works, on the test plugin pager's two pages: its pages appear once it
-// is installed and go when it is removed; a block the kernel replaced, because no one knows its kind,
+// is enabled and go when it is disabled; a block the kernel replaced, because no one knows its kind,
 // renders as what it says; an action's notice turns into its answer in place; a link cell, an outside
 // page in a sandboxed frame, a timeline entry's action and an input that validates. A plugin that throws
 // in its view is the kernel's (packages/kernel/test/viewer.test.ts) and the server's
@@ -25,7 +25,7 @@ async function site(): Promise<{ url: string; close(): Promise<void> }> {
   return { url: `http://127.0.0.1:${port}/`, close: () => new Promise((resolve) => server.close(() => resolve())) }
 }
 
-test('a plugin’s pages appear when installed, draw each kind of block, and go when removed', async ({ page, pb }) => {
+test('a plugin’s pages appear when enabled, draw each kind of block, and go when disabled', async ({ page, pb }) => {
   const local = await site()
   try {
     const lib = join(tempDir(), 'lib')
@@ -38,7 +38,7 @@ test('a plugin’s pages appear when installed, draw each kind of block, and go 
     await expect(page.getByRole('heading', { level: 1, name: '首页' })).toBeVisible()
     expect(await navTitles(page)).toEqual(['首页', '文件', 'Agent', '设置'])
 
-    // Installed from outside the UI: the pages show up by themselves, after the home page and before the kernel's other pages.
+    // Enabled from outside the UI: the pages show up by themselves, after the home page and before the kernel's other pages.
     pb.run(['plugin', 'enable', 'pager', '--library', lib], { testPlugins: true })
     await page.clock.runFor(2_000)
     const nav = page.getByRole('navigation', { name: '导航' })
@@ -98,7 +98,7 @@ test('a plugin’s pages appear when installed, draw each kind of block, and go 
     await expect(panel.getByTestId('panel-title')).toHaveText('pager.md')
     await panel.getByRole('button', { name: '关闭详情' }).click()
 
-    // The newer kinds. A link cell opens in a new tab, is cut in the middle when narrow, and copies; another address stays text.
+    // The page 新的块: a link cell opens in a new tab, is cut in the middle when narrow, and copies; another address stays text.
     await nav.getByRole('button', { name: '新的块' }).click()
     await page.setViewportSize({ width: 760, height: 900 })
     const table = main.getByRole('region', { name: '站点' }).getByRole('table')

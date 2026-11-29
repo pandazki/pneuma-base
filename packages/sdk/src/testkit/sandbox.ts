@@ -9,9 +9,9 @@ import type { Action, ActionInput, Call, ViewResult } from '../types.js'
 import { DEFAULT_TIMEOUT, cleanEnv, findCli, runCli, tempDir, type CallOptions, type Result } from './run.js'
 
 export type SandboxOptions = {
-  /** Built plugin directories (each with its `index.js`) to install into the temporary home and add to the library. */
+  /** Built plugin directories (each with its `index.js`) to install into the temporary home and enable in the library. */
   plugins?: readonly string[]
-  /** Built-in plugins to add to the library besides those `init` adds. */
+  /** Built-in plugins to enable in the library besides those `init` enables. */
   builtins?: readonly string[]
   /**
    * Start from `init --bare`: no plugin but those given here. With no plugin that has `revise`, a put
@@ -56,7 +56,7 @@ export interface Sandbox {
   readonly home: string
   /** The library's root. */
   readonly library: string
-  /** The working directory calls run in unless they say otherwise: put files here to bring them in. */
+  /** The working directory calls run in unless they say otherwise: put files here to import them. */
   readonly work: string
   /** The environment calls run with: the owner's, with no agent session in it. */
   readonly env: Readonly<Record<string, string>>

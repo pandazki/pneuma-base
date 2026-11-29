@@ -30,7 +30,7 @@ export function machineDirOf(plugin: Plugin): string | null {
 /**
  * The built-in plugins, then each plugin in `<home>/plugins/` whose `index.js` loads and default-exports
  * a plugin of the directory's name. A built-in name is never taken by one of these. One that fails to
- * load is left out, so a library that installed it reports it as unavailable, with `whyNotLoaded`.
+ * load is left out, so a library that enabled it reports it as unavailable, with `whyNotLoaded`.
  * A plugin whose files changed since this process last loaded it is loaded afresh. A built-in plugin
  * passes the same check; one that does not is a fault of this pneuma-base, so it throws.
  */

@@ -29,7 +29,7 @@ beforeAll(() => {
   ok(sb.run(['init', lib]))
   ok(sb.run(['--library', lib, 'grant', 'create', 'claude', '--agent', 'claude-code']))
   ok(sb.run(['--library', lib, 'grant', 'create', 'codex', '--agent', 'codex']))
-  // claude-code brings a source and makes a comparison from it; codex, in its own session, builds on that.
+  // claude-code imports a source and generates a comparison from it; codex, in its own session, builds on that.
   const a = as('claude', 'session-a')
   writeFileSync(join(work, 'stripe.html'), '<html>Stripe 2.9%</html>')
   writeFileSync(join(work, 'comparison.md'), '# 比较')
@@ -125,12 +125,12 @@ describe('ledger export', () => {
     const shown = activity()
     ok(owner(['ledger', 'export', '--to', to]))
     const rows = readFileSync(to, 'utf8').trimEnd().split('\n').map((l) => JSON.parse(l) as Record<string, string>)
-    // The activity's acts, which it groups by scene, newest first as the log keeps them; the record also keeps what is no act there, as a scene saying what it is doing.
+    // The activity's acts, which it groups by scene, newest first as the log keeps them; the record also keeps what is no act there, such as a scene's task.
     const acts = rows.filter((x) => shown.some((s) => s.key === x.id))
     const newest = [...shown].sort((a, b) => b.at.localeCompare(a.at) || a.key.localeCompare(b.key))
     expect(acts.map((x) => [x.id, x.at, x.whose])).toEqual(newest.map((x) => [x.key, x.at, x.whose]))
     expect(rows.filter((x) => !acts.includes(x)).map((x) => x.kind)).toEqual(expect.arrayContaining(['said']))
-    // The same sentence as the activity's row, a thing entered named by its origin's word; a command's is its answer, the row's the command as given.
+    // The same sentence as the activity's row, an item entered named by its origin's word; a command's is its answer, the row's the command as given.
     for (const x of acts.filter((x) => x.kind !== 'owner.op')) expect(x.text).toBe(shown.find((s) => s.key === x.id)?.text)
     expect(rows.filter((x) => x.kind === 'item.enter' && x.text?.startsWith('生成 ')).length).toBeGreaterThan(0)
     expect(Object.keys(rows[0] as object)).toEqual(['id', 'at', 'actor', 'actor_kind', 'grant', 'session', 'kind', 'path', 'text', 'whose', 'request'])
