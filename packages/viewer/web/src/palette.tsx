@@ -10,16 +10,16 @@ import { Kbd } from './controls'
 import { localMoments } from './time'
 
 /** A found thing: its path or title, the kernel's marks (目录, 已归档), what plugins said of it. */
-export type Found = { key: string; path: LibraryPath | null; marks: string[]; details: string[]; group: string | null }
+type Found = { key: string; path: LibraryPath | null; marks: string[]; details: string[]; group: string | null }
 /** Found things under a heading; `about` says what the group is, from its entries without a path. */
-export type FoundGroup = { heading: string | null; about: string[]; items: Found[] }
+type FoundGroup = { heading: string | null; about: string[]; items: Found[] }
 
 /**
  * The hits as `pneuma-base find` prints them: one entry per path, or per title without one; the
  * kernel's details are marks, a plugin's are details; entries sharing a group sit under it at the
  * first one's place, and an entry of a group without a path says what the group is.
  */
-export function groupFound(hits: Hit[]): FoundGroup[] {
+function groupFound(hits: Hit[]): FoundGroup[] {
   const entries = new Map<string, Found>()
   for (const h of hits) {
     const key = h.path ?? h.title

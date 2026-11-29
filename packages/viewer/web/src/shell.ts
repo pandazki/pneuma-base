@@ -31,7 +31,7 @@ export type MenuItem = { id: string; label: string; danger?: true }
  * A question before an act that cannot be undone, as the system's sheet (`confirmInShell`). A path of
  * this machine a cell names (`Cell.local`, such as the library's folder), shown selected in Finder.
  */
-export type ShellMessage =
+type ShellMessage =
   | { type: 'choose'; to: string }
   | { type: 'open'; link?: Link }
   | { type: 'height'; height: number }

@@ -56,8 +56,8 @@ export type IndexOp = { op: 'move'; from: LibraryPath; to: LibraryPath } | { op:
 /** A thing's best piece for a query, best first. */
 export type Ranked = { path: LibraryPath; chunk: number }
 export type ChunkRow = { id: number; path: LibraryPath; inner: string; body: string; truncated: boolean }
-export type DocState = { inner: string; text: boolean; truncated: boolean; chunks: number; vectors: number }
-export type IndexStats = { files: number; textFiles: number; chunks: number; vectors: number; builtAt: Instant }
+type DocState = { inner: string; text: boolean; truncated: boolean; chunks: number; vectors: number }
+type IndexStats = { files: number; textFiles: number; chunks: number; vectors: number; builtAt: Instant }
 
 const pieceHash = (body: string) => createHash('sha256').update(body).digest('hex').slice(0, 32)
 

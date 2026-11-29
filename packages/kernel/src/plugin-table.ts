@@ -9,13 +9,13 @@ import { CONTRACT, FEED_ACTS, KERNEL_COMMAND_NAMES, PLUGIN_NAME, RESERVED_PLUGIN
 import { exists, regularFile, replaceWith } from './machine-files.js'
 
 /** The plugin contract versions this kernel runs. */
-export const SUPPORTED_CONTRACTS: readonly number[] = [CONTRACT]
+const SUPPORTED_CONTRACTS: readonly number[] = [CONTRACT]
 
 /** Where the plugin standard says what a plugin written against contract 1 changes. */
 const FROM_1 = '插件规范 PLUGINS.md 的「从第 1 版到第 2 版」一节'
 
 /** Flags every command line call takes; no command declares one of these. */
-export const GLOBAL_FLAG_NAMES: readonly string[] = ['library', 'as', 'session', 'json', 'help']
+const GLOBAL_FLAG_NAMES: readonly string[] = ['library', 'as', 'session', 'json', 'help']
 
 export const machinePluginsDir = (home: string) => join(home, 'plugins')
 

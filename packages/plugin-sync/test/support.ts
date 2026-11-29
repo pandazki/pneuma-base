@@ -11,7 +11,7 @@ export function tempDir(prefix = 'pb-sync-'): string {
   return realpathSync(mkdtempSync(join(process.env.PNEUMA_BASE_TEST_TMP ?? tmpdir(), prefix)))
 }
 
-export type Run = { code: number; stdout: string; stderr: string; json: () => any }
+type Run = { code: number; stdout: string; stderr: string; json: () => any }
 
 /**
  * One machine: a temp home, and the real `pneuma-base` run with no agent session variable unless

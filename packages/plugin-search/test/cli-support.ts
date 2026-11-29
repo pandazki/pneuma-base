@@ -42,7 +42,7 @@ export function libraryId(lib: string): string {
 }
 
 /** The words each dimension of the fake model stands for; a text's vector counts them. */
-export const CONCEPTS = [
+const CONCEPTS = [
   ['咖啡', '拿铁', '烘焙', '提神', '饮料'],
   ['宠物', '猫', '狗', '疫苗', '兽医'],
   ['小说', '旧书', '阅读', '图书'],

@@ -112,7 +112,7 @@ export type BoardData = {
  * The board in words, from the same data the frame draws: each card's thing, state, address, release
  * and traffic, and why previews are not shown when they are not; then the things switched off.
  */
-export function boardText(data: BoardData, requests: string): string {
+function boardText(data: BoardData, requests: string): string {
   const minute = (at: number) => `${instant(at).slice(0, 10)} ${instant(at).slice(11, 16)}Z`
   const card = (c: BoardData['cards'][number]) =>
     [

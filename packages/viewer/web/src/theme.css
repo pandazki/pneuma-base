@@ -167,30 +167,8 @@ html[data-shell] {
 }
 
 @theme inline {
-  --color-ink-strong: var(--ink-strong);
-  --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
   --color-ink-3: var(--ink-3);
-  --color-ink-4: var(--ink-4);
-  --color-page: var(--page);
-  --color-panel: var(--panel);
-  --color-surface: var(--surface);
-  --color-overlay: var(--overlay);
-  --color-tray: var(--tray);
-  --color-wash: var(--wash);
-  --color-chip: var(--chip);
-  --color-select: var(--select);
-  --color-line: var(--line);
-  --color-line-strong: var(--line-strong);
-  --color-good: var(--good);
-  --color-good-soft: var(--good-soft);
-  --color-warn: var(--warn);
-  --color-warn-soft: var(--warn-soft);
-  --color-bad: var(--bad);
-  --color-bad-soft: var(--bad-soft);
-  --color-info: var(--info);
-  --color-info-soft: var(--info-soft);
-
   --default-transition-duration: 140ms;
   --default-transition-timing-function: ease;
 }

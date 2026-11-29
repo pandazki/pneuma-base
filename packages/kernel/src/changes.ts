@@ -17,7 +17,7 @@ import { enclosingBundles } from './things.js'
  * answer takes about a millisecond; a replay of the system's journal takes at least 13 ms (making
  * a stream) and then follows the whole volume's events, so 5 ms admits the log and never a replay.
  */
-export const CHANGED_BUDGET = 5
+const CHANGED_BUDGET = 5
 /** More places than this from one ask are not worth listing: its asker compares everything. */
 const MOST = 10_000
 

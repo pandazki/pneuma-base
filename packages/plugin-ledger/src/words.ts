@@ -7,12 +7,12 @@ import type { LedgerOrigin } from './facts.js'
 import type { SaidRow } from './model.js'
 
 type StoredOrigin = LedgerOrigin['kind']
-export type OriginWord = 'imported' | 'generated' | 'unknown'
+type OriginWord = 'imported' | 'generated' | 'unknown'
 
 const ORIGIN_WORD: Record<StoredOrigin, OriginWord> = { brought: 'imported', made: 'generated', adopted: 'unknown' }
 
 /** An origin's kind as the faces say it. */
-export const originWord = (kind: StoredOrigin): OriginWord => ORIGIN_WORD[kind]
+const originWord = (kind: StoredOrigin): OriginWord => ORIGIN_WORD[kind]
 
 /** The stored kind a face's word names; null for a word that names none. */
 export const storedOrigin = (word: string): StoredOrigin | null => (Object.keys(ORIGIN_WORD) as StoredOrigin[]).find((k) => ORIGIN_WORD[k] === word) ?? null
@@ -21,7 +21,7 @@ export const storedOrigin = (word: string): StoredOrigin | null => (Object.keys(
 export const spokenOrigin = <O extends { kind: StoredOrigin }>(origin: O): Omit<O, 'kind'> & { kind: OriginWord } => ({ ...origin, kind: originWord(origin.kind) })
 
 type Flavor = SaidRow['flavor']
-export type SaidKind = 'task' | 'decision' | 'note'
+type SaidKind = 'task' | 'decision' | 'note'
 
 const SAID_KIND: Record<Flavor, SaidKind> = { doing: 'task', decided: 'decision', note: 'note' }
 

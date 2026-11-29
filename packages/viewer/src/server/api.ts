@@ -38,7 +38,7 @@ export type Served = { dir: string; builtins: PluginTable; home: string; env: En
 /** Every plugin this machine has, as their files are now: a plugin changed since the last request is loaded afresh. */
 export const tableOf = (served: Served): Promise<PluginTable> => loadPlugins(served.home, served.builtins)
 
-export type Reply = { status: number; json: unknown }
+type Reply = { status: number; json: unknown }
 
 const OWNER: Actor = { kind: 'owner' }
 

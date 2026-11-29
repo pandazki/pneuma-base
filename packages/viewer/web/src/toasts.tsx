@@ -11,7 +11,7 @@ import type { Tone } from './api'
  * `pass`: the action runs a named whole pass: how far it is and how to stop it; once it settles the
  * notice stays until closed. `stopping`: the person asked it to stop.
  */
-export type Toast = {
+type Toast = {
   id: number
   tone: Tone | 'busy'
   text: string
@@ -21,7 +21,7 @@ export type Toast = {
   pass?: { progress: PassProgress | null; stop(): void; stopping: boolean }
 }
 
-export type Toasts = {
+type Toasts = {
   list: Toast[]
   /** A finished notice. */
   push(tone: Tone, text: string, offer?: Action | null): number
@@ -36,7 +36,7 @@ export type Toasts = {
 }
 
 /** How long a finished notice stays; a refusal or an error stays until it is closed. */
-export const TOAST_MS = 4500
+const TOAST_MS = 4500
 /** How long a closed notice takes to leave. */
 const LEAVE_MS = 420
 /** At most this many at once; a newer one pushes the oldest out. */

@@ -3,7 +3,7 @@
 import { mkdir, open } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
-export type OutsideFile = { write(text: string): Promise<void>; close(): Promise<void> }
+type OutsideFile = { write(text: string): Promise<void>; close(): Promise<void> }
 
 /** Creates the file at the absolute `path`, its directory with it; null when a file is there already. */
 export async function createOutside(path: string): Promise<OutsideFile | null> {

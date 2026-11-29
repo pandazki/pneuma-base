@@ -184,7 +184,7 @@ export function bindProvider(root: string, provider: Runnable): void {
 }
 
 /** A storage answer that is not `done` where only `done` makes sense: a fault of the caller or of storage, not of the library. */
-export class StorageError extends Error {
+class StorageError extends Error {
   constructor(
     op: string,
     readonly answer: StorageFailure,
@@ -208,7 +208,7 @@ const doneOrFailure = async <T>(answer: Promise<Answer>): Promise<T | StorageFai
 export type ContentRule = { noise?: readonly string[]; ignore_file?: string }
 
 /** A deep look: which files of a directory count, and how many it may have before the look answers `too_many`. */
-export type Deep = { rule?: ContentRule; limit?: number }
+type Deep = { rule?: ContentRule; limit?: number }
 
 /**
  * Where a write's content comes from, as the door takes it: a path outside the library, bytes, or a

@@ -42,7 +42,7 @@ type PutAction = 'accept' | 'copy' | 'move' | 'revise' | 'mark' | { refuse: PutR
  * incoming thing is a file for a file or standard input, a bundle for a directory. For `register` the
  * incoming thing is the target itself, so a thing there is always "same", and `different` cannot happen.
  */
-export const PUT_TABLE = {
+const PUT_TABLE = {
   register: { missing: { refuse: 'no-such-file' }, same: 'accept', different: 'accept', folder: 'mark', 'other-kind': { refuse: 'no-such-file' } },
   place: { missing: 'copy', same: 'accept', different: 'revise', folder: { refuse: 'would-overwrite' }, 'other-kind': { refuse: 'would-overwrite' } },
   move: {

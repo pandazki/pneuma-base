@@ -7,7 +7,7 @@ export type Side = 'local' | 'target'
 export type Files = ReadonlyMap<LibraryPath, Fingerprint>
 
 /** What one path becomes, from its content on each side and at the end of the last sync (null: absent). */
-export type Decision = 'keep' | 'push' | 'pull' | 'conflict' | 'drop'
+type Decision = 'keep' | 'push' | 'pull' | 'conflict' | 'drop'
 
 /**
  * The rule table, totalized. With no base (first sync, or the baseline was lost) every path counts

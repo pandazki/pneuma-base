@@ -1,9 +1,9 @@
 // What the ledger answers: data for --json and short Chinese text for agents. Pure, except that
 // text reads the home directory to show it as ~ (the kernel's shortDir). ARCHITECTURE.md「找和看」.
-import { regionOf, shortDir, type Fingerprint, type Instant, type LibraryPath, type PluginSection } from '@pneuma-base/kernel'
+import { shortDir, type Fingerprint, type Instant, type LibraryPath, type PluginSection } from '@pneuma-base/kernel'
 import { ADHOC_SCENE, type Fact, type FactActor, type How, type ItemId, type SceneId } from './facts.js'
 import type { Conversation } from './conversation.js'
-import { archived, heldKey, type HistoryRow, type ItemRow, type ItemState, type MarkKind, type MarkRow, type OriginLike, type OriginLine, type Ref, type SaidRow, type SceneRow } from './model.js'
+import { heldKey, type HistoryRow, type ItemRow, type ItemState, type MarkRow, type OriginLike, type OriginLine, type Ref, type SaidRow, type SceneRow } from './model.js'
 import { commandNow, lineNow, saidKind, spokenOrigin } from './words.js'
 
 export const when = (at: Instant) => `${at.slice(0, 10)} ${at.slice(11, 16)}Z`
@@ -58,7 +58,7 @@ export function originLabel(origin: OriginLike, how: How): string {
 export type Version = Extract<HistoryRow, { kind: 'version' }>
 
 /** How a version's content came, when it was a direct change: claimed, recorded for the owner, or only seen; null for a put. */
-export function claimText(ver: Version): string | null {
+function claimText(ver: Version): string | null {
   if (!ver.claimed) return null
   if (ver.how === 'observed') return `外部修改（${OBSERVED}）`
   const said = ver.by === 'owner' ? `所有者直接修改，${who(ver.actor)} 代为记录` : '已确认外部修改'
@@ -66,7 +66,7 @@ export function claimText(ver: Version): string | null {
 }
 
 /** A version as one short word: its fingerprint's first 8, or a dash when its content was never read. */
-export const shortPrint = (ver: Pick<Version, 'fingerprint'>) => ver.fingerprint?.slice(0, 8) ?? '—'
+const shortPrint = (ver: Pick<Version, 'fingerprint'>) => ver.fingerprint?.slice(0, 8) ?? '—'
 
 export const STATE_LABEL: Record<ItemState['kind'], string> = { consistent: '一致', changed: '已修改', moved: '已移动', missing: '已缺失', removed: '已删除', absorbed: '已合并' }
 export const MARK_LABEL: Record<'stale' | 'source-gone', string> = { stale: '可能已过期', 'source-gone': '来源缺失' }
@@ -154,7 +154,7 @@ export function itemText(v: ItemView): string {
 
 // ---- inspect: a scene ----
 
-export type SceneView = {
+type SceneView = {
   kind: 'scene'
   id: SceneId
   first: Instant
@@ -220,8 +220,8 @@ export function whereConversation(c: Conversation): string {
 
 export const SINCE_LIMIT = 20
 
-export type SinceFact = { kind: Fact['kind']; at: Instant; actor: string; text: string }
-export type SinceView = { since: Instant | null; scenes: { scene: SceneId; actors: string[]; cwds: string[]; facts: SinceFact[] }[] }
+type SinceFact = { kind: Fact['kind']; at: Instant; actor: string; text: string }
+type SinceView = { since: Instant | null; scenes: { scene: SceneId; actors: string[]; cwds: string[]; facts: SinceFact[] }[] }
 
 /** The news since the actor was last here by scene, each fact as one line: check's section. */
 export function sinceViewOf(lookup: Lookup, news: { since: Instant | null; facts: readonly Fact[] }): SinceView {
@@ -242,7 +242,7 @@ const noteTail = (note: string | undefined) => (note ? `：${note}` : '')
 export const itemsOf = (f: Fact): ItemId[] => ('item' in f ? [f.item] : f.kind === 'said' && f.about !== null ? [f.about] : [])
 
 /** An owner command as a line says it: the command as given, never what it printed. */
-export function commandText(f: Extract<Fact, { kind: 'owner.op' }>): string {
+function commandText(f: Extract<Fact, { kind: 'owner.op' }>): string {
   const line = `pneuma-base ${f.line === undefined ? commandNow(f.command) : lineNow(f.line)}${f.refused === undefined ? '' : `（被拒绝：${f.refused}）`}`
   return f.request ? `批准 ${f.request.by.name} 的请求：${line}` : line
 }
@@ -325,7 +325,7 @@ const refsText = (refs: readonly Ref[] | undefined) => {
 }
 
 /** One row of a kind as check's line says it. */
-export function standingLine(kind: StandingKind, m: MarkRow): string {
+function standingLine(kind: StandingKind, m: MarkRow): string {
   switch (kind) {
     case 'stale':
       return `  ${m.path} ← 依据 ${refsText(m.sources)} 已修改`
@@ -393,11 +393,3 @@ export function standingSections(lists: readonly StandingList[], partial: readon
 }
 
 export const standingTitle = (kind: StandingKind) => TITLES[kind]
-/** Which marks a kind of what needs looking at is kept as. */
-export const markOfKind = (kind: StandingKind): MarkKind => kind
-
-/** Whether a thing is shown in the lists: not removed, not part of a bundle, and not archived unless asked. */
-export const shownIn = (item: ItemRow, includeArchived: boolean) => !item.removed && item.absorbedInto === null && (includeArchived || !archived(item))
-
-/** An archived thing by the path people know it by. */
-export const inArchive = (path: LibraryPath) => regionOf(path) === 'archive'

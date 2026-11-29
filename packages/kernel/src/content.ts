@@ -90,7 +90,7 @@ const IMAGES: Readonly<Record<string, string>> = {
 const SNIFF = 8192
 
 /** One range of a file's bytes, read through storage with the token of the version they are of. */
-export type FileRange = { data: Uint8Array; token: string }
+type FileRange = { data: Uint8Array; token: string }
 
 /**
  * A file of the content or the archive as the management UI's file route serves it: its size, its type
@@ -98,7 +98,7 @@ export type FileRange = { data: Uint8Array; token: string }
  * HTML), and a reader of ranges, each through storage. `elsewhere`: a sync service keeps only a
  * placeholder here, and its content is fetched only when asked with `fetch`.
  */
-export type LibraryFile =
+type LibraryFile =
   | { kind: 'file'; path: LibraryPath; size: number; type: string; token: string; read(offset: number, length: number): Promise<FileRange | null> }
   | { kind: 'elsewhere'; path: LibraryPath; size: number }
 

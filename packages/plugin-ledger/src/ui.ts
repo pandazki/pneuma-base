@@ -48,7 +48,7 @@ export const HELD_VIEW = 'ledger.copies'
 export const STATS_VIEW = 'ledger.stats'
 
 /** What the library page shows: the things not archived, those brought in or made of them, or the archived ones. */
-export const SHOWS: { value: string; label: string }[] = [
+const SHOWS: { value: string; label: string }[] = [
   { value: '', label: '全部' },
   { value: 'imported', label: '导入' },
   { value: 'generated', label: '生成' },
@@ -86,8 +86,8 @@ export const LEDGER_VIEWS: readonly ViewDecl[] = [
 
 export const itemLink = (path: string): Link => ({ view: 'item', params: { path }, target: 'panel' })
 export const sceneLink = (scene: SceneId): Link => ({ view: SCENE_VIEW, params: { scene }, target: 'panel' })
-export const moment = (at: Instant): Cell => ({ text: when(at), muted: true, at })
-export const none: Cell = { text: '—', muted: true }
+const moment = (at: Instant): Cell => ({ text: when(at), muted: true, at })
+const none: Cell = { text: '—', muted: true }
 
 /** The link that continues a long page after its last row. */
 
@@ -105,14 +105,14 @@ export function actorMark(a: FactActor, grants: readonly Grant[]): ActorMark | s
 }
 
 /** A cell that says who: the actor's mark, and its name as the text, an agent of a known product by the product's name. */
-export function actorCell(a: FactActor, grants: readonly Grant[]): Cell {
+function actorCell(a: FactActor, grants: readonly Grant[]): Cell {
   const mark = actorMark(a, grants)
   if (typeof mark === 'string') return { text: mark, muted: true }
   return { text: (mark.kind === 'agent' ? agentProduct(mark.name)?.title : undefined) ?? mark.name, actor: mark }
 }
 
 /** By which grant an actor acted, in words, under the label 授权: its name, area and access; the owner needs none. */
-export function grantText(a: FactActor, grants: readonly Grant[]): string {
+function grantText(a: FactActor, grants: readonly Grant[]): string {
   if (a.kind !== 'agent') return a.kind === 'owner' ? '无需授权' : `${a.name} 自动检测`
   if (a.grant === null) return '未带授权：资料库未创建授权时，任何执行者均可访问整个资料库'
   const g = grants.find((x) => x.id === a.grant)
@@ -156,7 +156,7 @@ const input = (name: string, label: string, opts: Partial<Omit<ActionInput, 'nam
 })
 
 /** Giving a thing nobody registered its provenance: put register, brought in or made. Empty fields count as not given. */
-export function provenanceActions(path: string): Action[] {
+function provenanceActions(path: string): Action[] {
   return [
     {
       label: '标记为导入',
@@ -182,7 +182,7 @@ export function provenanceActions(path: string): Action[] {
 }
 
 /** Accepting a direct change as the new version: say revised. */
-export const acceptAction = (path: string): Action => ({
+const acceptAction = (path: string): Action => ({
   label: '确认修改',
   tone: 'default',
   icon: 'check',
@@ -252,8 +252,8 @@ const basisState = (state: StateKind, mark: keyof typeof MARK_LABEL | null): Tag
   mark ? { text: MARK_LABEL[mark], tone: MARK_TONE[mark] } : state === 'consistent' ? null : { text: STATE_LABEL[state], tone: STATE_TONE[state] }
 
 /** The path as people know it: an archived item by the path it came from. */
-export const shownPath = (item: Pick<ItemRow, 'path'>) => (archived(item) ? (originalPath(item.path) ?? item.path) : item.path)
-export const pathCell = (item: Pick<ItemRow, 'path' | 'bundle'>): Cell => ({
+const shownPath = (item: Pick<ItemRow, 'path'>) => (archived(item) ? (originalPath(item.path) ?? item.path) : item.path)
+const pathCell = (item: Pick<ItemRow, 'path' | 'bundle'>): Cell => ({
   text: shownPath(item),
   mono: true,
   icon: item.bundle ? 'package' : 'file',
@@ -270,7 +270,7 @@ const folderIn = (path: string, dir: string): string => {
 // ---- the library page ----
 
 /** The open directories as a tree: each with how many registered things lie under it, folders before their children, by name. */
-export function folderTree(dirs: readonly { path: string; count: number }[], strip = ''): TreeNode[] {
+function folderTree(dirs: readonly { path: string; count: number }[], strip = ''): TreeNode[] {
   type Folder = { count: number; children: Map<string, Folder> }
   const root: Folder = { count: 0, children: new Map() }
   for (const { path, count } of dirs) {
@@ -395,7 +395,7 @@ function stateWords(v: ItemView): Cell {
 const readAction = (path: LibraryPath): Action => ({ label: '读取内容', tone: 'default', confirm: null, inputs: [], call: { face: 'agent', verb: 'check', request: { since: null, includeArchived: false, deep: { dir: path } } } })
 
 /** Where the panel's lists stand and how many rows a page of each holds. */
-export type PanelPage = { params: Record<string, string>; size: number }
+type PanelPage = { params: Record<string, string>; size: number }
 
 /** One page of one of the panel's lists, under its own name, and the way to the pages around it. */
 function panelPage<T>(all: readonly T[], panel: PanelPage, path: LibraryPath, name: string): { rows: T[]; page: Paging } {
@@ -569,7 +569,7 @@ export function partOfSection(bundle: LibraryPath): ItemSection {
 type Entry = Extract<Block, { kind: 'list' }>['items'][number]
 
 /** What each kind of what needs looking at means. */
-export const STANDING_NOTES: Record<StandingKind, string> = {
+const STANDING_NOTES: Record<StandingKind, string> = {
   stale: '依据的条目已修改，可能需要重新生成，可交由 Agent 检查。',
   gone: '依据的条目已缺失。',
   upstream: '上游依据可能已过期或已缺失。',
@@ -644,7 +644,7 @@ export function standingAnswer(
 }
 
 /** The named whole pass over the library: `check --deep`, reading the content of each of `scope` registered things. */
-export const deepAction = (scope: number): Action => ({
+const deepAction = (scope: number): Action => ({
   label: '深度检查',
   tone: 'default',
   as: 'icon',

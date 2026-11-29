@@ -41,13 +41,8 @@ export function identifyActor(input: { grant: Grant | null; as: string | null; e
   return product ? { kind: 'agent', name: product.name, grant: null } : { kind: 'owner' }
 }
 
-/** The second line of defence for destructive owner commands (K7). */
-export function looksLikeAgentSession(env: Env, viaGrant: boolean): boolean {
-  return agentSessionSign(env, viaGrant) !== null
-}
-
 /** What shows the call comes from an agent session, in words for the refusal; null when nothing does. */
-export function agentSessionSign(env: Env, viaGrant: boolean): string | null {
+function agentSessionSign(env: Env, viaGrant: boolean): string | null {
   if (viaGrant) return '调用带有授权'
   const name = [...SESSION_VARIABLES, ...RECOGNISED.flatMap((p) => p.markers)].find((n) => Boolean(env[n]))
   return name === undefined ? null : `环境中有 ${name}`

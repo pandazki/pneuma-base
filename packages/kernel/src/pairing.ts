@@ -48,7 +48,7 @@ export type PairRequested =
   | { outcome: 'refused'; reason: 'usage' | 'too-many' | 'not-a-library'; text: string }
 
 /** What a connected agent is told: its grant, the command it runs, its MCP addresses, what to read next. */
-export type Connected = {
+type Connected = {
   grant: string
   way: Way
   /** `<launcher> @<grant>`: the command every verb is run with. */
@@ -60,7 +60,7 @@ export type Connected = {
 }
 
 /** What `GET /pair/<id>` and `pneuma-base pair status <id>` answer. `text`: the same in words, for the agent. */
-export type PairingAnswer = {
+type PairingAnswer = {
   id: PairingId
   state: PairingState
   product: string
@@ -111,7 +111,7 @@ export async function readPairing(home: string, id: string): Promise<Pairing | n
 }
 
 /** Every pairing on this machine, oldest first. */
-export async function readPairings(home: string): Promise<Pairing[]> {
+async function readPairings(home: string): Promise<Pairing[]> {
   const names = await readdir(dirOf(home)).catch(() => [] as string[])
   const all = await Promise.all(names.filter((n) => /^p-[0-9a-f]{8}\.json$/.test(n)).map((n) => readPairing(home, n.slice(0, -'.json'.length))))
   return all.filter((p): p is Pairing => p !== null).sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.id < b.id ? -1 : 1))
@@ -125,7 +125,7 @@ export const decidePairing = (home: string, id: PairingId, decision: PairingDeci
 // ---- what allowing does ----
 
 /** What allowing a pairing runs: `agent connect` with this grant name and way, and what that writes, in words. */
-export type AllowPlan = { grant: string; way: Way; where: string; args: OwnerArgs; line: string }
+type AllowPlan = { grant: string; way: Way; where: string; args: OwnerArgs; line: string }
 
 /**
  * The grant name allowing gives: the product's name, or `<product>-2`, `-3`, … when that name is a

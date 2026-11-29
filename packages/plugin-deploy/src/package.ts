@@ -8,8 +8,8 @@ import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
 import type { SiteFile } from '@pneuma-base/sdk/kit'
 
-export const MAX_FILES = 256
-export const MAX_BYTES = 4 * 1024 * 1024
+const MAX_FILES = 256
+const MAX_BYTES = 4 * 1024 * 1024
 const MAX_PATH = 300
 const DIR = 'public'
 /** As the control API normalizes a static manifest, so the one sent is the one stored. */
@@ -59,7 +59,7 @@ const TYPES: Record<string, string> = {
 }
 
 /** The content type a file is served with; PneumaSpace serves it with nosniff, so a script or a font typed wrong does not load. */
-export const contentType = (path: string): string => TYPES[extname(path).toLowerCase()] ?? 'application/octet-stream'
+const contentType = (path: string): string => TYPES[extname(path).toLowerCase()] ?? 'application/octet-stream'
 
 export async function packageOf(files: readonly SiteFile[]): Promise<Package> {
   const entries = await Promise.all(files.map(async (f) => ({ path: `${DIR}/${f.path}`, body: (await readFile(f.abs)).toString('base64'), contentType: contentType(f.path) })))

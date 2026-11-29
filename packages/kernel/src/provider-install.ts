@@ -13,14 +13,14 @@ import { contractPath, describeProgram, platformKey, providersDir, runProgram, S
 import type { Instant } from '@pneuma-base/sdk'
 
 /** The file a provider's repository keeps at its root and attaches to each release. */
-export const MANIFEST = 'pneuma-base-provider.json'
+const MANIFEST = 'pneuma-base-provider.json'
 
 /** `<owner>/<repo>` and, after `@`, a release tag. */
 export const RELEASE = /^([A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9._-]+)(?:@([A-Za-z0-9._+-]+))?$/
 const ASSET = /^[A-Za-z0-9._+-]+$/
 const SHA256 = /^[0-9a-f]{64}$/
 
-export type Release = { repository: string; tag: string | null }
+type Release = { repository: string; tag: string | null }
 
 export const parseRelease = (spec: string): Release | null => {
   const m = RELEASE.exec(spec)
@@ -31,7 +31,7 @@ export const parseRelease = (spec: string): Release | null => {
 export type Manifest = { name: string; version: string; contract: number; addresses: string[]; summary: string | null; executables: Record<string, { asset: string; sha256: string }> }
 
 /** A manifest as the release carried it, or why it is not one. */
-export function parseManifest(raw: unknown): Manifest | string {
+function parseManifest(raw: unknown): Manifest | string {
   const m = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
   if (m.format !== 1) return 'format 不是 1'
   if (typeof m.name !== 'string' || !PROVIDER_NAME.test(m.name)) return 'name 不是有效的提供者名称（须以小写字母开头，仅含小写字母、数字和连字符）'
@@ -119,7 +119,7 @@ export function candidateOf(repository: string, manifest: Manifest, official: bo
 const contractRefusal = (name: string, contract: unknown): Refusal => ({ reason: 'contract-version', text: `${name} 实现存储契约第 ${String(contract)} 版，此 pneuma-base 使用第 ${STORAGE_CONTRACT} 版。` })
 
 /** What the contract suite said of a program: how many checks it met and could not exercise. */
-export type Vetted = { met: number; notExercised: number }
+type Vetted = { met: number; notExercised: number }
 
 type SuiteRun = { met: number; notExercised: number; unmet: { name: string; line: string }[] } | { failed: string }
 

@@ -7,7 +7,7 @@ import { isDescribed, isFailure, type Fingerprint, type Instant, type LibraryPat
 import { objectPlace, treePlace } from './model.js'
 
 /** A copy of a thing's content in pending/, and what it is. */
-export type Shot = { fingerprint: Fingerprint; kind: 'file' | 'tree'; bytes: number; files: number; pending: { place: Place; token: string } }
+type Shot = { fingerprint: Fingerprint; kind: 'file' | 'tree'; bytes: number; files: number; pending: { place: Place; token: string } }
 
 /** Copies the thing at `path` into pending/. Null when nothing is there; a failure when it could not be copied now. */
 export async function snapshot(ctx: PluginContext, path: LibraryPath): Promise<Shot | null | { failed: string }> {

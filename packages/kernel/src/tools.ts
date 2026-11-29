@@ -11,7 +11,7 @@ import { rankHits, searchTerms, SENTENCE_HITS } from './terms.js'
 import { enclosingBundle, markBundle, THING_FILES, THING_RULE, whatIs } from './things.js'
 
 /** Hears storage's progress on one read or write of the place, for the operation's named whole pass. */
-export type StorageHeard = (place: Place, verb: '读取' | '写入', progress: StorageProgress) => void
+type StorageHeard = (place: Place, verb: '读取' | '写入', progress: StorageProgress) => void
 
 /**
  * The channel of a named whole pass as a plugin gets it: its own reports go through as they are, and
@@ -66,7 +66,7 @@ const reader = ({ glance, overview, look, lookRows, content, read }: PlaceStore)
  * installed plugins), to read, and to copy in as bytes. `heard` carries storage's progress on a
  * content read or write to a pass.
  */
-export function pluginStorage(store: Storage, name: PluginName, places: readonly string[], heard?: StorageHeard): PluginStorage {
+function pluginStorage(store: Storage, name: PluginName, places: readonly string[], heard?: StorageHeard): PluginStorage {
   return {
     ...placeStore(store, name, heard),
     probe: store.probe,

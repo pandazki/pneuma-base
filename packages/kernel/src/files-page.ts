@@ -21,16 +21,16 @@ export function thingName(text: string, kind: 'file' | 'bundle', entries: number
 /** How many entries a bundle's first level has, its marker not counted, from what storage said of the directory. */
 const entriesOf = (entry: Description) => (entry.size === undefined || entry.size === null ? null : Math.max(0, entry.size - 1))
 
-export type Listed = { entry: Description; kind: 'file' | 'bundle' | 'folder' | 'other' }
-export type Level = { listed: Listed[]; paging: Paging }
-export type Sorting = { by: SortKey; desc: boolean }
+type Listed = { entry: Description; kind: 'file' | 'bundle' | 'folder' | 'other' }
+type Level = { listed: Listed[]; paging: Paging }
+type Sorting = { by: SortKey; desc: boolean }
 
 const SORT_KEYS: readonly string[] = ['name', 'modified', 'kind', 'size'] satisfies SortKey[]
 /** By name, as storage lists a level. */
-export const BY_NAME: Sorting = { by: 'name', desc: false }
+const BY_NAME: Sorting = { by: 'name', desc: false }
 
 /** The view's parameter `sort`: a key, with a leading `-` for the reverse; anything else is by name. */
-export function sortingOf(value: string | undefined): Sorting {
+function sortingOf(value: string | undefined): Sorting {
   const desc = value?.startsWith('-') ?? false
   const key = desc ? value?.slice(1) : value
   return key !== undefined && SORT_KEYS.includes(key) ? { by: key as SortKey, desc } : BY_NAME
@@ -40,7 +40,7 @@ export function sortingOf(value: string | undefined): Sorting {
  * How many entries of a level a sort other than storage's own looks at: the first of the level by
  * name, in one look. A level with more is sorted within them, so a sort stays bounded.
  */
-export const SORT_WINDOW = 1000
+const SORT_WINDOW = 1000
 
 const extensionOf = (place: string) => {
   const name = nameOf(place)
@@ -110,7 +110,7 @@ export function rowPlace({ entry, kind }: Listed, open: boolean): RowPlace | nul
 }
 
 /** The folders from the root of a view's listing to `dir`, each with the link that shows it; `root` names the first. */
-export function trailOf(root: string, dir: string | null, link: (dir: string) => Link, from = ''): Crumb[] {
+function trailOf(root: string, dir: string | null, link: (dir: string) => Link, from = ''): Crumb[] {
   const parts = dir === null || dir === from ? [] : (from === '' ? dir : dir.slice(from.length + 1)).split('/')
   return [{ label: root, link: link(from) }, ...parts.map((label, i) => ({ label, link: link([...(from === '' ? [] : [from]), ...parts.slice(0, i + 1)].join('/')) }))]
 }

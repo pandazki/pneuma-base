@@ -18,7 +18,7 @@ export type Seen = { kind: 'file' | 'dir'; at: string }
 /** A copy taken out of one side, at `path` in the target's temporary folder, to be placed on either side. */
 export type Staged = { path: string; dir: boolean }
 /** The library's noise: names left out at any depth, and library paths left out with what lies below. */
-export type Noise = { names: ReadonlySet<string>; paths: readonly string[] }
+type Noise = { names: ReadonlySet<string>; paths: readonly string[] }
 
 const MARKER_TEXT = `${JSON.stringify({ format: 1 })}\n`
 const STREAM_FILE = /^\d{10}\.jsonl$/

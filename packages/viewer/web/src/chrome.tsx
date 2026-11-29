@@ -161,7 +161,7 @@ const lines = (text: string) => text.split('\n').map((l) => l.trim()).filter((l)
  * The call with every `{input}` in its strings replaced by that input's value. A list element that is
  * exactly `{input}` of a `multiple` input becomes one element per line.
  */
-export function fill(call: Call, values: Record<string, string>, inputs: ActionInput[] = []): Call {
+function fill(call: Call, values: Record<string, string>, inputs: ActionInput[] = []): Call {
   const multiple = new Set(inputs.filter((i) => i.multiple).map((i) => i.name))
   const placeholder = (v: unknown) => (typeof v === 'string' ? /^\{([^{}]+)\}$/.exec(v)?.[1] : undefined)
   const walk = (v: unknown): unknown => {

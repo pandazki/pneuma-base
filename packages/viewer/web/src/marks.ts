@@ -19,7 +19,7 @@ const upper = (c: string) => c.toLocaleUpperCase()
  * A name's own letters: the first letters of its first two words (claude-code is CC), or a one-word
  * name's first two letters (codex is Co); a wide character stands alone (小助手 is 小).
  */
-export function ownLetters(name: string): string {
+function ownLetters(name: string): string {
   const words = wordsOf(name).map((w) => [...w])
   const first = words[0] ?? ['?']
   const head = first[0] as string
@@ -35,7 +35,7 @@ export function ownLetters(name: string): string {
  * position (codex and copilot are Cd and Cp), or for a wide one that later character alone; its own
  * letters when none differs.
  */
-export function lettersFor(names: readonly string[]): Map<string, string> {
+function lettersFor(names: readonly string[]): Map<string, string> {
   const own = new Map(names.map((n) => [n, ownLetters(n)]))
   const out = new Map<string, string>()
   for (const name of names) {

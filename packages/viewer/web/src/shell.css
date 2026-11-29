@@ -223,16 +223,6 @@ html[data-shell] .side {
   flex-direction: column;
   gap: 1px;
 }
-.nav-label {
-  position: relative;
-  margin: 16px 0 4px;
-  padding: 0 6px;
-  color: var(--ink-4);
-  font-size: 12px;
-  line-height: 16px;
-  white-space: nowrap;
-  transition: color 260ms ease;
-}
 .nav-foot {
   margin-top: auto;
   padding-top: 16px;
@@ -303,17 +293,6 @@ html[data-shell] .side {
 }
 .shell[data-side='rail'] :is(.side-search > span, .side-search > .kbd) {
   display: none;
-}
-.shell[data-side='rail'] .nav-label {
-  color: transparent;
-}
-.shell[data-side='rail'] .nav-label::after {
-  content: '';
-  position: absolute;
-  left: 4px;
-  bottom: 7px;
-  width: 20px;
-  border-top: 1px solid var(--line-strong);
 }
 .shell[data-side='rail'] .side-head .side-toggle {
   position: absolute;

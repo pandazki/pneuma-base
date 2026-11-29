@@ -17,10 +17,10 @@ const PAGE = 500
 const MOST = 1000
 
 /** How far one plugin's catching up got: the place it goes on after, how many things of how many, whether it finished. */
-export type CatchingUp = { plugin: PluginName; run: string; after: string | null; done: number; total: number | null; finished: boolean; at: string }
+type CatchingUp = { plugin: PluginName; run: string; after: string | null; done: number; total: number | null; finished: boolean; at: string }
 
 /** What one run of catching up came to. `nothing`: there was nothing to catch up on: no plugin keeps the register, or nothing is registered. */
-export type CaughtUp = { done: number; total: number | null; finished: boolean; nothing: boolean }
+type CaughtUp = { done: number; total: number | null; finished: boolean; nothing: boolean }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0

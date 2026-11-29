@@ -36,8 +36,8 @@ export const LEDGER_STATS = defineCommand({
 const EXPORT_PAGE = 1000
 
 /** The columns of an exported row, in order: names that stay as they are. */
-export const EXPORT_COLUMNS = ['id', 'at', 'actor', 'actor_kind', 'grant', 'session', 'kind', 'path', 'text', 'whose', 'request'] as const
-export type ExportRow = Record<(typeof EXPORT_COLUMNS)[number], string>
+const EXPORT_COLUMNS = ['id', 'at', 'actor', 'actor_kind', 'grant', 'session', 'kind', 'path', 'text', 'whose', 'request'] as const
+type ExportRow = Record<(typeof EXPORT_COLUMNS)[number], string>
 
 /** The library path a fact is about: the one it records, where it records one; else where that thing is now. */
 function pathOf(lookup: Lookup, f: Fact): string {
@@ -70,7 +70,7 @@ function rowOf(lookup: Lookup, f: Fact, grants: readonly Grant[]): ExportRow {
  * (exclusive), in milliseconds (null leaves that side open): read from the log a page at a time, each
  * page's paths as they are now, read from the rows for that page alone.
  */
-export async function* exportRows(ctx: PluginContext, grants: readonly Grant[], since: number | null, until: number | null): AsyncGenerator<ExportRow[]> {
+async function* exportRows(ctx: PluginContext, grants: readonly Grant[], since: number | null, until: number | null): AsyncGenerator<ExportRow[]> {
   const records = ctx.tools.storage.records
   for await (const page of pagesOf<Fact>(records, 'log', '', EXPORT_PAGE)) {
     const facts = page.map((r) => r.value)
@@ -89,10 +89,10 @@ export async function* exportRows(ctx: PluginContext, grants: readonly Grant[], 
 const field = (v: string) => (/[",\r\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v)
 
 /** The head of the file: CSV's byte-order mark, so spreadsheets read it as UTF-8, and its header; nothing for JSON Lines. */
-export const exportHead = (format: 'jsonl' | 'csv') => (format === 'jsonl' ? '' : `\uFEFF${EXPORT_COLUMNS.join(',')}\r\n`)
+const exportHead = (format: 'jsonl' | 'csv') => (format === 'jsonl' ? '' : `\uFEFF${EXPORT_COLUMNS.join(',')}\r\n`)
 
 /** Rows as lines of the file: JSON Lines, or CSV with CRLF line ends. */
-export function exportText(rows: readonly ExportRow[], format: 'jsonl' | 'csv'): string {
+function exportText(rows: readonly ExportRow[], format: 'jsonl' | 'csv'): string {
   if (format === 'jsonl') return rows.map((r) => `${JSON.stringify(r)}\n`).join('')
   return rows.map((r) => `${EXPORT_COLUMNS.map((c) => field(r[c])).join(',')}\r\n`).join('')
 }

@@ -23,7 +23,6 @@ export const folderLink = (dir: string): Link => ({ view: 'files', params: dir =
 
 export const nameOf = (place: string) => place.slice(place.lastIndexOf('/') + 1)
 export const IMAGE = /\.(png|jpe?g|gif|webp|avif|svg)$/i
-export const blank: Cell = { text: '' }
 export const modified = (at: string | undefined): Cell => (at ? { text: when(at), muted: true, at: at as Instant } : { text: '' })
 
 export const field = (name: string, label: string, opts: { placeholder?: string; value?: string } = {}): ActionInput => ({ name, label, placeholder: opts.placeholder ?? null, value: opts.value ?? null, options: null })

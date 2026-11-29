@@ -15,7 +15,7 @@ type Read = Pick<Records, 'get' | 'under' | 'where' | 'count'>
 
 
 /** A day as a feed's heading, in this machine's time zone, as the view runs: 今天, 昨天, else the date and the weekday. */
-export function dayTitle(at: Instant, now: Instant): string {
+function dayTitle(at: Instant, now: Instant): string {
   const d = new Date(at)
   const today = new Date(now)
   const key = (x: Date) => `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`
@@ -283,7 +283,7 @@ export async function scenesAnswer(records: Read, params: Record<string, string>
 }
 
 /** A length of time in words: 不足 1 分钟, 12 分钟, 2 小时 5 分, 3 天. */
-export function durationText(ms: number): string {
+function durationText(ms: number): string {
   const minutes = Math.floor(ms / 60_000)
   if (minutes < 1) return '不足 1 分钟'
   if (minutes < 60) return `${minutes} 分钟`

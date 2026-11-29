@@ -187,7 +187,7 @@ function wroteText(w: Written, home: string): string {
 }
 
 /** One connection as the owner reads it: the grant's area and access come from the library, which is authoritative. */
-export type ConnectionFacts = {
+type ConnectionFacts = {
   grant: string
   product: string
   title: string

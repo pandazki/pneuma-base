@@ -10,7 +10,7 @@ import { SearchIndex } from './store.js'
 export const STATUS_VIEW = 'search.status'
 
 /** `pending`: registered things the next find reads; `tooMany`: directory things with more files than one thing takes, not indexed. */
-export type Status = {
+type Status = {
   indexed: boolean
   files: number
   textFiles: number

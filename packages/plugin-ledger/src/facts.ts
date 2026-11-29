@@ -111,10 +111,10 @@ const byTime = (a: Fact, b: Fact) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.id 
 export const inOrder = (input: readonly Fact[]): Fact[] => [...input].sort(byTime)
 
 /** What an owner command records besides the row of the command itself, which tells it: no news of its own. */
-export const toldByItsCommand = (f: Fact) => f.kind === 'items.enter' || f.kind === 'unowned.left'
+const toldByItsCommand = (f: Fact) => f.kind === 'items.enter' || f.kind === 'unowned.left'
 
 /** Owner commands that change neither the content nor the capabilities: recorded as facts, but no news to an agent. */
-export const QUIET_OWNER_COMMANDS: ReadonlySet<string> = new Set(['init', 'grant create', 'grant revoke', 'skill install'])
+const QUIET_OWNER_COMMANDS: ReadonlySet<string> = new Set(['init', 'grant create', 'grant revoke', 'skill install'])
 
 /** Whether a feed tells a fact: every one but the looks, which are no news, and what the row of an owner command tells. */
 export const isTold = (f: Fact) => f.kind !== 'checked' && !toldByItsCommand(f)

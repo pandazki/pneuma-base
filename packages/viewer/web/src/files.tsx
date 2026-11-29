@@ -15,7 +15,7 @@ import { useEnv } from './env'
 import { IN_SHELL, tellShell, type MenuItem, type ShellCommand, type ShellFileEvent } from './shell'
 
 type Table = Extract<Block, { kind: 'table' }>
-export type Placed = TableRow & { place: RowPlace }
+type Placed = TableRow & { place: RowPlace }
 export const placed = (r: TableRow): r is Placed => r.place !== undefined
 const isThing = (r: Placed) => r.place.kind === 'file' || r.place.kind === 'bundle'
 const isFolder = (r: Placed) => r.place.kind === 'open' || r.place.kind === 'closed'
@@ -228,7 +228,7 @@ export function RenameField({ name, onDone }: { name: string; onDone(name: strin
 
 // ---- the selection and everything done with it ----
 
-export type Files = {
+type Files = {
   /** The rows that stand for places, in the order shown. */
   rows: Placed[]
   selected: ReadonlySet<string>

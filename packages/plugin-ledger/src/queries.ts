@@ -186,7 +186,7 @@ const NEWS_PAGE = 200
  * When this actor was last here: its latest look (a check, or the owner's 都看过了), else, before it
  * ever looked, its latest fact in another scene; null when it never was.
  */
-export function lastHereOf(row: ActorRow | undefined, current: SceneId): Instant | null {
+function lastHereOf(row: ActorRow | undefined, current: SceneId): Instant | null {
   if (row === undefined) return null
   if (row.checked !== null) return row.checked
   if (row.last.scene !== current) return row.last.at

@@ -20,12 +20,12 @@ export class ControlError extends Error {
 export type Manager = { name: string; url: string | null }
 /** A row of `GET /tenants/<tenant>/apps`. Times are epoch ms. */
 export type AppSummary = { id: string; name: string; url: string; status: string; ownerId: string; manager: Manager | null; observedAt: number | null }
-export type Release = { number: number; digest: Digest; createdAt: number }
+type Release = { number: number; digest: Digest; createdAt: number }
 /** What `GET /apps/<id>` adds: the release online, the history, and the counts of the app's requests since it was made. */
-export type AppDetail = AppSummary & { current: Release | null; releases: Release[]; requests: number | null; errors: number | null; lastAccessAt: number | null }
+type AppDetail = AppSummary & { current: Release | null; releases: Release[]; requests: number | null; errors: number | null; lastAccessAt: number | null }
 /** The app's upload allowance, from `GET /apps/<id>/state`: tickets used of 200, and the package bytes reserved of its storage. */
-export type Uploads = { used: number; max: number; bytes: number; limit: number }
-export type Action = { type: 'remove' } | { type: 'resume' } | { type: 'rollback'; release: number }
+type Uploads = { used: number; max: number; bytes: number; limit: number }
+type Action = { type: 'remove' } | { type: 'resume' } | { type: 'rollback'; release: number }
 
 type Json = Record<string, unknown>
 const obj = (v: unknown): Json => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Json) : {})

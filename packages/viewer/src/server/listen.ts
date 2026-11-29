@@ -7,7 +7,7 @@ const FALLBACKS = 19
 /** How many times a free port is asked for when the one 127.0.0.1 got is taken on ::1. */
 const ANY_TRIES = 8
 
-export type Listening = { port: number; servers: Server[] }
+type Listening = { port: number; servers: Server[] }
 
 const listenOn = (server: Server, port: number, host: string) =>
   new Promise<void>((resolve, reject) => {

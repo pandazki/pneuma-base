@@ -14,7 +14,7 @@ type Actor = { kind: 'agent' | 'owner' | 'plugin'; name: string; grant: string |
 type Fact = Record<string, unknown> & { id: string; at: string; scene: string; actor: Actor }
 type Thing = { id: string; path: string; content: string; print: string; scene: string; agent: string; made: boolean; basis: { item: string; fingerprint: string }[]; archived: boolean; observed: boolean }
 
-export type Shape = {
+type Shape = {
   /** How many days back the first one is; the last is today. */
   days: number
   /** Sessions each day, on average, all agents together. */

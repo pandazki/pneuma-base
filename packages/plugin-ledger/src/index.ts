@@ -322,7 +322,7 @@ async function withDeclined(ctx: PluginContext, body: FactBody, event: Event): P
  * file URL shortened to its last name: it is read in check, on the scene card and in the activity
  * list, where a name will do and the whole path only crowds the line.
  */
-export const ownerSummary = (text: string) =>
+const ownerSummary = (text: string) =>
   text
     .split('\n')
     .map((line) => line.trim())

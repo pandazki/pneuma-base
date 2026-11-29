@@ -11,7 +11,7 @@ import { CLI } from './helpers.js'
 export const CORE = process.env.PNEUMA_BASE_CORE ?? fileURLToPath(new URL('../../../core/target/release/pneuma-base-core', import.meta.url))
 
 /** A file the host serves: its bytes, or bytes it starts to send and then drops the connection halfway through. */
-export type Served = Buffer | { cut: Buffer }
+type Served = Buffer | { cut: Buffer }
 
 export type Release = { repository: string; manifest: Record<string, unknown>; assets: Record<string, Served>; latest?: boolean }
 
@@ -116,7 +116,7 @@ export function manifestFor(o: { name: string; version: string; form: string; as
   }
 }
 
-export type Ran = { code: number; stdout: string; stderr: string; json: () => any }
+type Ran = { code: number; stdout: string; stderr: string; json: () => any }
 
 /** Runs the real built `pneuma-base` in this process without blocking it, so it serves the releases meanwhile. */
 export async function runCli(home: string, args: string[], env: Record<string, string> = {}): Promise<Ran> {

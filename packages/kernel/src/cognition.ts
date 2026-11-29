@@ -13,7 +13,7 @@ const LIBRARY_PATH = '{{库的路径}}'
 const COMMAND = '{{命令}}'
 
 /** The description is a file of the library, not of one grant, so it names the grant generically. */
-export const DESCRIPTION_GRANT_NAME = '<授权名称>'
+const DESCRIPTION_GRANT_NAME = '<授权名称>'
 
 /**
  * PNEUMA-BASE.md, assembled only from the configuration and the installed plugins' cognition

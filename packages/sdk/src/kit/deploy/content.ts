@@ -62,7 +62,7 @@ async function sha256Of(file: string): Promise<string> {
 }
 
 /** A thing's content copied out: the directory, its files as `identify` and `publish` take them (sorted by the UTF-8 bytes of their paths), and its fingerprint. */
-export type Staged = { dir: string; files: SiteFile[]; fingerprint: Fingerprint }
+type Staged = { dir: string; files: SiteFile[]; fingerprint: Fingerprint }
 
 /**
  * Copies a thing's content to a new directory under `root`, outside the library (a single file keeps

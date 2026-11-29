@@ -10,7 +10,7 @@ import { tempDir, type Run, type Sandbox } from './helpers.js'
 const BIN = fileURLToPath(new URL('../dist/bin.js', import.meta.url))
 export const VERBS = ['start', 'find', 'inspect', 'put', 'say', 'check', 'archive', 'unarchive', 'ask', 'show']
 export type Era = 'legacy' | 'modern'
-export type CallResult = { content: { type: string; text?: string }[]; structuredContent?: unknown; isError?: boolean }
+type CallResult = { content: { type: string; text?: string }[]; structuredContent?: unknown; isError?: boolean }
 
 /** Client options for an era: legacy opens with initialize, modern pins 2026-07-28. */
 export const eraOptions = (era: Era) => (era === 'modern' ? { versionNegotiation: { mode: { pin: '2026-07-28' as const } } } : {})
@@ -52,7 +52,7 @@ export const sceneRows = (sb: Sandbox, lib: string): any[] =>
   (sb.run(['--library', lib, 'show', 'ledger.scenes', '--json']).json().blocks as any[]).find((b) => b.kind === 'feed').groups.flatMap((g: any) => g.rows)
 
 /** Moments differ between two calls made one after the other; everything else must be the same. */
-export const steady = (s: string) => s.replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z/g, '<at>').replace(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}Z/g, '<at>')
+const steady = (s: string) => s.replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z/g, '<at>').replace(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}Z/g, '<at>')
 
 /** The session both faces work in: what a verb answers depends on the session it is in. */
 export const BOTH_FACES = 'both-faces'

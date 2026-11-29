@@ -9,13 +9,13 @@ import { storageOf, type Storage } from './storage.js'
 import { DESCRIPTION_FILE, KERNEL_DIR, ARCHIVE_DIR } from './paths.js'
 import { isDescribed, type Context, type Library, type LibraryPath, type Place, type Probe } from '@pneuma-base/sdk'
 
-export type DirKind = 'open' | 'thing' | 'closed'
+type DirKind = 'open' | 'thing' | 'closed'
 
 /** What the records say is registered: each place, and whether it is a directory registered as one thing. */
-export type Registered = { open: ReadonlySet<Place>; things: ReadonlySet<Place> }
+type Registered = { open: ReadonlySet<Place>; things: ReadonlySet<Place> }
 
 /** The directories above `path`, the root (`''`) first and its parent last. */
-export function dirsAbove(path: LibraryPath | Place): Place[] {
+function dirsAbove(path: LibraryPath | Place): Place[] {
   const parts = path.split('/')
   const out: Place[] = ['']
   for (let i = 1; i < parts.length; i++) out.push(parts.slice(0, i).join('/'))

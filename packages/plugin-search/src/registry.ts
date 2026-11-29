@@ -113,7 +113,7 @@ export class Writes {
   }
 }
 
-export const putPending = (w: Writes, path: LibraryPath, thing: Thing) => w.set(PENDING, path, thing, { kind: thing.bundle ? 'bundle' : 'file' })
+const putPending = (w: Writes, path: LibraryPath, thing: Thing) => w.set(PENDING, path, thing, { kind: thing.bundle ? 'bundle' : 'file' })
 /** A row of `tokens`; the thing's own place carries how the read ended, which `state` lets be counted. */
 export const putToken = (w: Writes, place: Place, token: string, value: Observed) =>
   w.set(TOKENS, place, value, { token, ...(value.outcome ? { state: value.outcome.state } : {}) })

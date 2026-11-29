@@ -1,7 +1,7 @@
 import { isWithin, originalPath, parseLibraryPath, regionOf } from './paths.js'
 import type { Context, LibraryPath } from '@pneuma-base/sdk'
 
-export type Writable = { ok: true; path: LibraryPath } | { ok: false; reason: 'outside-library' | 'outside-grant' }
+type Writable = { ok: true; path: LibraryPath } | { ok: false; reason: 'outside-library' | 'outside-grant' }
 
 /**
  * The gate for agent-face writes. A path must lie in the library's content (not the kernel's files,

@@ -28,7 +28,7 @@ import {
 } from '@pneuma-base/sdk'
 
 /** How many requests one agent may have waiting on the owner at once. */
-export const MAX_PENDING = 20
+const MAX_PENDING = 20
 
 const REQUEST_ID = /^r-[0-9a-f]{8}$/
 

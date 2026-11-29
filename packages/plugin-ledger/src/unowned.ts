@@ -26,13 +26,13 @@ import { nameOf, type SeenRow } from './model.js'
 import { getAll, looseDirs, partialDirs, standingList } from './queries.js'
 
 /** How many places one look at the home page or one check asks about. */
-export const ASKS = 20
+const ASKS = 20
 /** How many entries of a directory one listing brings while registering. */
 const LISTING = 1000
 /** How many things one fact of a register-everything act enters, so an interrupted act keeps what it did. */
 const BATCH = 500
 /** How many files the look before registering everything in a directory counts at most. */
-export const INSIDE_BUDGET = 5000
+const INSIDE_BUDGET = 5000
 
 /** A directory inside a phrase: 资料库根目录 for the root, else its path with a space on either side of it, as Latin words stand in Chinese text. */
 const around = (before: string, dir: Place, after: string) => (dir === '' ? `${before}资料库根目录${after}` : `${before}${before === '' ? '' : ' '}${dir}/ ${after}`)
@@ -215,7 +215,7 @@ export async function closedLooks(ctx: PluginContext, paths: readonly LibraryPat
 }
 
 /** A closed directory in one sentence: nothing registered in it, and what a look into it found. */
-export const closedText = (path: LibraryPath, look: Probe | null) => `${path}/ 未登记${look === null ? '' : `：${probeWords(look)}`}。`
+const closedText = (path: LibraryPath, look: Probe | null) => `${path}/ 未登记${look === null ? '' : `：${probeWords(look)}`}。`
 
 /**
  * One ask for each place with things nobody registered, at most ASKS of them: the loose files of an

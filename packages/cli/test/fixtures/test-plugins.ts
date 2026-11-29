@@ -21,7 +21,7 @@ async function writeOwn(ctx: PluginContext, place: string, text: string): Promis
 }
 
 /** One line per event it observes, in `.pneuma-base/recorder/events.jsonl`. */
-export function describeEvent(event: Event): string {
+function describeEvent(event: Event): string {
   const what = event.face === 'agent' ? event.verb : event.command
   return JSON.stringify({ face: event.face, what, outcome: 'outcome' in event.result ? event.result.outcome : undefined })
 }
@@ -82,7 +82,7 @@ const owner = (command: string, positional: string[] = [], flags: Record<string,
 const count = async (ctx: PluginContext) => Number((await readOwn(ctx, 'count')) ?? '0')
 
 /** A long outside address, for a cell that has to be cut. */
-export const LONG_URL = 'http://127.0.0.1:18080/apps/a-rather-long-application-name-for-the-demo-site/index.html'
+const LONG_URL = 'http://127.0.0.1:18080/apps/a-rather-long-application-name-for-the-demo-site/index.html'
 
 const bump: Action = { label: '加一', tone: 'default', confirm: '把计数加一？', inputs: [], call: owner('pager bump') }
 const counter = (data: unknown, entry = 'counter.html'): Block => ({ kind: 'custom', entry, height: 140, text: `计数：${JSON.stringify(data)}`, data, actions: { bump } })

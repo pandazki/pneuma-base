@@ -7,7 +7,7 @@ import { storageOf, type Storage } from './storage.js'
 import { isDescribed, isFailure, PLUGIN_NAME, type Context, type Grant, type GrantId, type LibraryConfig, type Library, type LibraryPath, type Plugin, type PluginName, type PluginProblem, type PluginTable } from '@pneuma-base/sdk'
 
 /** Where storage keeps the declaration, for messages: the file other programs (the app) look for. */
-export const CONFIG_FILE = '.pneuma-base/config.json'
+const CONFIG_FILE = '.pneuma-base/config.json'
 
 /** A library id is one segment of a path under the cache directory, so it stays plain. */
 const LIBRARY_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/

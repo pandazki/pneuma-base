@@ -203,7 +203,7 @@ export const AGENT_TEXT_LIMIT = 8 * 1024
 export const AGENT_JSON_LIMIT = 32 * 1024
 
 /** What a bounded answer left out, by kind, and where all of it is. */
-export type Cut = { sections?: number; requests?: number; asks?: number; hits?: number; where: string }
+type Cut = { sections?: number; requests?: number; asks?: number; hits?: number; where: string }
 type PartKind = Exclude<keyof Cut, 'where'>
 type Part<T> = { kind: PartKind; value: T }
 type Shaped<J> = { json: J; lines: string[] }

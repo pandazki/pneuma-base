@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 export const STANDARD = fileURLToPath(new URL('../../../PLUGINS.md', import.meta.url))
 
 /** A fenced block: its info string, its text, the line its opening fence is on, and the marker `<!-- … -->` on the line before, if any. */
-export type Fence = { lang: string; body: string; line: number; marker: string | null }
+type Fence = { lang: string; body: string; line: number; marker: string | null }
 
 /** The blocks of a Markdown text, outermost only: a block inside a longer fence is part of that block's text. */
 export function fences(text: string): Fence[] {
@@ -49,7 +49,7 @@ export function unprinted(blocks: readonly Fence[], block: Fence, ran: Ran): str
 
 const ADDRESS = /http:\/\/127\.0\.0\.1:\d+\/\?token=[0-9a-f]+/
 
-export type Ran = { code: number; stdout: string; stderr: string }
+type Ran = { code: number; stdout: string; stderr: string }
 
 /**
  * Runs `script` with `sh -e`. A script that prints the UI's address is serving it: `served(url)` checks

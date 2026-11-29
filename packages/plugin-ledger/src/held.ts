@@ -23,7 +23,7 @@ import { pagesOf } from './rows.js'
 const HELD_DIR = 'held'
 
 /** Where the held copy of a version of `item` lies in the ledger's own place. */
-export const heldPlace = (item: ItemId, key: string, path: LibraryPath): Place => posix.join(HELD_DIR, item, key, posix.basename(path))
+const heldPlace = (item: ItemId, key: string, path: LibraryPath): Place => posix.join(HELD_DIR, item, key, posix.basename(path))
 
 /** A place of the ledger's own as the facts name it: relative to the library root, where its record place is. */
 const fromRoot = (_ctx: PluginContext, place: Place) => posix.join('.pneuma-base', 'ledger', place)
@@ -144,7 +144,7 @@ export const HELD_DROP = defineCommand({
 })
 
 /** How many held copies `ledger copies list` and the held page name at most. */
-export const HELD_SHOWN = 200
+const HELD_SHOWN = 200
 
 /** How many held copies `ledger copies list` names before it gives the total and the command for the rest. */
 const LISTED = 20

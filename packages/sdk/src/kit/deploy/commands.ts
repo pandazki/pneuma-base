@@ -133,7 +133,7 @@ function listCommand(kit: Kit): OwnerCommand {
 }
 
 /** `--kind`, a choice of the kit's kinds; required unless it has only one. */
-export function kindFlag(kit: Kit): FlagParam {
+function kindFlag(kit: Kit): FlagParam {
   return { name: 'kind', hint: '类型', kind: 'value', ...(onlyTarget(kit) ? {} : { required: true }), options: kit.targets.map((t) => ({ value: t.kind, label: t.label })) }
 }
 

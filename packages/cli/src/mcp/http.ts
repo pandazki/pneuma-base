@@ -133,7 +133,7 @@ function openStream(res: ServerResponse): Stream {
 /** One legacy connection: its `serve`, the requests waiting for an answer by id, the GET stream for the rest. */
 type Connection = { id: string; grant: string; channel: Channel; waiting: Map<Id, ServerResponse>; stream: Stream | null; used: number }
 
-export type McpOverHttpOptions = { home: string; builtins: PluginTable; env: Env; cwd: string }
+type McpOverHttpOptions = { home: string; builtins: PluginTable; env: Env; cwd: string }
 
 /**
  * MCP over HTTP for every grant of this machine. A grant that does not resolve is answered through

@@ -16,7 +16,7 @@ type ArchiveAction = 'move-in' | 'move-out' | 'stay' | { refuse: ArchiveRefusal 
  * A thing is a file or a bundle. For unarchive the original path is taken by anything there, a
  * directory without the marker included. Each move is storage's, with what it expects at both ends.
  */
-export const ARCHIVE_TABLE = {
+const ARCHIVE_TABLE = {
   archive: { missing: { refuse: 'no-such-file' }, main: 'move-in', archived: 'stay', both: 'move-in' },
   unarchive: { missing: { refuse: 'no-such-file' }, main: 'stay', archived: 'move-out', both: { refuse: 'original-path-taken' } },
 } as const satisfies Record<ArchiveRequest['kind'], Record<ArchiveState, ArchiveAction>>

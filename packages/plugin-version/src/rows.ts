@@ -93,7 +93,7 @@ export async function thingWhere(records: Records, field: 'path' | 'gone', path:
 }
 
 /** The things with these ids. */
-export async function thingsOf(records: Records, ids: readonly ThingId[]): Promise<Thing[]> {
+async function thingsOf(records: Records, ids: readonly ThingId[]): Promise<Thing[]> {
   return (await getAll<Thing>(records, 'things', ids)).map((r) => r.value)
 }
 

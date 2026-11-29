@@ -34,7 +34,7 @@ import {
   type Section,
 } from '@pneuma-base/sdk'
 
-export const NO_HEARER = '此资料库没有可记录此内容的插件'
+const NO_HEARER = '此资料库没有可记录此内容的插件'
 
 /** The seven verbs. Each ends at the pipeline's single exit, which sends its event (K5). */
 export const agentFace: AgentFace = {

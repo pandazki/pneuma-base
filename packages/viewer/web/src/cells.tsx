@@ -32,7 +32,7 @@ export function TagView({ tag }: { tag: Tag }) {
   )
 }
 
-export const stop = (e: MouseEvent) => e.stopPropagation()
+const stop = (e: MouseEvent) => e.stopPropagation()
 /** Whether a click asks for a tab of its own: ⌘ or Ctrl held, or the middle button. */
 export const wantsTab = (e: MouseEvent | KeyboardEvent) => e.metaKey || e.ctrlKey || ('button' in e && e.button === 1)
 

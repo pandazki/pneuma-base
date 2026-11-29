@@ -63,10 +63,10 @@ export type Stats = {
 
 // ---- what the fold keeps, under the records' words (words.ts) ----
 
-export type AgentCounts = { brought: number; made: number; decided: number; notes: number; asked: number; approved: number; refused: number; declined: number; withdrawn: number }
-export type OwnerCounts = { commands: number; approved: number; declined: number; brought: number; made: number; said: number; registered: number }
+type AgentCounts = { brought: number; made: number; decided: number; notes: number; asked: number; approved: number; refused: number; declined: number; withdrawn: number }
+type OwnerCounts = { commands: number; approved: number; declined: number; brought: number; made: number; said: number; registered: number }
 /** One hour's counts: what was put and by whom, the sessions begun, who did what, what was kept in order, what was built on what. */
-export type HourRow = {
+type HourRow = {
   hour: string
   put: { brought: number; made: number }
   sessions: Record<string, number>

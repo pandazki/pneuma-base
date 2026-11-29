@@ -16,7 +16,7 @@ import { settle, settling, type Settling } from './settle.js'
 import type { LastLook } from './views.js'
 
 /** How many entries of a directory one look lists. */
-export const OVERVIEW = 200
+const OVERVIEW = 200
 /** How many registered things one look asks storage about when it names them. */
 const LOOK_PAGE = 500
 /** More changed places than this are not worth following one by one: every registered place is compared. */
@@ -37,7 +37,7 @@ const differencesOf = (looked: Looked): Differences => ({
   held: new Set(looked.held),
 })
 
-export async function eachAtMost<T>(list: readonly T[], limit: number, f: (t: T) => Promise<void>): Promise<void> {
+async function eachAtMost<T>(list: readonly T[], limit: number, f: (t: T) => Promise<void>): Promise<void> {
   let next = 0
   const worker = async () => {
     for (let i = next++; i < list.length; i = next++) await f(list[i] as T)
@@ -226,7 +226,7 @@ export async function stateOf(ctx: PluginContext): Promise<void> {
  * landed meanwhile folded on top: what they name is judged by its record, whatever the work found.
  * Runs again when another process saved first. `mark`: storage's change mark to keep with it.
  */
-export async function inTx(ctx: PluginContext, work: (tx: Tx, settling: Settling, out: FoldOut) => Promise<void>, mark?: string): Promise<void> {
+async function inTx(ctx: PluginContext, work: (tx: Tx, settling: Settling, out: FoldOut) => Promise<void>, mark?: string): Promise<void> {
   const records = ctx.tools.storage.records
   for (let tries = 0; ; tries++) {
     const out = foldOut()
@@ -271,7 +271,7 @@ async function levelOf(store: Store, path: LibraryPath): Promise<ItemRow['entrie
 }
 
 /** Takes what storage says is at the thing's place as what was recorded there: its token, moment and size, and a directory-thing's first level. */
-export async function takeAsRecorded(store: Store, tx: Tx, settling: Settling, item: ItemRow, d: Description, read?: ContentAnswer): Promise<void> {
+async function takeAsRecorded(store: Store, tx: Tx, settling: Settling, item: ItemRow, d: Description, read?: ContentAnswer): Promise<void> {
   Object.assign(item, { token: read?.token ?? d.token ?? item.token, modified: d.modified ?? item.modified })
   if (!item.bundle) item.size = read?.kind === 'file' ? read.size : (d.size ?? item.size)
   if (read && item.fingerprint === null) item.fingerprint = read.fingerprint
@@ -334,7 +334,7 @@ async function compareItems(store: Store, items: readonly ItemRow[]): Promise<Di
  * differences is as recorded; a thing being written now is judged by its record. `within`: the
  * directory-things the change log named a place deep inside, judged as changed whatever their level says.
  */
-export async function lookItems(store: Store, tx: Tx, settling: Settling, items: readonly ItemRow[], given?: Differences, within: ReadonlySet<Place> = new Set()): Promise<void> {
+async function lookItems(store: Store, tx: Tx, settling: Settling, items: readonly ItemRow[], given?: Differences, within: ReadonlySet<Place> = new Set()): Promise<void> {
   const diff = given ?? (await compareItems(store, items))
   const gone = (place: Place) => diff.gone.has(place) || diff.failed.has(place)
   const decide: { item: ItemRow; d: Description }[] = []
@@ -391,7 +391,7 @@ async function compareDirs(store: Store, dirs: readonly Place[], seen: ReadonlyM
  * given). One whose level changed, or never listed, is listed again, one level, its first page; one gone
  * or no directory any more lists nothing.
  */
-export async function lookDirs(store: Store, tx: Tx, settling: Settling, dirs: readonly Place[], given?: Differences): Promise<void> {
+async function lookDirs(store: Store, tx: Tx, settling: Settling, dirs: readonly Place[], given?: Differences): Promise<void> {
   if (dirs.length === 0) return
   const seen = await tx.getMany<SeenRow>('seen', dirs)
   const diff = given ?? (await compareDirs(store, dirs, seen))
@@ -545,7 +545,7 @@ export async function rebase(ctx: PluginContext, paths: readonly LibraryPath[]):
 }
 
 /** A moved thing's new place as the look saw it, which check records. */
-export type Moved = { item: ItemId; from: LibraryPath; to: LibraryPath; token: string | null; modified: string | null }
+type Moved = { item: ItemId; from: LibraryPath; to: LibraryPath; token: string | null; modified: string | null }
 
 /** The things the look found moved, every one of them, a page at a time. */
 export async function* movedThings(ctx: PluginContext): AsyncGenerator<Moved[]> {

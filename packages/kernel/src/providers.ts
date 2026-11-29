@@ -27,7 +27,7 @@ export const ADDRESS_FORM = /^[a-z][a-z0-9+.-]{0,30}$/
 
 /** This machine as Node names it: `darwin-arm64`, `linux-x64`. */
 export const platformKey = (): string => `${process.platform}-${process.arch}`
-export const platformName = (key: string): string => (key === 'darwin-arm64' ? 'Apple 芯片的 Mac（darwin-arm64）' : key)
+const platformName = (key: string): string => (key === 'darwin-arm64' ? 'Apple 芯片的 Mac（darwin-arm64）' : key)
 
 /** The form of an address: the scheme of `<scheme>://…`, else `path`, a folder on this machine. */
 export function addressForm(address: string): string {
@@ -40,7 +40,7 @@ export function addressForm(address: string): string {
  * this installation's programs and the tool log, and the command line's own entry file, which a
  * launcher runs. Set by whoever runs the command line, on each call; else this process's own.
  */
-export type Machine = { home: string; env: Env; program: string }
+type Machine = { home: string; env: Env; program: string }
 
 let chosen: Machine | null = null
 
@@ -48,7 +48,7 @@ export const useMachine = (machine: Machine): void => {
   chosen = machine
 }
 export const machineEnv = (): Env => chosen?.env ?? process.env
-export const machineHome = (): string => chosen?.home ?? process.env.PNEUMA_BASE_HOME ?? join(homedir(), '.pneuma-base')
+const machineHome = (): string => chosen?.home ?? process.env.PNEUMA_BASE_HOME ?? join(homedir(), '.pneuma-base')
 export const machineProgram = (): string => chosen?.program ?? process.argv[1] ?? ''
 
 // ---- this installation's programs ----
@@ -64,7 +64,7 @@ function programOf(name: string, override: string, env: Env): string | null {
 }
 
 /** The local folder's program, the provider this installation carries. */
-export function corePath(env: Env = machineEnv()): string {
+function corePath(env: Env = machineEnv()): string {
   const path = programOf('pneuma-base-core', 'PNEUMA_BASE_CORE', env)
   if (path === null) throw new Error('存储程序 pneuma-base-core 不存在：请在 pneuma-base 仓库中运行 pnpm build，或用 PNEUMA_BASE_CORE 指定其位置')
   return path
@@ -180,7 +180,7 @@ export function installedProvider(home: string, name: string): Provider | null {
 }
 
 /** The installed providers, by name. */
-export function installedProviders(home: string): Provider[] {
+function installedProviders(home: string): Provider[] {
   let names: string[]
   try {
     names = readdirSync(providersDir(home)).sort()
@@ -205,7 +205,7 @@ export async function removeInstalled(home: string, name: string): Promise<void>
 }
 
 /** The provider this installation carries, as its program describes itself; this machine's checksum of it. */
-export async function builtInProvider(): Promise<Provider> {
+async function builtInProvider(): Promise<Provider> {
   const own = builtIn()
   const executable = corePath()
   const described = await describeProgram(executable)
@@ -241,7 +241,7 @@ function readRecord(file: string): LibraryRecord | null {
 }
 
 /** The provider recorded for a library on this machine; null when none is. */
-export const recordedProvider = (home: string, address: string): string | null => readRecord(libraryFile(home, address))?.provider ?? null
+const recordedProvider = (home: string, address: string): string | null => readRecord(libraryFile(home, address))?.provider ?? null
 
 export async function recordLibrary(home: string, address: string, provider: string): Promise<void> {
   await writeAtomic(libraryFile(home, address), `${JSON.stringify({ address, provider }, null, 2)}\n`, join(home, 'storage', 'tmp'))
@@ -328,7 +328,7 @@ export async function describeProgram(program: string): Promise<Record<string, u
   }
 }
 
-export function sha256Of(file: string): Promise<string> {
+function sha256Of(file: string): Promise<string> {
   return new Promise((done, fail) => {
     const hash = createHash('sha256')
     createReadStream(file)

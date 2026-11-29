@@ -6,7 +6,7 @@
 import { PNEUMA_BASE_VERSION } from '@pneuma-base/kernel'
 
 /** One connection: the messages the client sends, one JSON text each, until it closes; and a way to send one back. */
-export type Transport = { readonly incoming: AsyncIterable<string>; send(message: object): void }
+type Transport = { readonly incoming: AsyncIterable<string>; send(message: object): void }
 
 export type JsonSchema = { readonly [key: string]: unknown }
 export type Tool = { name: string; description: string; inputSchema: JsonSchema; annotations: { readOnlyHint: boolean; destructiveHint: boolean } }

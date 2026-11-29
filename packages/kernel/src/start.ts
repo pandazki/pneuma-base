@@ -15,7 +15,7 @@ import { storageOf } from './storage.js'
 import type { ViewerCall } from './viewer.js'
 
 /** Where the app puts what the owner drops on it, and where the step tells the owner to put things. */
-export const INBOX = 'inbox'
+const INBOX = 'inbox'
 
 const shellWord = (v: string) => (/^[\w@%+=:,./~-]+$/u.test(v) ? v : `'${v.replaceAll("'", `'\\''`)}'`)
 

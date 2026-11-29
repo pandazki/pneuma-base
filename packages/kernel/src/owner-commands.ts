@@ -47,7 +47,7 @@ const typedDir = (dir: string, cwd: string) => resolve(cwd, dir === '~' || dir.s
 const PLUGIN = { name: 'plugin', hint: '插件名称', required: true } as const
 const DISABLE = { positional: [PLUGIN], flags: [{ name: 'force', hint: '强制停用', kind: 'boolean' }] } as const
 
-export type { KernelCommand, Outcome } from './kernel-command.js'
+export type { Outcome } from './kernel-command.js'
 
 const grantCreate = command({
   name: 'grant create',
@@ -387,7 +387,7 @@ async function declaredSecrets(call: OwnerCall, plugin: string): Promise<readonl
   return why === null ? `插件 ${plugin} 不存在。可用插件：${[...call.table.keys()].join('、') || '无'}` : `插件 ${plugin} 加载失败：${why}`
 }
 
-export type MachinePlugin = {
+type MachinePlugin = {
   name: string
   version: string | null
   contract: number | null

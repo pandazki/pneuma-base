@@ -33,15 +33,6 @@ export function textWidth(text: string, font: string): number {
   return canvas.measureText(text).width
 }
 
-/** The text with its start cut away, after a …, until it fits `width`. Paths keep their last parts this way. */
-export function fitStart(text: string, font: string, width: number): string {
-  if (textWidth(text, font) <= width) return text
-  const chars = [...text]
-  let from = 1
-  while (from < chars.length - 1 && textWidth(`…${chars.slice(from).join('')}`, font) > width) from++
-  return `…${chars.slice(from).join('')}`
-}
-
 /** The text with its middle cut away, at a …, until it fits `width`: both ends of an address stay readable. */
 export function fitMiddle(text: string, font: string, width: number): string {
   if (textWidth(text, font) <= width) return text
@@ -121,7 +112,7 @@ function cellWidth(cell: Cell, first: boolean, moments: Map<string, number>): nu
 
 /** How a column may give: prose and paths down to a minimum, prose first; anything else not at all. */
 type Give = 'text' | 'mono' | 'fixed'
-export type Column = { natural: number; give: Give; optional: boolean }
+type Column = { natural: number; give: Give; optional: boolean }
 
 /** The narrowest a shrinking column gets: a path keeps more, as it loses its meaning faster when cut. */
 const MIN: Record<Exclude<Give, 'fixed'>, number> = { text: 120, mono: 180 }

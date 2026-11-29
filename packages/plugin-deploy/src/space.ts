@@ -12,7 +12,7 @@ const TIMEOUT_MS = 15_000
 const HOUR = 3_600_000
 
 /** sha256 hex of a bundle tar: PneumaSpace's id for the content. */
-export type BundleId = string & { readonly __brand: 'BundleId' }
+type BundleId = string & { readonly __brand: 'BundleId' }
 
 export type Release = { number: number; publishedAt: number; bundle: BundleId }
 /** What PneumaSpace says about one app, from `GET /api/apps/<name>`. */

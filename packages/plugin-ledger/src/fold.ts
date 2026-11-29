@@ -43,7 +43,7 @@ export const foldOut = (): FoldOut => ({ remark: new Set(), restray: new Set(), 
 /** How many places a fold names for the look at most; past that the look compares every registered place. */
 const VOIDED_MAX = 1000
 
-export const NO_BASIS: Basis = { items: [], outside: [] }
+const NO_BASIS: Basis = { items: [], outside: [] }
 /** How many texts of an item find keeps, and how long each. */
 const TEXTS = 12
 const TEXT_LENGTH = 300
@@ -342,7 +342,6 @@ class Folding {
       earlier: [],
       unknownOrigin: f.origin.kind === 'adopted',
       last: { how: f.how, claimed: false, token: f.token ?? null, fingerprint: f.fingerprint, key, at: f.at },
-      versions: 1,
       texts: [],
       state: 'consistent',
       now: null,
@@ -397,7 +396,7 @@ class Folding {
     }
     const key = historyKey(item.id, f)
     tx.set('history', key, { kind: 'version', fingerprint: f.fingerprint, token: f.token ?? null, at: f.at, scene: f.scene, actor: f.actor, how: f.how, held: f.held, claimed: f.claimed, by: f.by ?? null, note: f.note ?? null, seen: null } satisfies HistoryRow)
-    Object.assign(item, { token: f.token ?? null, fingerprint: f.fingerprint, size: f.size, modified: f.modified ?? null, entries: null, versions: item.versions + 1 })
+    Object.assign(item, { token: f.token ?? null, fingerprint: f.fingerprint, size: f.size, modified: f.modified ?? null, entries: null })
     item.last = { how: f.how, claimed: f.claimed, token: f.token ?? null, fingerprint: f.fingerprint, key, at: f.at }
     if (f.basis) await this.rebasis(item, mergeBasis(item.basis, f.basis))
     this.addText(item, f.note)

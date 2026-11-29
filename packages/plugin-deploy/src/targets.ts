@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url'
 import type { Instant, LibraryPath, PluginContext } from '@pneuma-base/sdk'
 import { defineTarget, type Configured, type ContentId, type SiteName, type Target, type TargetAdapter, type TargetEnv } from '@pneuma-base/sdk/kit'
 
-export const DEFAULT_TIMEOUT = 120
+const DEFAULT_TIMEOUT = 120
 
 /** A malformed call; the command line shows it as a usage error. */
 const usage = (text: string): Configured => ({ ok: false, reason: 'usage', text })
@@ -173,7 +173,7 @@ function runCommand(argv: string[], cwd: string, timeout: number): Promise<void>
 }
 
 /** Splits a command the way a shell splits plain words, single and double quotes, and backslash escapes. */
-export function words(command: string): string[] {
+function words(command: string): string[] {
   const out: string[] = []
   let word = ''
   let started = false // a quoted empty word counts

@@ -30,7 +30,7 @@ export type Given = Readonly<Record<string, string | readonly string[] | true>>
 export type SetAs = { readonly kind: string; readonly given: Given }
 
 /** The configuration file as stored: the target's own configuration with the kind of target it is, and the flags it was set with. */
-export type StoredTarget = { format: 1; target: TargetConfig & { kind: string }; given?: Given }
+type StoredTarget = { format: 1; target: TargetConfig & { kind: string }; given?: Given }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const isGivenValue = (v: unknown) => typeof v === 'string' || v === true || (Array.isArray(v) && v.every((w) => typeof w === 'string'))

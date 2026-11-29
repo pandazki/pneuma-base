@@ -75,7 +75,7 @@ async function sourcesOf(tx: Tx, rows: Iterable<ItemRow>): Promise<void> {
  * by fingerprint when both are known, unknown when only its token says it changed); null when it holds
  * the version the row recorded.
  */
-export function rowMark(row: Basis['items'][number], source: ItemRow | undefined, bundle: ItemRow | undefined): 'gone' | 'stale' | null {
+function rowMark(row: Basis['items'][number], source: ItemRow | undefined, bundle: ItemRow | undefined): 'gone' | 'stale' | null {
   const now = versionNow(source, bundle)
   if (now === null) return 'gone'
   if (now === 'unknown') return 'stale'

@@ -260,7 +260,7 @@ function ViewSwitch({ entry, current, onSelect }: { entry: ListedView[]; current
 }
 
 /** The actions a page gives for the whole of what it shows: its `head` action blocks, at the top level. */
-export const headActions = (blocks: readonly Block[]): Action[] => blocks.flatMap((b) => (b.kind === 'actions' && b.head ? b.actions : []))
+const headActions = (blocks: readonly Block[]): Action[] => blocks.flatMap((b) => (b.kind === 'actions' && b.head ? b.actions : []))
 
 /** The page's head actions, with their keys while nothing else has the focus. */
 function HeadActions({ actions }: { actions: Action[] }) {

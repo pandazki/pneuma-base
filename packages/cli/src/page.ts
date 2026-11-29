@@ -149,7 +149,7 @@ function cellText(cell: Cell, rowLink: Link | null = null): string {
 const TONE_WORD: Partial<Record<string, string>> = { warn: '警告：', bad: '错误：' }
 
 /** Whose act a feed row is, in the words the page shows beside it. */
-export const WHOSE: Record<NonNullable<FeedRow['whose']>, string> = { agent: 'Agent 执行', owner: '所有者执行', approved: '所有者批准', observed: '检测到' }
+const WHOSE: Record<NonNullable<FeedRow['whose']>, string> = { agent: 'Agent 执行', owner: '所有者执行', approved: '所有者批准', observed: '检测到' }
 
 const whoText = (who: ActorMark | string) => (typeof who === 'string' ? who : who.name)
 

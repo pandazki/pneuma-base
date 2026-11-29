@@ -52,7 +52,7 @@ export type Cli = {
   view(dir: string, opts?: { testPlugins?: boolean; env?: Record<string, string> }): Promise<{ url: string; stop(): Promise<void> }>
 }
 
-export function cli(): Cli {
+function cli(): Cli {
   const home = tempDir('pb-e2e-home-')
   const env = (extra: Record<string, string> = {}) => ({ PATH: process.env.PATH ?? '', HOME: home, PNEUMA_BASE_HOME: join(home, '.pneuma-base'), ...extra })
   const children: ChildProcess[] = []
@@ -90,7 +90,7 @@ export function cli(): Cli {
 }
 
 /** A library built once for every test of a worker that asks for it, and the address of its page. */
-export function shared(build: (pb: Cli) => string): [(args: object, use: (url: string) => Promise<void>) => Promise<void>, { scope: 'worker' }] {
+function shared(build: (pb: Cli) => string): [(args: object, use: (url: string) => Promise<void>) => Promise<void>, { scope: 'worker' }] {
   return [
     // eslint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from this pattern; this one has none.
     async ({}, use) => {

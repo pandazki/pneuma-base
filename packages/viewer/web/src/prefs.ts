@@ -3,7 +3,7 @@
 // a server started again on another port finds them. Never anything of the library.
 import { useCallback, useState } from 'react'
 
-export type Prefs = { side: number; panel: number; rail: boolean }
+type Prefs = { side: number; panel: number; rail: boolean }
 
 export const SIDE = { min: 200, max: 360, initial: 240 }
 export const PANEL = { min: 320, max: 640, initial: 384 }

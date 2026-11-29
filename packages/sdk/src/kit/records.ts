@@ -45,7 +45,7 @@ export interface RecordStore<B extends object> {
 type Parse<B> = (raw: Record<string, unknown>) => B | string
 
 /** The field of a fact that names its store. A fact without it is the `facts` store's, as every fact was before stores had names. */
-export const STORE_FIELD = 'store'
+const STORE_FIELD = 'store'
 const DEFAULT_STORE = 'facts'
 const PAGE = 1000
 

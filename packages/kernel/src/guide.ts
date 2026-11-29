@@ -13,7 +13,7 @@ import { quote } from './requests.js'
  * What the guide is written from. `url`: the origin of the endpoint serving this library
  * (`http://127.0.0.1:<port>`), null when none runs; the guide then gives the command-line forms only.
  */
-export type GuideFacts = { root: string; home: string; env: Env; url: string | null }
+type GuideFacts = { root: string; home: string; env: Env; url: string | null }
 
 /** The products with a guide of their own. */
 const GUIDED: readonly AgentProduct[] = CONNECTABLE.filter((p) => p.guide !== undefined)

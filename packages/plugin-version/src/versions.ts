@@ -88,14 +88,14 @@ async function lookAt(ctx: PluginContext, thing: Thing, deep = false): Promise<{
 }
 
 /** `version`: the latest version, which the content now is, or the one just recorded (`added`). */
-export type Recorded = { version: Version; added: boolean }
+type Recorded = { version: Version; added: boolean }
 
 /**
  * How a version taken decides that the content is still the latest: by the token on record (`token`),
  * which for a directory thing speaks for its own level only; by every file's state for a directory
  * thing (`look`); or by comparing the content whatever is on record (`content`).
  */
-export type Compare = 'token' | 'look' | 'content'
+type Compare = 'token' | 'look' | 'content'
 
 /**
  * Keeps the content at the thing's path as a version when it is not the latest one. Null when nothing

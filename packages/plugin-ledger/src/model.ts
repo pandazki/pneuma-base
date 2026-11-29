@@ -55,7 +55,6 @@ export type ItemRow = {
   earlier: OriginLine[]
   unknownOrigin: boolean
   last: { how: How; claimed: boolean; token: string | null; fingerprint: Fingerprint | null; key: string | null; at: Instant } // the latest version, its history row and when
-  versions: number
   texts: string[] // what find matches besides the path: what was said about it, the notes of its puts, where it came from
   // What the last look found.
   state: LookState

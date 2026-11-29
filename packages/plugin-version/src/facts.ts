@@ -38,7 +38,7 @@ const compact = (at: Instant) => at.replace(/[^0-9]/g, '')
 const writer = randomBytes(3).toString('hex')
 let sequence = 0
 
-export function who(actor: Actor): Who {
+function who(actor: Actor): Who {
   return actor.kind === 'owner' ? { kind: 'owner', name: 'owner' } : { kind: actor.kind, name: actor.name }
 }
 

@@ -13,7 +13,7 @@ const argsKey = (args: OwnerArgs) => JSON.stringify([args.positional, Object.ent
  * decide is then one row: the request, with its reason, while it waits; nothing once declined. An
  * approved one ran the command, and a plugin that still asks is asking something new.
  */
-export function standsIn(r: OwnerRequest, ask: Pick<Ask, 'actions'>): boolean {
+function standsIn(r: OwnerRequest, ask: Pick<Ask, 'actions'>): boolean {
   if (r.status.kind !== 'pending' && r.status.kind !== 'declined') return false
   const key = argsKey(r.args)
   return ask.actions.some(({ call, inputs }) => call.face === 'owner' && inputs.length === 0 && call.command === r.command && argsKey(call.args) === key)

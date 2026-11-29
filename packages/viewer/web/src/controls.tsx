@@ -4,7 +4,7 @@
 import { ChevronDown } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
-export type Option = { value: string; label: string; count?: number }
+type Option = { value: string; label: string; count?: number }
 
 /** Up to this many options show side by side; more go in a select. */
 const SEGMENTS = 4

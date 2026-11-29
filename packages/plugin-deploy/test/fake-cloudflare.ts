@@ -33,8 +33,6 @@ const MAX_UPLOADS = 200
 const LIMIT = 4 * 1024 * 1024
 const MANIFEST = JSON.stringify({ contract: 'pneuma-space.cf/1', runtime: 'static', entry: 'public/index.html', capabilities: { static: { dir: 'public' } } })
 
-export type FakeCloudflare = ReturnType<typeof fakeCloudflare>
-
 export function fakeCloudflare(options: { apps?: number } = {}) {
   const account = 'demo'
   const key = randomBytes(32).toString('hex')
