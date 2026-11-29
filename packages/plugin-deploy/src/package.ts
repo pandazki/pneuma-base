@@ -72,10 +72,11 @@ const MiB = 1024 * 1024
 
 /** Why a site path is one the contract refuses, or null: at most 300 characters in the package, no control characters, no backslash, no empty, `.` or `..` part. */
 function badPath(path: string): string | null {
-  if (`${DIR}/${path}`.length > MAX_PATH) return tr`过长（包中的路径最多 300 个字符）`
-  if ([...path].some((c) => c.charCodeAt(0) < 0x20)) return tr`含控制字符`
-  if (path.includes('\\')) return tr`含反斜杠`
-  if (path.split('/').some((p) => p === '' || p === '.' || p === '..')) return tr`含空段、. 或 ..`
+  const quoted = JSON.stringify(path)
+  if (`${DIR}/${path}`.length > MAX_PATH) return tr`文件路径 ${quoted} 过长（包中的路径最多 300 个字符），Cloudflare 上的 PneumaSpace 不接受`
+  if ([...path].some((c) => c.charCodeAt(0) < 0x20)) return tr`文件路径 ${quoted} 含控制字符，Cloudflare 上的 PneumaSpace 不接受`
+  if (path.includes('\\')) return tr`文件路径 ${quoted} 含反斜杠，Cloudflare 上的 PneumaSpace 不接受`
+  if (path.split('/').some((p) => p === '' || p === '.' || p === '..')) return tr`文件路径 ${quoted} 含空段、. 或 ..，Cloudflare 上的 PneumaSpace 不接受`
   return null
 }
 
@@ -88,8 +89,8 @@ export function refusal(files: readonly SiteFile[], pkg: Package): string | null
   if (files.length > MAX_FILES) return tr`站点有 ${files.length} 个文件，Cloudflare 上的 PneumaSpace 每个应用最多 ${MAX_FILES} 个`
   if (pkg.bytes.length > MAX_BYTES) return tr`站点打包后 ${(pkg.bytes.length / MiB).toFixed(2)} MiB，Cloudflare 上的 PneumaSpace 每个包最多 4 MiB（文件以 base64 编码写入包中，体积增大约三分之一）`
   for (const f of files) {
-    const why = badPath(f.path)
-    if (why !== null) return tr`文件路径 ${JSON.stringify(f.path)} ${why}，Cloudflare 上的 PneumaSpace 不接受`
+    const bad = badPath(f.path)
+    if (bad !== null) return bad
   }
   return files.some((f) => f.path === 'index.html') ? null : NO_INDEX
 }

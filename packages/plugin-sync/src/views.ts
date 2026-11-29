@@ -1,6 +1,6 @@
 // What the sync shows: the sync.status page, its part of the item panel, and its section of check.
 // Each is a function of the files, the records and the baseline; showing changes nothing.
-import { formOf, TEXT_ROWS, type Action, type Block, type ItemSection, type LibraryPath, type PluginContext, type PluginSection, type ViewAnswer, type ViewDecl } from '@pneuma-base/kernel'
+import { formOf, sentences, TEXT_ROWS, type Action, type Block, type ItemSection, type LibraryPath, type PluginContext, type PluginSection, type ViewAnswer, type ViewDecl } from '@pneuma-base/kernel'
 import { TARGET_SET } from './commands.js'
 import { conflictCopies, countsText, notReadyText, pendingOf, status, when, type Prepared } from './sync.js'
 import { tr } from './tr.js'
@@ -79,7 +79,7 @@ export async function statusView(ctx: PluginContext): Promise<ViewAnswer> {
     kind: 'section',
     title: tr`冲突副本`,
     note: null,
-    about: tr`两侧修改了同一个文件，另一侧的版本放在旁边。${RESOLVE}`,
+    about: sentences(tr`两侧修改了同一个文件，另一侧的版本放在旁边。`, RESOLVE),
     count: copies.length,
     ...(copies.length === 0 ? { normal: true as const } : {}),
     blocks: [
@@ -102,14 +102,14 @@ export async function itemSection(path: LibraryPath, ctx: PluginContext): Promis
   const copies = await conflictCopies(ctx)
   const self = copies.find((c) => c.copy === path)
   if (self) {
-    return { title: tr`同步`, blocks: [{ kind: 'text', tone: 'warn', text: tr`此文件是 ${self.original} 的冲突副本：两侧都修改了该文件，此为另一侧的版本。${RESOLVE}` }, { kind: 'actions', actions: [archiveAction(path)] }] }
+    return { title: tr`同步`, blocks: [{ kind: 'text', tone: 'warn', text: sentences(tr`此文件是 ${self.original} 的冲突副本：两侧都修改了该文件，此为另一侧的版本。`, RESOLVE) }, { kind: 'actions', actions: [archiveAction(path)] }] }
   }
   const mine = copies.filter((c) => c.original === path || c.copy.startsWith(`${path}/`))
   if (mine.length === 0) return null
   return {
     title: tr`同步`,
     blocks: [
-      { kind: 'text', tone: 'warn', text: tr`同步时两侧都修改了此文件，另一侧的版本放在旁边。${RESOLVE}` },
+      { kind: 'text', tone: 'warn', text: sentences(tr`同步时两侧都修改了此文件，另一侧的版本放在旁边。`, RESOLVE) },
       { kind: 'list', items: mine.map((c) => ({ cell: { text: c.copy, mono: true, link: { view: 'item', params: { path: c.copy }, target: 'panel' as const } }, note: null, actions: [] })) },
     ],
   }
@@ -122,6 +122,6 @@ export async function checkSections(ctx: PluginContext): Promise<PluginSection[]
   const shown = copies.slice(0, TEXT_ROWS)
   const lines = shown.map((c) => tr`  ${c.copy}（${c.original} 的另一侧版本）`)
   const rest = copies.length > shown.length ? [tr`  ……查看全部：show ${STATUS_VIEW.id}`] : []
-  const body = [tr`现存 ${copies.length} 个冲突副本：同步时两侧修改了同一个文件，另一侧的版本放在旁边。${RESOLVE}`, ...lines, ...rest].join('\n')
+  const body = [sentences(tr`现存 ${copies.length} 个冲突副本：同步时两侧修改了同一个文件，另一侧的版本放在旁边。`, RESOLVE), ...lines, ...rest].join('\n')
   return [{ title: tr`同步冲突`, body, data: { conflicts: shown, count: copies.length, ...(rest.length > 0 ? { more: `show ${STATUS_VIEW.id}` } : {}) } }]
 }

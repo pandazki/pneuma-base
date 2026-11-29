@@ -6,7 +6,7 @@ import { readFile, realpath, stat } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { extname, isAbsolute, join, normalize, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { dropEndpoint, libraryFile, openLibrary, PREFERRED_PORT, recordEndpoint, stopListening, type Env, type Instant, type PluginTable } from '@pneuma-base/kernel'
+import { dropEndpoint, libraryFile, LOCALE, openLibrary, PREFERRED_PORT, recordEndpoint, stopListening, type Env, type Instant, type PluginTable } from '@pneuma-base/kernel'
 import { agentRoutes, type McpEndpoint } from './agent.js'
 import { call, changes, init, passOf, save, state, stop, tableOf, view, type Served } from './api.js'
 import { addedStamp, pluginUiFile } from './files.js'
@@ -228,8 +228,13 @@ async function staticFile(res: ServerResponse, webRoot: string, pathname: string
     'cache-control': file.endsWith('index.html') ? 'no-store' : 'max-age=3600',
     ...(pathname.startsWith(PLUGIN_KIT) ? FRAME_HEADERS : {}),
   })
-  res.end(await readFile(file))
+  res.end(file.endsWith('index.html') ? spoken(await readFile(file, 'utf8')) : await readFile(file))
 }
+
+const HTML_LANG = { zh: 'zh-CN', ja: 'ja', en: 'en' } as const
+
+/** The page in the server's language: it reads <html lang> to speak the same. */
+const spoken = (html: string): string => html.replace(/<html lang="[^"]*">/, `<html lang="${HTML_LANG[LOCALE]}">`)
 
 /** A file of an enabled plugin's `ui` directory, for its `custom` blocks' frames. No token: a frame never holds it. */
 async function pluginUi(res: ServerResponse, served: Served, pathname: string): Promise<void> {

@@ -16,6 +16,7 @@ import { agentSign, ownerOnlyRefusal, type Env } from './session.js'
 import { kernelAction, kernelForm } from './view-parts.js'
 import {
   rowsOf,
+  sentences,
   type Action,
   type ActionInput,
   type Block,
@@ -41,7 +42,7 @@ import { tr } from './tr.js'
  */
 export type ViewerCall = { ctx: Context; table: PluginTable; env: Env; viaGrant: boolean }
 
-/** The secrets each enabled plugin declares, a row each, by its title: set is the usual state and goes unsaid; 设置 or, once set, 更换 and 删除. The value goes to the command as its standard input. */
+/** The secrets each enabled plugin declares, a row each, by its title: set is the usual state and goes unsaid; 设置密钥 or, once set, 更换 and 删除. The value goes to the command as its standard input. */
 async function secretsSection(ctx: Context): Promise<Block | null> {
   const items: ListItem[] = []
   for (const plugin of ctx.library.plugins) {
@@ -51,7 +52,7 @@ async function secretsSection(ctx: Context): Promise<Block | null> {
       const fixed = { plugin: plugin.name, name: secret.name }
       const value: ActionInput = { name: 'value', label: tr`值`, placeholder: null, value: null, options: null, secret: true }
       const form = kernelForm('secret set', { fixed })
-      const setter: Action = { label: has ? tr`更换` : tr`设置`, tone: 'default', confirm: null, inputs: [...form.inputs, value], call: { ...form.call, stdin: '{value}' }, ...(has ? { as: 'menu' as const } : {}) }
+      const setter: Action = { label: has ? tr`更换` : tr`设置密钥`, tone: 'default', confirm: null, inputs: [...form.inputs, value], call: { ...form.call, stdin: '{value}' }, ...(has ? { as: 'menu' as const } : {}) }
       const tag: Tag | null = has ? null : secret.optional === true ? { text: tr`未设置（可选）`, tone: 'neutral' } : { text: tr`未设置`, tone: 'warn' }
       items.push({
         cell: { text: secret.title ?? secret.name, icon: 'key', ...(tag ? { tag } : {}) },
@@ -92,7 +93,7 @@ function pluginsSection({ library }: Context, table: PluginTable): Block {
     const title = p === undefined ? name : pluginTitle(p)
     const fromMachine = known !== undefined && machineDirOf(known) !== null
     const note = [p?.summary ?? p?.cognition?.title ?? null, fromMachine ? (p?.version ?? null) : null].filter((s) => s !== null).join(' · ')
-    const about = [p?.about ?? '', title === name ? '' : tr`命令行中的名称：${name}。`].join('')
+    const about = sentences(...(p?.about ? [p.about] : []), ...(title === name ? [] : [tr`命令行中的名称：${name}。`]))
     const page = here ? pages.find((v) => v.plugin.name === name) : undefined
     const remove = kernelAction('plugin disable', tr`停用`, { fixed: { plugin: name, force: false } })
     const add = kernelAction('plugin enable', tr`启用`, { fixed: { plugin: name } })
@@ -157,7 +158,7 @@ const KERNEL_VIEWS: readonly { decl: ViewDecl; page: KernelPage }[] = [
   { decl: { id: 'home', title: tr`首页`, icon: 'house', nav: true, filters: [] }, page: (params, call, rows) => homePage(params, call, rows, filesPage) },
   { decl: { id: 'files', title: tr`文件`, icon: 'folder', nav: true, filters: [] }, page: filesPage },
   { decl: { id: 'archive', title: tr`已归档`, icon: 'archive', nav: true, filters: [], with: 'files' }, page: archivePage },
-  { decl: { id: 'agents', title: 'Agent', icon: 'users', nav: true, filters: [], ownerOnly: true }, page: agentsPage },
+  { decl: { id: 'agents', title: tr`Agent`, icon: 'users', nav: true, filters: [], ownerOnly: true }, page: agentsPage },
   { decl: { id: 'settings', title: tr`设置`, icon: 'settings', nav: true, filters: [], ownerOnly: true }, page: settingsPage },
   { decl: { id: 'item', title: tr`条目`, icon: 'file', nav: false, filters: [] }, page: itemPage },
 ]
@@ -185,7 +186,7 @@ export const viewerFace = {
     if (found === undefined) return { outcome: 'no-such-view', problems: [] }
     const { decl } = found
     const sign = decl.ownerOnly === true ? agentSign(call.env, call.viaGrant, call.ctx.actor) : null
-    if (sign !== null) return { outcome: 'refused', reason: 'agent-session', text: ownerOnlyRefusal(`show ${decl.id}`, null, sign), problems: [] }
+    if (sign !== null) return { outcome: 'refused', reason: 'agent-session', text: ownerOnlyRefusal(`show ${decl.id}`, false, sign), problems: [] }
     const params = { ...Object.fromEntries(decl.filters.map((f) => [f.name, f.default])), ...req.params }
     if ('page' in found) return { outcome: 'shown', ...(await found.page(params, call, rowsOf(req))) }
     return { outcome: 'shown', ...(await pluginPage(found.plugin, decl, { view: decl.id, params, ...(req.size === undefined ? {} : { size: req.size }) }, call.ctx)) }

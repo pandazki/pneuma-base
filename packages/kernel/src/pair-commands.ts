@@ -6,6 +6,7 @@ import type { LibraryCall } from './owner.js'
 import { ownerFace } from './owner.js'
 import { allowPlan, askText, decidePairing, PAIR_ALLOW, PAIR_DECLINE, pairingsOf, pairingState, readPairing, type Pairing, type PairingState } from './pairing.js'
 import { when } from './requests.js'
+import { sentences } from '@pneuma-base/sdk'
 import { tr } from './tr.js'
 
 /** How many settled and expired pairings `pair list --all` shows, the latest. */
@@ -15,8 +16,9 @@ const STATE_WORD: Record<Exclude<PairingState, 'waiting'>, string> = { connected
 
 function settledText(p: Pairing, state: Exclude<PairingState, 'waiting'>): string {
   const d = p.decision
-  const more = d?.outcome === 'connected' ? tr`，授权 ${d.grant}` : d?.outcome === 'declined' && d.reason !== null ? tr`，原因：${d.reason}` : ''
-  return `${STATE_WORD[state]}${more}`
+  if (d?.outcome === 'connected') return tr`已连接，授权 ${d.grant}`
+  if (d?.outcome === 'declined' && d.reason !== null) return tr`已拒绝，原因：${d.reason}`
+  return STATE_WORD[state]
 }
 
 /** The pairing `id` of this library while it waits; or the refusal that says why it cannot be decided. */
@@ -74,7 +76,7 @@ export const PAIR_COMMANDS: readonly KernelCommand[] = [
       const { problems, ...answer } = await ownerFace.dispatch(call, 'agent connect', plan.args)
       if (answer.outcome !== 'done') return { answer, problems }
       if (!(await decidePairing(call.ctx.home, p.id, { outcome: 'connected', at: call.ctx.now, grant: plan.grant, way: plan.way }))) {
-        return refused('not-pending', tr`配对 ${p.id} 在此期间已被处理。${answer.text}`)
+        return refused('not-pending', sentences(tr`配对 ${p.id} 在此期间已被处理。`, answer.text))
       }
       const text = tr`已允许 ${titleOf(p.product)} 接入（配对码 ${p.code}），该 Agent 下次查询时获得授权名称 ${plan.grant}。\n${answer.text}`
       return { answer: { ...answer, text }, problems }
@@ -93,7 +95,11 @@ export const PAIR_COMMANDS: readonly KernelCommand[] = [
       const p = await waiting(id, call)
       if (!('id' in p)) return p
       if (!(await decidePairing(call.ctx.home, p.id, { outcome: 'declined', at: call.ctx.now, reason }))) return refused('not-pending', tr`配对 ${p.id} 在此期间已被处理。`)
-      return done(tr`已拒绝 ${titleOf(p.product)} 接入此资料库（配对码 ${p.code}）${reason === null ? '' : tr`，原因：${reason}`}。该 Agent 下次查询时获知结果，不会再次请求。`, { pairing: p.id })
+      const text =
+        reason === null
+          ? tr`已拒绝 ${titleOf(p.product)} 接入此资料库（配对码 ${p.code}）。该 Agent 下次查询时获知结果，不会再次请求。`
+          : tr`已拒绝 ${titleOf(p.product)} 接入此资料库（配对码 ${p.code}），原因：${reason}。该 Agent 下次查询时获知结果，不会再次请求。`
+      return done(text, { pairing: p.id })
     },
   }),
 ]

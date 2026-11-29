@@ -26,6 +26,7 @@ describe('a plugin project from plugin new', () => {
   // No agent session variable reaches these calls: installing a plugin is the owner's.
   const env = {
     PATH: process.env.PATH ?? '',
+    PNEUMA_BASE_LANG: process.env.PNEUMA_BASE_LANG ?? 'zh',
     HOME: home,
     PNEUMA_BASE_HOME: join(home, '.pneuma-base'),
     npm_config_cache: process.env.npm_config_cache ?? join(homedir(), '.npm'),

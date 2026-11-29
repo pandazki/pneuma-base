@@ -24,6 +24,7 @@ import {
   type Section,
 } from '@pneuma-base/kernel'
 import { commandOf, minute, problemLines } from './page.js'
+import { sentences } from '@pneuma-base/sdk'
 import { tr } from './tr.js'
 
 const REFUSAL: Record<string, (subject: string) => string> = {
@@ -74,7 +75,7 @@ function findText(r: FindResult, none = tr`无结果`): string[] {
     else entry.details.push(h.detail)
   }
   const all = [...entries.values()]
-  const named = (e: Entry) => `${e.key}${e.marks.map((m) => tr`（${m}）`).join('')}`
+  const named = (e: Entry) => e.marks.reduce((name, m) => tr`${name}（${m}）`, e.key)
   const printed = new Set<string>()
   const lines = all.flatMap((e) => {
     if (e.group === null) return [named(e), ...e.details.map((d) => `  ${d}`)]
@@ -96,7 +97,7 @@ export function inspectText(target: string, r: InspectResult, inner: string | nu
   const what = f === null ? '' : f.kind === 'bundle' ? tr`条目（带标记的目录）` : tr`${f.size ?? 0} 字节`
   const print = f?.fingerprint ? tr` · 内容哈希 ${f.fingerprint.slice(0, 12)}…` : ''
   const file = f
-    ? [tr`${f.path}${f.archived ? tr`（已归档）` : ''} · ${what}，修改时间 ${minute(f.modifiedAt)}${print}`, ...(f.level && r.content?.kind !== 'level' ? levelText(f.path, f.level) : [])]
+    ? [tr`${f.archived ? tr`${f.path}（已归档）` : f.path} · ${what}，修改时间 ${minute(f.modifiedAt)}${print}`, ...(f.level && r.content?.kind !== 'level' ? levelText(f.path, f.level) : [])]
     : r.place
       ? placeText(r.place)
       : r.sections.length > 0 || r.request
@@ -113,9 +114,10 @@ const LISTED = 20
 function levelText(dir: string, level: Level): string[] {
   const total = level.entries.length + level.more
   const named = level.entries.slice(0, LISTED).map((e) => `  ${e.kind === 'dir' ? `${e.name}/` : e.name}${e.kind === 'file' && e.size !== null ? tr`  ${e.size} 字节` : ''}`)
-  const count = tr`${level.more > 0 ? tr`至少` : tr`共`} ${total} 项`
-  const rest = total > LISTED ? [tr`  ……${count}，查看全部：show files --dir ${quote(dir)}`] : []
-  return [tr`第一层，${count}：`, ...named, ...rest]
+  const atLeast = level.more > 0
+  const head = atLeast ? tr`第一层，至少 ${total} 项：` : tr`第一层，共 ${total} 项：`
+  const rest = total <= LISTED ? [] : [atLeast ? tr`  ……至少 ${total} 项，查看全部：show files --dir ${quote(dir)}` : tr`  ……共 ${total} 项，查看全部：show files --dir ${quote(dir)}`]
+  return [head, ...named, ...rest]
 }
 
 /** A directory that is no item, or an ignored place. */
@@ -129,7 +131,7 @@ function placeText(p: PlaceFacts): string[] {
       return [tr`${p.path}/ · 目录，未登记，${files}${marks}`]
     }
     case 'ignored':
-      return [tr`${p.path} 已被忽略（${'name' in p.by ? tr`按名称 ${p.by.name}` : tr`按路径 ${p.by.path}`}），搜索、检查和登记均不涉及。`]
+      return ['name' in p.by ? tr`${p.path} 已被忽略（按名称 ${p.by.name}），搜索、检查和登记均不涉及。` : tr`${p.path} 已被忽略（按路径 ${p.by.path}），搜索、检查和登记均不涉及。`]
   }
 }
 
@@ -188,7 +190,7 @@ function asksText(asks: readonly Ask[], commands: readonly OwnerCommandInfo[], r
     tr`## 需所有者处理`,
     ...asks.flatMap((a) => [
       tr`- ${a.text}（${typeof a.by === 'string' ? a.by : a.by.name}）`,
-      ...a.actions.map((x, i) => `  pneuma-base ${commandOf(x, commands)} ${library}  # ${x.label}${i === a.suggested ? tr`（推荐）` : ''}`),
+      ...a.actions.map((x, i) => `  pneuma-base ${commandOf(x, commands)} ${library}  # ${i === a.suggested ? tr`${x.label}（推荐）` : x.label}`),
     ]),
     tr`以上事项仅所有者可决定：告知所有者，由所有者在自己的终端中运行上述命令，或在管理界面首页操作。`,
   ]
@@ -229,7 +231,7 @@ function cutOf(left: readonly Part<unknown>[], where: string): Cut | null {
 }
 
 const cutLine = (cut: Cut) =>
-  tr`……另有 ${(Object.keys(PART_WORDS) as PartKind[]).flatMap((k) => (cut[k] === undefined ? [] : [PART_WORDS[k](cut[k])])).join(tr`、`)}未列出。${cut.where}`
+  sentences(tr`……另有 ${(Object.keys(PART_WORDS) as PartKind[]).flatMap((k) => (cut[k] === undefined ? [] : [PART_WORDS[k](cut[k])])).join(tr`、`)}未列出。`, cut.where)
 
 /**
  * The answer with as many of its parts as fit, in the order the text prints them: the first part that
@@ -300,7 +302,7 @@ export function startAnswer(
   const heading = (title: string, lines: string[]) => (lines.length > 0 ? [title, ...lines] : [])
   const entries = entriesOf(find.hits)
   const parts: Part<unknown>[] = [...checkParts(check), ...entries.map((value) => ({ kind: 'hits' as const, value }))]
-  const where = tr`${STATUS_REST}全部可能相关的条目：find ${quote(sentence)}`
+  const where = sentences(STATUS_REST, tr`全部可能相关的条目：find ${quote(sentence)}`)
   return fitted(parts.length, (n) => {
     const kept = parts.slice(0, n)
     const c = keptCheck(check, kept)
@@ -331,7 +333,7 @@ export function findAnswer(r: FindResult, page: number, next: (page: number) => 
   if (entries.length <= FIND_ROWS && page === 1) return { json: shown, lines: findText(shown) }
   const last = page * FIND_ROWS >= entries.length
   const more = { count: entries.length, next: last ? null : next(page + 1) }
-  const line = tr`……共 ${entries.length} 个条目，当前第 ${page} 页${more.next === null ? tr`，已是最后一页。` : tr`；下一页：${more.next}`}`
+  const line = more.next === null ? tr`……共 ${entries.length} 个条目，当前第 ${page} 页，已是最后一页。` : tr`……共 ${entries.length} 个条目，当前第 ${page} 页；下一页：${more.next}`
   return { json: { ...shown, more }, lines: [...findText(shown, tr`第 ${page} 页无结果`), line] }
 }
 

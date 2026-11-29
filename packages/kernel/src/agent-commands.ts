@@ -258,8 +258,8 @@ export function agentCommands({ grantCreate, grantRevoke, skillInstall }: Base):
         })
         const lines = products.flatMap((p) => {
           const product = productNamed(p.name) as AgentProduct
-          const head = tr`${p.title}（${p.name}）：${p.found ? tr`已检测到，${p.signs.join(tr`、`)}` : tr`未检测到，已检查 ${lookedFor(product)}`}`
-          const ways = p.ways.map((w, i) => tr`  ${WAY_WORD[w.way]}${i === 0 && p.ways.length > 1 ? tr`（默认）` : ''}：${w.where}`)
+          const head = p.found ? tr`${p.title}（${p.name}）：已检测到，${p.signs.join(tr`、`)}` : tr`${p.title}（${p.name}）：未检测到，已检查 ${lookedFor(product)}`
+          const ways = p.ways.map((w, i) => (i === 0 && p.ways.length > 1 ? tr`  ${WAY_WORD[w.way]}（默认）：${w.where}` : tr`  ${WAY_WORD[w.way]}：${w.where}`))
           const next = p.connected.length > 0 ? [tr`  已连接：${p.connected.join(tr`、`)}`] : p.found ? [tr`  连接：pneuma-base agent connect ${p.name} --library ${root ?? tr`<资料库目录>`}`] : []
           return [head, ...ways, ...next]
         })
@@ -306,7 +306,7 @@ export function agentCommands({ grantCreate, grantRevoke, skillInstall }: Base):
         const given = (created.answer.data as { grant: Grant }).grant
         const bound: LibraryCall = { ...call, ctx: { ...call.ctx, library: updated } }
         const home = homeOf(call.env)
-        const grantLine = tr`授权：${grant}（${reused ? tr`沿用已有授权` : tr`新建`}），${accessText(given)}`
+        const grantLine = reused ? tr`授权：${grant}（沿用已有授权），${accessText(given)}` : tr`授权：${grant}（新建），${accessText(given)}`
         const launcher = await ensureLauncher(call.ctx.home, call.env)
         const launcherLine = launcher.changed ? [ranText(launcher)] : []
         if (plan.kind === 'same' && mine !== null && mine.grantId === given.id) {
@@ -319,21 +319,20 @@ export function agentCommands({ grantCreate, grantRevoke, skillInstall }: Base):
         await saveConnection(call.ctx.home, connection)
         const before = plan.kind === 'write' && plan.changes !== null ? [tr`修改前的副本：${tilde(join(call.ctx.home, 'connections', grant, 'before'), home)}/`] : []
         const reach = reachOf(launcher.launcher.path, grant, endpoint)
-        const live = tr`（仅在 Pneuma Base 应用或 pneuma-base view 为此资料库运行时可连接）`
         const how =
           product === null
-            ? [tr`命令：${reach.command} <命令> …`, ...(reach.mcp.url === null ? [] : [tr`MCP（HTTP）：${reach.mcp.url}${live}`]), tr`MCP（标准输入输出）：${reach.mcp.stdio}`]
+            ? [tr`命令：${reach.command} <命令> …`, ...(reach.mcp.url === null ? [] : [tr`MCP（HTTP）：${reach.mcp.url}（仅在 Pneuma Base 应用或 pneuma-base view 为此资料库运行时可连接）`]), tr`MCP（标准输入输出）：${reach.mcp.stdio}`]
             : way === 'mcp'
               ? [tr`运行：${reach.mcp.stdio}`]
               : way === 'mcp-http'
-                ? [tr`连接：${reach.mcp.url ?? ''}${live}`]
+                ? [tr`连接：${reach.mcp.url ?? ''}（仅在 Pneuma Base 应用或 pneuma-base view 为此资料库运行时可连接）`]
                 : []
         const next = product === null ? tr`Agent 先读取 ${join(library.root, 'PNEUMA-BASE.md')}，再通过上述命令或 MCP 操作。` : (product.next?.[way] ?? '')
         const notice = way === 'skill' && product?.notice ? [product.notice(library.root)] : []
         const lines = [
           tr`已将 ${title} 连接到此资料库（${WAY_WORD[way]}）。`,
           grantLine,
-          written.kind === 'none' ? tr`${NOTHING_WRITTEN}：由其自行连接。` : tr`${plan.kind === 'same' ? tr`已存在` : tr`已写入`}：${wroteText(written, home)}`,
+          written.kind === 'none' ? tr`不修改其他程序的文件：由其自行连接。` : plan.kind === 'same' ? tr`已存在：${wroteText(written, home)}` : tr`已写入：${wroteText(written, home)}`,
           ...how,
           ...launcherLine,
           ...before,

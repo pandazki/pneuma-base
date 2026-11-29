@@ -14,7 +14,7 @@ import { enclosingBundle, whatIsOne } from './items.js'
 import { isObject } from './call.js'
 import { elsewhereText, field, folderLink, IMAGE, itemLink, kernelAction, modified, nameOf, placeholderOf, sizeText, when } from './view-parts.js'
 import type { ViewerCall } from './viewer.js'
-import { isDescribed, isFailure, type Action, type Block, type Cell, type Context, type FileFacts, type LibraryPath, type PluginName, type PluginProblem, type TableRow } from '@pneuma-base/sdk'
+import { isDescribed, isFailure, sentences, type Action, type Block, type Cell, type Context, type FileFacts, type LibraryPath, type PluginName, type PluginProblem, type TableRow } from '@pneuma-base/sdk'
 import { tr } from './tr.js'
 
 const archiveAction = (kind: 'archive' | 'unarchive', path: LibraryPath): Action => ({
@@ -171,14 +171,14 @@ async function itemSections(ctx: Context, facts: FileFacts, bundle: LibraryPath 
     kind: 'fields',
     fields: [
       ...(bundle !== null ? [{ label: tr`位置`, value: { text: bundle, mono: true, icon: 'package' as const, link: itemLink(bundle) } }] : []),
-      { label: tr`类型`, value: { text: facts.kind === 'bundle' ? tr`条目（带标记的目录）` : tr`文件` } },
+      { label: tr`类型`, value: { text: facts.kind === 'bundle' ? tr`条目（带标记的目录）` : tr`普通文件` } },
       ...(facts.size !== null ? [{ label: tr`大小`, value: { text: sizeText(facts.size) } }] : []),
       { label: tr`修改时间`, value: modified(facts.modifiedAt) },
       ...(facts.fingerprint !== null ? [{ label: tr`内容哈希`, value: { text: facts.fingerprint.slice(0, 16), mono: true, muted: true } }] : []),
     ],
   }
   // Folded unless storage told something worth reading, such as where it was downloaded from.
-  const facts_: Block[] = [{ kind: 'section', title: tr`文件`, note: null, count: null, blocks: [...(told.length > 0 ? [{ kind: 'fields' as const, fields: told }] : []), record], actions: [], collapse: told.length > 0 ? 'open' : 'closed' }]
+  const facts_: Block[] = [{ kind: 'section', title: tr`文件信息`, note: null, count: null, blocks: [...(told.length > 0 ? [{ kind: 'fields' as const, fields: told }] : []), record], actions: [], collapse: told.length > 0 ? 'open' : 'closed' }]
   if (facts.kind === 'bundle') return [await levelSection(ctx, facts.path, params, rows, true), ...facts_]
   const preview: Block[] = facets?.placeholder !== undefined ? [{ kind: 'actions', actions: [{ ...fetchAction(facts.path), as: 'primary' }] }] : [{ kind: 'preview', path: facts.path }]
   return [{ kind: 'section', title: tr`预览`, note: null, count: null, blocks: preview, actions: [], collapse: 'open' }, ...facts_]
@@ -210,7 +210,7 @@ async function placePanel(ctx: Context, path: LibraryPath, params: Record<string
   const probe = await store.probe(path)
   const found = isFailure(probe) ? tr`无法读取目录。` : tr`${probeWords(probe)}。`
   const answers = (await closedAnswers(ctx, [path])).get(path) ?? []
-  const blocks: Block[] = [{ kind: 'text', tone: 'warn', text: tr`未登记。${found}` }, { kind: 'actions', actions: answers }, await levelSection(ctx, path, params, rows, false), ...known.blocks]
+  const blocks: Block[] = [{ kind: 'text', tone: 'warn', text: sentences(tr`未登记。`, found) }, { kind: 'actions', actions: answers }, await levelSection(ctx, path, params, rows, false), ...known.blocks]
   return { ...shown(title, path, blocks, problems), icon: 'folder-dot' }
 }
 
@@ -231,7 +231,7 @@ export async function itemPage(params: Record<string, string>, { ctx }: ViewerCa
   if (!facts) {
     const place = path === null || regionOf(path) !== 'content' ? null : await placePanel(ctx, path, params, rows, known)
     if (place !== null) return place
-    const missing: Block = { kind: 'text', tone: 'warn', text: tr`${target || tr`该路径`} 上没有文件：不存在或已删除。` }
+    const missing: Block = { kind: 'text', tone: 'warn', text: target === '' ? tr`该路径上没有文件：不存在或已删除。` : tr`${target} 上没有文件：不存在或已删除。` }
     return shown(posix.basename(target) || tr`条目`, target || null, [...head([]), missing, ...known.blocks], known.problems)
   }
   const original = facts.archived ? (originalPath(facts.path) ?? facts.path) : facts.path

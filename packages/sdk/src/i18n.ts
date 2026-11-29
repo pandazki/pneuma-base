@@ -33,7 +33,7 @@ export function fill(text: string, values: readonly unknown[]): string {
 
 /**
  * The translator for `locale`: Chinese as written, any other language from its catalog. A key the
- * catalog lacks is said in Chinese; `pnpm i18n check` keeps every key translated.
+ * catalog lacks is said in Chinese; `node scripts/i18n.mjs check` (in `pnpm lint`) keeps every key translated.
  */
 export function translator(locale: Locale, catalogs: Partial<Record<Exclude<Locale, 'zh'>, Catalog>>): Translate {
   const catalog = locale === 'zh' ? undefined : catalogs[locale]
@@ -43,6 +43,9 @@ export function translator(locale: Locale, catalogs: Partial<Record<Exclude<Loca
     return fill(said === undefined || said === '' ? key : said, values)
   }
 }
+
+/** Sentences as one text: Chinese and Japanese set them side by side, English with a space between. */
+export const sentencesIn = (locale: Locale, parts: readonly string[]): string => parts.join(locale === 'en' ? ' ' : '')
 
 /** The language a locale tag names, `zh_CN.UTF-8`, `ja-JP` or `en`; null for one the product does not speak. */
 export function localeOf(tag: string | null | undefined): Locale | null {

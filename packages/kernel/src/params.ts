@@ -1,6 +1,6 @@
 // A call's arguments checked against its command's declared `params`, at the owner face's one
 // entry, so a plugin's `run` never sees a call that does not fit. ARCHITECTURE.md「命令表」.
-import { usageOf, type FlagParam, type OwnerArgs, type OwnerParams, type OwnerValues, type PositionalParam } from '@pneuma-base/sdk'
+import { placeholder, usageOf, type FlagParam, type OwnerArgs, type OwnerParams, type OwnerValues, type PositionalParam } from '@pneuma-base/sdk'
 import { tr } from './tr.js'
 
 /** A value as given: trimmed, and empty counts as not given, so a form's empty field means the same as leaving it out. */
@@ -11,7 +11,7 @@ const given = (v: string | undefined): string | null => {
 
 const matches = (pattern: string | undefined, v: string) => pattern === undefined || new RegExp(`^(?:${pattern})$`, 'u').test(v)
 
-const named = (p: PositionalParam) => `<${p.hint}>`
+const named = (p: PositionalParam) => placeholder(p.hint)
 
 /** A value a person has yet to give, such as a form's `{input}`: whatever it becomes is checked then. */
 type Open = (value: string) => boolean
@@ -52,7 +52,7 @@ function flagValue(f: FlagParam, raw: string[] | true | undefined, values: Recor
   }
   const list = raw === undefined || raw === true ? [] : raw.map(given).filter((v) => v !== null)
   if (f.kind === 'value' && list.length > 1) return tr`${flag} 只接受一个值。`
-  if (f.required && list.length === 0) return tr`缺少 ${flag}${f.options ? ` ${f.options.map((o) => o.value).join('|')}` : ` <${f.hint}>`}。`
+  if (f.required && list.length === 0) return tr`缺少 ${flag}${f.options ? ` ${f.options.map((o) => o.value).join('|')}` : ` ${placeholder(f.hint)}`}。`
   for (const v of list.filter((v) => !open(v))) {
     if (f.options && !f.options.some((o) => o.value === v)) return tr`${flag} 只能为 ${f.options.map((o) => o.value).join(tr`、`)}：${v}`
     if (!matches(f.pattern, v)) return tr`${flag} 的值「${v}」无效，须完整匹配 ${f.pattern}（${f.hint}）。`

@@ -133,7 +133,7 @@ const HAS_PTY = process.platform !== 'win32' && spawnSync('python3', ['--version
 function inTerminal(answer: 'EOF' | 'yes', args: string[]): { code: number; stdout: string } {
   const r = spawnSync('python3', [TERMINAL, answer, process.execPath, BIN, ...args], {
     cwd: outside,
-    env: { PATH: process.env.PATH ?? '', HOME: sb.home, PNEUMA_BASE_HOME: join(sb.home, '.pneuma-base') },
+    env: { PATH: process.env.PATH ?? '', HOME: sb.home, PNEUMA_BASE_HOME: join(sb.home, '.pneuma-base'), PNEUMA_BASE_LANG: process.env.PNEUMA_BASE_LANG ?? 'zh' },
     encoding: 'utf8',
     timeout: 90_000,
   })

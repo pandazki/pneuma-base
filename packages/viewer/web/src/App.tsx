@@ -20,7 +20,7 @@ import { confirmInShell, IN_SHELL, type ShellCommand } from './shell'
 import { entryOf, firstPage, navOrder, POLL_MS, Sidebar } from './sidebar'
 import { localMoments } from './time'
 import { Toaster, useToasts } from './toasts'
-import { tr } from './tr'
+import { placed, SLOT, tr } from './tr'
 
 type Load<T> = { data: T | null; failed: boolean }
 
@@ -110,9 +110,7 @@ function Problems({ problems }: { problems: PluginProblem[] }) {
   return (
     <div className="problems" role="alert">
       {problems.map((p, i) => (
-        <p key={i}>
-          {tr`插件`} <span className="font-mono">{p.plugin}</span> {tr`出错：`}{p.message}
-        </p>
+        <p key={i}>{placed(tr`插件 ${SLOT} 出错：${p.message}`, <span className="font-mono">{p.plugin}</span>)}</p>
       ))}
     </div>
   )

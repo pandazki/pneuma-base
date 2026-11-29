@@ -32,7 +32,7 @@ pneuma-base view ../lib                                 # 浏览器里打开管�
 ```text
 ℹ pass 4
 ℹ fail 0
-已启用插件 marks，资料库说明已重新生成。
+已启用插件「标记」，资料库说明已重新生成。
 标记供所有者和后续 Agent 查看，不是 Agent 自己的笔记。
 已记录（marks）：已为 notes/plan.md 添加标记。
 ```
@@ -105,7 +105,7 @@ pneuma-base @{{授权的名字}} say marks notes/plan.md "第三节的数字尚�
 ````
 
 - 认知段必须以 `## <功能>：<用法>` 开头，中间是全角冒号（检查：`cognition`）。agent 扫标题就知道启用了什么。
-- 标题后的第一句必须是「此资料库已启用**<title>**插件。」（检查：`cognition`）。停用插件时，检查靠这一句确认它已经不在说明里。
+- 标题后的第一句必须是「此资料库已启用**<title>**插件。」（检查：`cognition`）；日文的认知段是「このライブラリでは**<title>**プラグインが有効です。」，英文的是「This library has the **<title>** plugin enabled.」，检查按说明的语言认。停用插件时，检查靠这一句确认它已经不在说明里。
 - 命令示例必须写成 `pneuma-base @{{授权的名字}} …`，只用 `{{授权的名字}}` 这一个占位（检查：`cognition`）。拼说明时它换成 `<授权名称>`，agent 的技能文件告诉它自己的授权名；一个授权名同时定下是哪个资料库、是谁。别的 `{{…}}` 原样留下。
 - 每条命令示例在新资料库上做完测试准备之后，必须照原样能跑，退出码是 0（检查：`examples`）。示例是 `sh` 代码块的每一行，和正文里不带别的 `<…>` 占位的 `` `pneuma-base @…` ``。
 - 认知段不得重复内核管的规矩，不得写 `--include-archived`、「在外部写好」和「在库外写好」（检查：`cognition`）。内核的那几段已经说了，说两遍会说岔。
@@ -1241,6 +1241,25 @@ ls ../site/src
 | 试一下能不能用 | 测试连接 |
 | 谁做的 | 执行者 |
 | 用起来了吗 | 使用情况 |
+
+### 三种语言
+
+产品说简体中文、日本語、English，一个进程一种，启动时定（`ARCHITECTURE.md`「语言」）。插件跟着说：中文照上面写，写成 sdk 的 `translator` 给的标签模板，日文和英文放进两个目录。
+
+```ts
+import { LOCALE, translator, type Catalog } from '@pneuma-base/sdk'
+
+const en: Catalog = { '已检查 {0} 个链接': 'Checked {0} {0|link|links}' }
+const ja: Catalog = { '已检查 {0} 个链接': '{0} 件のリンクを確認しました' }
+export const tr = translator(LOCALE, { en, ja })
+
+// 中文是键，插值是 {0}、{1}……；目录里没有的键说中文。
+export const checked = (n: number): string => tr`已检查 ${n} 个链接`
+```
+
+- 一句话写成一个模板，不拆成几段拼：语序在各种语言里不一样。英文的单复数写 `{0|link|links}`。
+- 认知段是文件时，中文放 `cognition/<名>`，译文放 `cognition/ja/<名>`、`cognition/en/<名>`，用 `localizedText(new URL('../cognition/', import.meta.url), '<名>')` 读。
+- 内置的插件和内核也这样写，`node scripts/i18n.mjs` 管它们的目录；用词表在 `docs/translating.md`。
 
 ## 7. 测试
 

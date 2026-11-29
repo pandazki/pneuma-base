@@ -237,11 +237,12 @@ export function endText(r: OwnerRequest): string {
     case 'withdrawn':
       return tr`已撤回（${when(s.at)}）`
     case 'declined':
-      return tr`已拒绝（${when(s.at)}）${s.reason === null ? '' : tr`，原因：${s.reason}`}`
+      return s.reason === null ? tr`已拒绝（${when(s.at)}）` : tr`已拒绝（${when(s.at)}），原因：${s.reason}`
     case 'approved': {
       const o = s.outcome
-      const answered = o.outcome === 'failed' ? tr`运行时出错：${o.message}` : o.outcome === 'refused' ? tr`命令被拒绝（${o.reason}）：${oneLine(o.text)}` : tr`运行结果：${oneLine(o.text)}`
-      return tr`已批准（${when(s.at)}），${answered}`
+      if (o.outcome === 'failed') return tr`已批准（${when(s.at)}），运行时出错：${o.message}`
+      if (o.outcome === 'refused') return tr`已批准（${when(s.at)}），命令被拒绝（${o.reason}）：${oneLine(o.text)}`
+      return tr`已批准（${when(s.at)}），运行结果：${oneLine(o.text)}`
     }
   }
 }

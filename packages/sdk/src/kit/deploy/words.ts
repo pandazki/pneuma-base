@@ -5,6 +5,7 @@ import type { PluginContext, PluginNoteAnswer, Tag } from '../../types.js'
 import type { Skipped } from '../records.js'
 import { onlyTarget, type Kit, type Settled } from './reconcile.js'
 import type { Look, Status, TargetAdapter } from './target.js'
+import { sentences } from '../../locale.js'
 import { tr } from '../../tr.js'
 
 /** Each state as the tag the kit's pages show, so a target's own blocks can say the same. */
@@ -18,7 +19,7 @@ export const STATUS: Record<Status, Tag> = {
   unknown: { text: tr`状态未知`, tone: 'bad' },
 }
 
-/** What a state means, for the states that need saying. */
+/** What a state means, for the states that need saying: a sentence without its full stop, as a tip shows it. */
 export const MEANING: Record<Status, (l: Look) => string | null> = {
   published: () => null,
   unpublished: () => tr`由所有者决定是否发布`,
@@ -31,9 +32,9 @@ export const MEANING: Record<Status, (l: Look) => string | null> = {
 
 /** One line, most important first: the state, the address, the switch, the site name, then what the state means. */
 export function lookText(l: Look): string {
-  const parts = [STATUS[l.status].text, ...(l.url ? [l.url] : []), tr`开关${l.thing.on ? tr`已开启` : tr`已关闭`}`, ...(l.site ? [tr`站点名称 ${l.site}`] : [])]
+  const fields = [STATUS[l.status].text, ...(l.url ? [l.url] : []), l.thing.on ? tr`开关已开启` : tr`开关已关闭`, ...(l.site ? [tr`站点名称 ${l.site}`] : [])].join(' · ')
   const meaning = MEANING[l.status](l)
-  return `${parts.join(' · ')}${meaning ? tr`。${meaning}` : ''}`
+  return meaning === null ? fields : sentences(tr`${fields}。`, meaning)
 }
 
 const UNSETTLED: ReadonlySet<Status> = new Set(['pending', 'pending-unpublish', 'missing', 'unknown'])
@@ -42,7 +43,11 @@ const UNSETTLED: ReadonlySet<Status> = new Set(['pending', 'pending-unpublish', 
 export function unsettledText(kit: Kit, all: readonly Look[], targetSet: boolean): { body: string; data: unknown } | null {
   const off = all.filter((l) => UNSETTLED.has(l.status))
   if (off.length === 0) return null
-  const lines = off.map((l) => tr`${l.thing.path}：${STATUS[l.status].text}，${MEANING[l.status](l)}`)
+  const lines = off.map((l) => {
+    const meaning = MEANING[l.status](l)
+    const state = tr`${l.thing.path}：${STATUS[l.status].text}。`
+    return meaning === null ? state : sentences(state, meaning)
+  })
   const next = targetSet ? tr`可运行 ${kit.name} sync 重新同步；部署目标出错时告知所有者。` : tr`未连接部署目标，请告知所有者：${kit.name} target set。`
   return { body: [...lines, next].join('\n'), data: off.map((l) => ({ path: l.thing.path, status: l.status, held: [...l.held.keys()] })) }
 }
@@ -66,24 +71,58 @@ function targetSetHint(kit: Kit): string {
 
 export const noTarget = (kit: Kit) => tr`未连接部署目标：${targetSetHint(kit)}`
 
+/** What moved the target of an item: a put to its path (a move is a put too), or an archive or unarchive of it. */
+export type Moved = 'add' | 'move' | 'archive' | 'unarchive'
+
+/**
+ * Said when the target failed after `Moved` succeeded: that it did, and to an agent that it need not
+ * do it again and what publishing waits for.
+ */
+const SUCCEEDED: Record<Moved, { failed: (path: string, message: string) => string; again: (plugin: string) => string }> = {
+  add: {
+    failed: (path, message) => tr`添加已成功，${path} 同步到部署目标失败：${message}。`,
+    again: (plugin) => tr`无需重做添加；发布需等待所有者在终端中运行 ${plugin} sync，必要时告知所有者。`,
+  },
+  move: {
+    failed: (path, message) => tr`移动已成功，${path} 同步到部署目标失败：${message}。`,
+    again: (plugin) => tr`无需重做移动；发布需等待所有者在终端中运行 ${plugin} sync，必要时告知所有者。`,
+  },
+  archive: {
+    failed: (path, message) => tr`归档已成功，${path} 同步到部署目标失败：${message}。`,
+    again: (plugin) => tr`无需重做归档；发布需等待所有者在终端中运行 ${plugin} sync，必要时告知所有者。`,
+  },
+  unarchive: {
+    failed: (path, message) => tr`取消归档已成功，${path} 同步到部署目标失败：${message}。`,
+    again: (plugin) => tr`无需重做取消归档；发布需等待所有者在终端中运行 ${plugin} sync，必要时告知所有者。`,
+  },
+}
+
+/** An item published again: its address when the target gives one, and the old sites taken down. */
+function republished(path: string, url: string | null, dropped: readonly string[]): string {
+  if (dropped.length === 0) return url ? tr`${path} 已重新发布：${url}` : tr`${path} 已重新发布`
+  const old = dropped.join(tr`、`)
+  return url ? tr`${path} 已重新发布：${url}；旧站点 ${old} 已取消发布` : tr`${path} 已重新发布；旧站点 ${old} 已取消发布`
+}
+
 /**
  * What the caller whose put or archive moved the target is told. A target that failed is a problem
  * the kernel lists while the verb still succeeds (K8), worded so an agent whose sandbox cannot reach
  * the target reads that its work is in and publishing waits for the owner; a missing target is a
  * note, as nothing is published anywhere then.
  */
-export function followed(kit: Kit, r: Settled, ctx: PluginContext, done: string): PluginNoteAnswer | null {
+export function followed(kit: Kit, r: Settled, ctx: PluginContext, moved: Moved): PluginNoteAnswer | null {
   const { path } = r.thing
   if (r.problem?.kind === 'failed') {
+    const said = SUCCEEDED[moved]
+    const now = r.status === 'pending-unpublish' ? tr`部署目标上仍有该条目。` : r.status === 'pending' ? tr`部署目标上不是资料库的当前内容。` : tr`当前状态：${STATUS[r.status].text}。`
     // The owner reads this on the page too, where the row offers 重试: it names no command.
-    const who = ctx.actor.kind === 'agent' ? tr`无需重做${done}；发布需等待所有者在终端中运行 ${kit.name} sync，必要时告知所有者。` : ''
-    const now = r.status === 'pending-unpublish' ? tr`部署目标上仍有该条目` : r.status === 'pending' ? tr`部署目标上不是资料库的当前内容` : tr`当前状态：${STATUS[r.status].text}`
-    return { note: null, problems: [tr`${done}已成功，${path} 同步到部署目标失败：${r.problem.message}。${now}。${who}`] }
+    const again = ctx.actor.kind === 'agent' ? [said.again(kit.name)] : []
+    return { note: null, problems: [sentences(said.failed(path, r.problem.message), now, ...again)] }
   }
   if (r.problem?.kind === 'no-target') return { text: tr`${path} 开关已开启，未连接部署目标，未发布` }
   const published = r.done.find((d) => d.kind === 'publish')
   const dropped = r.done.filter((d) => d.kind === 'unpublish').map((d) => d.site)
-  if (published) return { text: tr`${path} 已重新发布${published.url ? tr`：${published.url}` : ''}${dropped.length > 0 ? tr`；旧站点 ${dropped.join(tr`、`)} 已取消发布` : ''}` }
+  if (published) return { text: republished(path, published.url, dropped) }
   return dropped.length > 0 ? { text: tr`${path} 已取消发布` } : null
 }
 
@@ -91,7 +130,7 @@ export function followed(kit: Kit, r: Settled, ctx: PluginContext, done: string)
 export function staysPublished(kit: Kit, all: readonly Look[]): string | null {
   const published = all.filter((l) => l.held.size > 0)
   if (published.length === 0) return null
-  const names = published.map((l) => `${l.thing.path}${l.url ? tr`（${l.url}）` : ''}`)
+  const names = published.map((l) => (l.url ? tr`${l.thing.path}（${l.url}）` : l.thing.path))
   return tr`仍有 ${published.length} 个已发布：${names.join(tr`、`)}。停用后它们保留在部署目标上，不再随资料库更新；如需取消发布，先运行 ${kit.name} unpublish，再停用。`
 }
 

@@ -100,7 +100,7 @@ class Served {
       if (this.child !== child) return
       this.child = null
       this.subscription = null
-      const error = new Error(tr`存储程序已停止（${why}）${this.stderr ? tr`：${this.stderr.trim()}` : ''}`)
+      const error = new Error(this.stderr ? tr`存储程序已停止（${why}）：${this.stderr.trim()}` : tr`存储程序已停止（${why}）`)
       for (const w of this.waiting.values()) w.reject(error)
       this.waiting.clear()
     }
@@ -191,7 +191,7 @@ class StorageError extends Error {
     op: string,
     readonly answer: StorageFailure,
   ) {
-    super(tr`存储操作 ${op} 失败：${answer.reason}${answer.detail ? tr`（${answer.detail}）` : ''}`)
+    super(answer.detail ? tr`存储操作 ${op} 失败：${answer.reason}（${answer.detail}）` : tr`存储操作 ${op} 失败：${answer.reason}`)
   }
 }
 

@@ -46,8 +46,8 @@ async function describe(w: Writing, item: Item, text: string): Promise<SayAnswer
   if (r === 'moved') return busy(item.path)
   apply(w, { kind: 'note', thing: item.id, version: r.version.id, text })
   await commit(w)
-  const first = r.added ? tr`${item.path} 已被外部修改，已先记录为版本 ${r.version.n}；` : ''
-  return heard(tr`${first}已为 ${item.path} 的版本 ${r.version.n} 添加说明：${text}`)
+  if (r.added) return heard(tr`${item.path} 已被外部修改，已先记录为版本 ${r.version.n}；已为 ${item.path} 的版本 ${r.version.n} 添加说明：${text}`)
+  return heard(tr`已为 ${item.path} 的版本 ${r.version.n} 添加说明：${text}`)
 }
 
 /** `say versioned <path> [说明]`: declares the item and records its current content as version 1. */
@@ -82,14 +82,21 @@ async function hear(w: Writing, req: SayRequest): Promise<SayAnswer> {
   return describe(w, adopt(w, named), req.text)
 }
 
+/** What each way an item leaves its path says of the versions that went with it. */
+const FOLLOWED = {
+  move: (n: number, to: LibraryPath) => tr`${n} 个版本已随条目移动到 ${to}`,
+  archive: (n: number, to: LibraryPath) => tr`${n} 个版本已随条目归档到 ${to}`,
+  unarchive: (n: number, to: LibraryPath) => tr`${n} 个版本已随条目取消归档到 ${to}`,
+}
+
 /** Follows a declared item to its new path. */
-async function follow(ctx: PluginContext, from: LibraryPath, to: LibraryPath, what: string) {
+async function follow(ctx: PluginContext, from: LibraryPath, to: LibraryPath, how: keyof typeof FOLLOWED) {
   const w = await writing(ctx)
   const item = await declaredExactly(w, from)
   if (!item) return null
   apply(w, { kind: 'move', thing: item.id, from, to })
   await commit(w)
-  return { text: tr`${item.versions.length} 个版本已随条目${what}到 ${to}`, data: { thing: item.id } }
+  return { text: FOLLOWED[how](item.versions.length, to), data: { thing: item.id } }
 }
 
 /** A put over a declared item, which the kernel holds: a version when its content is not the latest; the put's note on that version. */
@@ -101,7 +108,7 @@ async function putOver(w: Writing, path: LibraryPath, held: Held, note: string |
   if (note !== null) apply(w, { kind: 'note', thing: item.id, version: r.version.id, text: note })
   await commit(w)
   const data = { thing: item.id, version: r.version.n }
-  if (r.added) return { text: tr`已记录为 ${item.path} 的版本 ${r.version.n}${note ? tr`：「${note}」` : ''}`, data }
+  if (r.added) return { text: note ? tr`已记录为 ${item.path} 的版本 ${r.version.n}：「${note}」` : tr`已记录为 ${item.path} 的版本 ${r.version.n}`, data }
   return note === null ? null : { text: tr`已为 ${item.path} 的版本 ${r.version.n} 添加说明：${note}`, data }
 }
 
@@ -122,8 +129,8 @@ const DEEP_PAGE = 100
  */
 async function deepRead(ctx: PluginContext, w: Writing, dir: LibraryPath | null, looked: ReadonlySet<string>, check: (item: Item) => Promise<void>): Promise<{ scope: number; done: number; stopped: boolean }> {
   const scope = (await inScope(ctx, dir)).filter((t) => !looked.has(t.id)).map((t) => adopt(w, t))
-  const where = dir === null ? tr`整个资料库中` : tr` ${dir} 下`
-  ctx.pass?.report({ done: 0, total: scope.length, text: tr`将读取${where}受版本管理的条目：${scope.length} 个。` })
+  const start = dir === null ? tr`将读取整个资料库中受版本管理的条目：${scope.length} 个。` : tr`将读取 ${dir} 下受版本管理的条目：${scope.length} 个。`
+  ctx.pass?.report({ done: 0, total: scope.length, text: start })
   let done = 0
   for (let i = 0; i < scope.length; i += DEEP_PAGE) {
     if (ctx.pass?.stopped()) return { scope: scope.length, done, stopped: true }
@@ -162,7 +169,7 @@ export const version: Plugin = {
 
   /** A put over a declared item: a new version when the content differs from the latest; a move follows it. */
   async onPut(req, ctx) {
-    if (req.kind === 'move') return follow(ctx, req.from, req.path, tr`移动`)
+    if (req.kind === 'move') return follow(ctx, req.from, req.path, 'move')
     const w = await writing(ctx)
     if (req.kind !== 'register-files') return putOver(w, req.path, { token: req.now.token, fingerprint: req.fingerprint }, req.note)
     const notes: string[] = []
@@ -185,7 +192,7 @@ export const version: Plugin = {
   },
 
   async onArchive(req, ctx) {
-    return req.moved ? follow(ctx, req.from, req.to, req.kind === 'archive' ? tr`归档` : tr`取消归档`) : null
+    return req.moved ? follow(ctx, req.from, req.to, req.kind) : null
   },
 
   /**

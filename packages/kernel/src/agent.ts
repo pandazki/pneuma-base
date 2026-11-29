@@ -84,7 +84,7 @@ async function annotate(req: FindRequest, ctx: Context, found: Hit[]): Promise<{
     const fits = (h: PluginHit): h is PluginHit & { path: LibraryPath } => h.path !== null && asked.has(h.path)
     return {
       hits: answered.filter(fits).map((h): Annotation => ({ ...h, by: plugin.name })),
-      problems: answered.filter((h) => !fits(h)).map((h) => ({ plugin: plugin.name, message: tr`onFound 返回了${h.path === null ? tr`没有路径的命中` : tr`未查询的路径 ${h.path}`}，未采用` })),
+      problems: answered.filter((h) => !fits(h)).map((h) => ({ plugin: plugin.name, message: h.path === null ? tr`onFound 返回了没有路径的命中，未采用` : tr`onFound 返回了未查询的路径 ${h.path}，未采用` })),
     }
   })
   return { hits: heard.values.flatMap(({ value }) => value.hits), problems: [...heard.problems, ...heard.values.flatMap(({ value }) => value.problems)] }

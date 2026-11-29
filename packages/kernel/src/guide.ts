@@ -8,6 +8,7 @@ import { launcherPath } from './launcher.js'
 import { DESCRIPTION_FILE } from './paths.js'
 import { CONNECTABLE, waysOf, type AgentProduct, type Env, type Way } from './products.js'
 import { quote } from './requests.js'
+import { sentences } from '@pneuma-base/sdk'
 import { tr } from './tr.js'
 
 /**
@@ -24,12 +25,12 @@ const sh = (line: string) => ['```sh', line, '```']
 const under = (lines: readonly string[]) => lines.map((l) => (l === '' ? '' : `   ${l}`))
 
 function opening(root: string): string {
-  return [
+  return sentences(
     tr`此处是本机用户的 Pneuma Base 资料库，位于 ${root}。`,
     tr`Pneuma Base 是 Agent 的资料库和制品库：检索到的资料和生成的成果添加到此处，之后从此处检索。`,
     tr`Agent 在资料库中的每项操作都记录在其授权名称下，所有者可查看每项操作的执行者。`,
     tr`使用前需先连接（配对）：所有者允许后，Agent 获得自己的授权名称。`,
-  ].join('')
+  )
 }
 
 function pairing({ root, home, url }: GuideFacts, product: string): string {
@@ -58,7 +59,7 @@ function pairing({ root, home, url }: GuideFacts, product: string): string {
 }
 
 function afterwards({ root, home }: GuideFacts, grant: string, note: string | null): string {
-  const read = tr`先读取 ${join(root, DESCRIPTION_FILE)}：其中包含资料库的规则和基本命令。${note ?? ''}每项任务开始时运行：`
+  const read = sentences(tr`先读取 ${join(root, DESCRIPTION_FILE)}：其中包含资料库的规则和基本命令。`, ...(note === null ? [] : [note]), tr`每项任务开始时运行：`)
   return [tr`## 连接之后`, '', read, '', ...sh(tr`${quote(launcherPath(home))} @${grant} start "<任务描述>"`)].join('\n')
 }
 

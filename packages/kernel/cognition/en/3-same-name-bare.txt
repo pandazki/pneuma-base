@@ -1,0 +1,1 @@
+`put` does not overwrite an existing item: when an item with different content is already at the target path, `put` refuses and changes nothing. In that case, add it under another name.

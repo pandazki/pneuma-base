@@ -15,7 +15,7 @@ describe('the package files', () => {
   const out = tempDir('pb-packages-')
   const project = tempDir('pb-project-')
   const home = tempDir('pb-home-')
-  const env = { PATH: process.env.PATH ?? '', HOME: home, PNEUMA_BASE_HOME: join(home, '.pneuma-base'), npm_config_cache: join(home, '.npm'), npm_config_update_notifier: 'false' }
+  const env = { PATH: process.env.PATH ?? '', PNEUMA_BASE_LANG: process.env.PNEUMA_BASE_LANG ?? 'zh', HOME: home, PNEUMA_BASE_HOME: join(home, '.pneuma-base'), npm_config_cache: join(home, '.npm'), npm_config_update_notifier: 'false' }
   const run = (command: string, args: string[], input = '') => {
     const r = spawnSync(command, args, { cwd: project, env, input, encoding: 'utf8', timeout: 120_000 })
     expect(r.status, `${command} ${args.join(' ')}\n${r.stdout}${r.stderr}`).toBe(0)

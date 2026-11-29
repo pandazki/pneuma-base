@@ -1,7 +1,7 @@
 // Embeddings turn pieces of text into vectors for finding by meaning. Two kinds: `hash`, feature
 // hashing with no model, and `http`, an OpenAI-compatible /v1/embeddings the owner configures.
 import { createHash } from 'node:crypto'
-import { searchTerms } from '@pneuma-base/kernel'
+import { searchTerms, sentences } from '@pneuma-base/kernel'
 import { tr } from './tr.js'
 
 /**
@@ -126,6 +126,9 @@ export function movedKey(config: EmbeddingConfig | null, key: boolean): string |
 export function embeddingLabel(config: EmbeddingConfig | null, key: boolean): string {
   if (config === null) return tr`未配置 embedding，find 仅进行全文检索`
   if (config.kind === 'hash') return tr`hash：特征哈希，无需模型`
+  const { model } = config
+  const url = baseUrl(config.url)
+  if (key) return tr`http：${model} @ ${url}，密钥已设置`
   const moved = movedKey(config, key)
-  return tr`http：${config.model} @ ${baseUrl(config.url)}${key ? tr`，密钥已设置` : moved ? tr`。${moved}` : ''}`
+  return moved === null ? tr`http：${model} @ ${url}` : sentences(tr`http：${model} @ ${url}。`, moved)
 }

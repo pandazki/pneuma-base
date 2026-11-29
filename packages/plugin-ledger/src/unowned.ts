@@ -12,6 +12,7 @@ import {
   isFailure,
   KERNEL_ENTRIES,
   probeWords,
+  sentences,
   type Action,
   type Cell,
   type Description,
@@ -40,8 +41,14 @@ const BATCH = 500
 /** How many files the look before registering everything in a directory counts at most. */
 const RECURSIVE_BUDGET = 5000
 
-/** A directory inside a phrase: 资料库根目录 for the root, else its path with a space on either side of it, as Latin words stand in Chinese text. */
-const around = (before: string, dir: Place, after: string) => (dir === '' ? tr`${before}资料库根目录${after}` : `${before}${before === '' ? '' : ' '}${dir}/ ${after}`)
+/** That `n` files in `dir` are now the owner's imports: a sentence for the root, another for a folder, so each language orders its words. */
+const marked = (dir: Place, n: number) => (dir === '' ? tr`已将资料库根目录中的 ${n} 个文件标记为所有者导入。` : tr`已将 ${dir}/ 中的 ${n} 个文件标记为所有者导入。`)
+
+/** How many files in `dir` nobody registered, at least that many when the look stopped short. */
+function unregisteredText(dir: Place, n: number, atLeast: boolean): string {
+  if (dir === '') return atLeast ? tr`资料库根目录中有至少 ${n} 个未登记的文件。` : tr`资料库根目录中有 ${n} 个未登记的文件。`
+  return atLeast ? tr`${dir}/ 中有至少 ${n} 个未登记的文件。` : tr`${dir}/ 中有 ${n} 个未登记的文件。`
+}
 
 /** The entries of one listing nobody registered (and, with `skipDismissed`, the owner did not dismiss): its files, and its directories that are no item. */
 async function strays(ctx: PluginContext, dir: Place, entries: readonly Description[], skipDismissed: boolean): Promise<{ files: Description[]; dirs: Description[] }> {
@@ -121,7 +128,7 @@ async function registerRecursive(ctx: PluginContext, dir: Place, input: string):
   const total = scope.exceeded ? tr`至少 ${scope.files}` : `${scope.files}`
   // Past what the probe counted there is no total to give: the probe stopped at its budget.
   const report = (n: number, text: string) => ctx.pass?.report({ done: n, total: scope.exceeded && n >= scope.files ? null : scope.files, ...(scope.exceeded ? { atLeast: true } : {}), text })
-  report(0, tr`${around(tr`将登记`, dir, tr`中的全部文件`)}：${total} 个，不含已忽略的。`)
+  report(0, dir === '' ? tr`将登记资料库根目录中的全部文件：${total} 个，不含已忽略的。` : tr`将登记 ${dir}/ 中的全部文件：${total} 个，不含已忽略的。`)
   await stateOf(ctx)
   const stopped = () => ctx.pass?.stopped() ?? false
   let n = 0
@@ -147,8 +154,12 @@ async function registerRecursive(ctx: PluginContext, dir: Place, input: string):
   }
   if (!stopped()) await flush(true)
   const left = scope.files - n
-  if (stopped()) return done(tr`已停止：${around(tr`已将`, dir, tr`中的`)} ${n} 个文件标记为所有者导入${left > 0 ? tr`，${scope.exceeded ? tr`至少` : ''}剩余 ${left} 个` : ''}。`, { registered: n, of: scope.files, stopped: true })
-  return done(n === 0 ? tr`${around('', dir, tr`中`)}无未登记的文件。` : tr`${around(tr`已将`, dir, tr`中的`)} ${n} 个文件标记为所有者导入。`, { registered: n })
+  if (stopped()) {
+    const rest = left <= 0 ? [] : [scope.exceeded ? tr`至少还有 ${left} 个文件未登记。` : tr`还有 ${left} 个文件未登记。`]
+    return done(sentences(tr`已停止。`, marked(dir, n), ...rest), { registered: n, of: scope.files, stopped: true })
+  }
+  if (n > 0) return done(marked(dir, n), { registered: n })
+  return done(dir === '' ? tr`资料库根目录中无未登记的文件。` : tr`${dir}/ 中无未登记的文件。`, { registered: n })
 }
 
 export const REGISTER = defineCommand({
@@ -199,8 +210,11 @@ export const DISMISS = defineCommand({
 
 const ownerAction = (label: string, command: OwnerCommand, fixed: Record<string, string | boolean>): Action => ({ label, tone: 'default', confirm: null, ...formOf(command, { fixed }) })
 
-/** How many files a look found, in words: at least that many when it stopped at its budget. */
-const filesText = (p: Probe) => tr`${p.exceeded ? tr`至少 ` : ''}${p.files} 个`
+/** What registering every file under `path` will do, as far as a look counted. */
+function recursiveConfirm(path: LibraryPath, look: Probe | null): string {
+  if (look === null) return tr`将登记 ${path}/ 中所有层级的全部文件，不含已忽略的。`
+  return look.exceeded ? tr`将登记 ${path}/ 中所有层级的全部文件：至少 ${look.files} 个，不含已忽略的。` : tr`将登记 ${path}/ 中所有层级的全部文件：${look.files} 个，不含已忽略的。`
+}
 
 /**
  * The three answers to a closed directory: registering it as one item, and in a menu the other two.
@@ -211,7 +225,7 @@ export function closedActions(path: LibraryPath, look: Probe | null = null): Act
   const recursive = ownerAction(tr`登记目录内的文件`, REGISTER, { dir: path, recursive: true })
   return [
     asOneItem(path),
-    { ...recursive, confirm: tr`将登记 ${path}/ 中所有层级的全部文件${look === null ? '' : tr`：${filesText(look)}`}，不含已忽略的。`, as: 'menu' },
+    { ...recursive, confirm: recursiveConfirm(path, look), as: 'menu' },
     { ...ignoreAction(path), as: 'menu' },
   ]
 }
@@ -241,12 +255,12 @@ export async function unownedAsks(ctx: PluginContext): Promise<PluginAsk[]> {
   const partial = new Set((await partialDirs(records)).map((m) => m.dir))
   const asks: PluginAsk[] = page.rows.map(({ key: dir, value }) => ({
     key: `ledger:unregistered:${dir}`,
-    text: tr`${around('', dir, tr`中`)}有${partial.has(dir) ? tr`至少` : ''} ${value.loose.length} 个未登记的文件。`,
+    text: unregisteredText(dir, value.loose.length, partial.has(dir)),
     about: dir === '' ? null : (dir as LibraryPath),
     actions: [ownerAction(tr`全部标记为我导入`, REGISTER, { dir: dir === '' ? '.' : dir, recursive: false }), ownerAction(tr`忽略且不再提示`, DISMISS, { dir: dir === '' ? '.' : dir })],
     suggested: 0,
     name: folderName(dir),
-    note: tr`${partial.has(dir) ? tr`至少 ` : ''}${value.loose.length} 个未登记的文件`,
+    note: partial.has(dir) ? tr`至少 ${value.loose.length} 个未登记的文件` : tr`${value.loose.length} 个未登记的文件`,
   }))
   const closed = await statusList(records, 'closed', false, ASKS)
   const looks = await closedLooks(ctx, closed.rows.map((m) => m.path))

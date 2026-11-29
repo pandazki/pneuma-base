@@ -72,7 +72,7 @@ function refusalOf(failure: StorageFailure, subject: string): Refused {
   if (failure.reason === 'too_many') return refuse('too-many', tr`${subject}（至少 ${failure.at_least ?? ITEM_FILES} 个文件）`)
   if (failure.reason === 'no_such_place' || failure.reason === 'not_a_file' || failure.reason === 'not_a_dir') return refuse('no-such-file', subject)
   if (failure.reason === 'outside') return refuse('outside-library', subject)
-  throw new Error(tr`存储未能完成添加（${failure.reason}${failure.detail ? tr`：${failure.detail}` : ''}）：${subject}`)
+  throw new Error(failure.detail ? tr`存储未能完成添加（${failure.reason}：${failure.detail}）：${subject}` : tr`存储未能完成添加（${failure.reason}）：${subject}`)
 }
 
 /**

@@ -38,7 +38,7 @@ function terminalPass(err: (text: string) => void, interrupted: (stop: () => voi
           stop = true
         })
       }
-      err(`${p.text}${first ? tr`（按 Ctrl-C 停止）` : ''}`)
+      err(first ? tr`${p.text}（按 Ctrl-C 停止）` : p.text)
     },
     stopped: () => stop,
   }

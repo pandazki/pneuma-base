@@ -43,7 +43,7 @@ export function saySummary(r: SayResult): Summary {
 
 export function askSummary(r: AskResult): Summary {
   if (r.outcome === 'refused') return withProblems({ tone: 'bad', text: r.text }, r.problems)
-  return withProblems({ tone: 'good', text: tr`${r.outcome === 'withdrawn' ? tr`已撤回请求` : tr`已提交请求`}：${r.request.line}` }, r.problems)
+  return withProblems({ tone: 'good', text: r.outcome === 'withdrawn' ? tr`已撤回请求：${r.request.line}` : tr`已提交请求：${r.request.line}` }, r.problems)
 }
 
 /** For a verb that only reads: nothing to say unless a plugin failed. */

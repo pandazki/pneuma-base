@@ -240,7 +240,7 @@ final class MainWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDe
     let alert = NSAlert()
     alert.messageText = text
     let button = alert.addButton(withTitle: act)
-    alert.addButton(withTitle: "取消").keyEquivalent = "\u{1b}"
+    alert.addButton(withTitle: L("取消")).keyEquivalent = "\u{1b}"
     if danger {
       button.hasDestructiveAction = true
       button.keyEquivalent = ""
@@ -327,7 +327,7 @@ extension MainWindow: NSToolbarDelegate, NSSearchFieldDelegate {
   func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
     guard id == Self.findItem else { return nil }
     let item = NSSearchToolbarItem(itemIdentifier: id)
-    item.searchField.placeholderString = "在本页中查找"
+    item.searchField.placeholderString = L("在本页中查找")
     item.searchField.sendsWholeSearchString = true
     item.searchField.delegate = self
     item.searchField.target = self
@@ -337,6 +337,9 @@ extension MainWindow: NSToolbarDelegate, NSSearchFieldDelegate {
 
   func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [.flexibleSpace, Self.findItem] }
   func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [] }
+
+  /// The shell's own words on the window after the language changed; the page reloads with the server.
+  func retitle() { findField?.searchField.placeholderString = L("在本页中查找") }
 
   private var findField: NSSearchToolbarItem? {
     window?.toolbar?.items.first { $0.itemIdentifier == Self.findItem } as? NSSearchToolbarItem
@@ -533,7 +536,7 @@ private final class DropOverlay: NSView {
   init(frame: NSRect, target: String) {
     super.init(frame: frame)
     wantsLayer = true
-    let label = NSTextField(labelWithString: "松开以添加到 \(target)，标记为我导入")
+    let label = NSTextField(labelWithString: L("松开以添加到 {0}，标记为我导入", target))
     label.font = .systemFont(ofSize: 15, weight: .semibold)
     label.textColor = .controlAccentColor
     label.translatesAutoresizingMaskIntoConstraints = false

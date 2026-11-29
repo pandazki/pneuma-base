@@ -24,8 +24,11 @@ export const SECRET_COMMANDS: readonly KernelCommand[] = [
       const declared = await declaredSecrets(call, plugin)
       if (typeof declared === 'string') return refused('unknown-plugin', declared)
       if (!declared.some((s) => s.name === name)) {
-        const which = declared.length === 0 ? tr`该插件不使用密钥` : tr`该插件使用的密钥：${declared.map((s) => s.name).join(tr`、`)}`
-        return refused('undeclared-secret', tr`插件 ${plugin} 未声明名为 ${name} 的密钥；${which}。`)
+        const text =
+          declared.length === 0
+            ? tr`插件 ${plugin} 未声明名为 ${name} 的密钥；该插件不使用密钥。`
+            : tr`插件 ${plugin} 未声明名为 ${name} 的密钥；该插件使用的密钥：${declared.map((s) => s.name).join(tr`、`)}。`
+        return refused('undeclared-secret', text)
       }
       const value = (await call.readSecret?.(tr`插件 ${plugin} 的密钥 ${name}（输入时不显示）：`)) ?? null
       if (value === null || value === '') return refused('no-value', tr`未读取到值，未做任何修改。从标准输入提供，例如 printf %s "$TOKEN" | pneuma-base secret set …；或在终端中按提示输入。`)
@@ -33,7 +36,10 @@ export const SECRET_COMMANDS: readonly KernelCommand[] = [
       const had = (await readSecret(call.ctx.home, plugin, name)) !== null
       await writeSecret(call.ctx.home, plugin, name, value)
       const where = secretsDir(call.ctx.home, plugin)
-      return done(tr`已${had ? tr`更换` : tr`设置`}插件 ${plugin} 的密钥 ${name}。密钥仅保存在本机（${where}），不写入任何资料库，也不会同步。`, { plugin, name, replaced: had })
+      const text = had
+        ? tr`已更换插件 ${plugin} 的密钥 ${name}。密钥仅保存在本机（${where}），不写入任何资料库，也不会同步。`
+        : tr`已设置插件 ${plugin} 的密钥 ${name}。密钥仅保存在本机（${where}），不写入任何资料库，也不会同步。`
+      return done(text, { plugin, name, replaced: had })
     },
   }),
   command({

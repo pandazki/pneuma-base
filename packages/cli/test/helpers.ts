@@ -47,7 +47,7 @@ export type Sandbox = {
 
 export function sandbox(): Sandbox {
   const home = tempDir('pb-home-')
-  const env = (extra: Record<string, string> = {}) => ({ PATH: process.env.PATH ?? '', HOME: home, PNEUMA_BASE_HOME: join(home, '.pneuma-base'), ...extra })
+  const env = (extra: Record<string, string> = {}) => ({ PATH: process.env.PATH ?? '', HOME: home, PNEUMA_BASE_HOME: join(home, '.pneuma-base'), PNEUMA_BASE_LANG: process.env.PNEUMA_BASE_LANG ?? 'zh', ...extra })
   const ran = (r: Result | null): Run => {
     if (r === null) throw new Error('the built command line cannot run in this process: run pnpm build')
     return { code: r.code, stdout: r.stdout, stderr: r.stderr, json: () => JSON.parse(r.stdout) }

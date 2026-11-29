@@ -71,9 +71,15 @@ async function holdsItem(ctx: PluginContext, path: LibraryPath): Promise<boolean
 
 /** The text of the named whole pass, its lists at most 20 long. */
 function deepSection(d: Deep): PluginSection {
-  const where = d.dir === null ? tr`整个资料库` : `${d.dir} `
   const list = (title: string, l: Listed, after: string) => (l.count === 0 ? [] : [tr`${title}（${l.count} 个）：`, ...l.first.map((p) => `  ${p}`), ...(l.count > l.first.length ? [tr`  ……共 ${l.count} 个`] : []), ...(after ? [after] : [])])
-  const head = d.stopped ? tr`已停止：${where}已检查 ${d.done} / ${d.scope} 个已登记条目。` : tr`深度检查完成：${where}共 ${d.done} 个已登记条目。`
+  const head =
+    d.dir === null
+      ? d.stopped
+        ? tr`已停止：整个资料库已检查 ${d.done} / ${d.scope} 个已登记条目。`
+        : tr`深度检查完成：整个资料库共 ${d.done} 个已登记条目。`
+      : d.stopped
+        ? tr`已停止：${d.dir} 已检查 ${d.done} / ${d.scope} 个已登记条目。`
+        : tr`深度检查完成：${d.dir} 共 ${d.done} 个已登记条目。`
   const body = [
     head,
     ...list(tr`内容已变更`, d.changed, tr`Agent 自己的修改，用 say revised <库内路径> 确认。`),
@@ -86,8 +92,8 @@ function deepSection(d: Deep): PluginSection {
 
 /** The named whole pass of `check --deep`: how much it reads first, then how far, on the operation's pass; it stops after the page under way when asked. */
 async function deepCheck(ctx: PluginContext, dir: LibraryPath | null): Promise<Deep> {
-  const where = dir === null ? tr`整个资料库` : ` ${dir} `
-  const progress = (done: number, scope: number) => ctx.pass?.report({ done, total: scope, text: done === 0 ? tr`将读取${where}的内容：${scope} 个已登记条目。` : tr`已检查 ${done} / ${scope} 个` })
+  const first = (scope: number) => (dir === null ? tr`将读取整个资料库的内容：${scope} 个已登记条目。` : tr`将读取 ${dir} 的内容：${scope} 个已登记条目。`)
+  const progress = (done: number, scope: number) => ctx.pass?.report({ done, total: scope, text: done === 0 ? first(scope) : tr`已检查 ${done} / ${scope} 个` })
   return deepPass(ctx, dir, progress, () => ctx.pass?.stopped() ?? false)
 }
 

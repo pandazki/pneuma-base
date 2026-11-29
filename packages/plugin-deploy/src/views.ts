@@ -2,16 +2,47 @@
 // fields, the release history, a preview of the served page where one can be framed; and its own page,
 // the board (ui/board.html). All of it is drawn from the Seen each kind's `serving` makes of what its
 // API answered. The release history is read-only: which content is published is the library's.
-import { instant, type Block, type Cell, type Tag } from '@pneuma-base/sdk'
+import { instant, sentences, type Block, type Cell, type Tag } from '@pneuma-base/sdk'
 import { STATUS, switchAction, type Look, type TargetView } from '@pneuma-base/sdk/kit'
 import { tr } from './tr.js'
 
 export type Release = { number: number; publishedAt: number; content: string }
 
+/**
+ * Who holds an app name when this library does not: an app made on PneumaSpace by hand, one another
+ * manager or library manages, one of another account; one of another space (Cloudflare), or of
+ * another owner (self-hosted).
+ */
+export type Holder =
+  | { kind: 'unmanaged' }
+  | { kind: 'manager'; name: string }
+  | { kind: 'library'; url: string | null }
+  | { kind: 'account' }
+  | { kind: 'space' }
+  | { kind: 'owner'; owner: string }
+
+/** Who holds the app, as a sentence. */
+export function heldBy(h: Holder): string {
+  switch (h.kind) {
+    case 'unmanaged':
+      return tr`该应用在 PneumaSpace 上直接创建，不由 pneuma-base 管理。`
+    case 'manager':
+      return tr`该应用由 ${h.name} 管理。`
+    case 'library':
+      return h.url === null ? tr`该应用属于另一个资料库。` : tr`该应用属于另一个资料库（${h.url}）。`
+    case 'account':
+      return tr`该应用属于另一个账户。`
+    case 'space':
+      return tr`该名称已被此 PneumaSpace 上其他空间的应用占用。`
+    case 'owner':
+      return tr`该应用属于 ${h.owner}。`
+  }
+}
+
 /** What `serving` read about an app, in the terms both kinds share. */
 export type Seen = {
-  /** Who holds the app name, in words, when it is not this library; null when this library does. */
-  takenBy: string | null
+  /** Who holds the app name when it is not this library; null when this library does. */
+  takenBy: Holder | null
   /** PneumaSpace's status of the app: registered, removed, draft, purging. */
   status: string
   /** The release this library's app serves now, with what PneumaSpace counts of it; null when it serves none. */
@@ -44,7 +75,7 @@ const cell = {
     const live = s?.live
     // None is what 无访问记录 says.
     if (live?.requests == null || (live.requests === 0 && !live.errors)) return dash
-    return { text: `${live.requests}${live.errors ? tr` · 错误 ${live.errors}` : ''}` }
+    return { text: live.errors ? tr`${live.requests} · 错误 ${live.errors}` : `${live.requests}` }
   },
   lastAccess: (s: Seen | null): Cell => {
     if (!s?.live) return dash
@@ -70,7 +101,7 @@ function fields(plane: Plane, l: Look, s: Seen | null): { label: string; value: 
 }
 
 function itemBlocks(plane: Plane, l: Look, s: Seen | null): Block[] {
-  if (s?.takenBy) return [{ kind: 'text', tone: 'bad', text: tr`应用名称 ${l.site} 在 PneumaSpace 上已存在：${s.takenBy}。该应用不属于此资料库，不发布也不取消发布。请更换应用名称前缀，或在 PneumaSpace 上处理该应用。` }]
+  if (s?.takenBy) return [{ kind: 'text', tone: 'bad', text: sentences(tr`应用名称 ${l.site} 在 PneumaSpace 上已存在。`, heldBy(s.takenBy), tr`此资料库不发布也不取消发布该应用。请更换应用名称前缀，或在 PneumaSpace 上处理该应用。`) }]
   const blocks: Block[] = []
   if (l.status === 'published' && l.url) blocks.push(plane.framed ? { kind: 'embed', url: l.url, title: tr`${l.site} 的已发布页面`, height: 320 } : { kind: 'text', tone: 'neutral', text: plane.visible ?? '' })
   const releases = s?.releases ?? []
@@ -120,7 +151,7 @@ function boardText(data: BoardData, requests: string): string {
       tr`${c.path}：${c.state.text}`,
       c.url ?? (c.site === null ? null : tr`站点 ${c.site}`),
       c.release === null ? null : tr`版本 ${c.release}`,
-      c.requests === null ? null : `${requests} ${c.requests}${c.errors ? tr`，错误 ${c.errors}` : ''}`,
+      c.requests === null ? null : c.errors ? tr`${requests} ${c.requests}，错误 ${c.errors}` : `${requests} ${c.requests}`,
       c.lastAccessAt === null ? null : tr`最近访问 ${minute(c.lastAccessAt)}`,
       c.spark === null ? null : tr`过去 24 小时每小时请求数 ${c.spark.join(' ')}`,
     ]
@@ -161,11 +192,10 @@ function boardBlock(plane: Plane, all: readonly Look<Seen>[], plugin: string): B
     off: shown.filter((l) => !l.thing.on).map((l) => ({ key: l.thing.id, path: l.thing.path, state: STATUS[l.status] })),
     visible: plane.framed ? null : plane.visible,
   }
-  const picture = plane.framed ? tr`缩略图为已发布的页面，折线为过去 24 小时每小时请求数` : tr`地址在新标签页中打开`
   return {
     kind: 'section',
     title: tr`站点`,
-    note: tr`开关已开启的站点各一张卡片，${picture}；开关已关闭的列在后面。`,
+    note: plane.framed ? tr`开关已开启的站点各一张卡片，缩略图为已发布的页面，折线为过去 24 小时每小时请求数；开关已关闭的列在后面。` : tr`开关已开启的站点各一张卡片，地址在新标签页中打开；开关已关闭的列在后面。`,
     count: data.cards.length,
     blocks: [{ kind: 'custom', entry: 'board.html', height: data.cards.length > 0 ? 330 : 60, text: boardText(data, plane.requests), data, actions }],
     actions: [],
@@ -175,7 +205,7 @@ function boardBlock(plane: Plane, all: readonly Look<Seen>[], plugin: string): B
 /** The views of a target on `plane`, for the plugin `plugin`. */
 export function viewOf(plane: Plane, plugin: string): TargetView<Seen> {
   return {
-    mark: (l) => (l.detail?.takenBy ? { text: tr`名称已被占用`, tone: 'bad', tip: l.detail.takenBy } : null),
+    mark: (l) => (l.detail?.takenBy ? { text: tr`名称已被占用`, tone: 'bad', tip: heldBy(l.detail.takenBy) } : null),
     fields: (l) => fields(plane, l, l.detail),
     item: (l) => itemBlocks(plane, l, l.detail),
     pages: { board: (all) => [boardBlock(plane, all, plugin)] },

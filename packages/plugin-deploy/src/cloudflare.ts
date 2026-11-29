@@ -8,12 +8,13 @@
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { sentences } from '@pneuma-base/sdk'
 import { defineTarget, type ContentId, type Found, type Served, type SiteName, type Target, type TargetConfig } from '@pneuma-base/sdk/kit'
 import { CLOUDFLARE_COGNITION } from './cognition.js'
 import { Control, ControlError, type AppSummary, type Manager } from './control.js'
 import { appName, defaultPrefix, hostOf, MANAGER, ORIGIN, PREFIX_PARAM, prefixSetting } from './name.js'
 import { packageOf, refusal } from './package.js'
-import { viewOf, type Plane, type Seen } from './views.js'
+import { heldBy, viewOf, type Holder, type Plane, type Seen } from './views.js'
 import { tr } from './tr.js'
 
 type Config = { host: string | null; origin: string; account: string; prefix: string; credentials: string | null; tenant: string | null }
@@ -81,12 +82,12 @@ const messageOf = (error: unknown) => (error instanceof Error ? error.message : 
 /** Where the library is named in the apps it makes: the manager's address. `.invalid` never resolves; it only tells libraries apart. */
 const managerOf = (libraryId: string): Manager => ({ name: MANAGER, url: `https://pneuma-base.invalid/library/${libraryId}` })
 
-/** Who holds an app, in words, when it is not this library's: made by this account, managed by pneuma-base for this library. */
-function holder(app: AppSummary, user: string, mine: Manager): string | null {
-  if (app.manager === null) return tr`在 PneumaSpace 上直接创建，不由 pneuma-base 管理`
-  if (app.manager.name !== MANAGER) return tr`由 ${app.manager.name} 管理`
-  if (app.manager.url !== mine.url) return tr`属于另一个资料库（${app.manager.url ?? tr`无地址`}）`
-  if (app.ownerId !== user) return tr`属于另一个账户`
+/** Who holds an app when it is not this library's: made by this account, managed by pneuma-base for this library. */
+function holder(app: AppSummary, user: string, mine: Manager): Holder | null {
+  if (app.manager === null) return { kind: 'unmanaged' }
+  if (app.manager.name !== MANAGER) return { kind: 'manager', name: app.manager.name }
+  if (app.manager.url !== mine.url) return { kind: 'library', url: app.manager.url ?? null }
+  if (app.ownerId !== user) return { kind: 'account' }
   return null
 }
 
@@ -133,7 +134,7 @@ export const cloudflareTarget = defineTarget({
       return { ok: false, reason: 'usage', text: missing }
     }
     const key = read !== null ? read.key : ((await typed()) ?? (await ctx.secrets.get('key')))
-    if (key === null) return { ok: false, reason: 'no-key', text: read !== null ? tr`${host !== null ? tr`本机的 PneumaSpace ${host} 的 owner.json` : tr`凭据文件 ${file}`} 中缺少密钥。` : tr`缺少账户密钥。` }
+    if (key === null) return { ok: false, reason: 'no-key', text: read === null ? tr`缺少账户密钥。` : host !== null ? tr`本机的 PneumaSpace ${host} 的 owner.json 中缺少密钥。` : tr`凭据文件 ${file} 中缺少密钥。` }
     const tenant = read?.tenant ?? null
     const control = new Control(at, who, async () => key, tenant)
     try {
@@ -159,11 +160,12 @@ export const cloudflareTarget = defineTarget({
       }
       const read = await credentialsAt(file)
       if (typeof read !== 'string' && read.key !== null) return read.key
-      throw new ControlError(tr`${c.host !== null ? tr`本机的 PneumaSpace ${c.host}` : tr`凭据文件 ${file}`} 不可用：${typeof read === 'string' ? read : tr`缺少密钥`}`)
+      const why = typeof read === 'string' ? read : tr`缺少密钥`
+      throw new ControlError(c.host !== null ? tr`本机的 PneumaSpace ${c.host} 不可用：${why}` : tr`凭据文件 ${file} 不可用：${why}`)
     }
     const control = new Control(c.origin, c.account, key, c.tenant)
     const mine = managerOf(env.ctx.library.config.id)
-    const taken = (site: string, by: string) => new ControlError(tr`应用名称 ${site} 在 PneumaSpace 上已存在：${by}。不属于此资料库，未做改动；请更换应用名称前缀，或在 PneumaSpace 上处理该应用`)
+    const taken = (site: string, by: Holder) => new ControlError(sentences(tr`应用名称 ${site} 在 PneumaSpace 上已存在。`, heldBy(by), tr`未做改动；请更换应用名称前缀，或在 PneumaSpace 上处理该应用`))
     /** The app named `site`, unless someone else holds the name; null when there is none. */
     const ours = async (site: string): Promise<AppSummary | null> => {
       const app = (await control.apps()).get(site) ?? null
@@ -194,7 +196,7 @@ export const cloudflareTarget = defineTarget({
           try {
             app = await control.create(site, mine)
           } catch (error) {
-            if (error instanceof ControlError && error.code === 'app_exists') throw taken(site, tr`该名称已被此 PneumaSpace 上其他空间的应用占用`)
+            if (error instanceof ControlError && error.code === 'app_exists') throw taken(site, { kind: 'space' })
             throw error
           }
         }

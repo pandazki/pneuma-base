@@ -1,6 +1,6 @@
 // The owner commands the search plugin adds. None can make content unrecoverable: the embedding
 // record is a new file each time, and the index and its rows are a cache.
-import { defineCommand, type OwnerAnswer, type OwnerCommand, type PluginContext } from '@pneuma-base/kernel'
+import { defineCommand, sentences, type OwnerAnswer, type OwnerCommand, type PluginContext } from '@pneuma-base/kernel'
 import { currentEmbedding, recordEmbedding } from './config.js'
 import { embeddingFor, embeddingLabel, KEY_SECRET, SET_KEY, type EmbeddingConfig } from './embed.js'
 import { readPending } from './reader.js'
@@ -59,9 +59,13 @@ async function rebuild(ctx: PluginContext): Promise<OwnerAnswer> {
     index.close()
   }
   const s = await statusOf(ctx)
-  const built = tr`${stop === null ? tr`已重建索引` : tr`索引已部分重建`}：${s.files} 个文件，其中文本 ${s.textFiles} 个，${s.chunks} 个分块。`
-  if (failure !== null) return refused('embedding-failed', tr`${built}语义检索的向量未建立完成（${s.vectors} / ${s.chunks} 个分块）：${failure}`)
-  return done(`${stop ?? ''}${built}${config ? tr`语义：${s.vectors} / ${s.chunks} 个分块已有向量。` : ''}`, { ...s, stopped: stop !== null })
+  const built =
+    stop === null
+      ? tr`已重建索引：${s.files} 个文件，其中文本 ${s.textFiles} 个，${s.chunks} 个分块。`
+      : tr`索引已部分重建：${s.files} 个文件，其中文本 ${s.textFiles} 个，${s.chunks} 个分块。`
+  if (failure !== null) return refused('embedding-failed', sentences(built, tr`语义检索的向量未建立完成（${s.vectors} / ${s.chunks} 个分块）：${failure}`))
+  const vectors = config ? [tr`语义：${s.vectors} / ${s.chunks} 个分块已有向量。`] : []
+  return done(sentences(...(stop === null ? [] : [stop]), built, ...vectors), { ...s, stopped: stop !== null })
 }
 
 export const SET_EMBEDDING = defineCommand({
@@ -98,8 +102,8 @@ export const SET_EMBEDDING = defineCommand({
       .then(() => null)
       .catch((error: unknown) => messageOf(error))
     const tried = probe === null ? tr`测试连接成功。下次执行 find 时为资料库中的文本补充向量。` : tr`但测试连接失败：${probe}。find 照常进行全文检索，并报告此问题。`
-    const secret = config.kind === 'http' && key === null ? tr`服务需要密钥时，用 ${SET_KEY} 设置，值从标准输入读取；密钥仅保存在本机，不写入资料库。` : ''
-    return done(tr`已配置 embedding：${embeddingLabel(config, key !== null)}。${tried}${secret}`, { embedding: config, probe: probe ?? 'ok', key: key !== null })
+    const secret = config.kind === 'http' && key === null ? [tr`服务需要密钥时，用 ${SET_KEY} 设置，值从标准输入读取；密钥仅保存在本机，不写入资料库。`] : []
+    return done(sentences(tr`已配置 embedding：${embeddingLabel(config, key !== null)}。`, tried, ...secret), { embedding: config, probe: probe ?? 'ok', key: key !== null })
   },
 })
 

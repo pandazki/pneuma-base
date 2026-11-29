@@ -83,7 +83,7 @@ export function deployPlugin(name: string, targets: TargetAdapter | readonly Tar
     async onSay(req, ctx) {
       const input = req.about ?? req.text
       if (input === null) return refused(tr`缺少条目：say deployable <库内路径>`)
-      const item = await declarable(ctx.tools, input, tr`声明`)
+      const item = await declarable(ctx.tools, input, 'declare')
       if ('refused' in item) return refused(item.refused)
       const { path } = item
       return withRun(kit, ctx, async (run) => {
@@ -105,7 +105,7 @@ export function deployPlugin(name: string, targets: TargetAdapter | readonly Tar
         const answers: PluginNoteAnswer[] = []
         for (const path of paths) {
           const id = run.d.byPath.get(path)
-          const answer = id === undefined ? null : followed(kit, await settle(run, id), ctx, req.kind === 'move' ? tr`移动` : tr`添加`)
+          const answer = id === undefined ? null : followed(kit, await settle(run, id), ctx, req.kind === 'move' ? 'move' : 'add')
           if (answer !== null) answers.push(answer)
         }
         return joined(answers)
@@ -119,7 +119,7 @@ export function deployPlugin(name: string, targets: TargetAdapter | readonly Tar
         const id = run.d.byPath.get(req.from)
         if (id === undefined) return null
         record(run, { kind: 'move', thing: id, from: req.from, to: req.to })
-        return followed(kit, await settle(run, id), ctx, req.kind === 'archive' ? tr`归档` : tr`取消归档`)
+        return followed(kit, await settle(run, id), ctx, req.kind)
       })
     },
 
@@ -149,15 +149,15 @@ export function deployPlugin(name: string, targets: TargetAdapter | readonly Tar
       const asks: PluginAsk[] = []
       for (const [i, item] of waiting.entries()) {
         if (present[i] === null) continue
-        const by = item.declaredBy === 'owner' ? '' : tr`${item.declaredBy} 声明 `
+        const agent = item.declaredBy === 'owner' ? null : item.declaredBy
         asks.push({
           key: `${kit.name}:${item.id}`,
-          text: tr`${by}${item.path} 可部署，未发布。是否发布？`,
+          text: agent === null ? tr`${item.path} 可部署，未发布。是否发布？` : tr`${agent} 声明 ${item.path} 可部署，未发布。是否发布？`,
           about: item.path,
           actions: [switchAction(kit, item.path, true), switchAction(kit, item.path, false)],
           suggested: 0,
           name: { text: item.path, icon: 'globe' },
-          note: tr`${item.declaredBy === 'owner' ? '' : tr`${item.declaredBy} 声明`}可部署 · 未发布`,
+          note: agent === null ? tr`可部署 · 未发布` : tr`${agent} 声明可部署 · 未发布`,
         })
       }
       return asks

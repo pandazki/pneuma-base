@@ -2,16 +2,17 @@
 // how the page looks, kept in this browser. In the Mac app, how the app looks and the app's settings
 // of this machine, which the app keeps and tells again whenever one changes, wherever it was changed;
 // the settings window, from the section's head, has the same and what needs more room.
-import { FolderInput, Palette, Power, Settings2, SquareTerminal, type LucideIcon } from 'lucide-react'
+import { FolderInput, Languages, Palette, Power, Settings2, SquareTerminal, type LucideIcon } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { About } from './cells'
 import { chooseScheme, useSchemeChoice, type SchemeChoice } from './scheme'
-import { IN_SHELL, tellShell } from './shell'
+import { IN_SHELL, tellShell, type LanguageChoice } from './shell'
 import { tr } from './tr'
 
 /** What the app tells of this machine's settings. */
 type Machine = {
   appearance: SchemeChoice
+  language: LanguageChoice
   ownerFiles: boolean
   login: boolean
   loginNote: string | null
@@ -26,14 +27,23 @@ const CHOICES: { value: SchemeChoice; label: string }[] = [
   { value: 'dark', label: tr`深色` },
 ]
 
+/** Each language by its own name. */
+const LANGUAGES: { value: LanguageChoice; label: string }[] = [
+  { value: 'system', label: tr`跟随系统` },
+  { value: 'zh', label: '简体中文' },
+  { value: 'ja', label: '日本語' },
+  { value: 'en', label: 'English' },
+]
+
 const isChoice = (v: unknown): v is SchemeChoice => v === 'system' || v === 'light' || v === 'dark'
+const isLanguage = (v: unknown): v is LanguageChoice => LANGUAGES.some((l) => l.value === v)
 
 function parse(v: unknown): Machine | null {
   if (typeof v !== 'object' || v === null) return null
   const m = v as Record<string, unknown>
   if (!isChoice(m.appearance)) return null
   const text = (x: unknown) => (typeof x === 'string' ? x : null)
-  return { appearance: m.appearance, ownerFiles: m.ownerFiles === true, login: m.login === true, loginNote: text(m.loginNote), pathLink: text(m.pathLink), pathFolder: text(m.pathFolder), launcherOnPath: m.launcherOnPath === true }
+  return { appearance: m.appearance, language: isLanguage(m.language) ? m.language : 'system', ownerFiles: m.ownerFiles === true, login: m.login === true, loginNote: text(m.loginNote), pathLink: text(m.pathLink), pathFolder: text(m.pathFolder), launcherOnPath: m.launcherOnPath === true }
 }
 
 /** The app's word on this machine's settings, asked once and kept up to date. */
@@ -69,10 +79,10 @@ function Row({ icon: Icon, name, note, about, children }: { icon: LucideIcon; na
   )
 }
 
-function Appearance({ value, onChange }: { value: SchemeChoice; onChange(choice: SchemeChoice): void }) {
+function Choice<T extends string>({ label, choices, value, onChange }: { label: string; choices: readonly { value: T; label: string }[]; value: T; onChange(choice: T): void }) {
   return (
-    <div className="segmented" role="radiogroup" aria-label={tr`外观`}>
-      {CHOICES.map((c) => (
+    <div className="segmented" role="radiogroup" aria-label={label}>
+      {choices.map((c) => (
         <button key={c.value} type="button" role="radio" aria-checked={c.value === value} onClick={() => onChange(c.value)}>
           {c.label}
         </button>
@@ -102,7 +112,7 @@ function InBrowser() {
   return (
     <Section title={tr`当前浏览器`}>
       <Row icon={Palette} name={tr`外观`}>
-        <Appearance value={choice} onChange={chooseScheme} />
+        <Choice label={tr`外观`} choices={CHOICES} value={choice} onChange={chooseScheme} />
       </Row>
     </Section>
   )
@@ -123,10 +133,13 @@ function InShell() {
       }
     >
       <Row icon={Palette} name={tr`外观`}>
-        <Appearance value={machine.appearance} onChange={(value) => tellShell({ type: 'machine-set', key: 'appearance', value })} />
+        <Choice label={tr`外观`} choices={CHOICES} value={machine.appearance} onChange={(value) => tellShell({ type: 'machine-set', key: 'appearance', value })} />
       </Row>
-      <Row icon={FolderInput} name={tr`直接拷入的文件记为我添加`} about={tr`启用后，在访达中拷入资料库或直接修改的文件，记为我导入或我修改（检测到）。`}>
-        <Switch name={tr`直接拷入的文件记为我添加`} on={machine.ownerFiles} onChange={(on) => set('ownerFiles', on)} />
+      <Row icon={Languages} name={tr`语言`}>
+        <Choice label={tr`语言`} choices={LANGUAGES} value={machine.language} onChange={(value) => tellShell({ type: 'machine-set', key: 'language', value })} />
+      </Row>
+      <Row icon={FolderInput} name={tr`直接拷入的文件记为我导入`} about={tr`启用后，在访达中拷入资料库或直接修改的文件，记为我导入或我修改（检测到）。`}>
+        <Switch name={tr`直接拷入的文件记为我导入`} on={machine.ownerFiles} onChange={(on) => set('ownerFiles', on)} />
       </Row>
       <Row icon={SquareTerminal} name={tr`安装命令行工具`} note={path} about={tr`在 PATH 中的一个文件夹内创建名为 pneuma-base 的链接，指向本机命令。文件夹在设置窗口中选择。`}>
         <Switch name={tr`安装命令行工具`} on={machine.pathLink !== null} disabled={machine.launcherOnPath} onChange={(on) => set('pathLink', on)} />

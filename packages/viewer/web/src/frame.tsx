@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api, outsideUrl } from './api'
 import { useEnv } from './env'
 import { useScheme } from './scheme'
-import { tr } from './tr'
+import { placed, SLOT, tr } from './tr'
 
 type Custom = Extract<Block, { kind: 'custom' }>
 
@@ -120,9 +120,7 @@ function Frame({ block, plugin, src }: { block: Custom; plugin: string; src: str
           <PanelTop strokeWidth={1.75} aria-hidden />
         </span>
         <p className="empty-title">{tr`插件 ${plugin} 的页面无法打开`}</p>
-        <p className="empty-hint">
-          <span className="font-mono text-[12px]">{block.entry}</span> {tr`未加载，或未在 ${READY_MS / 1000} 秒内报告就绪。页面其余部分不受影响。`}
-        </p>
+        <p className="empty-hint">{placed(tr`${SLOT} 未加载，或未在 ${READY_MS / 1000} 秒内报告就绪。页面其余部分不受影响。`, <span className="font-mono text-[12px]">{block.entry}</span>)}</p>
         <p className="empty-hint whitespace-pre-line text-ink-2">{block.text}</p>
       </div>
     )

@@ -183,7 +183,7 @@ export async function installCandidate(home: string, env: NodeJS.ProcessEnv, c: 
     const file = join(scratch, executable.asset)
     const got = await download(assetUrl(env, c.repository, manifest.version, executable.asset), file)
     if (typeof got !== 'string') return got
-    if (got !== executable.sha256) return { reason: 'checksum', text: tr`下载的程序校验和为 sha256:${got}，${c.official ? tr`官方名单` : tr`清单`}中为 sha256:${executable.sha256}` }
+    if (got !== executable.sha256) return { reason: 'checksum', text: c.official ? tr`下载的程序校验和为 sha256:${got}，官方名单中为 sha256:${executable.sha256}` : tr`下载的程序校验和为 sha256:${got}，清单中为 sha256:${executable.sha256}` }
     await chmod(file, 0o755)
     const described = await describeProgram(file)
     if (typeof described === 'string') return { reason: 'describe', text: tr`程序未响应 describe：${described}` }

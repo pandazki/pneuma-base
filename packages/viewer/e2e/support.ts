@@ -54,7 +54,7 @@ export type Cli = {
 
 function cli(): Cli {
   const home = tempDir('pb-e2e-home-')
-  const env = (extra: Record<string, string> = {}) => ({ PATH: process.env.PATH ?? '', HOME: home, PNEUMA_BASE_HOME: join(home, '.pneuma-base'), ...extra })
+  const env = (extra: Record<string, string> = {}) => ({ PATH: process.env.PATH ?? '', PNEUMA_BASE_LANG: process.env.PNEUMA_BASE_LANG ?? 'zh', HOME: home, PNEUMA_BASE_HOME: join(home, '.pneuma-base'), ...extra })
   const children: ChildProcess[] = []
   return {
     home,

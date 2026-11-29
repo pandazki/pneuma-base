@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // The product's text in three languages. The Chinese in the code is the key: every literal that holds
-// it goes through `tr`, and each unit's src/locales/en.ts and ja.ts translate those keys.
+// it goes through `tr` (Swift: `L`), and each unit's src/locales/en.ts and ja.ts (the Mac app's
+// Resources/locales/en.json and ja.json) translate those keys.
 //
 //   node scripts/i18n.mjs wrap [<file>…]   put each Chinese literal of a unit's files through tr (all units without files)
-//   node scripts/i18n.mjs sync             write each unit's catalogs: keys in the order the code says them, translations kept
+//   node scripts/i18n.mjs sync [<unit>…]   write each unit's catalogs (or the named units'): keys in the order the code says them, translations kept
 //   node scripts/i18n.mjs check            fail on an untranslated key, a translation that drops or invents a placeholder,
 //                                          a stale catalog, Chinese outside tr, or a cognition text without its en/ and ja/
 import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs'
@@ -38,7 +39,13 @@ const UNITS = [
  */
 const DATA = {
   'packages/kernel/src/cognition.ts': ['{{授权的名字}}', '{{同名时怎么办}}', '{{库的路径}}', '{{命令}}'],
+  'packages/plugin-ledger/src/stats.ts': ['主人'],
+  'packages/viewer/web/src/machine.tsx': ['简体中文', '日本語'],
+  'app/Sources/PneumaBase/Language.swift': ['简体中文', '日本語'],
 }
+
+/** The Mac app: its Swift says its text through `L("…", args…)`; the catalogs are JSON in its resources. */
+const SWIFT = { dir: 'app/Sources/PneumaBase', catalogs: 'app/Resources/locales' }
 
 const HAN = /[\u3000-\u303f\u3040-\u30ff\u3400-\u9fff\uff00-\uffef]/
 const unitOf = (file) => UNITS.find((u) => file.startsWith(`${u.dir}/`))
@@ -137,6 +144,64 @@ function wrap(file) {
   return edits.length
 }
 
+/** A Swift string literal starting at `s[i]` (a quote), cooked, and the index after it. Interpolation is not expected in a key. */
+function swiftLiteral(s, i) {
+  let out = ''
+  let j = i + 1
+  while (j < s.length && s[j] !== '"') {
+    if (s[j] === '\\') {
+      const c = s[j + 1]
+      if (c === 'u') {
+        const end = s.indexOf('}', j)
+        out += String.fromCodePoint(parseInt(s.slice(j + 3, end), 16))
+        j = end + 1
+        continue
+      }
+      out += { n: '\n', t: '\t', r: '\r', 0: '\0' }[c] ?? c
+      j += 2
+      continue
+    }
+    out += s[j++]
+  }
+  return { text: out, end: j + 1 }
+}
+
+const swiftFiles = () => readdirSync(join(ROOT, SWIFT.dir)).filter((n) => n.endsWith('.swift')).sort().map((n) => `${SWIFT.dir}/${n}`)
+
+/** Each line of the Swift sources that is code, not comment: `{ file, line, text }`. */
+const swiftLines = () => swiftFiles().flatMap((file) => readFileSync(join(ROOT, file), 'utf8').split('\n').map((text, i) => ({ file, line: i + 1, text })).filter((l) => !l.text.trimStart().startsWith('//')))
+
+function swiftKeys() {
+  const keys = new Map()
+  for (const { file, text } of swiftLines()) {
+    for (let at = text.indexOf('L("'); at !== -1; at = text.indexOf('L("', at + 1)) {
+      if (/\w/.test(text[at - 1] ?? '')) continue
+      const key = swiftLiteral(text, at + 2).text
+      if (!keys.has(key)) keys.set(key, file)
+    }
+  }
+  return keys
+}
+
+/** Chinese in a Swift literal that is not an `L` key, a log line, or data. */
+function swiftUntranslated() {
+  const found = []
+  for (const { file, line, text } of swiftLines()) {
+    const data = new Set(DATA[file] ?? [])
+    let rest = text.replace(/Log\.line\(.*$/, '')
+    for (let at = rest.indexOf('L("'); at !== -1; at = rest.indexOf('L("')) {
+      const { end } = swiftLiteral(rest, at + 2)
+      rest = rest.slice(0, at) + rest.slice(end)
+    }
+    for (const m of rest.matchAll(/"((?:[^"\\]|\\.)*)"/g)) if (HAN.test(m[1]) && !data.has(m[1])) found.push(`${file}:${line}  not through L: ${JSON.stringify(m[1]).slice(0, 80)}`)
+  }
+  return found
+}
+
+const swiftCatalog = (lang) => join(ROOT, SWIFT.catalogs, `${lang}.json`)
+const readSwiftCatalog = (lang) => new Map(existsSync(swiftCatalog(lang)) ? Object.entries(JSON.parse(readFileSync(swiftCatalog(lang), 'utf8'))) : [])
+const writeSwiftCatalog = (lang, keys, said) => writeFileSync(swiftCatalog(lang), `${JSON.stringify(Object.fromEntries([...keys.keys()].map((k) => [k, said.get(k) ?? ''])), null, 2)}\n`)
+
 /** The keys of a unit in the order its code says them, each with the files that say it. */
 function keysOf(unit) {
   const keys = new Map()
@@ -213,6 +278,17 @@ function check() {
       for (const key of said.keys()) if (!keys.has(key)) problems.push(`${unit.dir}/locales/${lang}.ts  stale: ${JSON.stringify(key).slice(0, 80)}`)
     }
   }
+  problems.push(...swiftUntranslated())
+  const keys = swiftKeys()
+  for (const lang of LANGUAGES) {
+    const said = readSwiftCatalog(lang)
+    for (const key of keys.keys()) {
+      const value = said.get(key)
+      if (!value) problems.push(`${SWIFT.catalogs}/${lang}.json  untranslated: ${JSON.stringify(key).slice(0, 80)}`)
+      else if (!sameSet(placeholders(key), placeholders(value))) problems.push(`${SWIFT.catalogs}/${lang}.json  placeholders differ: ${JSON.stringify(key).slice(0, 60)} → ${JSON.stringify(value).slice(0, 60)}`)
+    }
+    for (const key of said.keys()) if (!keys.has(key)) problems.push(`${SWIFT.catalogs}/${lang}.json  stale: ${JSON.stringify(key).slice(0, 80)}`)
+  }
   for (const { file, lang } of cognitionFiles()) {
     const translated = join(dirname(file), lang, file.split('/').pop())
     if (!existsSync(join(ROOT, translated))) problems.push(`${translated}  missing`)
@@ -233,14 +309,20 @@ if (command === 'wrap') {
   }
   console.log(`wrapped ${n} literal(s) in ${targets.length} file(s)`)
 } else if (command === 'sync') {
-  for (const unit of UNITS) {
+  const named = (dir) => files.length === 0 || files.some((f) => dir.startsWith(f.replace(/\/$/, '')))
+  for (const unit of UNITS.filter((u) => named(u.dir))) {
     const keys = keysOf(unit)
     for (const lang of LANGUAGES) writeCatalog(unit, lang, keys, readCatalog(unit, lang))
     console.log(`${unit.dir}: ${keys.size} key(s)`)
   }
+  if (named(SWIFT.dir)) {
+    const keys = swiftKeys()
+    for (const lang of LANGUAGES) writeSwiftCatalog(lang, keys, readSwiftCatalog(lang))
+    console.log(`${SWIFT.dir}: ${keys.size} key(s)`)
+  }
 } else if (command === 'check') {
   process.exitCode = check() ? 0 : 1
 } else {
-  console.error('usage: node scripts/i18n.mjs wrap [<file>…] | sync | check')
+  console.error('usage: node scripts/i18n.mjs wrap [<file>…] | sync [<unit>…] | check')
   process.exitCode = 2
 }

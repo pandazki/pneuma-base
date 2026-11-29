@@ -14,7 +14,7 @@ export const secretsDir = (home: string, plugin: string) => join(home, 'secrets'
 
 function fileOf(home: string, plugin: string, name: string): string {
   if (!PLUGIN_NAME.test(plugin)) throw new Error(tr`不是有效的插件名称：${plugin}`)
-  if (!SECRET_NAME.test(name)) throw new Error(tr`不是有效的密钥名称（须以字母开头，仅含小写字母、数字和连字符）：${name}`)
+  if (!SECRET_NAME.test(name)) throw new Error(tr`不是有效的密钥名称（须以小写字母开头，仅含小写字母、数字和连字符）：${name}`)
   return join(secretsDir(home, plugin), name)
 }
 

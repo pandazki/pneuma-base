@@ -2,7 +2,11 @@
 import type { FeedAct, OwnerAct, OwnerActDone, OwnerArgs, OwnerParams } from '@pneuma-base/sdk'
 import { tr } from './tr.js'
 
-/** Each kind of act as a word: the verb of an operation's name (CONTEXT.md section 8). */
+/**
+ * Each kind of act as a word: the verb of an operation's name (CONTEXT.md section 8), as an act done
+ * to nothing named says it. Set is 修改设置 here and 设置 · <what> with an object: 设置 alone is the
+ * name of the Settings page, which English and Japanese say differently.
+ */
 const ACT_WORDS: Record<FeedAct, string> = {
   created: tr`初始化`,
   on: tr`启用`,
@@ -13,7 +17,7 @@ const ACT_WORDS: Record<FeedAct, string> = {
   revoked: tr`撤销`,
   installed: tr`安装`,
   uninstalled: tr`卸载`,
-  set: tr`设置`,
+  set: tr`修改设置`,
   synced: tr`同步`,
   exported: tr`导出`,
   declined: tr`拒绝`,
@@ -34,8 +38,18 @@ const ACT_WORDS: Record<FeedAct, string> = {
   request: tr`请求`,
 }
 
+/** The acts whose object is a plugin, each as it is said with the plugin's title. */
+const PLUGIN_ACT_WORDS = {
+  on: (title: string) => tr`启用插件 · ${title}`,
+  off: (title: string) => tr`停用插件 · ${title}`,
+  synced: (title: string) => tr`同步插件 · ${title}`,
+  uninstalled: (title: string) => tr`卸载插件 · ${title}`,
+} satisfies Partial<Record<FeedAct, (title: string) => string>>
+type PluginAct = keyof typeof PLUGIN_ACT_WORDS
+const isPluginAct = (kind: FeedAct): kind is PluginAct => kind in PLUGIN_ACT_WORDS
+
 /** The acts whose object is a plugin, named on a page by its title. */
-export const PLUGIN_ACTS: ReadonlySet<FeedAct> = new Set(['on', 'off', 'synced', 'uninstalled'])
+export const PLUGIN_ACTS: ReadonlySet<FeedAct> = new Set(Object.keys(PLUGIN_ACT_WORDS) as PluginAct[])
 
 /** A command's act as this call runs it: what it is done to, from the first given of the arguments the act names, else its fixed name. */
 export function actDone(act: OwnerAct, params: OwnerParams, args: OwnerArgs): OwnerActDone {
@@ -56,8 +70,9 @@ export function actDone(act: OwnerAct, params: OwnerParams, args: OwnerArgs): Ow
  * its title in `titles`; the word alone for an act done to nothing named.
  */
 export function actWords(act: OwnerActDone, titles: ReadonlyMap<string, string>): string {
-  const word = ACT_WORDS[act.kind]
-  if (act.object === null) return word
-  const title = PLUGIN_ACTS.has(act.kind) ? titles.get(act.object) : undefined
-  return title === undefined ? `${word} · ${act.object}` : tr`${word}插件 · ${title}`
+  const { kind, object } = act
+  if (object === null) return ACT_WORDS[kind]
+  const title = titles.get(object)
+  if (isPluginAct(kind) && title !== undefined) return PLUGIN_ACT_WORDS[kind](title)
+  return kind === 'set' ? tr`设置 · ${object}` : `${ACT_WORDS[kind]} · ${object}`
 }

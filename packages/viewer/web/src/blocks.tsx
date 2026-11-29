@@ -523,7 +523,7 @@ function PreviewView({ block }: { block: Extract<Block, { kind: 'preview' }> }) 
  */
 function EmbedView({ block }: { block: Extract<Block, { kind: 'embed' }> }) {
   const href = outsideUrl(block.url)
-  if (href === null) return <p className="note">{tr`不是 HTTP 或 HTTPS URL，无法显示：`}{block.url}</p>
+  if (href === null) return <p className="note">{tr`不是 HTTP 或 HTTPS URL，无法显示：${block.url}`}</p>
   const sandbox = new URL(href).origin === window.location.origin ? 'allow-scripts' : 'allow-scripts allow-same-origin'
   return (
     <figure className="card embed" aria-label={block.title}>
@@ -618,7 +618,7 @@ export function BlockView({ block }: { block: Block }) {
       return (
         <p className="unknown">
           <CircleHelp strokeWidth={2} aria-hidden />
-          {tr`不支持的块类型：`}{String((block as { kind?: unknown }).kind)}
+          {tr`不支持的块类型：${String((block as { kind?: unknown }).kind)}`}
         </p>
       )
   }

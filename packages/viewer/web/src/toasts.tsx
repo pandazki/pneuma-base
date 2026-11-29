@@ -306,7 +306,7 @@ function PassMeter({ progress, stopping, onStop, tabbable }: { progress: PassPro
   const { done, total, atLeast } = progress
   const known = total !== null && total > 0
   const share = known ? Math.min(1, done / total) : null
-  const count = total === null ? `${done.toLocaleString()}` : `${done.toLocaleString()} / ${atLeast ? tr`至少 ` : ''}${total.toLocaleString()}`
+  const count = total === null ? done.toLocaleString() : atLeast ? tr`${done.toLocaleString()} / 至少 ${total.toLocaleString()}` : `${done.toLocaleString()} / ${total.toLocaleString()}`
   return (
     <div className="pass-meter">
       <div

@@ -34,7 +34,7 @@ export const sceneLine = (scene: SceneRow) => [tr`场景 ${shortScene(scene.id)}
 
 /** The answer to a scene id prefix that several scenes share: each with its whole id. */
 export function ambiguousText(prefix: string, scenes: SceneRow[], more: boolean): string {
-  return [tr`${more ? tr`至少有` : tr`有`} ${scenes.length} 个场景的编号以 ${prefix} 开头，请输入更长的编号：`, ...scenes.map((s) => `  ${[s.id, ...sceneParts(s)].join(' · ')}`)].join('\n')
+  return [more ? tr`至少有 ${scenes.length} 个场景的编号以 ${prefix} 开头，请输入更长的编号：` : tr`有 ${scenes.length} 个场景的编号以 ${prefix} 开头，请输入更长的编号：`, ...scenes.map((s) => `  ${[s.id, ...sceneParts(s)].join(' · ')}`)].join('\n')
 }
 
 /** What an origin seen and not said carries wherever it is shown: the app registered it, and it may be wrong. */

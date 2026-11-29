@@ -10,7 +10,7 @@ import { saveConfig } from './library.js'
 import { exists, typedDir } from './machine-files.js'
 import { messageOf, pluginContext } from './pipeline.js'
 import { installDir, loadDir, machineDirOf, machinePlugins, machinePluginsDir, uninstallDir, whyNotLoaded } from './plugin-table.js'
-import { formOf, type Action, type Context, type Library, type Plugin, type PluginContext, type PluginName, type PluginProblem, type PluginTable } from '@pneuma-base/sdk'
+import { formOf, sentences, type Action, type Context, type Library, type Plugin, type PluginContext, type PluginName, type PluginProblem, type PluginTable } from '@pneuma-base/sdk'
 import { tr } from './tr.js'
 
 export const PLUGIN = { name: 'plugin', hint: tr`插件名称`, required: true } as const
@@ -75,7 +75,8 @@ export const PLUGIN_LIBRARY_COMMANDS: readonly KernelCommand[] = [
       }
       const { library: updated, problems: described } = await saveConfig(library.root, { ...library.config, plugins: library.config.plugins.filter((p) => p !== name) }, call.table, call.ctx)
       const disabled = library.plugins.find((p) => p.name === name)
-      const text = tr`已停用插件「${disabled === undefined ? name : pluginTitle(disabled)}」，资料库说明已重新生成。插件的数据目录 .pneuma-base/${name}/ 保留不变。${warning === null ? '' : tr`\n停用前的插件提示：${warning}`}`
+      const said = tr`已停用插件「${disabled === undefined ? name : pluginTitle(disabled)}」，资料库说明已重新生成。插件的数据目录 .pneuma-base/${name}/ 保留不变。`
+      const text = warning === null ? said : `${said}\n${tr`停用前的插件提示：${warning}`}`
       return done(text, undefined, updated, [...heard.problems, ...described])
     },
   }),
@@ -117,9 +118,13 @@ export const PLUGIN_MACHINE_COMMANDS: readonly KernelCommand[] = [
       if (current && machineDirOf(current) === null) return refused('built-in-name', tr`安装失败：插件名称 ${name} 已被内置插件使用。请更换名称。`)
       const broken = !current && (await exists(join(machinePluginsDir(call.ctx.home), name)))
       await installDir(call.ctx.home, from, name)
-      const replaced = current ? tr`，替换原有版本 ${current.version ?? tr`（未注明版本）`}` : broken ? tr`，替换原有的加载失败的插件` : ''
+      const installed = current
+        ? tr`已将插件 ${named(loaded)} 安装到本机，替换原有版本 ${current.version ?? tr`（未注明版本）`}。`
+        : broken
+          ? tr`已将插件 ${named(loaded)} 安装到本机，替换原有的加载失败的插件。`
+          : tr`已将插件 ${named(loaded)} 安装到本机。`
       const use = tr`在资料库中启用：pneuma-base plugin enable ${name} --library <资料库目录>。`
-      return done(tr`已将插件 ${named(loaded)} 安装到本机${replaced}。${use}`, { name, version: loaded.version ?? null, replaced: current?.version ?? null, dir: join(machinePluginsDir(call.ctx.home), name) })
+      return done(sentences(installed, use), { name, version: loaded.version ?? null, replaced: current?.version ?? null, dir: join(machinePluginsDir(call.ctx.home), name) })
     },
   }),
   command({
@@ -158,7 +163,7 @@ export const PLUGIN_MACHINE_COMMANDS: readonly KernelCommand[] = [
       const plugins = await machineListing(call.ctx.home, call.table, call.ctx.library)
       const lines = plugins.map((p) => {
         const state = p.failed !== null ? tr`加载失败：${p.failed}` : [tr`契约 ${p.contract}`, p.origin === 'built-in' ? tr`内置` : tr`已安装`, ...(p.enabled ? [tr`已启用`] : [])].join(' · ')
-        const line = p.title === null ? p.summary : `${p.title}${p.summary === null ? '' : tr`：${p.summary}`}`
+        const line = p.title === null ? p.summary : p.summary === null ? p.title : tr`${p.title}：${p.summary}`
         return [`${p.name} ${p.version ?? '—'}  ${state}`, ...[line, p.about].flatMap((l) => (l === null ? [] : [`    ${l}`]))].join('\n')
       })
       return done(lines.join('\n') || tr`本机暂无插件。`, { plugins })

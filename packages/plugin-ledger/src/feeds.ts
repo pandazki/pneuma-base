@@ -16,6 +16,8 @@ import { tr } from './tr.js'
 type Read = Pick<Records, 'get' | 'under' | 'where' | 'count'>
 
 
+const WEEKDAYS = [tr`星期日`, tr`星期一`, tr`星期二`, tr`星期三`, tr`星期四`, tr`星期五`, tr`星期六`]
+
 /** A day as a feed's heading, in this machine's time zone, as the view runs: 今天, 昨天, else the date and the weekday. */
 function dayTitle(at: Instant, now: Instant): string {
   const d = new Date(at)
@@ -25,7 +27,7 @@ function dayTitle(at: Instant, now: Instant): string {
   yesterday.setDate(today.getDate() - 1)
   if (key(d) === key(today)) return tr`今天`
   if (key(d) === key(yesterday)) return tr`昨天`
-  const date = tr`${d.getMonth() + 1}月${d.getDate()}日 星期${tr`日一二三四五六`[d.getDay()]}`
+  const date = tr`${d.getMonth() + 1}月${d.getDate()}日 ${WEEKDAYS[d.getDay()]}`
   return d.getFullYear() === today.getFullYear() ? date : tr`${d.getFullYear()}年${date}`
 }
 
@@ -352,6 +354,6 @@ export async function sceneAnswer(records: Read, scene: SceneRow, conversation: 
 
 /** The answer when no single scene has the id or prefix asked for. */
 export function noSuchScene(input: string, named: number, more: boolean): ViewAnswer {
-  const title = named === 0 ? tr`场景不存在` : tr`${more ? tr`至少有` : tr`有`} ${named} 个场景的编号以 ${input} 开头`
+  const title = named === 0 ? tr`场景不存在` : more ? tr`至少有 ${named} 个场景的编号以 ${input} 开头` : tr`有 ${named} 个场景的编号以 ${input} 开头`
   return { title: tr`场景`, subtitle: input || null, blocks: [{ kind: 'empty', title, hint: null }] }
 }

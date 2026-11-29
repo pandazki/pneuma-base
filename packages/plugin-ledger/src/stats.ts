@@ -86,7 +86,7 @@ export type Outcome = 'pending' | 'withdrawn' | 'declined' | 'approved' | 'refus
  * The owner's name among the makers an item built on was made by, in the hour rows: a key the rows keep,
  * not text; the page names the owner as its face does (stats-page.ts).
  */
-export const OWNER_KEY = tr`主人`
+export const OWNER_KEY = '主人'
 
 export const OPEN_COUNTERS = { stale: 'open:stale', changed: 'open:changed', unknown: 'open:unknown', archived: 'open:archived' } as const
 

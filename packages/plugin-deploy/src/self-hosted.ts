@@ -26,7 +26,7 @@ const PLANE: Plane = { requests: tr`24 小时请求`, framed: true, visible: nul
 function seen(summary: AppSummary, detail: AppDetail | null, mine: boolean, spark: number[] | null): Seen {
   const registered = mine && detail?.status === 'registered'
   return {
-    takenBy: detail !== null && !mine ? tr`属于 ${detail.owner}` : null,
+    takenBy: detail !== null && !mine ? { kind: 'owner', owner: detail.owner } : null,
     status: detail?.status ?? summary.status,
     live: registered && summary.release !== null ? { release: summary.release, requests: summary.requests, errors: summary.errors, lastAccessAt: summary.lastAccessAt } : null,
     releases: (detail?.releases ?? []).map((r) => ({ number: r.number, publishedAt: r.publishedAt, content: r.bundle })),

@@ -4,13 +4,14 @@
 import { command, done, refused, type KernelCommand } from './kernel-command.js'
 import { parseLibraryPath, regionOf } from './paths.js'
 import { storageOf } from './storage.js'
-import { formOf, type Action, type Block, type FixedValue, type LibraryPath, type ListItem } from '@pneuma-base/sdk'
+import { formOf, sentences, type Action, type Block, type FixedValue, type LibraryPath, type ListItem } from '@pneuma-base/sdk'
 import { tr } from './tr.js'
 
 const PATH = { name: 'path', hint: tr`库内路径：该目录或文件及其中的全部内容` } as const
 const NAME = { name: 'name', hint: tr`名称：匹配任意层级中的同名文件或目录，例如 node_modules`, kind: 'value' } as const
 
-const listed = (n: { names: string[]; paths: string[] }) => tr`名称：${n.names.join(tr`、`) || tr`无`}；路径：${n.paths.join(tr`、`) || tr`无`}`
+/** The names and the paths of the rules, each a list in words, for the sentences that say the rules. */
+const listed = (n: { names: string[]; paths: string[] }) => ({ names: n.names.join(tr`、`) || tr`无`, paths: n.paths.join(tr`、`) || tr`无` })
 
 /** The path or name the owner wrote; a refusal when neither, or the path is not in the content. */
 function parsed(root: string, path: string | null, name: string | null): { paths?: LibraryPath[]; names?: string[] } | string {
@@ -31,7 +32,8 @@ export const IGNORE_COMMANDS: readonly KernelCommand[] = [
     scope: 'library',
     async run(_values, call) {
       const n = await storageOf(call.ctx.library.root).noise.list()
-      return done(tr`忽略规则（${n.declared ? tr`资料库根目录中声明` : tr`默认，未修改`}）。${listed(n)}`, n)
+      const { names, paths } = listed(n)
+      return done(n.declared ? tr`忽略规则（资料库根目录中声明）。名称：${names}；路径：${paths}` : tr`忽略规则（默认，未修改）。名称：${names}；路径：${paths}`, n)
     },
   }),
   command({
@@ -46,7 +48,8 @@ export const IGNORE_COMMANDS: readonly KernelCommand[] = [
       const what = parsed(call.ctx.library.root, path, name)
       if (typeof what === 'string') return refused('usage', what)
       const n = await storageOf(call.ctx.library.root).noise.add(what)
-      return done(tr`已忽略：${path ?? name}。资料库不再报告、不再进入该位置；撤销：ignore remove ${path ?? `--name ${name}`}。当前${listed(n)}`, n)
+      const { names, paths } = listed(n)
+      return done(tr`已忽略：${path ?? name}。资料库不再报告、不再进入该位置；撤销：ignore remove ${path ?? `--name ${name}`}。当前名称：${names}；路径：${paths}`, n)
     },
   }),
   command({
@@ -61,7 +64,8 @@ export const IGNORE_COMMANDS: readonly KernelCommand[] = [
       const what = parsed(call.ctx.library.root, path, name)
       if (typeof what === 'string') return refused('usage', what)
       const n = await storageOf(call.ctx.library.root).noise.remove(what)
-      return done(tr`已取消忽略：${path ?? name}。当前${listed(n)}`, n)
+      const { names, paths } = listed(n)
+      return done(tr`已取消忽略：${path ?? name}。当前名称：${names}；路径：${paths}`, n)
     },
   }),
 ]
@@ -85,7 +89,7 @@ export async function ignoreSection(root: string): Promise<Block> {
     kind: 'section',
     title: tr`忽略规则`,
     note: null,
-    about: tr`资料库不报告、不进入的名称和路径：名称匹配任意层级，路径仅匹配该位置。${n.declared ? tr`记录在资料库根目录中，随资料库移动。` : tr`当前为默认规则。`}`,
+    about: sentences(tr`资料库不报告、不进入的名称和路径：名称匹配任意层级，路径仅匹配该位置。`, n.declared ? tr`记录在资料库根目录中，随资料库移动。` : tr`当前为默认规则。`),
     count: items.length,
     collapse: 'closed',
     blocks: items.length > 0 ? [{ kind: 'list', items }] : [{ kind: 'text', tone: 'neutral', text: tr`暂无忽略规则：资料库中的全部内容均会报告。` }],

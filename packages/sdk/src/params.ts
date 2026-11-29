@@ -20,14 +20,20 @@ export function defineCommand<const P extends OwnerParams>(
   return { ...rest, run: (args, ctx) => run(args.values as ParamValues<P>, ctx, args.secret) }
 }
 
+/**
+ * A hint as a placeholder in a usage line: `<grant name>`. A hint is also a form's label, so English
+ * capitalizes it; in a line it starts lowercase, as hand-written text writes it (an acronym stays).
+ */
+export const placeholder = (hint: string): string => `<${/^[A-Z][a-z]/.test(hint) ? hint[0]!.toLowerCase() + hint.slice(1) : hint}>`
+
 const slot = (a: PositionalParam) => {
-  const one = `<${a.hint}>${a.many ? '…' : ''}`
+  const one = `${placeholder(a.hint)}${a.many ? '…' : ''}`
   return a.required ? one : `[${one}]`
 }
 
 const flagSlot = (f: FlagParam) => {
   if (f.kind === 'boolean') return `[--${f.name}]`
-  const value = f.options ? f.options.map((o) => o.value).join('|') : `<${f.hint}>${f.kind === 'list' ? '…' : ''}`
+  const value = f.options ? f.options.map((o) => o.value).join('|') : `${placeholder(f.hint)}${f.kind === 'list' ? '…' : ''}`
   return f.required ? `--${f.name} ${value}` : `[--${f.name} ${value}]`
 }
 

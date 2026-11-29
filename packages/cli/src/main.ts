@@ -85,9 +85,13 @@ function ownerHelp(commands: OwnerCommandInfo[], library: Library | null): strin
   const lines = commands.map((c) => {
     const gate = c.destructive ? tr`；将丢失数据，仅所有者可执行，需当面确认` : c.ownerOnly ? tr`；仅所有者可执行` : ''
     const machine = c.machine ? tr`；无需指定资料库` : ''
-    return `  ${[c.name, ...(c.usage === null ? [] : [c.usage])].join(' ')}\n      ${c.summary}${gate}${machine}${c.by === 'kernel' ? '' : tr`（${c.by}）`}`
+    const said = `${c.summary}${gate}${machine}`
+    return `  ${[c.name, ...(c.usage === null ? [] : [c.usage])].join(' ')}\n      ${c.by === 'kernel' ? said : tr`${said}（${c.by}）`}`
   })
-  const head = tr`所有者命令${library === null ? '' : tr`（${library.root} 可用）`}，除 skill install 和无需指定资料库的命令外均需加 --library <资料库目录>：`
+  const head =
+    library === null
+      ? tr`所有者命令，除 skill install 和无需指定资料库的命令外均需加 --library <资料库目录>：`
+      : tr`所有者命令（${library.root} 可用），除 skill install 和无需指定资料库的命令外均需加 --library <资料库目录>：`
   const more = library === null ? [tr`资料库中启用的插件各自提供命令，pneuma-base --help --library <资料库目录> 列出该资料库的全部可用命令。`] : []
   return [head, ...lines, ...more].join('\n')
 }
@@ -288,7 +292,7 @@ const SPECS: Spec[] = [
       }
       const where = r.packages === null ? [tr`未指定 --packages：package.json 按包名依赖两个包，而这两个包未发布到 npm，npm install 将失败。请改用空目录，加 --packages <包文件目录> 重新生成。`] : []
       const next = [`cd ${dir}`, 'npm install', 'npm test', 'npm run install-local', tr`npx -- pneuma-base plugin enable ${r.name} --library <资料库目录>`]
-      const standard = tr`插件规范：${r.standard ?? tr`npm install 后位于 node_modules/pneuma-base/PLUGINS.md`}`
+      const standard = r.standard === null ? tr`插件规范：npm install 后位于 node_modules/pneuma-base/PLUGINS.md` : tr`插件规范：${r.standard}`
       const lines = [tr`已在 ${dir} 生成插件 ${r.name}（${r.kind}），共 ${r.files.length} 个文件，README.md 说明每个文件的用途。`, standard, ...where, tr`下一步：`, ...next.map((l) => `  ${l}`)]
       return { json: { outcome: 'done', problems: [], ...r }, lines, exit: 0 }
     },
@@ -433,8 +437,8 @@ export async function main(argv: readonly string[], builtins: PluginTable, io: I
   } catch (error) {
     if (error instanceof UsageError) {
       io.err(tr`用法错误：${error.message}`)
-      // A command's own usage line, when the message ends with one, says more than the general one.
-      io.err(tr`${error.message.includes(tr`\n用法：`) ? '' : `${USAGE}\n`}所有者命令：pneuma-base --help --library <资料库目录> 列出该资料库的全部可用命令。`)
+      // A message of more than one line ends with the command's own usage line, which says more than the general one.
+      io.err(tr`${error.message.includes('\n') ? '' : `${USAGE}\n`}所有者命令：pneuma-base --help --library <资料库目录> 列出该资料库的全部可用命令。`)
       return 1
     }
     io.err(tr`出错：${error instanceof Error ? error.message : String(error)}`)

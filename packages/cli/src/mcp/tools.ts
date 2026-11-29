@@ -21,17 +21,18 @@ import { UsageError } from '../args.js'
 import { ownerText } from '../format.js'
 import { answer, refusal, VERBS, type Answer, type Bound, type Verb, type VerbInput, type VerbParams } from '../verbs.js'
 import type { Face, JsonSchema, Resource, ResourceText, Tool, ToolResult } from './server.js'
+import { sentences } from '@pneuma-base/sdk'
 import { tr } from '../tr.js'
 
 /** Written for this face, ahead of the library's description: how its command lines become tools, how put takes content, where management is. */
-const PREAMBLE = [
+const PREAMBLE = sentences(
   tr`此 MCP 连接对应一个 Pneuma Base 资料库，下文是该资料库的说明。`,
   tr`说明中的每条命令行 \`pneuma-base @<授权名称> <命令> …\` 对应同名工具，参数相同：位置参数和选项均写成同名属性（\`--include-archived\` 写成 \`include-archived\`），所有者命令名称中的空格换成 \`_\`（\`deploy list\` 对应工具 \`deploy_list\`）；\`@<授权名称>\` 已由本连接确定，无需填写。`,
   tr`\`put\` 添加本机的外部文件或目录时，\`what\` 填写其绝对路径；直接添加一段内容时不填 \`what\`，文本填在 \`text\`，字节以 base64 编码填在 \`base64\`，并填写 \`to\`。`,
   tr`经 MCP 无法读取磁盘上的资料库文件，查看内容用 \`inspect\` 加 \`content: true\`；带标记的目录先返回文件列表，再用 \`file\` 读取其中一个文件。`,
   tr`本连接是一次会话，所有操作均记录在当前授权名称下；新建授权、启用或停用插件、设置密钥、清空归档等管理操作由所有者在管理界面中执行，此处不提供相应工具。`,
   tr`需要所有者执行其中不丢失数据的命令时，用 \`ask\`：\`why\` 填写原因，\`command\` 为该命令的词和参数，例如 \`["plugin", "enable", "version"]\`；所有者批准后按原样运行，结果见下次 \`check\`。`,
-].join('')
+)
 
 const DESCRIPTION_URI = 'pneuma-base://library/description'
 const PAGE_URI = 'pneuma-base://library/show/'

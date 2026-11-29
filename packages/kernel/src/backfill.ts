@@ -92,7 +92,8 @@ export async function backfilling(ctx: Context): Promise<Map<PluginName, Backfil
 const COMMAND = (name: string) => `pneuma-base plugin backfill ${name}`
 
 /** How far a plugin's backfill got, in words. */
-export const backfillingCount = (c: Backfilling): string => tr`启用前已登记的${c.total === null ? tr`条目` : tr` ${c.total} 个条目`}已补录 ${c.done} 个`
+export const backfillingCount = (c: Backfilling): string =>
+  c.total === null ? tr`启用前已登记的条目已补录 ${c.done} 个` : tr`启用前已登记的 ${c.total} 个条目已补录 ${c.done} 个`
 
 /** The one line a plugin's answers carry until its backfilling has finished. */
 export const backfillingLine = (c: Backfilling): string => tr`${backfillingCount(c)}；继续补录：${COMMAND(c.plugin)}`

@@ -10,6 +10,7 @@ import { siteName } from './model.js'
 import { closeTarget, declaredAt, looks, onlyTarget, openTarget, record, setSecret, settle, sweep, targetFile, itemPath, withRun, type Done, type Given, type Kit, type Run, type Settled } from './reconcile.js'
 import type { Target, TargetAdapter } from './target.js'
 import { kindUsage, lookText, noTarget, STATUS } from './words.js'
+import { sentences } from '../../locale.js'
 import { tr } from '../../tr.js'
 
 const done = (text: string, data?: unknown): OwnerAnswer => ({ outcome: 'done', text, ...(data === undefined ? {} : { data }) })
@@ -24,10 +25,10 @@ export const switchName = (plugin: string, publish: boolean) => `${plugin} ${pub
 export const SWITCH_PARAMS = { positional: [{ name: 'path', hint: tr`库内路径`, required: true }] } as const
 
 /** The item an input names, as one that can be declared deployable: in the content, there now. `then`: what may follow once it is unarchived. */
-export async function declarable(tools: PluginTools, input: string, then: string): Promise<{ path: LibraryPath } | { refused: string }> {
+export async function declarable(tools: PluginTools, input: string, then: 'publish' | 'declare'): Promise<{ path: LibraryPath } | { refused: string }> {
   const path = await itemPath(tools, input)
   if (path === null) return { refused: tr`${input} 不在资料库中` }
-  const archivedText = { refused: tr`${path} 已归档；取消归档后再${then}` }
+  const archivedText = { refused: then === 'publish' ? tr`${path} 已归档；取消归档后再发布` : tr`${path} 已归档；取消归档后再声明` }
   if (tools.regionOf(path) === 'archive') return archivedText
   const [here, archived] = await tools.what([path, tools.archivedPath(path)])
   const item = (at: typeof here) => at?.kind === 'file' || at?.kind === 'bundle'
@@ -37,19 +38,33 @@ export async function declarable(tools: PluginTools, input: string, then: string
   return { path }
 }
 
+/** What the owner is told of a switch turned on, which publishes, or off, which unpublishes, when it did not simply do that. */
+const SWITCHED: Record<'on' | 'off', { look: (path: string, look: string) => string; noTarget: (path: string) => string; failed: (path: string, message: string) => string }> = {
+  on: {
+    look: (path, look) => tr`已开启 ${path} 的开关：${look}`,
+    noTarget: (path) => tr`已开启 ${path} 的开关；未连接部署目标，未发布。`,
+    failed: (path, message) => tr`已开启 ${path} 的开关，发布失败：${message}。`,
+  },
+  off: {
+    look: (path, look) => tr`已关闭 ${path} 的开关：${look}`,
+    noTarget: (path) => tr`已关闭 ${path} 的开关；未连接部署目标，未取消发布。`,
+    failed: (path, message) => tr`已关闭 ${path} 的开关，取消发布失败：${message}。`,
+  },
+}
+
 /** What the owner is told after the switch: the address once published, the fact once unpublished, else the state. */
 function switchedText(r: Settled, publish: boolean): string {
   const { path } = r.thing
   if (publish && r.status === 'published') return tr`已发布 ${path}${r.url ? ` → ${r.url}` : ''}`
   if (!publish && r.status === 'unpublished') return tr`已取消发布 ${path}。`
-  return tr`已${publish ? tr`开启` : tr`关闭`} ${path} 的开关：${lookText(r)}`
+  return SWITCHED[publish ? 'on' : 'off'].look(path, lookText(r))
 }
 
 function switchCommand(kit: Kit, publish: boolean): OwnerCommand {
-  const [verb, effect] = publish ? [tr`开启`, tr`发布`] : [tr`关闭`, tr`取消发布`]
+  const side = publish ? 'on' : 'off'
   return defineCommand({
     name: switchName(kit.name, publish),
-    act: { kind: publish ? 'on' : 'off', object: 'path' },
+    act: { kind: side, object: 'path' },
     summary: publish ? tr`发布条目，之后部署目标随其内容更新；未声明的条目，所有者发布即声明` : tr`取消发布条目`,
     params: SWITCH_PARAMS,
     destructive: false,
@@ -60,7 +75,7 @@ function switchCommand(kit: Kit, publish: boolean): OwnerCommand {
         if (id === null) {
           if (!publish) return refused('not-declared', tr`${input} 未声明可部署。`)
           // The owner publishing an item declares it: one act, in the owner's name.
-          const item = await declarable(ctx.tools, input, tr`发布`)
+          const item = await declarable(ctx.tools, input, 'publish')
           if ('refused' in item) return refused('not-declared', item.refused)
           id = newItemId()
           record(run, { kind: 'declare', thing: id, path: item.path, note: null })
@@ -70,8 +85,8 @@ function switchCommand(kit: Kit, publish: boolean): OwnerCommand {
         if (item?.on !== publish || !item.decided) record(run, { kind: 'switch', thing: id, on: publish })
         const r = await settle(run, id)
         const path = r.thing.path
-        if (r.problem?.kind === 'no-target') return refused('no-target', tr`已${verb} ${path} 的开关；未连接部署目标，未${effect}。`)
-        if (r.problem?.kind === 'failed') return refused(publish ? 'publish-failed' : 'unpublish-failed', tr`已${verb} ${path} 的开关，${effect}失败：${r.problem.message}。`)
+        if (r.problem?.kind === 'no-target') return refused('no-target', SWITCHED[side].noTarget(path))
+        if (r.problem?.kind === 'failed') return refused(publish ? 'publish-failed' : 'unpublish-failed', SWITCHED[side].failed(path, r.problem.message))
         return done(switchedText(r, publish), { path, status: r.status, site: r.site, url: r.url })
       })
     },
@@ -184,17 +199,18 @@ function givenOf(t: TargetAdapter, values: OwnerValues): Given {
 /** What is wrong with the values for the kind chosen: a flag of another kind given, or one of its own required flags left out. */
 function kindWrong(kit: Kit, t: TargetAdapter, values: OwnerValues): string | null {
   const own = new Set(['kind', ...t.params.map((f) => f.name)])
-  const how = tr`\n用法：${targetSetName(kit)} ${kindUsage(kit, t)}`
+  // The usage on a line of its own, which the command line tells by the line break.
+  const how = (wrong: string) => `${wrong}\n${tr`用法：${targetSetName(kit)} ${kindUsage(kit, t)}`}`
   const other = Object.keys(values).find((name) => !own.has(name) && given(values[name]))
-  if (other !== undefined) return tr`--kind ${t.kind} 不接受 --${other}。${how}`
+  if (other !== undefined) return how(tr`--kind ${t.kind} 不接受 --${other}。`)
   const missing = t.params.find((f) => f.required && !given(values[f.name]))
-  return missing === undefined ? null : tr`--kind ${t.kind} 需指定 --${missing.name}。${how}`
+  return missing === undefined ? null : how(tr`--kind ${t.kind} 需指定 --${missing.name}。`)
 }
 
 /** What `target set` says of the required secrets the target reads that the owner has not set. */
 function secretNote(kit: Kit, unset: readonly SecretDecl[]): string[] {
   const required = unset.filter((s) => s.optional !== true).map((s) => s.name)
-  return required.length === 0 ? [] : [tr`该部署目标需要密钥 ${required.join(tr`、`)}，未设置：${required.map((name) => setSecret(kit, name)).join(tr`；`)}。`]
+  return required.length === 0 ? [] : [tr`该部署目标需要密钥 ${required.join(tr`、`)}，未设置。设置命令：${required.map((name) => setSecret(kit, name)).join(tr`；`)}。`]
 }
 
 /** How many items switched on in the content the target `t` does not hold under the name it gives them, by the records. */
@@ -245,7 +261,7 @@ function targetSetCommand(kit: Kit): OwnerCommand {
           ...(waiting > 0 ? [tr`${waiting} 个待发布。`] : []),
           ...(old > 0 && run.target ? [tr`${run.target.label} 上的 ${old} 个条目未取消发布。`] : []),
         ]
-        return done([tr`已连接 ${next.label}。`, ...secrets, ...notes].join(''), { target: stored })
+        return done(sentences(tr`已连接 ${next.label}。`, ...secrets, ...notes), { target: stored })
       })
     },
   }
@@ -287,7 +303,7 @@ function targetRemoveCommand(kit: Kit): OwnerCommand {
         if (run.target === null) return refused('no-target', tr`未连接部署目标。`)
         const left = heldOn(run, run.target)
         await targetFile(ctx).remove()
-        return done(tr`已断开连接 ${run.target.label}。${left > 0 ? tr`${left} 个已发布的条目未取消发布。` : ''}`, { left })
+        return done(sentences(tr`已断开连接 ${run.target.label}。`, ...(left > 0 ? [tr`${left} 个已发布的条目未取消发布。`] : [])), { left })
       })
     },
   })

@@ -124,7 +124,7 @@ export function Palette({ leaving, views, groupOf, actions, onClose, onPage, onO
         entries: g.items.map((f, i) => ({
           id: `hit-${k}-${i}`,
           icon: <File />,
-          name: `${f.key}${f.marks.map((m) => tr`（${m}）`).join('')}`,
+          name: f.marks.reduce((name, m) => tr`${name}（${m}）`, f.key),
           // A plugin's words carry moments as the command line writes them; here they read in local time.
           hint: localMoments(f.details.join(' · ')) || undefined,
           choose: close(() => onOpen({ view: 'item', params: { path: f.path as string }, target: 'panel' })),

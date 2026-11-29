@@ -2,7 +2,7 @@
 // its own: sync now deletes on the other side only what the owner deleted with a destructive
 // command, already confirmed in person. So none is destructive and an agent may run them.
 import { resolve } from 'node:path'
-import { defineCommand, type OwnerAnswer, type OwnerCommand } from '@pneuma-base/kernel'
+import { defineCommand, sentences, type OwnerAnswer, type OwnerCommand } from '@pneuma-base/kernel'
 import { envelope, writeFacts, type RunFact, type TargetFact } from './facts.js'
 import { machineTarget } from './rows.js'
 import { countsText, notReadyText, overlaps, pendingOf, prepare, run, status, targetOf, when } from './sync.js'
@@ -69,7 +69,7 @@ const now = defineCommand({
   ownerOnly: false,
   async run(_values, ctx) {
     const prepared = await prepare(ctx, (await targetOf(ctx)).record, 'run')
-    if (prepared.kind !== 'ready') return refused(prepared.kind, tr`${notReadyText(prepared, ctx.session.machine)}未做任何变更。`)
+    if (prepared.kind !== 'ready') return refused(prepared.kind, sentences(notReadyText(prepared, ctx.session.machine), tr`未做任何变更。`))
     const fact = await run(ctx, prepared)
     const text = runText(fact).join('\n')
     return fact.outcome === 'done' ? done(text, fact) : refused('target-failed', text, fact)
@@ -88,7 +88,7 @@ const statusCommand = defineCommand({
     const pending = prepared.kind === 'ready' ? pendingOf(prepared.plan) : null
     const lines = [
       ...(record ? [tr`目标：目录 ${record.target.path}（机器 ${record.machine}，设置时间 ${when(record.at)}）`] : []),
-      ...(record ? [last ? tr`上次同步：${when(last.at)}，${last.outcome === 'done' ? countsText(last.counts) : tr`中断：${last.message}`}` : tr`上次同步：本机尚未同步`] : []),
+      ...(record ? [last === null ? tr`上次同步：本机尚未同步` : last.outcome === 'done' ? tr`上次同步：${when(last.at)}，${countsText(last.counts)}` : tr`上次同步：${when(last.at)}，中断：${last.message}`] : []),
       prepared.kind !== 'ready' ? notReadyText(prepared, ctx.session.machine) : prepared.plan.steps.length === 0 ? tr`待同步：无` : tr`待同步：${countsText(pendingOf(prepared.plan))}`,
       ...(copies.length > 0 ? [tr`现存冲突副本：`, ...copies.map((c) => tr`  ${c.copy}（${c.original} 的另一侧版本）`)] : []),
     ]

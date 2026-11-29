@@ -1,7 +1,7 @@
 // The storage commands, owner-only and of this machine: which providers it has, installing one from a
 // repository's releases, removing one, updating one (ARCHITECTURE.md「存储」;
 // PROVIDERS.md). And the section of the settings page that shows them, with their forms.
-import { formOf, type Action, type Block, type Call, type Context, type Instant, type ListItem, type OwnerParams } from '@pneuma-base/sdk'
+import { formOf, sentences, type Action, type Block, type Call, type Context, type Instant, type ListItem, type OwnerParams } from '@pneuma-base/sdk'
 import { command, done, refused, type KernelCommand, type Outcome } from './kernel-command.js'
 import type { OwnerCall } from './owner.js'
 import { candidateOf, fetchManifest, installCandidate, parseRelease, RELEASE, type Candidate, type Refusal } from './provider-install.js'
@@ -50,7 +50,9 @@ function ownerForm(name: string, params: OwnerParams, fixed: Record<string, stri
 }
 
 const statement = (repository: string, version: string, sha256: string, replacing: Provider | null) =>
-  tr`存储提供者是以当前用户身份运行的程序，可访问资料库中的全部内容。${replacing ? tr`将 ${replacing.name} ${replacing.version} 更新为` : tr`将安装`} ${repository} 的 ${version}，校验和 sha256:${sha256}。`
+  replacing
+    ? tr`存储提供者是以当前用户身份运行的程序，可访问资料库中的全部内容。将 ${replacing.name} ${replacing.version} 更新为 ${repository} 的 ${version}，校验和 sha256:${sha256}。`
+    : tr`存储提供者是以当前用户身份运行的程序，可访问资料库中的全部内容。将安装 ${repository} 的 ${version}，校验和 sha256:${sha256}。`
 
 /**
  * Installs a candidate, or replaces the one installed. Third-party: the owner accepts the trust
@@ -63,7 +65,7 @@ async function acquire(call: OwnerCall, c: Candidate, checksum: string | null, r
   if (checksum !== null && checksum.replace(/^sha256:/, '') !== executable.sha256) {
     return refused('checksum-changed', tr`--checksum 为 ${checksum}，${c.repository} 的 ${manifest.version} 当前为 sha256:${executable.sha256}。`)
   }
-  if (!c.official && checksum === null && !(await call.confirm(tr`${shown}确认？`))) {
+  if (!c.official && checksum === null && !(await call.confirm(sentences(shown, tr`确认？`)))) {
     const offer = accept(executable.sha256)
     const typed = [offer.call.command, ...offer.call.args.positional, '--checksum', executable.sha256].join(' ')
     return {
@@ -71,11 +73,15 @@ async function acquire(call: OwnerCall, c: Candidate, checksum: string | null, r
     }
   }
   const r = await installCandidate(call.ctx.home, call.env, c, new Date().toISOString() as Instant)
-  if ('reason' in r) return refused(r.reason, tr`${replacing ? tr`更新` : tr`安装`}失败：${r.text}`)
+  if ('reason' in r) return refused(r.reason, replacing ? tr`更新失败：${r.text}` : tr`安装失败：${r.text}`)
   const p = r.provider
-  const suite = tr`契约测试：${r.vetted.met} 项通过${r.vetted.notExercised > 0 ? tr`，${r.vetted.notExercised} 项无法在本机测试` : ''}。`
-  const head = replacing ? tr`已将存储提供者 ${p.name} 从 ${replacing.version} 更新为 ${p.version}` : tr`已安装存储提供者 ${p.name} ${p.version}`
-  return done(tr`${head}（来自 ${c.repository}，地址：${p.addresses.join(tr`、`)}，契约 ${p.contract}）。${suite}`, { provider: p, vetted: r.vetted })
+  const { met, notExercised } = r.vetted
+  const suite = notExercised > 0 ? tr`契约测试：${met} 项通过，${notExercised} 项无法在本机测试。` : tr`契约测试：${met} 项通过。`
+  const addresses = p.addresses.join(tr`、`)
+  const head = replacing
+    ? tr`已将存储提供者 ${p.name} 从 ${replacing.version} 更新为 ${p.version}（来自 ${c.repository}，地址：${addresses}，契约 ${p.contract}）。`
+    : tr`已安装存储提供者 ${p.name} ${p.version}（来自 ${c.repository}，地址：${addresses}，契约 ${p.contract}）。`
+  return done(sentences(head, suite), { provider: p, vetted: r.vetted })
 }
 
 /** The official entry for a repository, when the list names one that is not built in. */
@@ -141,7 +147,7 @@ const storageUpdate = command({
     const official = there.official ? officialFor(repository) : undefined
     const manifest = await fetchManifest(call.env, { repository, tag: official ? official.version : null })
     if ('reason' in manifest) return refused(manifest.reason, tr`更新失败：${manifest.text}`)
-    if (manifest.name !== name) return refused('name-changed', tr`更新失败：${repository} 当前的发布版本为 ${manifest.name}，而非 ${name}。`)
+    if (manifest.name !== name) return refused('name-changed', tr`更新失败：${repository} 当前发布的存储提供者名为 ${manifest.name}，而非 ${name}。`)
     if (manifest.version === there.version) return done(tr`${name} 已是 ${there.version}。`, { provider: there })
     const c = official ? officialCandidate(official, candidateOf(repository, manifest, true)) : candidateOf(repository, manifest, false)
     if ('reason' in c) return refused(c.reason, tr`更新失败：${c.text}`)
@@ -167,7 +173,8 @@ const storageRemove = command({
     }
     const users = librariesUsing(call.ctx.home, name)
     await removeInstalled(call.ctx.home, name)
-    return done(tr`已卸载存储提供者 ${name} ${there.version}。${users.length === 0 ? '' : tr`\n使用该提供者的资料库：${users.join(tr`、`)}`}`, { provider: there, libraries: users })
+    const removed = tr`已卸载存储提供者 ${name} ${there.version}。`
+    return done(users.length === 0 ? removed : `${removed}\n${tr`使用该提供者的资料库：${users.join(tr`、`)}`}`, { provider: there, libraries: users })
   },
 })
 
@@ -209,7 +216,7 @@ export async function storageSection(ctx: Context, inside: Block[] = []): Promis
   } catch {
     used = null
   }
-  const install = (o: OfficialProvider): Action => ({ label: tr`安装 ${o.summary}`, tone: 'default', confirm: null, inputs: [], call: ownerForm('storage install', INSTALL_PARAMS, { repository: o.repository }), as: 'menu', icon: 'plus' })
+  const install = (o: OfficialProvider): Action => ({ label: tr`安装 ${o.summary ?? o.name}`, tone: 'default', confirm: null, inputs: [], call: ownerForm('storage install', INSTALL_PARAMS, { repository: o.repository }), as: 'menu', icon: 'plus' })
   const installed = providers.filter((p) => p.origin.kind !== 'built-in')
   const { inputs, call } = formOf({ name: 'storage install', params: INSTALL_PARAMS })
   const actions: Action[] = [

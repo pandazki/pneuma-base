@@ -67,13 +67,13 @@ async function firstItemStep({ ctx }: ViewerCall): Promise<Step> {
   const { root } = ctx.library
   const page = await storageOf(root).overview('', { limit: FIRST_LOOK })
   const items = isFailure(page) ? [] : page.entries.filter((e) => !KERNEL_ENTRIES.has(e.place) && !e.place.startsWith('.'))
-  const atLeast = !isFailure(page) && page.more !== null ? tr`至少 ` : ' '
+  const more = !isFailure(page) && page.more !== null
   const command = tr`pneuma-base put <文件或文件夹> --to ${INBOX}/<名称> --imported --by owner --library ${shellWord(root)}`
   return {
     key: 'first',
     title: tr`添加第一个条目`,
     done: items.length > 0,
-    summary: items.length > 0 ? tr`资料库根目录中有${atLeast}${items.length} 个条目` : null,
+    summary: items.length === 0 ? null : more ? tr`资料库根目录中有至少 ${items.length} 个条目` : tr`资料库根目录中有 ${items.length} 个条目`,
     blocks: [{ kind: 'drop', to: INBOX, command, action: { ...placeAction(INBOX), label: tr`从本机添加…`, as: 'primary' } }],
   }
 }

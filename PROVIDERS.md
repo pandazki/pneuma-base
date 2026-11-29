@@ -109,7 +109,7 @@ $PNEUMA_BASE_HOME/storage/
 
 ## 官方名单
 
-`official-providers.json` 在内核的包里，随安装包更新。一条是名字、一句话、答的写法、仓库、版本、`builtIn`（这个安装自带它）和各平台的 sha256。打包（`scripts/pack-dist.mjs`）给内置的那一条填上版本和本平台程序的 sha256。名单里只有本机文件夹一条，标着内置。`PNEUMA_BASE_OFFICIAL_PROVIDERS` 可以换成另一份名单（测试用）。
+`official-providers.json` 在内核的包里，随安装包更新。一条是名字、答的写法、仓库、版本、`builtIn`（这个安装自带它）和各平台的 sha256。官方提供者的说明不在名单里，是内核的文字（`providers.ts`），和产品的其他文字一样说三种语言；内核不认识的官方提供者显示它的名字。打包（`scripts/pack-dist.mjs`）给内置的那一条填上版本和本平台程序的 sha256。名单里只有本机文件夹一条，标着内置。`PNEUMA_BASE_OFFICIAL_PROVIDERS` 可以换成另一份名单（测试用）。
 
 ## 平台
 

@@ -62,7 +62,9 @@ export const REQUEST_COMMANDS: readonly KernelCommand[] = [
       // A plugin may have changed since the ask: what turned destructive needs its own in-person confirmation, which approving does not give.
       const now = ownerFace.commands(call.ctx.library.plugins).find((c) => c.name === r.command)
       if (now !== undefined && (now.destructive || (now.ownerOnly && !now.askable))) {
-        const text = tr`「${r.command}」当前${now.destructive ? tr`将丢失数据，需当面确认` : tr`不可请求`}，批准不会运行该命令。如需执行，请直接运行：${r.line}`
+        const text = now.destructive
+          ? tr`「${r.command}」当前将丢失数据，需当面确认，批准不会运行该命令。如需执行，请直接运行：${r.line}`
+          : tr`「${r.command}」当前不可请求，批准不会运行该命令。如需执行，请直接运行：${r.line}`
         await recordDecision(root, r.id, call.ctx.now, { decision: 'approved', outcome: { outcome: 'refused', reason: 'no-longer-askable', text } })
         return refused('no-longer-askable', text)
       }
@@ -96,7 +98,11 @@ export const REQUEST_COMMANDS: readonly KernelCommand[] = [
       if (r === null) return noSuch(id)
       if (!isPending(r)) return notPending(r)
       await recordDecision(root, r.id, call.ctx.now, { decision: 'declined', reason })
-      return done(tr`已拒绝 ${r.by.name} 的请求 ${r.id}：${r.line}${reason === null ? '' : tr`。原因：${reason}`}。${r.by.name} 下次 check 时可见。`, { request: r.id })
+      const text =
+        reason === null
+          ? tr`已拒绝 ${r.by.name} 的请求 ${r.id}：${r.line}。${r.by.name} 下次 check 时可见。`
+          : tr`已拒绝 ${r.by.name} 的请求 ${r.id}：${r.line}。原因：${reason}。${r.by.name} 下次 check 时可见。`
+      return done(text, { request: r.id })
     },
   }),
 ]

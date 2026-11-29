@@ -1,9 +1,9 @@
 // The language this process speaks, decided once as it starts: every answer, page and description it
-// writes is in it. ARCHITECTURE.md「语言」.
+// writes is in it. ARCHITECTURE.md「语言」 (section 10).
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { localeOf, type Locale } from './i18n.js'
+import { localeOf, sentencesIn, type Locale } from './i18n.js'
 
 /** The file on this machine that names its language, one word: zh, ja or en. The Mac app writes it. */
 export const LANGUAGE_FILE = 'language'
@@ -26,6 +26,9 @@ export function processLocale(env: NodeJS.ProcessEnv): Locale {
 
 /** The language of this process. */
 export const LOCALE: Locale = processLocale(process.env)
+
+/** Sentences as one text in the language of the process. */
+export const sentences = (...parts: string[]): string => sentencesIn(LOCALE, parts)
 
 /**
  * A text file of a package in the language of the process: Chinese at `<dir><name>`, a translation at

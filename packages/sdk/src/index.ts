@@ -6,10 +6,10 @@ import type { Instant, Plugin, PluginName } from './types.js'
 export * from './types.js'
 export * from './storage.js'
 export { ICON_NAMES, type IconName } from './icons.js'
-export { defineCommand, formOf, usageOf, type FixedValue } from './params.js'
+export { defineCommand, formOf, placeholder, usageOf, type FixedValue } from './params.js'
 export { PAGE_ROWS, TEXT_ROWS, pageAt, pageOfList, pagingOf, rowsOf, type PageAt, type PageOf } from './paging.js'
-export { LOCALES, fill, keyOf, localeOf, translator, type Catalog, type Locale, type Translate } from './i18n.js'
-export { LANGUAGE_FILE, LOCALE, localizedText, processLocale } from './locale.js'
+export { LOCALES, fill, keyOf, localeOf, sentencesIn, translator, type Catalog, type Locale, type Translate } from './i18n.js'
+export { LANGUAGE_FILE, LOCALE, localizedText, processLocale, sentences } from './locale.js'
 
 /**
  * The version of the plugin contract this package describes, the only one the kernel runs. A plugin

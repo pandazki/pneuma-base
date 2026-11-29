@@ -48,10 +48,14 @@ const tooManyText = (s: Status) => tr`${s.tooMany} 个，超过 5000 个文件�
 const vectorsText = (s: Status) => tr`${s.vectors} / ${s.chunks} 个分块`
 
 export function statusText(s: Status): string {
-  const embedding = tr`embedding 服务：${embeddingLabel(s.embedding, s.key)}${s.embedding && s.indexed ? tr`；${vectorsText(s)}已有向量` : ''}`
+  const label = embeddingLabel(s.embedding, s.key)
+  const embedding = s.embedding && s.indexed ? tr`embedding 服务：${label}；${s.vectors} / ${s.chunks} 个分块已有向量` : tr`embedding 服务：${label}`
   if (!s.indexed) return [tr`暂无索引；下次执行 find 或 search rebuild 时建立。`, embedding].join('\n')
-  const tooMany = s.tooMany > 0 ? tr`；过大的目录：${tooManyText(s)}` : ''
-  return [tr`索引：${s.files} 个文件，其中文本 ${s.textFiles} 个，${s.chunks} 个分块；待索引：${pendingText(s)}${tooMany}`, embedding, tr`创建时间 ${when(s.builtAt ?? '')} · 缓存位置 ${s.cacheDir}（删除后可重建）`].join('\n')
+  const index =
+    s.tooMany > 0
+      ? tr`索引：${s.files} 个文件，其中文本 ${s.textFiles} 个，${s.chunks} 个分块；待索引：${pendingText(s)}；过大的目录：${tooManyText(s)}`
+      : tr`索引：${s.files} 个文件，其中文本 ${s.textFiles} 个，${s.chunks} 个分块；待索引：${pendingText(s)}`
+  return [index, embedding, tr`创建时间 ${when(s.builtAt ?? '')} · 缓存位置 ${s.cacheDir}（删除后可重建）`].join('\n')
 }
 
 const owner = (command: string, flags: OwnerArgs['flags'] = {}) => ({ face: 'owner' as const, command, args: { positional: [], flags } })
@@ -132,8 +136,11 @@ export async function itemSection(path: LibraryPath, ctx: PluginContext): Promis
     const texts = index.docsAt(path, embeddingId(embedding)).filter((d) => d.text)
     const chunks = texts.reduce((n, d) => n + d.chunks, 0)
     const vectors = texts.reduce((n, d) => n + d.vectors, 0)
-    const cut = texts.some((d) => d.truncated) ? tr`，仅索引前 1 MB` : ''
-    const text = item.bundle ? tr`已索引 ${texts.length} 个文件，${chunks} 个分块${cut}` : texts.length === 0 ? tr`非文本文件，不索引全文` : tr`已索引，${chunks} 个分块${cut}`
+    const cut = texts.some((d) => d.truncated)
+    const text = item.bundle
+      ? cut ? tr`已索引 ${texts.length} 个文件，${chunks} 个分块，仅索引前 1 MB` : tr`已索引 ${texts.length} 个文件，${chunks} 个分块`
+      : texts.length === 0 ? tr`非文本文件，不索引全文`
+      : cut ? tr`已索引，${chunks} 个分块，仅索引前 1 MB` : tr`已索引，${chunks} 个分块`
     return fields(text, embedding === null ? tr`未配置 embedding` : tr`${vectors} / ${chunks} 个分块已有向量`)
   } finally {
     index?.close()

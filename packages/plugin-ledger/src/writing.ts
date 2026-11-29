@@ -151,10 +151,10 @@ export async function recordPut(w: Writing, req: AcceptedPut): Promise<{ note: P
     const rebased = item.token === req.now.token ? [] : [req.path]
     const seenOnly = item.entered.how === 'observed'
     if (!item.unknownOrigin && !(seenOnly && how !== 'observed')) {
-      if (req.note === null) return { note: { text: tr`已登记：条目 ${item.id}，内容与记录一致，无新增记录`, data: { item: item.id } }, rebase: rebased }
+      if (req.note === null) return { note: { text: tr`已登记：条目 ${item.id}，内容与记录一致，无新增记录`, data: { item: item.id, already: true } }, rebase: rebased }
       // No fact is written for this put, so its sentence is a note about the item.
       w.facts.push(fact(ctx, 'reported', { kind: 'said', flavor: 'note', text: req.note, about: item.id }))
-      return { note: { text: tr`已登记：条目 ${item.id}，内容与记录一致，已添加备注：${req.note}`, data: { item: item.id } }, rebase: rebased }
+      return { note: { text: tr`已登记：条目 ${item.id}，内容与记录一致，已添加备注：${req.note}`, data: { item: item.id, already: true } }, rebase: rebased }
     }
     // An enter at a path an item holds is an alias of it; it gives the item the origin it lacked, or replaces one only seen.
     w.facts.push(fact(ctx, how, { kind: 'item.enter', item: newItemId(), path: req.path, fingerprint: fingerprint ?? item.fingerprint, size, ...seenFields(seen), origin, ...noted }))

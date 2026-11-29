@@ -104,7 +104,7 @@ export class Control {
       const error = obj(obj(data).error)
       const code = str(error.code)
       const words = code === null ? null : WORDS[code]
-      throw new ControlError(tr`Cloudflare 上的 PneumaSpace 拒绝${what}：${words ?? `${response.status} ${code ?? ''} ${str(error.message) ?? ''}`.trim()}`, code)
+      throw new ControlError(tr`Cloudflare 上的 PneumaSpace 拒绝请求（${what}）：${words ?? `${response.status} ${code ?? ''} ${str(error.message) ?? ''}`.trim()}`, code)
     }
     return { response, data }
   }

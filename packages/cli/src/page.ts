@@ -121,9 +121,9 @@ function ownersOnly(action: Action, commands: readonly OwnerCommandInfo[]): bool
 
 /** One action as a line: the command, then the button's label, whether only the owner may, and what it asks first. */
 function actionLine(action: Action, commands: readonly OwnerCommandInfo[], indent: string): string {
-  const gate = ownersOnly(action, commands) ? tr`（仅所有者）` : ''
+  const label = ownersOnly(action, commands) ? tr`${action.label}（仅所有者）` : action.label
   const asks = action.confirm === null ? '' : tr`；需确认：${action.confirm}`
-  return `${indent}$ ${commandOf(action, commands)}  # ${action.label}${gate}${asks}`
+  return `${indent}$ ${commandOf(action, commands)}  # ${label}${asks}`
 }
 
 /** The command that opens what a link opens. */
@@ -134,7 +134,7 @@ export function linkCommand(link: Link): string {
 const sameLink = (a: Link | null | undefined, b: Link | null | undefined) => a != null && b != null && linkCommand(a) === linkCommand(b)
 
 /** A tag in words: its text, and why it is there, in brackets. */
-const tagText = (tag: Tag) => `[${tag.text}${tag.tip === undefined ? '' : tr`（${tag.tip}）`}]`
+const tagText = (tag: Tag) => `[${tag.tip === undefined ? tag.text : tr`${tag.text}（${tag.tip}）`}]`
 
 /** A cell in words: a moment in UTC, else its text, or the actor's name when it has none; its tag, its outside address, and where it leads unless the row leads there. */
 function cellText(cell: Cell, rowLink: Link | null = null): string {
@@ -147,7 +147,7 @@ function cellText(cell: Cell, rowLink: Link | null = null): string {
 
 // ---- blocks ----
 
-const TONE_WORD: Partial<Record<string, string>> = { warn: tr`警告：`, bad: tr`错误：` }
+const TONE_LINE: Partial<Record<string, (line: string) => string>> = { warn: (l) => tr`警告：${l}`, bad: (l) => tr`错误：${l}` }
 
 /** Whose act a feed row is, in the words the page shows beside it. */
 const WHOSE: Record<NonNullable<FeedRow['whose']>, string> = { agent: tr`Agent 执行`, owner: tr`所有者执行`, approved: tr`所有者批准`, observed: tr`检测到` }
@@ -167,7 +167,7 @@ const rowsIn = (g: FeedGroup): number => g.rows.length + (g.groups ?? []).reduce
 /** A feed group: its heading, when it has one, then its rows, or the groups under it one step in. */
 function groupLines(g: FeedGroup, commands: readonly OwnerCommandInfo[], indent: string): string[] {
   const under = `${indent}  `
-  return [`${indent}${g.title}${g.count === null ? '' : tr`（${g.count}）`}${g.link ? `  → ${linkCommand(g.link)}` : ''}`, ...(g.groups ? g.groups.flatMap((h) => groupLines(h, commands, under)) : g.rows.flatMap((r) => feedRowLines(r, commands, under)))]
+  return [`${indent}${g.count === null ? g.title : tr`${g.title}（${g.count}）`}${g.link ? `  → ${linkCommand(g.link)}` : ''}`, ...(g.groups ? g.groups.flatMap((h) => groupLines(h, commands, under)) : g.rows.flatMap((r) => feedRowLines(r, commands, under)))]
 }
 
 /** The page a tree's folder opens: the same view with its parameter set to the folder. */
@@ -175,7 +175,7 @@ const treeCommand = (req: ViewRequest, param: string, value: string) => linkComm
 
 function treeLines(nodes: readonly TreeNode[], block: Extract<Block, { kind: 'tree' }>, req: ViewRequest, indent: string): string[] {
   return nodes.flatMap((n) => [
-    `${indent}${n.value === block.selected ? '* ' : '  '}${n.label}${n.count === null ? '' : tr`（${n.count}）`}  → ${treeCommand(req, block.param, n.value)}`,
+    `${indent}${n.value === block.selected ? '* ' : '  '}${n.count === null ? n.label : tr`${n.label}（${n.count}）`}  → ${treeCommand(req, block.param, n.value)}`,
     ...treeLines(n.children, block, req, `${indent}  `),
   ])
 }
@@ -192,7 +192,7 @@ function pageLines(page: Paging | undefined, indent: string): string[] {
   if (page === undefined || (page.prev === null && page.next === null)) return []
   const last = page.first + page.shown - 1
   return [
-    tr`${indent}第 ${page.first}–${last} 项，${page.atLeast ? tr`至少` : tr`共`} ${page.total} 项`,
+    page.atLeast ? tr`${indent}第 ${page.first}–${last} 项，至少 ${page.total} 项` : tr`${indent}第 ${page.first}–${last} 项，共 ${page.total} 项`,
     ...(page.next === null ? [] : [tr`${indent}下一页 → ${linkCommand(page.next)}`]),
     ...(page.prev === null ? [] : [tr`${indent}上一页 → ${linkCommand(page.prev)}`]),
   ]
@@ -203,7 +203,7 @@ function blockLines(block: Block, commands: readonly OwnerCommandInfo[], depth: 
   const more = `${indent}  `
   switch (block.kind) {
     case 'section': {
-      const heading = `${'#'.repeat(depth)} ${block.title}${block.count === null ? '' : tr`（${block.count}）`}`
+      const heading = `${'#'.repeat(depth)} ${block.count === null ? block.title : tr`${block.title}（${block.count}）`}`
       return ['', heading, ...(block.about === undefined ? [] : [tr`（${block.about}）`]), ...(block.note === null ? [] : [block.note]), ...actions(block.actions), ...block.blocks.flatMap((b) => blockLines(b, commands, depth + 1, indent, req)), '']
     }
     case 'table': {
@@ -225,7 +225,7 @@ function blockLines(block: Block, commands: readonly OwnerCommandInfo[], depth: 
         ...block.items.flatMap((item) => [
           `${indent}- ${[cellText(item.cell), ...(item.aside === undefined ? [] : [cellText(item.aside)])].join('  ')}`,
           ...(item.note === null ? [] : [`${more}${item.note}`]),
-          ...(item.about === undefined ? [] : [tr`${more}（${item.about}）`]),
+          ...(item.about === undefined ? [] : [`${more}${tr`（${item.about}）`}`]),
           // A setting: whether it is on, and the command that turns it the other way.
           ...(item.toggle === undefined ? [] : [`${more}${item.toggle.on ? tr`已启用` : tr`已停用`}  ${actionLine(item.toggle.action, commands, '')}`]),
           ...actions(item.actions, more),
@@ -242,7 +242,7 @@ function blockLines(block: Block, commands: readonly OwnerCommandInfo[], depth: 
         ...pageLines(block.page, indent),
       ]
     case 'text':
-      return block.text.split('\n').map((l, i) => `${indent}${i === 0 ? (TONE_WORD[block.tone] ?? '') : ''}${l}`)
+      return block.text.split('\n').map((l, i) => `${indent}${i === 0 ? (TONE_LINE[block.tone]?.(l) ?? l) : l}`)
     case 'preview':
       return [tr`${indent}预览：${block.path}`]
     case 'actions':
@@ -257,19 +257,19 @@ function blockLines(block: Block, commands: readonly OwnerCommandInfo[], depth: 
       if (block.groups.every((g) => rowsIn(g) === 0)) return [`${indent}${block.empty}`]
       return [...block.groups.flatMap((g) => groupLines(g, commands, indent)), ...pageLines(block.page, indent)]
     case 'stats':
-      return block.stats.map((s) => tr`${indent}${s.label}：${s.value}${s.note === null ? '' : tr`（${s.note}）`}`)
+      return block.stats.map((s) => (s.note === null ? tr`${indent}${s.label}：${s.value}` : tr`${indent}${s.label}：${s.value}（${s.note}）`))
     case 'tree':
       return [tr`${indent}文件夹（--${block.param}）：`, ...treeLines(block.nodes, block, req, more)]
     case 'asks':
       if (block.asks.length === 0) return [`${indent}${block.empty}`]
       return block.asks.flatMap((a) => [
-        tr`${indent}- ${a.text}（${whoText(a.by)}）${a.about === null ? '' : tr`  关于 ${a.about} → ${linkCommand({ view: 'item', params: { path: a.about }, target: 'panel' })}`}`,
+        a.about === null ? tr`${indent}- ${a.text}（${whoText(a.by)}）` : tr`${indent}- ${a.text}（${whoText(a.by)}）  关于 ${a.about} → ${linkCommand({ view: 'item', params: { path: a.about }, target: 'panel' })}`,
         ...(a.command === undefined ? [] : [`${indent}    ${a.command}`]),
-        ...a.actions.map((x, i) => `${actionLine(x, commands, `${indent}    `)}${i === a.suggested ? tr`（推荐）` : ''}`),
+        ...a.actions.map((x, i) => (i === a.suggested ? tr`${actionLine(x, commands, `${indent}    `)}（推荐）` : actionLine(x, commands, `${indent}    `))),
       ])
     case 'steps':
       return block.steps.flatMap((s) => [
-        `${indent}[${s.done ? '✓' : ' '}] ${s.title}${s.summary === null ? '' : tr`：${s.summary}`}`,
+        `${indent}[${s.done ? '✓' : ' '}] ${s.summary === null ? s.title : tr`${s.title}：${s.summary}`}`,
         ...s.blocks.flatMap((b) => blockLines(b, commands, depth + 1, `${indent}    `, req)).filter((l) => l !== ''),
       ])
     case 'drop':
@@ -281,8 +281,7 @@ function blockLines(block: Block, commands: readonly OwnerCommandInfo[], depth: 
 
 /** A chart's numbers as the page draws them: a row for each x label, a column for each series, the unit in the header. */
 function chartTable(block: Extract<Block, { kind: 'chart' }>, indent: string): string[] {
-  const unit = block.unit === '' ? '' : tr`（${block.unit}）`
-  const header = ['', ...block.series.map((s) => `${s.label}${unit}`)]
+  const header = ['', ...block.series.map((s) => (block.unit === '' ? s.label : tr`${s.label}（${block.unit}）`))]
   return aligned([header, ...block.x.map((x, i) => [x, ...block.series.map((s) => String(s.values[i]))])], indent)
 }
 

@@ -8,7 +8,7 @@ import { useState } from 'react'
 import { ActionBar } from './actions'
 import { Blocks } from './blocks'
 import { IN_SHELL, tellShell } from './shell'
-import { tr } from './tr'
+import { placed, SLOT, tr } from './tr'
 
 type State = 'done' | 'current' | 'todo'
 
@@ -86,9 +86,7 @@ export function DropView({ block }: { block: Extract<Block, { kind: 'drop' }> })
       <span className="drop-icon" aria-hidden>
         <Upload strokeWidth={1.75} />
       </span>
-      <span className="drop-title">
-        {tr`将文件或文件夹拖到此处，或`} <span className="drop-choose">{tr`选择…`}</span>
-      </span>
+      <span className="drop-title">{placed(tr`将文件或文件夹拖到此处，或${SLOT}`, <span className="drop-choose">{tr`选择…`}</span>)}</span>
       <span className="drop-hint">{tr`添加到 ${block.to}/，标记为我导入；拖到窗口任意位置均可`}</span>
     </button>
   )

@@ -1,6 +1,6 @@
 // Keeping the index up to date with the registered items, and answering find from it.
 import { posix } from 'node:path'
-import { searchTerms, SENTENCE_HITS, type FindRequest, type LibraryPath, type PluginContext, type PluginFindAnswer, type PluginHit } from '@pneuma-base/kernel'
+import { searchTerms, sentences, SENTENCE_HITS, type FindRequest, type LibraryPath, type PluginContext, type PluginFindAnswer, type PluginHit } from '@pneuma-base/kernel'
 import { currentEmbedding } from './config.js'
 import { embeddingFor, KEY_SECRET, movedKey, type Embedding } from './embed.js'
 import { READS, readPending, type Budget } from './reader.js'
@@ -64,11 +64,11 @@ function fuse(words: readonly Ranked[], meaning: readonly Ranked[]): Fused[] {
 }
 
 function hitOf(found: Fused, row: ChunkRow, terms: readonly string[]): PluginHit {
-  const cut = row.truncated ? tr`（仅索引前 1 MB）` : ''
-  const detail =
+  const said =
     found.how === 'words'
-      ? tr`${row.inner || tr`全文`}：${snippet(row.body, terms)}${cut}`
-      : tr`语义：${row.inner ? `${row.inner} · ` : ''}${firstLine(row.body)}${cut}`
+      ? row.inner ? tr`${row.inner}：${snippet(row.body, terms)}` : tr`全文：${snippet(row.body, terms)}`
+      : row.inner ? tr`语义：${row.inner} · ${firstLine(row.body)}` : tr`语义：${firstLine(row.body)}`
+  const detail = row.truncated ? tr`${said}（仅索引前 1 MB）` : said
   return { path: row.path, title: posix.basename(row.path), group: null, detail }
 }
 
@@ -104,7 +104,7 @@ export async function findHits(req: FindRequest, ctx: PluginContext): Promise<Pl
         if (vector) query = { embedder: embedding.id, vector }
       } catch (error) {
         const moved = movedKey(config, key !== null)
-        problems.push(tr`语义检索失败，仅进行了全文检索：${messageOf(error)}${moved ? tr`。${moved}` : ''}`)
+        problems.push(moved === null ? tr`语义检索失败，仅进行了全文检索：${messageOf(error)}` : sentences(tr`语义检索失败，仅进行了全文检索：${messageOf(error)}。`, moved))
       }
     }
     const terms = searchTerms(text, 'words')

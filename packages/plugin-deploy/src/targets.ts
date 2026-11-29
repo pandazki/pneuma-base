@@ -168,7 +168,7 @@ function runCommand(argv: string[], cwd: string, timeout: number): Promise<void>
       const code = (error as NodeJS.ErrnoException).code
       if (error.killed) reject(new Error(tr`命令超时（${timeout} 秒），已停止：${file}`))
       else if (code === 'ENOENT') reject(new Error(tr`命令不存在：${file}`))
-      else reject(new Error(tr`命令以退出码 ${String(code)} 结束：${file}${said ? tr`：${said}` : ''}`))
+      else reject(new Error(said ? tr`命令以退出码 ${String(code)} 结束：${file}：${said}` : tr`命令以退出码 ${String(code)} 结束：${file}`))
     })
   })
 }

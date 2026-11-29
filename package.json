@@ -11,7 +11,7 @@
     "build": "pnpm build:core && tsc -b packages/cli && pnpm --filter @pneuma-base/viewer build:web",
     "build:core": "cargo build --release --manifest-path core/Cargo.toml",
     "typecheck": "tsc -b",
-    "lint": "eslint .",
+    "lint": "eslint . && node scripts/i18n.mjs check",
     "test": "pnpm build && vitest run",
     "test:changed": "pnpm build && node scripts/affected-tests.mjs --run",
     "test:e2e": "pnpm build && playwright test -c packages/viewer/e2e/playwright.config.ts",

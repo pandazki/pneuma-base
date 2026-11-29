@@ -1,7 +1,7 @@
 // The owner commands over versions. Only prune is destructive: export writes outside the library,
 // and restore makes the current content one more version through the kernel's put.
 import { join, posix } from 'node:path'
-import { defineCommand, parseLibraryPath, type OwnerAnswer, type OwnerCommand, type Place, type PluginContext, type PluginProblem } from '@pneuma-base/kernel'
+import { defineCommand, parseLibraryPath, sentences, type OwnerAnswer, type OwnerCommand, type Place, type PluginContext, type PluginProblem } from '@pneuma-base/kernel'
 import { latest, placesOf, type Item, type Version } from './model.js'
 import { exportTarget, inScratch, writeOut } from './outside.js'
 import { itemPages, itemWhere } from './rows.js'
@@ -14,7 +14,7 @@ const done = (text: string, data?: unknown): OwnerAnswer => ({ outcome: 'done', 
 const refused = (reason: string, text: string): OwnerAnswer => ({ outcome: 'refused', reason, text })
 
 const numbers = (versions: Version[]) => versions.map((v) => v.n).join(tr`、`)
-const problemLines = (problems: PluginProblem[]) => problems.map((p) => tr`\n插件 ${p.plugin} 出错：${p.message}`).join('')
+const withProblems = (text: string, problems: PluginProblem[]) => [text, ...problems.map((p) => tr`插件 ${p.plugin} 出错：${p.message}`)].join('\n')
 
 /**
  * The declared item an input names, or the refusal to answer with. An item the owner deleted with
@@ -104,11 +104,12 @@ export const VERSION_RESTORE = defineCommand({
       await writeOut(ctx, v, from)
       const source = { kind: v.kept.kind === 'file' ? ('file' as const) : ('directory' as const), path: from }
       const r = await ctx.tools.put({ kind: 'place', from: source, to: item.path, origin: { kind: 'imported', source: tr`${item.path} 的版本 ${n}`, by: null } })
-      if (r.outcome === 'refused') return refused(r.reason, tr`恢复 ${item.path} 失败：添加被拒绝（${r.reason}，${r.subject}）。${problemLines(r.problems)}`)
+      if (r.outcome === 'refused') return refused(r.reason, withProblems(tr`恢复 ${item.path} 失败：添加被拒绝（${r.reason}，${r.subject}）。`, r.problems))
       await load(ctx)
       const now = await declaredAt(ctx, item.path)
       const m = now ? latest(now)?.n : undefined
-      return done(tr`已恢复 ${item.path} 的版本 ${n}${m === undefined ? '' : tr`，记录为版本 ${m}`}。${problemLines(r.problems)}`, { path: item.path, version: n, recorded: m ?? null })
+      const restored = m === undefined ? tr`已恢复 ${item.path} 的版本 ${n}。` : tr`已恢复 ${item.path} 的版本 ${n}，记录为版本 ${m}。`
+      return done(withProblems(restored, r.problems), { path: item.path, version: n, recorded: m ?? null })
     })
   },
 })
@@ -136,8 +137,8 @@ export const VERSION_PRUNE = defineCommand({
     const dropped = live.slice(0, Math.max(0, live.length - keep))
     const left = live.slice(dropped.length)
     const leftovers = await sweepPending(ctx, ctx.now)
-    const swept = leftovers === 0 ? '' : tr`另删除 ${leftovers} 个中断时残留的副本。`
-    if (dropped.length === 0) return done(tr`${found.path} 仅保留 ${live.length} 个版本，无需清除。${swept}`)
+    const swept = leftovers === 0 ? [] : [tr`另删除 ${leftovers} 个中断时残留的副本。`]
+    if (dropped.length === 0) return done(sentences(tr`${found.path} 仅保留 ${live.length} 个版本，无需清除。`, ...swept))
     w.things.set(found.id, found)
     apply(w, { kind: 'prune', thing: found.id, versions: dropped.map((v) => v.id) })
     await commit(w)
@@ -145,7 +146,7 @@ export const VERSION_PRUNE = defineCommand({
     const needed = await neededContent(ctx)
     const orphans = [...new Set(dropped.flatMap(placesOf))].filter((p) => !needed.has(p))
     const deleted = await drop(ctx, orphans)
-    return done(tr`已清除 ${found.path} 的版本 ${numbers(dropped)}，删除 ${deleted} 份仅属于这些版本的内容；保留版本 ${numbers(left)}。${swept}`, {
+    return done(sentences(tr`已清除 ${found.path} 的版本 ${numbers(dropped)}，删除 ${deleted} 份仅属于这些版本的内容；保留版本 ${numbers(left)}。`, ...swept), {
       path: found.path,
       pruned: dropped.map((v) => v.n),
       kept: left.map((v) => v.n),

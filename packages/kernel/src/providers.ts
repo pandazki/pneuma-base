@@ -97,8 +97,15 @@ export function platformMismatch(): string | null {
 
 // ---- the official list ----
 
-/** An official provider, as the list shipped in the package names it. `builtIn`: this installation carries it. `sha256`: per platform, of its executable. */
-export type OfficialProvider = { name: string; summary: string; addresses: string[]; repository: string; version: string | null; builtIn: boolean; sha256: Record<string, string> }
+/**
+ * An official provider, as the list shipped in the package names it. `summary`: what it is, in the
+ * language of the process; null for one this pneuma-base has no words for, which is said by its name.
+ * `builtIn`: this installation carries it. `sha256`: per platform, of its executable.
+ */
+export type OfficialProvider = { name: string; summary: string | null; addresses: string[]; repository: string; version: string | null; builtIn: boolean; sha256: Record<string, string> }
+
+/** What each official provider is, by name. The list is data and says no text, so the words are here, through tr. */
+const OFFICIAL_SUMMARIES: Readonly<Record<string, string>> = { 'local-folder': tr`本机文件夹` }
 
 /** The official list: `official-providers.json` in the kernel's package, or the file `PNEUMA_BASE_OFFICIAL_PROVIDERS` names. */
 export function officialProviders(env: Env = machineEnv()): OfficialProvider[] {
@@ -110,7 +117,7 @@ export function officialProviders(env: Env = machineEnv()): OfficialProvider[] {
     return [
       {
         name: o.name,
-        summary: typeof o.summary === 'string' ? o.summary : o.name,
+        summary: OFFICIAL_SUMMARIES[o.name] ?? null,
         addresses: o.addresses.filter((a): a is string => typeof a === 'string'),
         repository: o.repository,
         version: typeof o.version === 'string' ? o.version : null,

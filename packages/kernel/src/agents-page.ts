@@ -4,7 +4,7 @@
 // Then agents connecting themselves, by the sentence and by pairing; the products found on this machine
 // and not connected, each with 连接; and what a connected agent may do, from the same command table and
 // by the same rule as the MCP face. ARCHITECTURE.md「Agent 页（`agents`）」.
-import { type Action, type Block, type ListItem, type Plugin, type PluginProblem, type Tag, type ViewAnswer } from '@pneuma-base/sdk'
+import { sentences, type Action, type Block, type ListItem, type Plugin, type PluginProblem, type Tag, type ViewAnswer } from '@pneuma-base/sdk'
 import { connectionFacts, NOTHING_WRITTEN, titleOf, WAY_WORD, whereOf } from './agent-commands.js'
 import { pluginTitle } from './claims.js'
 import { endpointOf } from './endpoint.js'
@@ -39,7 +39,7 @@ function mayDo(commands: OwnerCommandInfo[], plugins: readonly Plugin[]): Block 
     const plugin = plugins.find((p) => p.name === name)
     return plugin === undefined ? name : pluginTitle(plugin)
   }
-  const commandItem = (c: OwnerCommandInfo) => ({ cell: { text: c.name, mono: true }, note: `${c.summary}${c.by === 'kernel' ? '' : tr`（${by(c.by)}）`}`, actions: [] })
+  const commandItem = (c: OwnerCommandInfo) => ({ cell: { text: c.name, mono: true }, note: c.by === 'kernel' ? c.summary : tr`${c.summary}（${by(c.by)}）`, actions: [] })
   const askedItem = (c: OwnerCommandInfo) => (c.askable ? commandItem(c) : { ...commandItem(c), note: tr`${commandItem(c).note}（不可请求，需所有者亲自执行）` })
   const group = (title: string, about: string, items: Extract<Block, { kind: 'list' }>['items']): Block => ({ kind: 'section', title, note: null, about, count: items.length, blocks: [{ kind: 'list', items }], actions: [] })
   return {
@@ -143,7 +143,7 @@ export async function agentsPage(_params: Record<string, string>, call: ViewerCa
     kind: 'section',
     title: tr`已连接的 Agent`,
     note: null,
-    about: tr`未新建任何授权时，任何 Agent 都可使用整个资料库。断开连接会移除连接时写入该产品的技能或 MCP 服务，再撤销授权；连接后被修改过的内容保留不变。${codexHint(root)}`,
+    about: sentences(tr`未新建任何授权时，任何 Agent 都可使用整个资料库。断开连接会移除连接时写入该产品的技能或 MCP 服务，再撤销授权；连接后被修改过的内容保留不变。`, codexHint(root)),
     count: rows.length,
     blocks: rows.length > 0 ? [{ kind: 'list', items: rows }] : [{ kind: 'text', tone: 'neutral', text: tr`暂无已连接的 Agent` }],
     actions: [{ ...kernelAction('grant create', tr`新建授权`), as: 'icon', icon: 'plus' }],
@@ -164,11 +164,11 @@ export async function agentsPage(_params: Record<string, string>, call: ViewerCa
     kind: 'section',
     title: tr`可连接`,
     note: null,
-    about: [
+    about: sentences(
       tr`连接时新建以产品命名的授权，再将技能安装到该产品的技能目录；不支持技能的产品，将 MCP 服务登记到其配置中。`,
       ...open.map(({ p, signs }) => tr`${p.title}：${signs.join(tr`、`)}。`),
       ...(missing.length === 0 ? [] : [tr`未检测到：${missing.map(({ p }) => tr`${p.title}（已检查 ${lookedFor(p)}）`).join(tr`；`)}。`]),
-    ].join(''),
+    ),
     count: open.length,
     blocks:
       offeredRows.length > 0
@@ -177,5 +177,5 @@ export async function agentsPage(_params: Record<string, string>, call: ViewerCa
     actions: [],
   }
   const pairing = await pairingSection(call)
-  return shown('Agent', null, [connected, ...(pairing === null ? [] : [pairing]), offered, mayDo(ownerFace.commands(ctx.library.plugins), ctx.library.plugins)], problems)
+  return shown(tr`Agent`, null, [connected, ...(pairing === null ? [] : [pairing]), offered, mayDo(ownerFace.commands(ctx.library.plugins), ctx.library.plugins)], problems)
 }
