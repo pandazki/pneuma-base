@@ -300,7 +300,7 @@ for d in range(400):
         open(os.path.join(root, 'src', 'd%03d' % d, 'f%03d.ts' % f), 'w').write('export {}\n')
 " "$lib/proj"
 found=$(find "$lib/proj" -type f | wc -l | tr -d ' ')
-page_shows home-proj.txt "proj/ 未登记" 60 && ok "a project folder of $found files written in: the ledger's question on home, proj/ 未登记" || fail "the project folder's question: $(grep -n 'proj' "$work/home-proj.txt" | head -3)"
+page_shows home-proj.txt "^未登记 · .*package.json" 60 && grep -qx "proj/" "$work/home-proj.txt" && ok "a project folder of $found files written in: the ledger's question on home, proj/ and 未登记 under it" || fail "the project folder's question: $(grep -n 'proj' "$work/home-proj.txt" | head -3)"
 wait_for "watcher: proj/ is a question" 30 && ok "the watcher's probe: $(grep -o 'watcher: proj/ is a question.*' "$log" | head -1 | sed 's/watcher: //')" || fail "the watcher on proj/: $(grep 'watcher: storage cannot say\|watcher: looked\|watcher: heard' "$log" | tail -3)"
 pb --library "$lib" inspect proj | grep -q "^proj/ · 目录，未登记，至少 [0-9]* 个文件，顶层含 package.json$" && ok "proj/ is not a thing: $(pb --library "$lib" inspect proj | head -1)" || fail "proj/: $(pb --library "$lib" inspect proj | head -5)"
 ! grep -q "watcher: registered.*proj" "$log" && ! pb --library "$lib" find f000 | grep -q "proj/" && ok "nothing in it is registered" || fail "registered from proj/: $(grep 'watcher: registered' "$log" | tail -2) $(pb --library "$lib" find f000 | head -3)"
@@ -355,7 +355,7 @@ page_shows home-4.txt "待处理" 10 && ! grep -q "连接 Agent" "$work/home-4.t
 
 hook tray
 wait_for "tray: shown" 5 && ok "a click on the icon opens the panel" || fail "the panel opens"
-page_shows tray.txt "是否发布" 10 text-tray && grep -q "我的库" "$work/tray.txt" && ok "the panel: the library, the ask" || fail "the panel: $(head -c 300 "$work/tray.txt")"
+page_shows tray.txt "可部署 · 未发布" 10 text-tray && grep -q "我的库" "$work/tray.txt" && ok "the panel: the library, the ask" || fail "the panel: $(head -c 300 "$work/tray.txt")"
 snap snap-tray tray-app
 
 # The panel: one line a row and no text button but the asks' answers; under a small display's menu
@@ -451,7 +451,7 @@ pair_id=$(echo "$paired" | sed -n 's/.*"id":"\(p-[0-9a-f]*\)".*/\1/p')
 pair_code=$(echo "$paired" | sed -n 's/.*"code":"\([0-9-]*\)".*/\1/p')
 [ -n "$pair_id" ] && [ -n "$pair_code" ] && ok "POST /pair: pairing $pair_id, code $pair_code" || fail "POST /pair: $paired"
 wait_for "dot: 2 waiting" 10 && ok "the pairing is a second thing waiting: the dot counts it at once" || fail "the dot with the pairing: $(grep 'dot:' "$log" | tail -1)"
-page_shows home-pair.txt "verify-app 请求接入此资料库" 10 && grep -q "$pair_code" "$work/home-pair.txt" && ok "home shows the pairing with its code" || fail "home shows the pairing: $(grep -n '请求接入' "$work/home-pair.txt")"
+page_shows home-pair.txt "^请求连接$" 10 && grep -qx "verify-app" "$work/home-pair.txt" && grep -qx "$pair_code" "$work/home-pair.txt" && ok "home shows the pairing with its code" || fail "home shows the pairing: $(grep -n -A3 'verify-app' "$work/home-pair.txt")"
 pb --library "$lib" pair allow "$pair_id" >/dev/null && curl -s "$endpoint/pair/$pair_id" | grep -q '"state":"connected"' && ok "allowed: GET /pair/$pair_id answers connected" || fail "allowed: $(curl -s "$endpoint/pair/$pair_id")"
 init='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"verify","version":"0"}}}'
 sid=$(curl -s -D - -o /dev/null -X POST -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' -d "$init" "$endpoint/mcp/verify-app" | tr -d '\r' | sed -n 's/^[Mm]cp-[Ss]ession-[Ii]d: //p')

@@ -128,21 +128,29 @@ html[data-panel='tray'] #root {
 .tray .asks[data-compact] .asks-row[data-folded] {
   padding-block: 6px;
 }
+/* The part's own gap ends the last one: the line under it sits as close as the lines between them. */
+.tray .asks[data-compact] .asks-row:last-child {
+  padding-bottom: 2px;
+}
 .tray .asks-answers {
   gap: 6px;
 }
-/* An answer is a quiet wash on the panel; the suggested one a little stronger, not a dark block. */
+/* The main answer is a wash on the panel, not a dark block; the refusal beside it is its words alone. */
 .tray .asks-answers .btn {
-  background: var(--chip);
+  background: transparent;
   box-shadow: none;
+  color: var(--ink-2);
 }
 .tray .asks-answers .btn:hover:not(:disabled) {
-  background: var(--select);
+  background: var(--wash);
 }
 .tray .asks-answers .btn-primary {
   background: var(--select);
   color: var(--ink-strong);
   font-weight: 600;
+}
+.tray .asks-answers .btn-primary:hover:not(:disabled) {
+  background: var(--line-strong);
 }
 .tray .feed-empty {
   padding: 6px 8px;

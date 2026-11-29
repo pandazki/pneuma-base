@@ -177,9 +177,10 @@
 .feed-line:focus-visible {
   outline: none;
 }
+/* Wide enough for 昨天 15:20 and 40 分钟前, so the marks after it stand in one column. */
 .feed-time {
   flex: none;
-  min-width: 52px;
+  min-width: 64px;
   color: var(--ink-3);
   font-size: 12px;
   line-height: 18px;
