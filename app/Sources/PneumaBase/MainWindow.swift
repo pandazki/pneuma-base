@@ -160,6 +160,7 @@ final class MainWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDe
 
   private func makeWebView() -> ShellWebView {
     let config = WKWebViewConfiguration()
+    config.websiteDataStore = pageStore
     let content = config.userContentController
     if let url = Bundle.main.url(forResource: "shell", withExtension: "js"), let source = try? String(contentsOf: url, encoding: .utf8) {
       content.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -639,6 +640,11 @@ func evaluate(_ web: WKWebView?, _ js: String, _ done: @escaping @MainActor (Str
     }
   }
 }
+
+/// Where the pages keep their cookies (the sidebar's width and fold, a page's look): the system's store
+/// for this app, but with test hooks one of this run's alone, so a check neither reads nor leaves the
+/// owner's, and two runs start the same.
+@MainActor let pageStore: WKWebsiteDataStore = Config.hooksName == nil ? .default() : .nonPersistent()
 
 /// A picture of one of the app's own windows and its sheet as the screen shows them, the system's
 /// title bar buttons and sheet included, which a web view's own snapshot leaves out.
