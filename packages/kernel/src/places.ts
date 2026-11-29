@@ -7,7 +7,7 @@ import { eachPlugin } from './pipeline.js'
 import { changesSince } from './changes.js'
 import { storageOf, type Storage } from './storage.js'
 import { DESCRIPTION_FILE, KERNEL_DIR, ARCHIVE_DIR } from './paths.js'
-import { isDescribed, type Context, type Library, type LibraryPath, type Place, type Probe } from '@pneuma-base/sdk'
+import { isDescribed, type Context, type Library, type LibraryPath, type Place, type PluginProblem, type Probe } from '@pneuma-base/sdk'
 
 type DirKind = 'open' | 'thing' | 'closed'
 
@@ -52,10 +52,10 @@ export const placeIn = (dir: Place, name: string): Place => (dir === '' ? name :
 /** Whether a plugin of the library keeps records of what is registered; without one no directory is opened by them, and folders are only folders. */
 export const keepsRecords = (library: Library): boolean => library.plugins.some((p) => p.openDirs !== undefined)
 
-/** The open directories every plugin's records make, and the root: where the management UI's change poll looks. */
-export async function openDirectories(ctx: Context): Promise<Place[]> {
+/** The open directories every plugin's records make, and the root, with the problems of the plugins whose `openDirs` threw. */
+export async function openDirectories(ctx: Context): Promise<{ dirs: Place[]; problems: PluginProblem[] }> {
   const heard = await eachPlugin(ctx, (plugin, pctx) => plugin.openDirs?.(pctx))
-  return [...new Set<Place>(['', ...heard.values.flatMap(({ value }) => value)])].sort()
+  return { dirs: [...new Set<Place>(['', ...heard.values.flatMap(({ value }) => value)])].sort(), problems: heard.problems }
 }
 
 /** How many changed places in open directories' levels the page's stamp glances at before it just says something changed. */
@@ -77,7 +77,8 @@ const stamps = new Map<string, { mark: string; shown: string }>()
 export async function changeStamp(ctx: Context): Promise<string> {
   const store = storageOf(ctx.library.root)
   const ends = await Promise.all(ctx.library.plugins.map(async (p) => (await store.records(p.name).since(null, 0))?.cursor ?? ''))
-  const open = await openDirectories(ctx)
+  // The page this stamp tells to reload reports a plugin's problem; the stamp only changes.
+  const open = (await openDirectories(ctx)).dirs
   const tokens = (await store.glance(open)).map((g) => `${g.place}\0${isDescribed(g) ? (g.token ?? g.kind) : g.reason}`)
   const shown = await newestShown(store, ctx.library.root, new Set(open))
   return createHash('sha1').update([...ends, ...tokens, shown].join('\n')).digest('hex').slice(0, 16)

@@ -478,23 +478,43 @@ async function itemsDiffering(tx: Tx, diff: Differences): Promise<ItemRow[]> {
   return [...out.values()]
 }
 
-/** The look when storage could not say what changed: storage compares every open directory's level and every registered place with what the rows expect, and only what differs is looked at. */
-async function lookAll(ctx: PluginContext, mark: string): Promise<void> {
+/** Every open directory's level described now, as if it had never been listed, so that each is listed again. */
+async function everyLevel(store: Store, tx: Tx): Promise<Differences> {
+  const out: Differences = { changed: new Map(), gone: new Set(), failed: new Set(), held: new Set() }
+  for await (const page of pagesOf<SeenRow>(tx.records, 'seen', '', LOOK_PAGE)) {
+    const d = await compareDirs(store, page.map((r) => r.key), new Map())
+    for (const [place, entry] of d.changed) out.changed.set(place, entry)
+    for (const set of ['gone', 'failed'] as const) for (const place of d[set]) out[set].add(place)
+  }
+  return out
+}
+
+/**
+ * The look when storage could not say what changed: storage compares every open directory's level and
+ * every registered place with what the rows expect, and only what differs is looked at. Under ignore
+ * rules other than those the levels were listed under (`rules`, kept for the next look), every open
+ * directory is listed again: a listing leaves out what the rules cover, and a directory's token does
+ * not move when they change.
+ */
+async function lookAll(ctx: PluginContext, mark: string, rules?: string): Promise<void> {
   const store = ctx.tools.storage
   await inTx(
     ctx,
     async (tx, settling) => {
-      const dirs = await differing(store, 'seen')
+      const dirs = rules === undefined ? await differing(store, 'seen') : await everyLevel(store, tx)
       await lookDirs(store, tx, settling, [...new Set([...dirs.changed.keys(), ...dirs.gone, ...dirs.failed])], dirs)
       const items = await differing(store, 'tokens')
       await lookItems(store, tx, settling, await itemsDiffering(tx, items), items)
       tx.set('meta', LOOKED, { how: 'level', at: ctx.now } satisfies LastLook)
+      if (rules !== undefined) tx.set('meta', IGNORED, rules)
     },
     mark,
   )
 }
 
 const LOOKED = 'looked'
+/** The ignore rules the open directories' levels were listed under. */
+const IGNORED = 'ignored'
 
 /** The look of the operation under way, by library and moment: check and its asks, or the home page and its parts, look once. */
 let lastLook: { key: string; answer: Promise<void> } | null = null
@@ -515,9 +535,11 @@ async function lookNow(ctx: PluginContext): Promise<void> {
   const store = ctx.tools.storage
   const out = foldOut()
   await foldAll(ctx, out)
-  const mark = (await store.records.get<string>('meta', ['mark'])).rows[0]?.value ?? null
-  const changes = await store.changed(mark)
+  const meta = new Map((await store.records.get<string>('meta', ['mark', IGNORED])).rows.map((r) => [r.key, r.value]))
+  const rules = JSON.stringify(await store.noise())
+  const changes = await store.changed(meta.get('mark') ?? null)
   const places = changes.places?.filter((p) => regionOf(p as LibraryPath) !== 'kernel') ?? null
+  if (meta.get(IGNORED) !== rules) return lookAll(ctx, changes.mark, rules)
   if (places === null || places.length > PLACES_MAX || out.overflow) return lookAll(ctx, changes.mark)
   await inTx(
     ctx,

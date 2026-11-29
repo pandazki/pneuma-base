@@ -135,7 +135,7 @@ async function inspect(req: InspectRequest, ctx: Context): Promise<InspectResult
   const named = await namedBy(ctx, store, req.target, req.content !== undefined)
   const heard = await eachPlugin(ctx, (plugin, pctx) => plugin.onInspect?.(req, pctx))
   const request = named.file === null && named.place === undefined ? await requestNamed(ctx.library.root, req.target) : null
-  const result: InspectResult = { file: named.file, ...(named.place ? { place: named.place } : {}), sections: stamp(heard), problems: heard.problems, ...(request === null ? {} : { request }) }
+  const result: InspectResult = { file: named.file, ...(named.place ? { place: named.place } : {}), sections: stamp(heard), problems: [...(named.problems ?? []), ...heard.problems], ...(request === null ? {} : { request }) }
   if (req.content === undefined) return result
   return { ...result, content: named.file === null ? { kind: 'unavailable', path: null, reason: 'no-such-file' } : await contentOf(ctx, store, named.file, req.content.file, req.content.fetch === true) }
 }
@@ -172,7 +172,7 @@ async function factsOf(store: Storage, at: At, fingerprint: boolean): Promise<Fi
  * one before its archived copy (`_archive/…` names the archived copy); else a directory, open (its first
  * level) or closed (a probe within its budget); else ignored, by which ignore rule.
  */
-async function namedBy(ctx: Context, store: Storage, target: string, fingerprint: boolean): Promise<{ file: FileFacts | null; place?: PlaceFacts }> {
+async function namedBy(ctx: Context, store: Storage, target: string, fingerprint: boolean): Promise<{ file: FileFacts | null; place?: PlaceFacts; problems?: PluginProblem[] }> {
   const path = parseLibraryPath(ctx.library.root, target)
   if (path === null || regionOf(path) === 'kernel') return { file: null }
   const candidates = regionOf(path) === 'archive' ? [path] : [path, archivedPath(path)]
@@ -182,13 +182,14 @@ async function namedBy(ctx: Context, store: Storage, target: string, fingerprint
   const [at] = ats as [At]
   if (at.failed === 'noise') return { file: null, place: { kind: 'ignored', path, by: await ignoreRuleOf(store, path) } }
   if (at.kind !== 'folder') return { file: null }
-  if ((await openDirectories(ctx)).includes(path)) {
+  const { dirs, problems } = await openDirectories(ctx)
+  if (dirs.includes(path)) {
     const level = await levelOf(store, path)
-    return { file: null, ...(level === null ? {} : { place: { kind: 'open', path, level } }) }
+    return { file: null, ...(level === null ? {} : { place: { kind: 'open', path, level } }), problems }
   }
   const probe = await store.probe(path)
-  if (isFailure(probe)) return { file: null }
-  return { file: null, place: { kind: 'closed', path, files: probe.files, exceeded: probe.exceeded, markers: probe.markers } }
+  if (isFailure(probe)) return { file: null, problems }
+  return { file: null, place: { kind: 'closed', path, files: probe.files, exceeded: probe.exceeded, markers: probe.markers }, problems }
 }
 
 /** Which of the library's ignore rules covers `path`. */

@@ -259,6 +259,16 @@ describe('the item panel', () => {
     expect([back.title, back.subtitle]).toEqual(['b.md', 'b.md'])
   })
 
+  it('names a plugin whose openDirs throws among the problems of each answer that asks which folders are open: the files page, a folder’s panel, inspect and register of a folder', async () => {
+    const f = await fixture([plugin('keeper', { openDirs: async () => Promise.reject(new Error('keeper failed in openDirs')) })])
+    f.write('proj/a.md', 'a')
+    const problem = { plugin: 'keeper', message: 'keeper failed in openDirs' }
+    expect(shown(await show(f, 'files')).problems).toContainEqual(problem)
+    expect(shown(await show(f, 'item', { path: 'proj' })).problems).toContainEqual(problem)
+    expect((await agentFace.inspect({ target: 'proj' }, f.ctx)).problems).toContainEqual(problem)
+    expect((await agentFace.put({ kind: 'register', path: 'proj', origin: { kind: 'imported', source: null, by: null } }, f.ctx)).problems).toContainEqual(problem)
+  })
+
   it('with a plugin keeping records, a folder with nothing registered in it is one row: what a look found, the kernel’s two answers, and it still opens', async () => {
     const f = await fixture([plugin('keeper', { openDirs: async () => ['kept' as never] })])
     f.write('kept/a.md', 'a')

@@ -205,16 +205,18 @@ async function placePanel(ctx: Context, path: LibraryPath, params: Record<string
   }
   if (at.kind !== 'folder') return null
   const recorded = keepsRecords(ctx.library)
-  if (!recorded || (await openDirectories(ctx)).includes(path)) {
-    const open: Block = { kind: 'list', items: [{ cell: { text: '在文件页中打开', icon: 'folder', link: folderLink(path) }, note: null, actions: [] }] }
+  const open = recorded ? await openDirectories(ctx) : { dirs: [], problems: [] }
+  const problems = [...known.problems, ...open.problems]
+  if (!recorded || open.dirs.includes(path)) {
+    const opens: Block = { kind: 'list', items: [{ cell: { text: '在文件页中打开', icon: 'folder', link: folderLink(path) }, note: null, actions: [] }] }
     const text = recorded ? '文件夹，包含已登记的条目。' : '文件夹。'
-    return { ...shown(title, path, [{ kind: 'text', tone: 'neutral', text }, open, await levelSection(ctx, path, params, rows, false), ...known.blocks], known.problems), icon: 'folder' }
+    return { ...shown(title, path, [{ kind: 'text', tone: 'neutral', text }, opens, await levelSection(ctx, path, params, rows, false), ...known.blocks], problems), icon: 'folder' }
   }
   const probe = await store.probe(path)
   const found = isFailure(probe) ? '无法读取目录。' : `${probeWords(probe)}。`
   const answers = (await closedAnswers(ctx, [path])).get(path) ?? []
   const blocks: Block[] = [{ kind: 'text', tone: 'warn', text: `未登记。${found}` }, { kind: 'actions', actions: answers }, await levelSection(ctx, path, params, rows, false), ...known.blocks]
-  return { ...shown(title, path, blocks, known.problems), icon: 'folder-dot' }
+  return { ...shown(title, path, blocks, problems), icon: 'folder-dot' }
 }
 
 /**

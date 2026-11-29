@@ -186,4 +186,13 @@ describe('ledger export', () => {
     expect(agent.code).toBe(2)
     expect(existsSync(join(dir, 'agent.csv'))).toBe(false)
   })
+
+  it('is one row of the activity naming what it took out, the period and the format, never where the file went: from the page that is a scratch file the page hands over', () => {
+    const dir = tempDir('pb-out-')
+    ok(owner(['ledger', 'export', '--to', join(dir, 'november.csv'), '--since', '2026-11-01', '--until', '2026-11-30']))
+    ok(owner(['ledger', 'export', '--to', join(dir, 'all.jsonl')]))
+    const rows = activity().filter((r) => r.text.includes('ledger export'))
+    expect(rows.slice(0, 2).map((r) => r.path)).toEqual(['活动记录（全部，JSON Lines）', '活动记录（2026-11-01 至 2026-11-30，CSV）'])
+    expect(rows.filter((r) => r.text.includes(dir))).toEqual([])
+  })
 })

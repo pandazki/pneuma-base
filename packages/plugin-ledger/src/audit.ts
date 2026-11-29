@@ -2,7 +2,7 @@
 // run too), and every row of the activity as a file outside the library (`ledger export`).
 import { homedir } from 'node:os'
 import { isAbsolute, relative, resolve } from 'node:path'
-import { defineCommand, formOf, type Action, type Grant, type OwnerAnswer, type PluginContext } from '@pneuma-base/kernel'
+import { defineCommand, formOf, type Action, type Grant, type OwnerAnswer, type OwnerArgs, type PluginContext } from '@pneuma-base/kernel'
 import { createOutside } from './export-file.js'
 import { requestOf, type Fact } from './facts.js'
 import { whoseOf } from './feeds.js'
@@ -109,10 +109,31 @@ const FORMATS = [
   { value: 'jsonl', label: 'JSON Lines（每行一条记录）' },
   { value: 'csv', label: 'CSV（可用表格软件打开）' },
 ]
+const FORMAT_NAME = { csv: 'CSV', jsonl: 'JSON Lines' } as const
+
+/** The format asked for, else the one the file's name ends in, else JSON Lines. */
+const formatOf = (format: string | null, to: string): keyof typeof FORMAT_NAME =>
+  format === 'csv' || format === 'jsonl' ? format : to.toLowerCase().endsWith('.csv') ? 'csv' : 'jsonl'
+
+/**
+ * How the activity records an export: by what it took out, the period and the format, and the command
+ * without where the file went. From the activity page that is a scratch file the page hands over.
+ */
+export function exportRecord(args: OwnerArgs): { args: OwnerArgs; object: string } {
+  const flag = (name: string): string | null => {
+    const value = args.flags[name]
+    const given = Array.isArray(value) ? value[0]?.trim() : undefined
+    return given === undefined || given === '' ? null : given
+  }
+  const [since, until] = [flag('since'), flag('until')]
+  const period = since !== null && until !== null ? `${since} 至 ${until}` : since !== null ? `${since} 起` : until !== null ? `至 ${until}` : '全部'
+  const flags = Object.fromEntries(Object.entries(args.flags).filter(([name]) => name !== 'to'))
+  return { args: { ...args, flags }, object: `活动记录（${period}，${FORMAT_NAME[formatOf(flag('format'), flag('to') ?? '')]}）` }
+}
 
 export const LEDGER_EXPORT = defineCommand({
   name: 'ledger export',
-  act: { kind: 'exported', object: 'to' },
+  act: { kind: 'exported', name: '活动记录' },
   summary: '将活动中的全部记录导出到外部文件，用于审计',
   params: {
     flags: [
@@ -132,7 +153,7 @@ export const LEDGER_EXPORT = defineCommand({
     const path = resolve(ctx.session.cwd, to === '~' || to.startsWith('~/') ? `${homedir()}${to.slice(1)}` : to)
     const inside = relative(ctx.library.root, path)
     if (!inside.startsWith('..') && !isAbsolute(inside)) return refused('inside-library', `导出文件须位于资料库之外，${to} 在资料库中。请使用外部路径，例如 ~/Desktop/pneuma-base-活动.csv。`)
-    const kind = format === 'csv' || format === 'jsonl' ? format : path.toLowerCase().endsWith('.csv') ? 'csv' : 'jsonl'
+    const kind = formatOf(format, path)
     await stateOf(ctx)
     const file = await createOutside(path)
     if (file === null) return refused('would-overwrite', `${path} 已存在，未修改。请使用其他文件名。`)
@@ -146,7 +167,7 @@ export const LEDGER_EXPORT = defineCommand({
     } finally {
       await file.close()
     }
-    return done(`已将 ${n} 条记录导出到 ${path}（${kind === 'csv' ? 'CSV' : 'JSON Lines'}）。`, { to: path, format: kind, rows: n, columns: EXPORT_COLUMNS })
+    return done(`已将 ${n} 条记录导出到 ${path}（${FORMAT_NAME[kind]}）。`, { to: path, format: kind, rows: n, columns: EXPORT_COLUMNS })
   },
 })
 

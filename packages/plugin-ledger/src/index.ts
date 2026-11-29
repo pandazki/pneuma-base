@@ -22,7 +22,7 @@ import {
   type SayRequest,
   type ThingNow,
 } from '@pneuma-base/kernel'
-import { exportAction, LEDGER_EXPORT, LEDGER_STATS } from './audit.js'
+import { exportAction, exportRecord, LEDGER_EXPORT, LEDGER_STATS } from './audit.js'
 import { COGNITION } from './cognition.js'
 import { conversationOf } from './conversation.js'
 import { fact, factActor, LEDGER_ACTOR, newItemId, sceneOf, writeFacts, type Basis, type Entered, type Fact, type FactActor, type FactBody, type ItemId, type LedgerOrigin } from './facts.js'
@@ -284,6 +284,7 @@ function purged(event: Extract<Event, { face: 'owner' }>): LibraryPath[] {
  * the row, carrying who asked, whether the command did it or refused, since the owner decided either way.
  * A read-only command leaves none: it only looks, as `ledger stats` reads the page 统计 as text. The
  * record keeps the command as given and what it did to what, as the command declares; not what it printed.
+ * The ledger's own export is kept by what it took out, without where the file went (`exportRecord`).
  */
 function recordOf(event: Event): FactBody | null {
   if (event.face === 'agent') {
@@ -295,13 +296,15 @@ function recordOf(event: Event): FactBody | null {
   }
   const r = event.result
   if (event.readOnly || event.command === 'request approve' || r.outcome === 'failed' || (r.outcome === 'refused' && !event.request)) return null
+  const exported = event.command === LEDGER_EXPORT.name ? exportRecord(event.args) : null
+  const object = exported?.object ?? event.act?.object ?? null
   return {
     kind: 'owner.op',
     command: event.command,
     summary: ownerSummary(r.text),
     destructive: event.destructive,
-    line: commandLine(event.command, event.args),
-    ...(event.act ? { act: event.act.kind, ...(event.act.object === null ? {} : { object: event.act.object }) } : {}),
+    line: commandLine(event.command, exported?.args ?? event.args),
+    ...(event.act ? { act: event.act.kind, ...(object === null ? {} : { object }) } : {}),
     ...(event.setup ? { setup: true as const } : {}),
     ...(event.request ? { request: { id: event.request.id, by: { kind: 'agent' as const, name: event.request.by.name, grant: event.request.by.grant } } } : {}),
     ...(r.outcome === 'refused' ? { refused: r.reason } : {}),

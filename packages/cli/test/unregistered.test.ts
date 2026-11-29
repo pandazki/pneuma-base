@@ -51,4 +51,15 @@ describe('items nobody registered, settled by the owner at once', () => {
     expect(ok(owner(['show', 'home'])).stdout).not.toContain('ledger register d')
     expect(ok(owner(['inspect', 'd0/f1.txt', '--json'])).json().sections[0].data).toMatchObject({ origin: { kind: 'imported', by: 'owner' } })
   })
+
+  it('a directory asked about is asked about no more once the owner ignores it, on home and in check, and again once the rule goes', () => {
+    lib = folder(3)
+    ok(sb.run(['init', lib]))
+    const asked = () => [ok(owner(['show', 'home'])).stdout, ok(owner(['check'])).stdout].map((out) => out.includes('d0/'))
+    expect(asked()).toEqual([true, true])
+    ok(owner(['ignore', 'add', 'd0']))
+    expect(asked()).toEqual([false, false])
+    ok(owner(['ignore', 'remove', 'd0']))
+    expect(asked()).toEqual([true, true])
+  })
 })

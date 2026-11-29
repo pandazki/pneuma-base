@@ -29,12 +29,13 @@ export async function writeSecret(home: string, plugin: string, name: string, va
   const file = fileOf(home, plugin, name)
   const dir = secretsDir(home, plugin)
   await mkdir(dir, { recursive: true, mode: 0o700 })
+  // mkdir's mode is only for the folders it makes; ones already there are made private here.
   await chmod(join(home, 'secrets'), 0o700)
   await chmod(dir, 0o700)
   const tmp = join(dir, `.tmp-${randomBytes(6).toString('hex')}`)
   try {
+    // A new file (wx), so it has this mode from its first byte; a umask can only narrow it.
     await writeFile(tmp, value, { mode: 0o600, flag: 'wx' })
-    await chmod(tmp, 0o600)
     await rename(tmp, file)
   } finally {
     await rm(tmp, { force: true })

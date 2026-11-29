@@ -164,7 +164,8 @@ export async function filesPage(params: Record<string, string>, { ctx }: ViewerC
   const folders = level.listed.filter((l) => l.kind === 'folder').map((l) => l.entry.place)
   // Inside an item every folder is part of it, and with no plugin keeping records a folder is only a folder; elsewhere one with nothing registered in it is closed.
   const plain = folders.length > 0 && (!keepsRecords(ctx.library) || (dir !== null && ((await whatIsOne(store, dir)).kind === 'bundle' || (await enclosingBundle(store, dir)) !== null)))
-  const open = new Set(folders.length === 0 ? [] : plain ? folders : await openDirectories(ctx))
+  const heard = folders.length === 0 || plain ? { dirs: folders, problems: [] } : await openDirectories(ctx)
+  const open = new Set(heard.dirs)
   const closed = folders.filter((place) => !open.has(place)) as LibraryPath[]
   const [probes, answers] = await Promise.all([Promise.all(closed.map((place) => store.probe(place))), closedAnswers(ctx, closed)])
   const looked = new Map(closed.map((place, i) => [place, probes[i]]))
@@ -199,7 +200,7 @@ export async function filesPage(params: Record<string, string>, { ctx }: ViewerC
     }
   }
   const table: Block = { kind: 'table', columns: FILE_COLUMNS, rows: tableRows, empty: '文件夹为空。可将文件拷入此文件夹，或由 Agent 通过 put 添加。', page: level.paging, sorted: sorting, each: placeActions() }
-  return { ...shown('文件', dir, [{ kind: 'actions', head: true, actions: [{ ...placeAction(dir), as: 'icon', icon: 'plus', key: 'n' }] }, table]), trail: trailOf('文件', dir, folderLink) }
+  return { ...shown('文件', dir, [{ kind: 'actions', head: true, actions: [{ ...placeAction(dir), as: 'icon', icon: 'plus', key: 'n' }] }, table], heard.problems), trail: trailOf('文件', dir, folderLink) }
 }
 
 /** One page of one folder of `_archive/`, each item with the path it came from; to take back one, or to purge them all. */

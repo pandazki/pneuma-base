@@ -148,16 +148,22 @@ async function register(req: Extract<PutRequest, { kind: 'register' }>, ctx: Con
   const s = stateOfAt(at)
   const action = PUT_TABLE.register[s === 'file' || s === 'bundle' ? 'same' : s]
   if (typeof action === 'object') return refuse(action.refuse, req.path)
-  if (action === 'mark' && (await openDirectories(ctx)).includes(target.path)) return registerFiles(req, store, holds, target.path, origin)
-  const hold = await holdFor(store, holds, [target.path], at.kind === 'file' ? HOLD_FILE_MS : HOLD_DIR_MS)
+  const open = action === 'mark' ? await openDirectories(ctx) : { dirs: [], problems: [] }
+  const step = open.dirs.includes(target.path) ? await registerFiles(req, store, holds, target.path, origin) : await registerOne(req, store, holds, at, action === 'mark', origin)
+  return { ...step, problems: [...open.problems, ...step.problems] }
+}
+
+/** A register of one item at `at`: a file as it is, or a directory marked as one item first (`mark`). */
+async function registerOne(req: Extract<PutRequest, { kind: 'register' }>, store: Storage, holds: string[], at: At, mark: boolean, origin: Origin): Promise<Accepted | Refused> {
+  const hold = await holdFor(store, holds, [at.path], at.kind === 'file' ? HOLD_FILE_MS : HOLD_DIR_MS)
   if (typeof hold !== 'string') return hold
-  if (action === 'mark') {
-    const marked = await markBundle(store, target.path, hold)
+  if (mark) {
+    const marked = await markBundle(store, at.path, hold)
     if (isFailure(marked)) return refusalOf(marked, req.path)
   }
-  const now = action === 'mark' ? await whatIsOne(store, target.path) : at
+  const now = mark ? await whatIsOne(store, at.path) : at
   if (now.entry === null) return refuse('busy', req.path)
-  const put: AcceptedPut = { kind: 'register', path: target.path, fingerprint: null, now: nowOf(now.entry, now.kind), origin, note: given(req.note ?? null), ...(req.observed ? { observed: true } : {}) }
+  const put: AcceptedPut = { kind: 'register', path: at.path, fingerprint: null, now: nowOf(now.entry, now.kind), origin, note: given(req.note ?? null), ...(req.observed ? { observed: true } : {}) }
   return { put, copied: false, notes: [], problems: [] }
 }
 
