@@ -4,7 +4,7 @@
 import { pageOfList, pagingOf, shortDir, type Action, type Block, type Cell, type Grant, type ItemSection, type LibraryPath, type Paging, type Tag } from '@pneuma-base/kernel'
 import { COPIES_ABOUT } from './copies-page.js'
 import type { FactActor } from './facts.js'
-import { acceptAction, actorCell, actorMark, input, itemLink, MARK_TONE, ME, moment, originCell, provenanceActions, restoreAction, sceneCell, STATE_TONE, type StateKind } from './ui.js'
+import { acceptAction, actorCell, actorMark, counted, input, itemLink, MARK_TONE, ME, moment, originCell, provenanceActions, restoreAction, sceneCell, STATE_TONE, type StateKind } from './ui.js'
 import { copyKeyOf, earlierText, keeps, LIST_LIMIT, MARK_LABEL, SAID_LABEL, STATE_LABEL, when, who, type ItemView, type Lookup } from './views.js'
 
 /** By which grant an actor acted, in words, under the label 授权: its name, area and access; the owner needs none. */
@@ -47,8 +47,6 @@ const basisState = (state: StateKind, mark: keyof typeof MARK_LABEL | null): Tag
 
 /** A direct change as words: claimed, recorded for the owner, or only seen. */
 const claimWords = (ver: ItemView['versions'][number]) => (ver.how === 'observed' ? '外部修改（自动登记）' : ver.by === 'owner' ? '所有者直接修改' : '已确认外部修改')
-
-const counted = (title: string, count: number | null, blocks: Block[]): Extract<Block, { kind: 'section' }> => ({ kind: 'section', title, note: null, count, blocks, actions: [] })
 
 /** An item's state as words: as recorded, changed outside the library, moved, gone, removed, or part of a bundle now. */
 function stateWords(v: ItemView): Cell {

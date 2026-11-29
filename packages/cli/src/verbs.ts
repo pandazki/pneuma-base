@@ -36,7 +36,7 @@ function exitOf(...results: { outcome?: string; reason?: string; problems: Plugi
   return results.some((r) => r.problems.length > 0) ? 3 : 0
 }
 
-export const answer = (json: { outcome: string; reason?: string; problems: PluginProblem[] }, lines: string[]): Answer => ({ json, lines, exit: exitOf(json) })
+export const answer = (json: { outcome?: string; reason?: string; problems: PluginProblem[] }, lines: string[]): Answer => ({ json, lines, exit: exitOf(json) })
 
 export function refusal(reason: string, text: string): Answer {
   return answer({ outcome: 'refused', reason, problems: [] }, [`拒绝（${reason}）：${text}`])
@@ -218,7 +218,7 @@ export const VERBS: readonly Verb[] = [
       if (file !== null && !content) throw new UsageError(`${file}：读取目录中的文件需使用 --content：inspect ${target} --content ${file}`)
       if (fetch && !content) throw new UsageError(`--fetch 需与 --content 同时使用：inspect ${target} --content --fetch`)
       const r = await agentFace.inspect({ target, ...(content ? { content: { file, ...(fetch ? { fetch: true } : {}) } } : {}) }, ctx)
-      return { json: r, lines: inspectText(target, r, file), exit: exitOf(r) }
+      return answer(r, inspectText(target, r, file))
     },
   }),
   verb({
@@ -318,14 +318,14 @@ export const VERBS: readonly Verb[] = [
     run: async ({ view, params }, { bound: { library, ctx, viaGrant }, table, env }) => {
       if (view === null) {
         const list = viewerFace.views(library)
-        return { json: list, lines: viewListText(list), exit: exitOf(list) }
+        return answer(list, viewListText(list))
       }
       // The text form shows the first rows of a long list and the command for more, as --json does.
       const r = await viewerFace.show({ view, params: { ...params }, size: TEXT_ROWS }, { ctx, table, env, viaGrant })
       if (r.outcome === 'no-such-view') throw new UsageError(`此资料库没有该页面：${view}。pneuma-base show 列出此资料库的页面。`)
       if (r.outcome === 'refused') return answer(r, [`拒绝（${r.reason}）：${r.text}`])
       const decl = viewerFace.views(library).views.find((v) => v.id === view)
-      return { json: r, lines: pageText(r, ownerFace.commands(library.plugins), { view, params: { ...params } }, decl), exit: exitOf(r) }
+      return answer(r, pageText(r, ownerFace.commands(library.plugins), { view, params: { ...params } }, decl))
     },
   }),
 ]

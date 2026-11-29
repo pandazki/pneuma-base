@@ -4,9 +4,9 @@
 import { posix } from 'node:path'
 import type { IconName } from '../../icons.js'
 import { formOf } from '../../params.js'
-import type { Action, Block, Call, Cell, ItemSection, LibraryPath, ListItem, Tag, ViewAnswer, ViewDecl } from '../../types.js'
+import type { Action, Block, Cell, ItemSection, LibraryPath, ListItem, Tag, ViewAnswer, ViewDecl } from '../../types.js'
 import { SWITCH_PARAMS, switchName } from './commands.js'
-import { connectAction, connectFound, disconnectAction, foundAll, settingAction, type FoundOf } from './connect.js'
+import { connectAction, connectFound, disconnectAction, foundAll, plain, settingAction, type FoundOf } from './connect.js'
 import { look, looks, itemPath, itemsAt, type Kit, type Run } from './reconcile.js'
 import type { Look, TargetAdapter, TargetPage } from './target.js'
 import { MEANING, STATUS } from './words.js'
@@ -25,8 +25,6 @@ export const viewDecls = (kit: Kit, icon: IconName): ViewDecl[] => [
   ...targetPages(kit).map((p) => ({ id: p.id, title: p.title, icon: p.icon, nav: true, filters: [], with: sitesView(kit) })),
 ]
 
-const action = (label: string, call: Call, inputs: Action['inputs'] = []): Action => ({ label, tone: 'default', confirm: null, inputs, call })
-
 /**
  * The owner's switch for an item, as the plugin `plugin`'s page offers it: 取消发布 an item switched on,
  * 发布 one switched off. Null for an archived item switched off: it is unpublished whatever its switch
@@ -36,7 +34,7 @@ export function switchAction(plugin: string, l: Look): Action | null {
   if (!l.thing.on && l.standing.archived) return null
   const on = !l.thing.on
   const { inputs, call } = formOf({ name: switchName(plugin, on), params: SWITCH_PARAMS }, { fixed: { path: l.thing.path } })
-  return { ...action(on ? '发布' : '取消发布', call, inputs), as: 'icon', icon: 'power' }
+  return { ...plain(on ? '发布' : '取消发布', call, inputs), as: 'icon', icon: 'power' }
 }
 
 const switchActions = (kit: Kit, l: Look): Action[] => [switchAction(kit.name, l)].filter((a) => a !== null)
@@ -139,7 +137,7 @@ async function publishItem(run: Run): Promise<Action> {
   const { inputs, call } = formOf({ name: switchName(run.kit.name, true), params: SWITCH_PARAMS }, options.length === 0 ? {} : { choices: { path: options }, values: { path: options[0]?.value ?? '' } })
   // The paths say what they are: the choice has no label, its filter field a word for what it finds by.
   const chosen = options.length === 0 ? inputs : inputs.map((i) => ({ ...i, label: '', placeholder: '名称' }))
-  return { ...action('发布条目', call, chosen), icon: 'plus', as: 'primary' }
+  return { ...plain('发布条目', call, chosen), icon: 'plus', as: 'primary' }
 }
 
 /** An item as a row: its name, its folder in grey, its mark, its address at the end, and its switch. */
@@ -165,7 +163,7 @@ export async function sitesPage(run: Run): Promise<ViewAnswer> {
   // The items in the content, and an archived one only while something of it is still published.
   const shown = all.filter((l) => run.ctx.tools.regionOf(l.thing.path) === 'content' || l.status === 'pending-unpublish')
   const waiting = all.some((l) => l.status === 'pending' || l.status === 'pending-unpublish')
-  const retry: Action = { ...action('重试', { face: 'owner', command: `${kit.name} sync`, args: { positional: [], flags: {} } }), icon: 'refresh-cw', as: 'icon' }
+  const retry: Action = { ...plain('重试', { face: 'owner', command: `${kit.name} sync`, args: { positional: [], flags: {} } }), icon: 'refresh-cw', as: 'icon' }
   const head: Block = { kind: 'actions', head: true, actions: [await publishItem(run), ...(waiting ? [retry] : [])] }
   const items: Block = shown.length === 0 ? { kind: 'empty', title: '暂无可部署的条目', hint: null } : { kind: 'list', items: shown.map((l) => listItemOf(run, l)) }
   const found = await foundAll(kit, run.ctx)
@@ -223,5 +221,5 @@ async function undeclaredSection(run: Run, path: LibraryPath): Promise<ItemSecti
   const { tools } = run.ctx
   if (run.target === null || tools.regionOf(path) !== 'content' || (await itemPath(tools, path)) !== path || (await itemsAt(tools, [path]))[0] !== 'bundle') return null
   const { inputs, call } = formOf({ name: switchName(run.kit.name, true), params: SWITCH_PARAMS }, { fixed: { path } })
-  return { title: run.kit.title, blocks: [], actions: [{ ...action('发布…', call, inputs), as: 'menu', confirm: `发布 ${posix.basename(path)} 到 ${run.target.label}？` }] }
+  return { title: run.kit.title, blocks: [], actions: [{ ...plain('发布…', call, inputs), as: 'menu', confirm: `发布 ${posix.basename(path)} 到 ${run.target.label}？` }] }
 }

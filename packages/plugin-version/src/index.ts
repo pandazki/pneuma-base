@@ -7,7 +7,6 @@ import {
   pluginName,
   rowsOf,
   TEXT_ROWS,
-  type Event,
   type LibraryPath,
   type Plugin,
   type PluginContext,
@@ -136,13 +135,6 @@ async function deepRead(ctx: PluginContext, w: Writing, dir: LibraryPath | null,
   return { scope: scope.length, done, stopped: false }
 }
 
-/** The library paths an archive purge deleted, from its answer. */
-function purged(event: Event): LibraryPath[] {
-  if (event.face !== 'owner' || event.command !== 'archive purge' || event.result.outcome !== 'done') return []
-  const paths = (event.result.data as { paths?: unknown } | undefined)?.paths
-  return Array.isArray(paths) ? paths.filter((p): p is LibraryPath => typeof p === 'string') : []
-}
-
 /** 版本管理: items declared versioned keep every version's content. */
 export const version: Plugin = {
   contract: CONTRACT,
@@ -241,9 +233,7 @@ export const version: Plugin = {
   },
 
   /** The owner deleted items from the archive: they are gone from the library; their versions stay. */
-  async observe(event, ctx) {
-    const paths = purged(event)
-    if (paths.length === 0) return
+  async onPurged(paths, ctx) {
     const w = await writing(ctx)
     for (const path of paths) {
       const item = await declaredExactly(w, path)

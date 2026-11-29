@@ -4,17 +4,17 @@
 // the rest of the page stands. Optional fields are checked only when given; fields the kernel does
 // not know are left as they are.
 import { isAbsolute } from 'node:path'
-import { parseCall } from './call.js'
+import { isObject, parseCall } from './call.js'
 import { pluginTitle } from './claims.js'
 import { ownerFace } from './owner.js'
 import { checkArgs } from './params.js'
 import { CHART_SERIES_MAX, FEED_ACTS, type Action, type Block, type Library, type Link, type OwnerParams, type Plugin, type PluginProblem, type ViewAnswer, type ViewDecl } from '@pneuma-base/sdk'
 
+type Raw = Record<string, unknown>
+
 /** What is wrong with `value` at `at`, or null when it fits. */
 type Check = (value: unknown, at: string) => string | null
 
-type Raw = Record<string, unknown>
-const isObject = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 const string: Check = (v, at) => (typeof v === 'string' ? null : `${at} 应为字符串`)
 const number: Check = (v, at) => (typeof v === 'number' && Number.isFinite(v) ? null : `${at} 应为数字`)

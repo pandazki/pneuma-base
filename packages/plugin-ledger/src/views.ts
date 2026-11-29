@@ -1,6 +1,6 @@
 // What the ledger answers: data for --json and short Chinese text for agents. Pure, except that
 // text reads the home directory to show it as ~ (the kernel's shortDir). ARCHITECTURE.md「找和看」.
-import { shortDir, type Fingerprint, type Instant, type LibraryPath, type PluginSection } from '@pneuma-base/kernel'
+import { shortDir, TEXT_ROWS, type Fingerprint, type Instant, type LibraryPath, type PluginSection } from '@pneuma-base/kernel'
 import { ADHOC_SCENE, type Fact, type FactActor, type How, type ItemId, type SceneId } from './facts.js'
 import type { Conversation } from './conversation.js'
 import { copyKey, type HistoryRow, type ItemRow, type ItemState, type MarkRow, type OriginLike, type OriginLine, type Ref, type SaidRow, type SceneRow } from './model.js'
@@ -217,8 +217,6 @@ export function whereConversation(c: Conversation): string {
 
 // ---- check: since last time ----
 
-export const SINCE_LIMIT = 20
-
 type SinceFact = { kind: Fact['kind']; at: Instant; actor: string; text: string }
 type SinceView = { since: Instant | null; scenes: { scene: SceneId; actors: string[]; cwds: string[]; facts: SinceFact[] }[] }
 
@@ -315,7 +313,7 @@ export const STATUS_ORDER: readonly StatusKind[] = ['stale', 'gone', 'upstream',
 export type StatusList = { kind: StatusKind; count: number; atLeast: boolean; rows: MarkRow[] }
 
 /** How many entries a list in check names; past that it says how many there are and where they all are. */
-export const LIST_LIMIT = 20
+export const LIST_LIMIT = TEXT_ROWS
 
 /** The sources a line names: the first three, then how many more. */
 const refsText = (refs: readonly Ref[] | undefined) => {

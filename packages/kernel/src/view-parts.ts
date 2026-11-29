@@ -1,10 +1,13 @@
 // The pieces the kernel's own pages share: moments and sizes in words, links to an item's panel and to
 // a folder's page, the buttons of the kernel's commands, and the answers to a directory nobody looked into.
+import { isObject } from './call.js'
 import type { KernelCommandName } from './claims.js'
 import { KERNEL_COMMANDS } from './owner-commands.js'
+import { when } from './requests.js'
 import { formOf, type Action, type ActionInput, type Cell, type Description, type FixedValue, type Instant, type LibraryPath, type Link } from '@pneuma-base/sdk'
 
-export const when = (at: string) => `${at.slice(0, 10)} ${at.slice(11, 16)}Z`
+// A moment in words is requests.ts's: that module cannot import this one, which reaches it.
+export { when }
 
 export function sizeText(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -50,7 +53,6 @@ export const asOneItem = (path: LibraryPath): Action => ({
 export const ignoreAction = (path: LibraryPath): Action => kernelAction('ignore add', '忽略', { fixed: { path, name: false } })
 
 const PROVIDERS: Record<string, string> = { icloud: 'iCloud', dropbox: 'Dropbox', googledrive: 'Google Drive', onedrive: 'OneDrive', box: 'Box' }
-export const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 /** The placeholder facet of a place whose content a sync service keeps elsewhere, else null. */
 export const placeholderOf = (entry: Pick<Description, 'facets'>): Record<string, unknown> | null => {

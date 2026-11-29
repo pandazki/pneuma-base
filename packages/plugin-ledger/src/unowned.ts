@@ -5,8 +5,10 @@
 // ignore it, which adds it to the library's ignore rules so nothing mentions it again. Registering reads
 // no content: each item is entered with what one listing of its directory said of it.
 import {
+  asOneItem,
   defineCommand,
   formOf,
+  ignoreAction,
   isFailure,
   KERNEL_ENTRIES,
   probeWords,
@@ -101,6 +103,7 @@ async function placeOf(ctx: PluginContext, input: string | null): Promise<Place 
 }
 
 const done = (text: string, data: unknown): OwnerAnswer => ({ outcome: 'done', text, data })
+const refused = (reason: string, text: string): OwnerAnswer => ({ outcome: 'refused', reason, text })
 const NOTHING = '无未登记的文件。'
 
 /**
@@ -111,7 +114,7 @@ const NOTHING = '无未登记的文件。'
  */
 async function registerRecursive(ctx: PluginContext, dir: Place, input: string): Promise<OwnerAnswer> {
   const scope = await ctx.tools.storage.probe(dir, RECURSIVE_BUDGET)
-  if (isFailure(scope)) return { outcome: 'refused', reason: scope.reason, text: `无法读取目录（${scope.reason}）：${input}` }
+  if (isFailure(scope)) return refused(scope.reason, `无法读取目录（${scope.reason}）：${input}`)
   const total = scope.exceeded ? `至少 ${scope.files}` : `${scope.files}`
   // Past what the probe counted there is no total to give: the probe stopped at its budget.
   const report = (n: number, text: string) => ctx.pass?.report({ done: n, total: scope.exceeded && n >= scope.files ? null : scope.files, ...(scope.exceeded ? { atLeast: true } : {}), text })
@@ -157,9 +160,9 @@ export const REGISTER = defineCommand({
   ownerOnly: true,
   async run({ dir: input, recursive }, ctx) {
     const dir = await placeOf(ctx, input)
-    if (dir === null) return { outcome: 'refused', reason: 'not-in-library', text: `不是资料库中的目录：${input}` }
+    if (dir === null) return refused('not-in-library', `不是资料库中的目录：${input}`)
     if (recursive) {
-      if (input === null) return { outcome: 'refused', reason: 'usage', text: '--recursive 需指定目录，整个资料库写 .：ledger register <目录> --recursive' }
+      if (input === null) return refused('usage', '--recursive 需指定目录，整个资料库写 .：ledger register <目录> --recursive')
       return registerRecursive(ctx, dir, input)
     }
     await stateOf(ctx)
@@ -178,7 +181,7 @@ export const DISMISS = defineCommand({
   ownerOnly: true,
   async run({ dir: input }, ctx) {
     const dir = await placeOf(ctx, input)
-    if (dir === null) return { outcome: 'refused', reason: 'not-in-library', text: `不是资料库中的目录：${input}` }
+    if (dir === null) return refused('not-in-library', `不是资料库中的目录：${input}`)
     await stateOf(ctx)
     const dismiss = async (files: Description[]) => {
       if (files.length > 0) await writeFacts(ctx, [fact(ctx, 'tool', { kind: 'unowned.left', paths: files.map((f) => f.place as LibraryPath) })])
@@ -203,9 +206,9 @@ const filesText = (p: Probe) => `${p.exceeded ? '至少 ' : ''}${p.files} 个`
 export function closedActions(path: LibraryPath, look: Probe | null = null): Action[] {
   const recursive = ownerAction('登记目录内的文件', REGISTER, { dir: path, recursive: true })
   return [
-    { label: '登记为条目', tone: 'default', confirm: null, inputs: [], call: { face: 'agent', verb: 'put', request: { kind: 'register', path, origin: { kind: 'imported', source: null, by: 'owner' }, note: null } } },
+    asOneItem(path),
     { ...recursive, confirm: `将登记 ${path}/ 中所有层级的全部文件${look === null ? '' : `：${filesText(look)}`}，不含已忽略的。` },
-    { label: '忽略', tone: 'default', confirm: null, inputs: [], call: { face: 'owner', command: 'ignore add', args: { positional: [path], flags: {} } } },
+    ignoreAction(path),
   ]
 }
 

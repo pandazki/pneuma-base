@@ -69,7 +69,7 @@ export const search: Plugin = {
   statements: [],
   ownerCommands: searchCommands,
   secrets: [{ name: KEY_SECRET, title: 'API 密钥', description: 'HTTP embedding 服务的密钥，作为 Bearer token 发送；服务无需密钥时不必设置' }],
-  views: [{ id: STATUS_VIEW, title: '搜索', icon: 'search', nav: true, filters: [], with: 'settings' }],
+  views: [STATUS_VIEW],
 
   onPut,
   onArchive,
@@ -93,7 +93,7 @@ export const search: Plugin = {
   },
 
   async onView(req, ctx) {
-    if (req.view !== STATUS_VIEW) throw new Error(`搜索插件不存在此视图：${req.view}`)
+    if (req.view !== STATUS_VIEW.id) throw new Error(`搜索插件不存在此视图：${req.view}`)
     return statusView(ctx)
   },
 

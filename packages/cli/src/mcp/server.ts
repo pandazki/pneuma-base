@@ -40,7 +40,7 @@ const CACHEABLE = new Set(['server/discover', 'tools/list', 'resources/list', 'r
 const NOT_CACHED = { ttlMs: 0, cacheScope: 'private' }
 const CAPABILITIES = { tools: { listChanged: true }, resources: { listChanged: true, subscribe: true } }
 
-type Id = string | number
+export type Id = string | number
 type Params = Readonly<Record<string, unknown>>
 /** What a `subscriptions/listen` asked for, as far as this server honours it. */
 type Filter = { toolsListChanged?: boolean; resourcesListChanged?: boolean; resourceSubscriptions?: string[] }
@@ -55,8 +55,8 @@ class ProtocolError extends Error {
   }
 }
 
-const isObject = (v: unknown): v is Params => typeof v === 'object' && v !== null && !Array.isArray(v)
-const isId = (v: unknown): v is Id => typeof v === 'string' || typeof v === 'number'
+export const isObject = (v: unknown): v is Params => typeof v === 'object' && v !== null && !Array.isArray(v)
+export const isId = (v: unknown): v is Id => typeof v === 'string' || typeof v === 'number'
 
 function text(params: Params, key: string): string {
   const v = params[key]

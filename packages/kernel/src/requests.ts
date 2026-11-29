@@ -5,6 +5,7 @@
 // ARCHITECTURE.md「请所有者做」.
 import { randomBytes } from 'node:crypto'
 import type { OwnerCommandInfo } from './owner.js'
+import { isObject, isString } from './call.js'
 import { checkArgs } from './params.js'
 import { argsNow, commandNow } from './renamed.js'
 import { storageOf } from './storage.js'
@@ -74,8 +75,6 @@ export function askLine(ctx: Pick<Context, 'actor'> & { library: Library | null 
 
 // ---- reading ----
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
-const isString = (v: unknown): v is string => typeof v === 'string'
 
 /** A fact as written, or null for one that is not a line of a request. */
 function parseLine(raw: unknown): { id: RequestId; line: Line } | null {
@@ -218,6 +217,7 @@ export const recordDecision = (root: string, id: RequestId, at: Instant, decisio
 
 // ---- in words ----
 
+/** A moment in words: its day and its minute, in UTC. The kernel's pages say moments this way. */
 export const when = (at: string) => `${at.slice(0, 10)} ${at.slice(11, 16)}Z`
 const oneLine = (text: string) =>
   text

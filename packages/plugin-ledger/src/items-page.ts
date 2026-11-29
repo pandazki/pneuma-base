@@ -5,7 +5,7 @@ import type { How, ItemId } from './facts.js'
 import { archived, stateOfRow, type ItemRow, type OriginLike } from './model.js'
 import { counters, getAll, statusList } from './queries.js'
 import { pagesOf } from './rows.js'
-import { actorCell, ITEMS_VIEW, itemLink, MARK_TONE, moment, originCell, pathCell, SHOWS, shownPath, STATE_TONE, STATUS_VIEW } from './ui.js'
+import { actorCell, counted, ITEMS_VIEW, itemLink, MARK_TONE, moment, originCell, pathCell, SHOWS, shownPath, STATE_TONE, STATUS_VIEW } from './ui.js'
 import { closedActions, closedLooks } from './unowned.js'
 import { MARK_LABEL, originLabel, STATE_LABEL, type ItemView } from './views.js'
 import { storedOrigin } from './words.js'
@@ -125,7 +125,7 @@ function closedBlocks(closed: ItemsPage['closed']): Block[] {
     actions: closedActions(path, look),
   }))
   const all: Block[] = closed.count > closed.rows.length ? [{ kind: 'list', items: [{ cell: { text: `查看全部 ${closed.count} 个`, icon: 'list', link: { view: STATUS_VIEW, params: { kind: 'closed' }, target: 'main' } }, note: null, actions: [] }] }] : []
-  return [{ kind: 'section', title: '未登记的目录', note: null, count: closed.count, blocks: [{ kind: 'list', items }, ...all], actions: [] }]
+  return [counted('未登记的目录', closed.count, [{ kind: 'list', items }, ...all])]
 }
 
 // ---- the page's rows ----

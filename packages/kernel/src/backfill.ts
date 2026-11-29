@@ -7,6 +7,7 @@
 // answers say so in one line.
 import { randomBytes } from 'node:crypto'
 import type { Context, Plugin, PluginContext, PluginName, RegisteredPage, RegisteredItem } from '@pneuma-base/sdk'
+import { isObject } from './call.js'
 import { storageOf } from './storage.js'
 
 /** The kernel's record place: facts of how far each plugin's backfilling got. */
@@ -22,7 +23,6 @@ type Backfilling = { plugin: PluginName; run: string; after: string | null; done
 /** What one run of backfilling came to. `nothing`: there was nothing to backfill: no plugin keeps the register, or nothing is registered. */
 type Backfilled = { done: number; total: number | null; finished: boolean; nothing: boolean }
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0
 
 function factOf(raw: unknown): Backfilling | null {

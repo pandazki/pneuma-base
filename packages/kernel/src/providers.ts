@@ -10,12 +10,13 @@
 // beside the kernel, registered by being installed with it, so it never points at a moved copy.
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { createReadStream, existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { writeAtomic } from './machine-files.js'
+import { hashOutside } from './outside.js'
 import type { Env } from './products.js'
 import type { Instant } from '@pneuma-base/sdk'
 
@@ -210,7 +211,7 @@ async function builtInProvider(): Promise<Provider> {
   const executable = corePath()
   const described = await describeProgram(executable)
   const version = typeof described === 'string' ? (own.version ?? '—') : String(described.version)
-  return { name: own.name, version, contract: STORAGE_CONTRACT, addresses: own.addresses, executable, sha256: await sha256Of(executable), origin: { kind: 'built-in' }, official: true, installed: null }
+  return { name: own.name, version, contract: STORAGE_CONTRACT, addresses: own.addresses, executable, sha256: await hashOutside(executable), origin: { kind: 'built-in' }, official: true, installed: null }
 }
 
 /** Every provider on this machine: the built-in first, then the installed ones by name. */
@@ -326,14 +327,4 @@ export async function describeProgram(program: string): Promise<Record<string, u
   } finally {
     await rm(root, { recursive: true, force: true })
   }
-}
-
-function sha256Of(file: string): Promise<string> {
-  return new Promise((done, fail) => {
-    const hash = createHash('sha256')
-    createReadStream(file)
-      .on('data', (chunk) => hash.update(chunk))
-      .on('error', fail)
-      .on('end', () => done(hash.digest('hex')))
-  })
 }

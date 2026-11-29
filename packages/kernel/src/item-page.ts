@@ -11,7 +11,8 @@ import { keepsRecords, openDirectories, probeWords } from './places.js'
 import { answered, shown, type Shown } from './plugin-views.js'
 import { storageOf } from './storage.js'
 import { enclosingBundle, whatIsOne } from './items.js'
-import { elsewhereText, field, folderLink, IMAGE, isObject, itemLink, kernelAction, modified, nameOf, placeholderOf, sizeText, when } from './view-parts.js'
+import { isObject } from './call.js'
+import { elsewhereText, field, folderLink, IMAGE, itemLink, kernelAction, modified, nameOf, placeholderOf, sizeText, when } from './view-parts.js'
 import type { ViewerCall } from './viewer.js'
 import { isDescribed, isFailure, type Action, type Block, type Cell, type Context, type FileFacts, type LibraryPath, type PluginName, type PluginProblem, type TableRow } from '@pneuma-base/sdk'
 
@@ -151,15 +152,8 @@ async function levelSection(ctx: Context, dir: LibraryPath, params: Record<strin
       actions: [],
     }
   })
-  const count = level.paging.atLeast ? null : level.paging.total
-  return {
-    kind: 'section',
-    title: '内容',
-    note: null,
-    count,
-    blocks: [{ kind: 'table', columns: [{ key: 'path', label: '名称' }, { key: 'size', label: '大小' }], rows: tableRows, empty: '目录为空', page: level.paging }],
-    actions: [],
-  }
+  const table: Block = { kind: 'table', columns: [{ key: 'path', label: '名称' }, { key: 'size', label: '大小' }], rows: tableRows, empty: '目录为空', page: level.paging }
+  return section('内容', [table], undefined, level.paging.atLeast ? null : level.paging.total)
 }
 
 /**

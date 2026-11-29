@@ -3,15 +3,15 @@
 // connected to this library, and whether anything is in it. A part of the home page adds its own
 // steps by answering a `steps` block, as the ledger does for whether an agent has worked here yet;
 // they join the kernel's in one part, which is gone once every step is done. ARCHITECTURE.md「首页（`home`）」.
-import { formOf, isFailure, type Action, type Block, type Step } from '@pneuma-base/sdk'
+import { isFailure, type Action, type Block, type Step } from '@pneuma-base/sdk'
 import { connectionFacts, WAY_WORD } from './agent-commands.js'
 import { endpointOf } from './endpoint.js'
 import { placeAction } from './files-page.js'
-import { KERNEL_COMMANDS } from './owner-commands.js'
 import { sentenceBlock } from './pairing.js'
 import { CONNECTABLE, lookedFor, signsOf, waysOf, type Way } from './products.js'
 import { KERNEL_ENTRIES } from './places.js'
 import { storageOf } from './storage.js'
+import { kernelAction } from './view-parts.js'
 import type { ViewerCall } from './viewer.js'
 
 /** Where the app puts what the owner drops on it, and where the step tells the owner to put items. */
@@ -21,10 +21,7 @@ const shellWord = (v: string) => (/^[\w@%+=:,./~-]+$/u.test(v) ? v : `'${v.repla
 
 /** 连接 in one click: the product fixed, nothing asked; the agents page offers the same with a form for the area and read-only. */
 function connectAction(product: string): Action {
-  const { inputs, call } = formOf(KERNEL_COMMANDS.find((c) => c.name === 'agent connect') ?? { name: 'agent connect', params: {} }, {
-    fixed: { product, name: false, area: false, 'read-only': false, via: false },
-  })
-  return { label: '连接', tone: 'default', confirm: null, inputs, call, as: 'icon', icon: 'plug' }
+  return { ...kernelAction('agent connect', '连接', { fixed: { product, name: false, area: false, 'read-only': false, via: false } }), as: 'icon', icon: 'plug' }
 }
 
 /**

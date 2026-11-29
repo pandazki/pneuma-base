@@ -285,7 +285,8 @@ function chartTable(block: Extract<Block, { kind: 'chart' }>, indent: string): s
   return aligned([header, ...block.x.map((x, i) => [x, ...block.series.map((s) => String(s.values[i]))])], indent)
 }
 
-const problemLines = (r: { problems: readonly { plugin: string; message: string }[] }) => r.problems.map((p) => `  插件 ${p.plugin} 出错：${p.message}`)
+/** A plugin's problems as every answer's last lines say them. */
+export const problemLines = (r: { problems: readonly { plugin: string; message: string }[] }) => r.problems.map((p) => `  插件 ${p.plugin} 出错：${p.message}`)
 
 /** Each filter the answer gave options for, as the page's segments: its label and flag, each option with its count, the one in effect marked. */
 function filterLines(r: Shown, req: ViewRequest, decl: ViewDecl | undefined): string[] {

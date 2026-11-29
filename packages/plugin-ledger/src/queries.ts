@@ -1,12 +1,12 @@
 // What the views and commands ask of the rows, each a few asks bounded by what it shows: an item by
 // its id or path, the items and scenes a page names, one kind of what needs looking at, the news since
 // an actor was last here. Nothing here folds or looks; the caller brought the rows up first.
-import type { Instant, LibraryPath, PluginContext, Row } from '@pneuma-base/kernel'
+import { TEXT_ROWS, type Instant, type LibraryPath, type PluginContext, type Row } from '@pneuma-base/kernel'
 import { actorKey, inOrder, type Fact, type FactActor, type ItemId, type SceneId } from './facts.js'
 import { archived, stateOfRow, type ActorRow, type CopyRow, type HistoryRow, type ItemRow, type MarkRow, type SceneRow, type SeenRow } from './model.js'
 import { pagesOf, wherePages, type Records } from './rows.js'
 import { basisMarks } from './settle.js'
-import { taskAt, itemsOf, LIST_LIMIT, SINCE_LIMIT, STATUS_ORDER, type BasisView, type ItemView, type LastLook, type Lookup, type StatusKind, type StatusList, type Version } from './views.js'
+import { taskAt, itemsOf, LIST_LIMIT, STATUS_ORDER, type BasisView, type ItemView, type LastLook, type Lookup, type StatusKind, type StatusList, type Version } from './views.js'
 
 type Read = Pick<Records, 'get' | 'under' | 'where' | 'count'>
 
@@ -213,7 +213,7 @@ export async function newsSince(records: Read, me: FactActor, current: SceneId, 
       if (actorKey(f.actor) === mine || f.scene === current) continue
       if (!explicit && f.kind === 'owner.op' && f.setup && (firstSeen === null || f.at <= firstSeen)) continue
       found.push(f)
-      if (found.length >= SINCE_LIMIT) break scan
+      if (found.length >= TEXT_ROWS) break scan
     }
     if (read >= SCAN_LIMIT) break
   }

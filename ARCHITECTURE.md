@@ -703,7 +703,7 @@ interface AgentFace {
 | `revise` | 只对声明过的答 `held`，先把工具外的改动记成一版；没声明的答 `declined` |
 | `onCheck` | 一节「受版本管理的条目」：工具外改过、已记成第几版的；不在了的 |
 | `onInspect` | 时间线，最新的在前，最多 10 版 |
-| `observe` | `archive purge` 后记 `gone`，各版内容照样留着 |
+| `onPurged` | `archive purge` 删掉的条目记 `gone`，各版内容照样留着 |
 | `onView`、`onItemView` | 页 `version.items`；面板里的时间线和动作，没声明的给「启用版本管理」 |
 
 版本号数全部的版，清掉的也算，号码永远不变；和更早一版相同的标「与版本 N 相同」。页 `version.items` 一张表一页一页地列出：路径、版本、最新版本说明、执行者、时间、状态，只为这一页上令牌不同的读状态；筛选「已归档」缺省不显示。

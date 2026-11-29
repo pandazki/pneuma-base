@@ -8,7 +8,7 @@ import type { IncomingHttpHeaders, OutgoingHttpHeaders, ServerResponse } from 'n
 import { hostname } from 'node:os'
 import { identifySession, type Env, type PluginTable, type Session } from '@pneuma-base/kernel'
 import type { McpEndpoint, McpRequest } from '@pneuma-base/viewer'
-import { LEGACY_VERSIONS, PROTOCOL_VERSION, serve } from './server.js'
+import { isId, isObject, LEGACY_VERSIONS, PROTOCOL_VERSION, serve, type Id } from './server.js'
 import { libraryFace } from './tools.js'
 
 const FIRST_MODERN = '2026-07-28'
@@ -28,12 +28,9 @@ const ERROR_STATUS = new Map([
 ])
 const BASE64_SENTINEL = /^=\?base64\?([A-Za-z0-9+/]*={0,2})\?=$/
 
-type Id = string | number
 type Message = Readonly<Record<string, unknown>>
 type Request = Message & { id: Id; method: string }
 
-const isObject = (v: unknown): v is Message => typeof v === 'object' && v !== null && !Array.isArray(v)
-const isId = (v: unknown): v is Id => typeof v === 'string' || typeof v === 'number'
 const isRequest = (m: Message): m is Request => typeof m.method === 'string' && isId(m.id)
 const isReply = (m: Message): m is Message & { id: Id } => isId(m.id) && ('result' in m || 'error' in m)
 const isModern = (version: unknown) => typeof version === 'string' && version >= FIRST_MODERN

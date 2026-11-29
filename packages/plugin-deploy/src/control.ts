@@ -27,10 +27,11 @@ type AppDetail = AppSummary & { current: Release | null; releases: Release[]; re
 type Uploads = { used: number; max: number; bytes: number; limit: number }
 type Action = { type: 'remove' } | { type: 'resume' } | { type: 'rollback'; release: number }
 
-type Json = Record<string, unknown>
-const obj = (v: unknown): Json => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Json) : {})
-const num = (v: unknown) => (typeof v === 'number' ? v : null)
-const str = (v: unknown) => (typeof v === 'string' ? v : null)
+/** Reading PneumaSpace's JSON answers, here and in space.ts: what is not of the kind asked reads as absent. */
+export type Json = Record<string, unknown>
+export const obj = (v: unknown): Json => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Json) : {})
+export const num = (v: unknown) => (typeof v === 'number' ? v : null)
+export const str = (v: unknown) => (typeof v === 'string' ? v : null)
 
 /** What the owner is told for the refusals they can act on, by the control API's error code. */
 const WORDS: Record<string, string> = {

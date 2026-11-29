@@ -25,7 +25,7 @@ export async function foundAll(kit: Kit, ctx: PluginContext): Promise<FoundOf[]>
 /** The flags a kind's dialog asks, in order: its `form`, else its required flags. */
 const formFlags = (t: TargetAdapter): FlagParam[] => (t.form ? t.form.flatMap((name) => t.params.filter((p) => p.name === name)) : t.params.filter((p) => p.required))
 
-const plain = (label: string, call: Call, inputs: ActionInput[] = []): Action => ({ label, tone: 'default', confirm: null, inputs, call })
+export const plain = (label: string, call: Call, inputs: ActionInput[] = []): Action => ({ label, tone: 'default', confirm: null, inputs, call })
 
 const ownerCall = (command: string, flags: Record<string, string[] | true>, stdin?: string): Extract<Call, { face: 'owner' }> => ({
   face: 'owner',

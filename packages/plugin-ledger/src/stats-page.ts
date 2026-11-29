@@ -3,18 +3,16 @@
 // text is read off the page's own blocks, so the two say the same. Pure.
 import { originalPath, regionOf, type Block, type Cell, type ChartSeries, type ViewAnswer } from '@pneuma-base/kernel'
 import { itemLink, ME } from './ui.js'
-import { OWNER_KEY, PERIODS, type AgentRow, type Open, type Stats } from './stats.js'
+import { md, OWNER_KEY, PERIODS, sum, type AgentRow, type Open, type Stats } from './stats.js'
 import { OWNER } from './views.js'
 
 /** The sessions chart's series: the agents with most sessions, the rest as one. */
 const SESSION_SERIES = 3
 
-const md = (at: string) => `${new Date(at).getMonth() + 1}月${new Date(at).getDate()}日`
 const sinceDay = (s: Stats) => (new Date(s.from).getFullYear() === new Date(s.to).getFullYear() ? md(s.from) : `${new Date(s.from).getFullYear()}年${md(s.from)}`)
 /** The period as a sentence opens: 近 7 天, 近 30 天, 11月2日以来. */
 const span = (s: Stats) => (s.period === 'all' ? `${sinceDay(s)}以来` : `近 ${s.period === '7d' ? 7 : 30} 天`)
 const percent = (part: number, whole: number) => `${Math.round((part / whole) * 100)}%`
-const sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0)
 const text = (t: string): Block => ({ kind: 'text', text: t, tone: 'neutral' })
 const section = (title: string, note: string | null, blocks: Block[]): Block => ({ kind: 'section', title, note, count: null, blocks, actions: [] })
 

@@ -4,26 +4,22 @@
 // Then agents connecting themselves, by the sentence and by pairing; the products found on this machine
 // and not connected, each with 连接; and what a connected agent may do, from the same command table and
 // by the same rule as the MCP face. ARCHITECTURE.md「Agent 页（`agents`）」.
-import { formOf, type Action, type Block, type FixedValue, type ListItem, type Plugin, type PluginProblem, type Tag, type ViewAnswer } from '@pneuma-base/sdk'
+import { type Action, type Block, type ListItem, type Plugin, type PluginProblem, type Tag, type ViewAnswer } from '@pneuma-base/sdk'
 import { connectionFacts, NOTHING_WRITTEN, titleOf, WAY_WORD, whereOf } from './agent-commands.js'
 import { pluginTitle } from './claims.js'
 import { endpointOf } from './endpoint.js'
-import { KERNEL_COMMANDS } from './owner-commands.js'
 import { ownerFace, type OwnerCommandInfo } from './owner.js'
 import { pairingActions, pairingsOf, pairingState, sentenceBlock, type PairingState } from './pairing.js'
 import { eachPlugin } from './pipeline.js'
 import { codexHint, CONNECTABLE, lookedFor, signsOf, waysOf, type Way } from './products.js'
 import { when } from './requests.js'
+import { shown } from './plugin-views.js'
+import { kernelAction } from './view-parts.js'
 import type { ViewerCall } from './viewer.js'
-
-function kernelAction(name: string, label: string, fixed: Record<string, FixedValue>, opts: { tone?: Action['tone']; confirm?: string; values?: Record<string, string> } = {}): Action {
-  const { inputs, call } = formOf(KERNEL_COMMANDS.find((c) => c.name === name) ?? { name, params: {} }, { fixed, ...(opts.values ? { values: opts.values } : {}) })
-  return { label, tone: opts.tone ?? 'default', confirm: opts.confirm ?? null, inputs, call }
-}
 
 /** A skill for Claude or Codex pointing at the description, written for one grant into the directory that product reads. */
 const skillAction = (grant: string, agent: 'claude' | 'codex'): Action => ({
-  ...kernelAction('skill install', agent === 'claude' ? '为 Claude 生成技能' : '为 Codex 生成技能', { grant, agent }, { values: { dir: agent === 'claude' ? '~/.claude/skills' : '~/.agents/skills' } }),
+  ...kernelAction('skill install', agent === 'claude' ? '为 Claude 生成技能' : '为 Codex 生成技能', { fixed: { grant, agent }, values: { dir: agent === 'claude' ? '~/.claude/skills' : '~/.agents/skills' } }),
   as: 'menu',
   icon: 'sparkles',
 })
@@ -129,7 +125,7 @@ export async function agentsPage(_params: Record<string, string>, call: ViewerCa
     rows.push({
       cell: { text: c.title, actor: { kind: 'agent', name: c.product, grant: c.grant }, ...(tag ? { tag } : {}) },
       note,
-      actions: [{ ...kernelAction('agent disconnect', '断开连接', { grant: c.grant, 'keep-grant': false }, { tone: 'danger', confirm: `断开 ${c.title} 的连接？连接时写入的内容将被移除，授权 ${c.grant} 将被撤销，${c.title} 将无法再使用此资料库。` }), icon: 'unplug' }],
+      actions: [{ ...kernelAction('agent disconnect', '断开连接', { fixed: { grant: c.grant, 'keep-grant': false }, tone: 'danger', confirm: `断开 ${c.title} 的连接？连接时写入的内容将被移除，授权 ${c.grant} 将被撤销，${c.title} 将无法再使用此资料库。` }), icon: 'unplug' }],
     })
   }
   // A grant created by hand, or left by a connection undone with --keep-grant: the agent it was given to.
@@ -138,7 +134,7 @@ export async function agentsPage(_params: Record<string, string>, call: ViewerCa
     rows.push({
       cell: { text: titleOf(g.agent), actor: { kind: 'agent', name: g.agent, grant: g.name }, ...(g.readOnly ? { tag: { text: '只读', tone: 'neutral' as const } } : {}) },
       note: note === '' ? null : note,
-      actions: [skillAction(g.name, 'claude'), skillAction(g.name, 'codex'), { ...kernelAction('grant revoke', '撤销', { name: g.name }, { tone: 'danger', confirm: `撤销授权 ${g.name}？持有该授权的 Agent 将无法再使用此资料库。` }), icon: 'trash-2' }],
+      actions: [skillAction(g.name, 'claude'), skillAction(g.name, 'codex'), { ...kernelAction('grant revoke', '撤销', { fixed: { name: g.name }, tone: 'danger', confirm: `撤销授权 ${g.name}？持有该授权的 Agent 将无法再使用此资料库。` }), icon: 'trash-2' }],
     })
   }
   const connected: Block = {
@@ -148,7 +144,7 @@ export async function agentsPage(_params: Record<string, string>, call: ViewerCa
     about: `未新建任何授权时，任何 Agent 都可使用整个资料库。断开连接会移除连接时写入该产品的技能或 MCP 服务，再撤销授权；连接后被修改过的内容保留不变。${codexHint(root)}`,
     count: rows.length,
     blocks: rows.length > 0 ? [{ kind: 'list', items: rows }] : [{ kind: 'text', tone: 'neutral', text: '暂无已连接的 Agent' }],
-    actions: [{ ...kernelAction('grant create', '新建授权', {}), as: 'icon', icon: 'plus' }],
+    actions: [{ ...kernelAction('grant create', '新建授权'), as: 'icon', icon: 'plus' }],
   }
 
   const found = CONNECTABLE.map((p) => ({ p, signs: signsOf(p, env) }))
@@ -159,7 +155,7 @@ export async function agentsPage(_params: Record<string, string>, call: ViewerCa
     return {
       cell: { text: p.title, actor: { kind: 'agent' as const, name: p.name } },
       note: `${WAY_WORD[way]}：${whereOf(p, way, p.name, env)}`,
-      actions: [{ ...kernelAction('agent connect', '连接', { product: p.name, name: false, via: false }), as: 'icon' as const, icon: 'plug' as const }],
+      actions: [{ ...kernelAction('agent connect', '连接', { fixed: { product: p.name, name: false, via: false } }), as: 'icon' as const, icon: 'plug' as const }],
     }
   })
   const offered: Block = {
@@ -179,5 +175,5 @@ export async function agentsPage(_params: Record<string, string>, call: ViewerCa
     actions: [],
   }
   const pairing = await pairingSection(call)
-  return { title: 'Agent', subtitle: null, blocks: [connected, ...(pairing === null ? [] : [pairing]), offered, mayDo(ownerFace.commands(ctx.library.plugins), ctx.library.plugins)], problems }
+  return shown('Agent', null, [connected, ...(pairing === null ? [] : [pairing]), offered, mayDo(ownerFace.commands(ctx.library.plugins), ctx.library.plugins)], problems)
 }

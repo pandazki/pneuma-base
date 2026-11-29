@@ -6,6 +6,7 @@ import {
   defineCommand,
   isDescribed,
   isFailure,
+  TEXT_ROWS,
   type Description,
   type Fingerprint,
   type LibraryPath,
@@ -146,9 +147,6 @@ export const COPIES_DROP = defineCommand({
 /** How many copies `ledger copies list` and the copies page name at most. */
 const COPIES_SHOWN = 200
 
-/** How many copies `ledger copies list` names before it gives the total and the command for the rest. */
-const LISTED = 20
-
 /** The copies, at most `limit` after `after`, with the items they are of, how many there are, and the cursor of the ones that follow. */
 export async function copiesPage(ctx: PluginContext, limit = COPIES_SHOWN, after?: string): Promise<{ copies: (CopyRow & { current: ItemRow | undefined })[]; total: number; next: string | null }> {
   const records = ctx.tools.storage.records
@@ -179,7 +177,7 @@ export const copiesCommands: OwnerCommand[] = [
     readOnly: true,
     async run({ all }, ctx) {
       await stateOf(ctx)
-      const { copies, total } = await copiesPage(ctx, all ? Number.MAX_SAFE_INTEGER : LISTED)
+      const { copies, total } = await copiesPage(ctx, all ? Number.MAX_SAFE_INTEGER : TEXT_ROWS)
       const data = copies.map((c) => ({ item: c.item, key: c.key, fingerprint: c.fingerprint, path: c.path, current: c.current?.path ?? null }))
       if (copies.length === 0) return done('暂无历史副本。', { copies: data })
       const lines = copies.map((c) => `${c.current?.path ?? c.item}  历史副本 ${c.key.slice(0, 8)}  ${c.path}`)

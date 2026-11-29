@@ -9,6 +9,7 @@ import {
   type Action,
   type ActionInput,
   type ActorMark,
+  type Block,
   type Cell,
   type Grant,
   type Instant,
@@ -72,6 +73,8 @@ export const LEDGER_VIEWS: readonly ViewDecl[] = [
 ]
 
 export const itemLink = (path: string): Link => ({ view: 'item', params: { path }, target: 'panel' })
+/** A section of a ledger page: its title and how many it holds, when that is known. */
+export const counted = (title: string, count: number | null, blocks: Block[]): Extract<Block, { kind: 'section' }> => ({ kind: 'section', title, note: null, count, blocks, actions: [] })
 export const sceneLink = (scene: SceneId): Link => ({ view: SCENE_VIEW, params: { scene }, target: 'panel' })
 export const moment = (at: Instant): Cell => ({ text: when(at), muted: true, at })
 

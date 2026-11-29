@@ -168,7 +168,8 @@ const plusMonths = (t: number, n: number) => {
   return new Date(d.getFullYear(), d.getMonth() + n, 1).getTime()
 }
 const mondayOf = (t: number) => plusDays(dayOf(t), -((new Date(t).getDay() + 6) % 7))
-const md = (t: number) => `${new Date(t).getMonth() + 1}月${new Date(t).getDate()}日`
+/** A day as the statistics say it, 11月2日, local. */
+export const md = (t: number | string) => `${new Date(t).getMonth() + 1}月${new Date(t).getDate()}日`
 
 const DAY_BARS = 31
 const WEEK_BARS = 26
@@ -189,7 +190,7 @@ function bucketsOf(from: number, end: number): { grain: Grain; buckets: Bucket[]
 }
 
 const zeros = (n: number) => Array.from({ length: n }, () => 0)
-const sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0)
+export const sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0)
 const ZERO: Open = { stale: 0, changed: 0, unknown: 0, archived: 0 }
 const hourStart = (hour: string) => Date.parse(`${hour}:00:00.000Z`)
 const utcHour = (t: number) => new Date(t).toISOString().slice(0, 13)

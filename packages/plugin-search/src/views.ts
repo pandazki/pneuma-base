@@ -1,13 +1,13 @@
 // What the owner and the UI see of the index: its status, and what it has of one item, from the index
 // and the rows. These only read; nothing here builds or changes the index or the rows.
-import { formOf, type Action, type Block, type Instant, type ItemSection, type LibraryPath, type OwnerArgs, type PluginContext, type ViewAnswer } from '@pneuma-base/kernel'
+import { formOf, type Action, type Block, type Instant, type ItemSection, type LibraryPath, type OwnerArgs, type PluginContext, type ViewAnswer, type ViewDecl } from '@pneuma-base/kernel'
 import { SET_EMBEDDING } from './commands.js'
 import { currentEmbedding } from './config.js'
 import { embeddingFor, embeddingLabel, KEY_SECRET, type EmbeddingConfig } from './embed.js'
 import { counts, PENDING, rowsDescribe, ITEMS, TOKENS, type Observed, type Outcome, type Item } from './registry.js'
 import { SearchIndex } from './store.js'
 
-export const STATUS_VIEW = 'search.status'
+export const STATUS_VIEW: ViewDecl = { id: 'search.status', title: '搜索', icon: 'search', nav: true, filters: [], with: 'settings' }
 
 /** `pending`: registered items the next find reads; `tooMany`: directory items with more files than one item takes, not indexed. */
 type Status = {

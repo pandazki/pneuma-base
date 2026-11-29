@@ -4,6 +4,7 @@ import { makeAddress, resolveAddress } from './address.js'
 import { addressForm, chooseProvider, officialProviders, recordLibrary, type Runnable } from './providers.js'
 import { said, takenBy } from './claims.js'
 import { newConfig, saveConfig, writeDescription } from './library.js'
+import { refused } from './kernel-command.js'
 import { KERNEL_COMMANDS, type Outcome } from './owner-commands.js'
 import { checkArgs } from './params.js'
 import { performOwner, pluginContext } from './pipeline.js'
@@ -99,12 +100,12 @@ async function gated(call: OwnerCall, name: string, gate: Gate, args: OwnerArgs,
     if (sign !== null) {
       const ask = isAskable(gate) && call.ctx.actor.kind === 'agent' ? askLine(call.ctx, name, args) : null
       const text = ownerOnlyRefusal(name, gate.destructive ? '将丢失数据' : null, sign, ask)
-      return { answer: { outcome: 'refused', reason: 'agent-session', text } }
+      return refused('agent-session', text)
     }
     const checked = checkArgs(name, params, args)
-    if ('usage' in checked) return { answer: { outcome: 'refused', reason: 'usage', text: checked.usage } }
+    if ('usage' in checked) return refused('usage', checked.usage)
     if (gate.destructive && !(await call.confirm(`「${name}」将丢失数据，且无法撤销。确认执行？`))) {
-      return { answer: { outcome: 'refused', reason: 'not-confirmed', text: '未获当面确认，未执行任何操作。' } }
+      return refused('not-confirmed', '未获当面确认，未执行任何操作。')
     }
     return body(checked.values)
   }

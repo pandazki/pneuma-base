@@ -23,7 +23,7 @@ import {
   type SayResult,
   type Section,
 } from '@pneuma-base/kernel'
-import { commandOf, minute } from './page.js'
+import { commandOf, minute, problemLines } from './page.js'
 
 const REFUSAL: Record<string, (subject: string) => string> = {
   'outside-library': (s) => `${s} 不在资料库内容范围内。库内路径相对于资料库根目录，不能是 .pneuma-base/ 或 PNEUMA-BASE.md；_archive/ 仅通过 archive 和 unarchive 存取。`,
@@ -36,7 +36,7 @@ const REFUSAL: Record<string, (subject: string) => string> = {
 }
 
 function tail(notes: { plugin: string; text: string }[], problems: PluginProblem[]): string[] {
-  return [...notes.map((n) => `  ${n.plugin}：${n.text}`), ...problems.map((p) => `  插件 ${p.plugin} 出错：${p.message}`)]
+  return [...notes.map((n) => `  ${n.plugin}：${n.text}`), ...problemLines({ problems })]
 }
 
 function refusal(reason: string, subject: string): string {

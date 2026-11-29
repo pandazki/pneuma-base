@@ -4,8 +4,9 @@ import type { Call, Instant, LibraryPath, Origin, OwnerArgs, PutRequest } from '
 
 type Raw = Record<string, unknown>
 
-const isObject = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v)
-const isString = (v: unknown): v is string => typeof v === 'string'
+/** A JSON object: not null, not an array. The kernel's one check of untrusted JSON for it. */
+export const isObject = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v)
+export const isString = (v: unknown): v is string => typeof v === 'string'
 const isStringOrNull = (v: unknown): v is string | null => v === null || typeof v === 'string'
 const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every(isString)
 const isRecordOf = <T>(v: unknown, item: (x: unknown) => x is T): v is Record<string, T> => isObject(v) && Object.values(v).every(item)

@@ -5,7 +5,7 @@
 // and answers what differs, never a walk. A token that differs is decided by content only where the
 // item has a fingerprint to compare with; a directory nobody looked into stays one entry of the level
 // above; what the ignore rules cover is never mentioned, since storage leaves it out.
-import { isDescribed, isFailure, regionOf, type ContentAnswer, type Description, type Glanced, type LibraryPath, type Looked, type Place, type PluginContext } from '@pneuma-base/kernel'
+import { isDescribed, isFailure, regionOf, TEXT_ROWS, type ContentAnswer, type Description, type Glanced, type LibraryPath, type Looked, type Place, type PluginContext } from '@pneuma-base/kernel'
 import type { ItemId } from './facts.js'
 import { foldOut } from './fold.js'
 import { ancestors, expectations, live, nameOf, parentOf, putItem, putSeen, type Entry, type ItemRow, type MarkRow, type SeenRow } from './model.js'
@@ -380,13 +380,12 @@ export async function* movedItems(ctx: PluginContext): AsyncGenerator<Moved[]> {
 /** What `check --deep` found: of how many registered items, how many it read before it ended or was stopped; which changed by content, which were only touched (taken as recorded), which it could not read. */
 export type Deep = { dir: LibraryPath | null; scope: number; done: number; stopped: boolean; changed: Listed; touched: Listed; failed: Listed }
 export type Listed = { count: number; first: LibraryPath[] }
-const LISTED = 20
 const DEEP_PAGE = 100
 
 const listed = (): Listed => ({ count: 0, first: [] })
 const add = (l: Listed, path: LibraryPath) => {
   l.count++
-  if (l.first.length < LISTED) l.first.push(path)
+  if (l.first.length < TEXT_ROWS) l.first.push(path)
 }
 
 /** How many registered items lie at or under `dir`, all of them when null. */

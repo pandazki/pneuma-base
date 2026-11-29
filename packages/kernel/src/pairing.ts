@@ -7,6 +7,7 @@ import { randomBytes, randomInt } from 'node:crypto'
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { NOTHING_WRITTEN, reachOf, titleOf, WAY_WORD, whereOf } from './agent-commands.js'
+import { isObject, isString } from './call.js'
 import { readConnection } from './connections.js'
 import { endpointOf, sentenceFor } from './endpoint.js'
 import { alone, writeOnce } from './machine-files.js'
@@ -83,8 +84,6 @@ const decisionFile = (home: string, id: string) => join(dirOf(home), `${id}.deci
 
 // ---- reading ----
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
-const isString = (v: unknown): v is string => typeof v === 'string'
 
 async function readJson(path: string): Promise<unknown> {
   try {
