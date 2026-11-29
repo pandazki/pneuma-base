@@ -78,7 +78,7 @@ pnpm install
 pnpm build                                   # 存储的程序、各个包和管理界面
 app/build.sh --node <nodejs.org 的 node>     # Mac 应用：app/dist/Pneuma Base.app；加 --dist 另打一个 zip
 pnpm pack:dist                               # 命令行的包文件：dist-packages/
-npm install --global ./dist-packages/pneuma-base-0.9.0.tgz
+npm install --global ./dist-packages/pneuma-base-0.10.0.tgz
 pneuma-base launcher install                 # 让已连接的 Agent 运行的本机命令指向这份命令行
 ```
 

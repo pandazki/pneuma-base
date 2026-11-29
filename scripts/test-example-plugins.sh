@@ -5,7 +5,7 @@
 # registry for each plugin's own dev dependencies.
 set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-[ -f "$ROOT/dist-packages/pneuma-base-0.9.0.tgz" ] || { echo "run pnpm pack:dist first"; exit 1; }
+[ -f "$ROOT/dist-packages/pneuma-base-0.10.0.tgz" ] || { echo "run pnpm pack:dist first"; exit 1; }
 unset CLAUDECODE CLAUDE_CODE_SESSION_ID CODEX_THREAD_ID PNEUMA_BASE_SESSION ANTIGRAVITY_CONVERSATION_ID ANTIGRAVITY_AGENT
 STATUS=0
 for dir in "$ROOT"/plugins/*/; do

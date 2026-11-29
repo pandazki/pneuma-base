@@ -21,7 +21,7 @@ export const CONTRACT = 2
  * The version of Pneuma Base this package belongs to. The command line, this package and the built-in
  * plugins carry it; `pnpm pack:dist` stamps it on both package files. A plugin of your own has its own version.
  */
-export const PNEUMA_BASE_VERSION = '0.9.0'
+export const PNEUMA_BASE_VERSION = '0.10.0'
 
 /** Returns its argument, typed, so a plugin's hooks are checked against the contract where it is written. */
 export function definePlugin(plugin: Plugin): Plugin {
