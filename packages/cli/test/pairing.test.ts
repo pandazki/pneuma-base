@@ -128,7 +128,7 @@ describe('pairing', () => {
     const claude = requested('claude-code')
     const [ask, second] = asksOf(home().blocks)
     expect(second?.key).toMatch(/^request:/)
-    expect(ask).toMatchObject({ key: `pairing:${claude.id}`, by: { kind: 'agent', name: 'claude-code' }, command: 'agent connect claude-code --name claude-code --via skill', about: null })
+    expect(ask).toMatchObject({ key: `pairing:${claude.id}`, by: { kind: 'agent', name: 'claude-code' }, code: claude.code, why: WHY, command: 'agent connect claude-code --name claude-code --via skill', about: null })
     expect(ask?.suggested).toBeUndefined()
     expect(ask?.text).toContain(claude.code)
     expect(ask?.text).toContain(WHY)
@@ -153,18 +153,15 @@ describe('pairing', () => {
     expect(asksOf(home().blocks).filter((a) => a.key.startsWith('pairing:')).map((a) => a.key)).toEqual([`pairing:${waiting.id}`])
     const page = ok(owner(['show', 'agents', '--json'])).json() as { blocks: { kind: string; title: string; blocks: Block[] }[] }
     const section = page.blocks.find((b) => b.title === '配对')
+    // The waiting one is asked as on the home page; a settled one says how it ended first in its line.
+    const asked = section?.blocks.find((b) => b.kind === 'asks')
+    expect(asked?.kind === 'asks' ? asked.asks.map((a) => [a.key, a.code, a.actions.map((x) => x.call.face === 'owner' && x.call.command)]) : []).toEqual([[`pairing:${waiting.id}`, waiting.code, ['pair allow', 'pair decline']]])
     const list = section?.blocks.find((b) => b.kind === 'list')
     const items = list?.kind === 'list' ? list.items : []
-    // Only the waiting one is marked; a settled one says how it ended first in its line.
-    expect(items.map((i) => [i.cell.actor?.name, i.cell.tag?.text ?? i.note?.split(' · ')[0]])).toEqual([
-      ['other-agent', '待处理'],
-      ['my-agent', '已过期'],
-      ['codex', '已拒绝'],
-      ['claude-code', '已连接'],
+    expect(items.map((i) => [i.cell.actor?.name, i.note?.split(' · ')[0], i.actions.length])).toEqual([
+      ['my-agent', '已过期', 0],
+      ['codex', '已拒绝', 0],
+      ['claude-code', '已连接', 0],
     ])
-    expect(items.slice(1).map((i) => i.cell.tag)).toEqual([undefined, undefined, undefined])
-    expect(items[0]?.note).toContain(waiting.code)
-    expect(items[0]?.actions.map((a) => a.call.face === 'owner' && a.call.command)).toEqual(['pair allow', 'pair decline'])
-    expect(items[3]?.actions).toEqual([])
   })
 })

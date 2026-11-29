@@ -35,7 +35,7 @@ export type FactBody =
   | { kind: 'item.basis'; item: ItemId; fingerprint: Fingerprint | null; basis: Basis }
   | { kind: 'item.remove'; item: ItemId }
   | { kind: 'owner.op'; command: string; summary: string; destructive: boolean; readOnly?: true; setup?: true; request?: { id: string; by: FactActor }; refused?: string; declined?: { id: string; by: FactActor | null }; line?: string; act?: FeedAct | 'brought'; object?: string } // request: the owner approved it at an agent's request; refused: the command's reason when it then refused; declined: the request a `request decline` turned down, and who had asked; line: the command as given, its name and arguments, under the name it had then (words.ts reads it as now); act and object: what it did and to what, as the command declares (`brought`: what `ledger register` declared before it was `imported`) (readOnly: only in facts an older ledger wrote; looking is not recorded)
-  | { kind: 'request'; act: 'asked' | 'withdrawn'; request: string; line: string; why?: string } // an agent asked the owner to run a command, or took the request back
+  | { kind: 'request'; act: 'asked' | 'withdrawn'; request: string; line: string; why?: string; does?: FeedAct; object?: string } // an agent asked the owner to run a command, or took the request back; does and object: what the asked command does and to what, as it declares (absent in facts an older ledger wrote)
   | { kind: 'checked' } // the actor looked at what changed: its check, or the owner's 全部标为已读 on the home page
   | { kind: 'unowned.left'; paths: LibraryPath[] } // the owner dismissed these items: they stay unregistered and are not asked about again
 

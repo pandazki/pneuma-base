@@ -155,6 +155,8 @@ export function deployPlugin(name: string, targets: TargetAdapter | readonly Tar
           about: item.path,
           actions: [switchAction(kit, item.path, true), switchAction(kit, item.path, false)],
           suggested: 0,
+          name: { text: item.path, icon: 'globe' },
+          note: `${item.declaredBy === 'owner' ? '' : `${item.declaredBy} 声明`}可部署 · 未发布`,
         })
       }
       return asks

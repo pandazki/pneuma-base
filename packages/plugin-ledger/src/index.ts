@@ -38,9 +38,6 @@ import { ambiguousText, itemText, sceneText, sceneView, sinceText, sinceViewOf, 
 import { flavorOf } from './words.js'
 import { adopt, archiveSide, purged, recordOf, recordPut, records, recordSay, rowAt, withDeclined, writing } from './writing.js'
 
-/** Each enabled plugin's name and the title a page shows for it, so a feed names a plugin as people read it. */
-const titlesOf = (ctx: PluginContext): ReadonlyMap<string, string> => new Map(ctx.library.plugins.map((p) => [p.name, p.title ?? p.cognition?.title ?? p.name]))
-
 /**
  * An agent by the grant it acts with, as `inspect @<grant>` names it: when it was last here, in how
  * many sessions, how many items it put in. Nothing for a name no grant of this library has.
@@ -267,7 +264,7 @@ export const ledger: Plugin = {
       case HOME_VIEW: {
         await refresh(ctx)
         const news = await newsSince(recs, factActor(ctx.actor), sceneOf(ctx), 'last')
-        return homeAnswer(recs, await statusLists(recs, false, 1), news, await agentsOf(recs), grants, titlesOf(ctx))
+        return homeAnswer(recs, await statusLists(recs, false, 1), news, await agentsOf(recs), grants, ctx.library.titles)
       }
       case ITEMS_VIEW:
         await refresh(ctx)
@@ -288,11 +285,11 @@ export const ledger: Plugin = {
         const input = req.params.scene ?? ''
         const { scenes, more } = await scenesNamed(recs, input)
         const scene = scenes.length === 1 && !more ? scenes[0] : undefined
-        return scene ? sceneAnswer(recs, scene, conversationOf(scene, ctx.session.machine), grants, titlesOf(ctx), req.params, rowsOf(req)) : noSuchScene(input, scenes.length, more)
+        return scene ? sceneAnswer(recs, scene, conversationOf(scene, ctx.session.machine), grants, ctx.library.titles, req.params, rowsOf(req)) : noSuchScene(input, scenes.length, more)
       }
       case ACTIVITY_VIEW:
         await stateOf(ctx)
-        return activityAnswer(recs, req.params, grants, titlesOf(ctx), ctx.now, [exportAction()], rowsOf(req))
+        return activityAnswer(recs, req.params, grants, ctx.library.titles, ctx.now, [exportAction()], rowsOf(req))
       case STATS_VIEW: {
         // From the hours' rows alone: no file is read, so the page costs the same however large the library is.
         await stateOf(ctx)

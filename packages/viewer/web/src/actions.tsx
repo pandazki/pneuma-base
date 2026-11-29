@@ -70,14 +70,14 @@ export function ActionButton({ action, small = false, primary = false, bare = fa
   )
 }
 
-/** The 「···」 of a region: its actions as menu entries, the dangerous ones after a line. */
-function MoreMenu({ actions, label = '更多' }: { actions: Action[]; label?: string }) {
+/** The 「···」 of a region: its actions as menu entries, the dangerous ones after a line. `run`: what choosing one does, else running it. */
+export function MoreMenu({ actions, label = '更多', run }: { actions: readonly Action[]; label?: string; run?: (action: Action) => void }) {
   const { onAction } = useEnv()
   if (actions.length === 0) return null
   const entries: MenuEntry[] = []
   actions.forEach((a, i) => {
     if (a.tone === 'danger' && i > 0 && actions[i - 1]?.tone !== 'danger') entries.push('separator')
-    entries.push({ label: a.label, icon: a.icon ? <ViewIcon name={a.icon} /> : undefined, keys: a.key?.toUpperCase(), danger: a.tone === 'danger', onSelect: () => void onAction(a) })
+    entries.push({ label: a.label, icon: a.icon ? <ViewIcon name={a.icon} /> : undefined, keys: a.key?.toUpperCase(), danger: a.tone === 'danger', onSelect: () => (run ? run(a) : void onAction(a)) })
   })
   // The menu opens inside a row that may open something on a click: what is chosen in it stays in it.
   return (

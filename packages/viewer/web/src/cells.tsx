@@ -1,6 +1,6 @@
-// The small pieces every block draws with: a moment, a tag, a cell, an action's button.
+// The small pieces every block draws with: a moment, an ⓘ, a tag, a cell, an action's button.
 import type { Cell, Reopen, Tag, Tone } from '@pneuma-base/kernel'
-import { Check, Copy, FolderSearch, MessageSquareShare } from 'lucide-react'
+import { Check, Copy, FolderSearch, Info, MessageSquareShare } from 'lucide-react'
 import { useEffect, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { outsideUrl } from './api'
 import { ActorBadge } from './pieces/actor'
@@ -17,6 +17,15 @@ export function Moment({ at, format = shortTime }: { at: string; format?: (iso: 
     <time dateTime={at} title={fullTime(at)} className="tabular-nums">
       {format(at, now)}
     </time>
+  )
+}
+
+/** What something is for, on demand: an ⓘ beside its name that says it in a tooltip, and to a screen reader as its description. */
+export function About({ text, title }: { text: string; title: string }) {
+  return (
+    <span className="about" role="img" tabIndex={0} aria-label={`${title}：${text}`} data-tip={text}>
+      <Info strokeWidth={2} aria-hidden />
+    </span>
   )
 }
 

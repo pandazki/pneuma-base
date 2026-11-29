@@ -6,6 +6,7 @@
 import { randomBytes, randomInt } from 'node:crypto'
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { actWords } from './acts.js'
 import { NOTHING_WRITTEN, reachOf, titleOf, WAY_WORD, whereOf } from './agent-commands.js'
 import { isObject, isString } from './call.js'
 import { readConnection } from './connections.js'
@@ -275,7 +276,7 @@ export const PAIR_DECLINE = { name: 'pair decline', params: { positional: [ID, {
 
 const allowAction = (id: PairingId): Action => ({ label: '允许', tone: 'default', confirm: null, ...formOf(PAIR_ALLOW, { fixed: { id, name: false } }) })
 const declineAction = (id: PairingId): Action => ({ label: '拒绝', tone: 'default', confirm: null, ...formOf(PAIR_DECLINE, { fixed: { id } }) })
-export const pairingActions = (id: PairingId): Action[] => [allowAction(id), declineAction(id)]
+const pairingActions = (id: PairingId): Action[] => [allowAction(id), declineAction(id)]
 
 /** What a waiting pairing asks the owner, in one sentence: who, the code, why, and what allowing does. */
 export const askText = (p: Pairing, plan: AllowPlan) =>
@@ -284,13 +285,29 @@ export const askText = (p: Pairing, plan: AllowPlan) =>
 /** The pairings of the library at `root`, oldest first. */
 export const pairingsOf = async (home: string, root: string): Promise<Pairing[]> => (await readPairings(home)).filter((p) => p.library === root)
 
-/** The waiting pairings of the library as asks of the home page, oldest first. No answer is suggested: the owner checks the code first. */
+/**
+ * The waiting pairings of the library as asks, oldest first: the product asking, its code, its reason,
+ * the way allowing connects it, and behind that the grant it makes and what it writes. No answer is
+ * suggested: the owner checks the code first.
+ */
 export async function pairingAsks(home: string, env: Env, library: Library, now: Instant): Promise<Ask[]> {
   const waiting = (await pairingsOf(home, library.root)).filter((p) => pairingState(p, now) === 'waiting')
   const asks: Ask[] = []
   for (const p of waiting) {
     const plan = await allowPlan(home, env, library, p.product, null)
-    asks.push({ key: `pairing:${p.id}`, by: { kind: 'agent', name: p.product }, text: askText(p, plan), command: plan.line, about: null, actions: pairingActions(p.id) })
+    asks.push({
+      key: `pairing:${p.id}`,
+      by: { kind: 'agent', name: p.product },
+      text: askText(p, plan),
+      command: plan.line,
+      about: null,
+      actions: pairingActions(p.id),
+      kind: '请求连接',
+      code: p.code,
+      why: p.why,
+      note: actWords({ kind: 'connected', object: WAY_WORD[plan.way] }, library.titles),
+      more: `允许后将新建授权 ${plan.grant}，${plan.where}。`,
+    })
   }
   return asks
 }

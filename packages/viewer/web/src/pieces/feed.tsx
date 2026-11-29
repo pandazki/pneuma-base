@@ -1,13 +1,14 @@
 // What happened, in groups under a heading such as a day or a scene; a heading with a link opens what
 // it names. A row is who (the mark, its name and grant in its tooltip), what, and when. When the row
-// comes in parts, what is the act as an icon and the item as its name, the folder grey beside it,
-// and under it the note its actor wrote; else it is the row's sentence, with a grey line of whose act
-// it was when the mark does not say it (one the owner approved, one only seen) and the row's cells
-// but those in their usual state. The whole sentence is the row's tooltip. A folder or a moment the
-// row above already showed is not shown again. The moment stands in a column at the left; where the
-// feed is narrow, as in the panel, it opens the grey line instead. `dense`, for the menu bar panel:
-// one line a row, the moment at its right. A row with a link opens it on a click or Enter, in a tab of
-// its own with ⌘. At its right, one quiet action, or a grey word saying how it ended.
+// comes in parts, what is the act as an icon and the item as its name, the folder grey beside it (or
+// what it is about, said whole), and under it the note its actor wrote; else it is the row's sentence,
+// with a grey line of whose act it was when the mark does not say it (one the owner approved, one only
+// seen) and the row's cells but those in their usual state. The whole sentence is the row's tooltip.
+// The feed's moments read one way (time.ts `feedMoments`). A folder or a moment the row above already
+// showed is not shown again. The moment stands in a column at the left; where the feed is narrow, it
+// opens the grey line instead. `dense`, for the menu bar panel: one line a row, the moment at its
+// right. A row with a link opens it on a click or Enter, in a tab of its own with ⌘. At its right, one
+// quiet action, or a grey word saying how it ended.
 import type { Block, FeedAct, FeedGroup, FeedRow, Link } from '@pneuma-base/kernel'
 import {
   Archive,
@@ -43,9 +44,9 @@ import {
 } from 'lucide-react'
 import type { KeyboardEvent, MouseEvent } from 'react'
 import { ActionButton } from '../actions'
-import { CellView, Moment, ReopenButton, wantsTab } from '../cells'
+import { CellView, ReopenButton, wantsTab } from '../cells'
 import { useEnv } from '../env'
-import { columnTime, shortTime, useNow } from '../time'
+import { feedMoments, fullTime, useNow } from '../time'
 import { ActorBadge } from './actor'
 import { Pager, turns } from './pager'
 
@@ -147,7 +148,7 @@ function Line({ row, folder, dense }: { row: FeedRow; folder: string | null; den
   const act = row.act ? ACTS[row.act] : null
   if (!act) return <>{row.text}</>
   const Icon = act.icon
-  const item = row.path === undefined ? null : split(row.path)
+  const item = row.path !== undefined ? split(row.path) : row.name !== undefined ? { folder: '', name: row.name } : null
   const grey = noteInPlace(row, dense) ? row.note : folder
   return (
     <>
@@ -169,31 +170,42 @@ function Line({ row, folder, dense }: { row: FeedRow; folder: string | null; den
 /** Whether a row on one line shows its note where its folder would be. */
 const noteInPlace = (row: FeedRow, dense: boolean) => dense && row.act !== undefined && SPOKEN.has(row.act) && row.note !== undefined
 
+/** The feed's moments, as `feedMoments` says them, by row. */
+type Moments = ReadonlyMap<FeedRow, string>
+
 /** What the rows of one group show of their folders and moments: each only where it differs from the row above. */
-function said(rows: FeedRow[], now: Date, dense: boolean): { folder: string | null; moment: boolean }[] {
+function said(rows: FeedRow[], moments: Moments, dense: boolean): { folder: string | null; moment: string | null }[] {
   let folder: string | null = null
   let moment: string | null = null
   return rows.map((row) => {
     const own = row.act && row.path !== undefined && !noteInPlace(row, dense) ? split(row.path).folder : null
     const shown = own !== null && own !== '' && own !== folder ? own : null
     if (own !== null) folder = own
-    const at = columnTime(row.at, now)
-    const fresh = at !== moment
+    const at = moments.get(row) ?? null
+    const fresh = at !== moment ? at : null
     moment = at
     return { folder: shown, moment: fresh }
   })
 }
 
-function Row({ row, folder, moment, dense }: { row: FeedRow; folder: string | null; moment: boolean; dense: boolean }) {
+/** A row's moment as the feed says it, the whole of it on hover. */
+const When = ({ row, text }: { row: FeedRow; text: string }) => (
+  <time dateTime={row.at} title={fullTime(row.at)} className="tabular-nums">
+    {text}
+  </time>
+)
+
+function Row({ row, folder, moment, dense }: { row: FeedRow; folder: string | null; moment: string | null; dense: boolean }) {
   const { selected } = useEnv()
   const open = useOpen(row.link)
   const whose = row.whose ? WHOSE[row.whose] : null
   const current = selected(row.link)
   const parts = row.act !== undefined
+  const about = row.path !== undefined || row.name !== undefined
   // With parts, the note is the second line in place of the cells, which stay in the tooltip; a note that is the first line is not said twice.
-  const note = parts && row.path !== undefined ? (row.note ?? null) : null
+  const note = parts && about ? (row.note ?? null) : null
   const cells = row.meta.filter((cell) => cell.normal !== true)
-  const drawn = note !== null || (parts && row.path === undefined && row.note !== undefined) ? [] : cells
+  const drawn = note !== null || (parts && !about && row.note !== undefined) ? [] : cells
   const tip = [row.text, ...(drawn === cells ? [] : cells.map((c) => c.text))].join('\n')
   const reopen = row.meta.find((c) => c.reopen !== undefined)?.reopen
   const line = open ? (
@@ -210,19 +222,19 @@ function Row({ row, folder, moment, dense }: { row: FeedRow; folder: string | nu
       <li className="feed-row" data-dense="" data-link={open ? '' : undefined} onClick={open?.onClick} onAuxClick={open?.onAuxClick}>
         <ActorBadge actor={row.actor} size={18} titled />
         <div className="feed-main">{line}</div>
-        <span className="feed-time">{moment ? <Moment at={row.at} format={shortTime} /> : null}</span>
+        <span className="feed-time">{moment !== null ? <When row={row} text={moment} /> : null}</span>
       </li>
     )
   return (
     <li className="feed-row" data-link={open ? '' : undefined} data-current={current || undefined} onClick={open?.onClick} onAuxClick={open?.onAuxClick}>
-      <span className="feed-time">{moment ? <Moment at={row.at} format={columnTime} /> : null}</span>
+      <span className="feed-time">{moment !== null ? <When row={row} text={moment} /> : null}</span>
       <ActorBadge actor={row.actor} size={24} titled />
       <div className="feed-main">
         {line}
         <span className="feed-meta">
-          {moment ? (
+          {moment !== null ? (
             <span className="feed-meta-time">
-              <Moment at={row.at} />
+              <When row={row} text={moment} />
             </span>
           ) : null}
           {whose ? (
@@ -255,13 +267,12 @@ function Row({ row, folder, moment, dense }: { row: FeedRow; folder: string | nu
   )
 }
 
-function Rows({ rows, dense }: { rows: FeedRow[]; dense: boolean }) {
-  const now = useNow()
-  const shown = said(rows, now, dense)
+function Rows({ rows, moments, dense }: { rows: FeedRow[]; moments: Moments; dense: boolean }) {
+  const shown = said(rows, moments, dense)
   return (
     <ul className="feed-rows">
       {rows.map((row, i) => (
-        <Row key={row.key} row={row} folder={shown[i]?.folder ?? null} moment={shown[i]?.moment ?? true} dense={dense} />
+        <Row key={row.key} row={row} folder={shown[i]?.folder ?? null} moment={shown[i]?.moment ?? null} dense={dense} />
       ))}
     </ul>
   )
@@ -270,9 +281,13 @@ function Rows({ rows, dense }: { rows: FeedRow[]; dense: boolean }) {
 /** How many rows a group holds: its own and those of the groups under it. */
 const rowsIn = (group: FeedGroup): number => group.rows.length + (group.groups ?? []).reduce((n, g) => n + rowsIn(g), 0)
 
+/** Every row of the groups in the order shown, with whether a day heads it. */
+const ordered = (groups: readonly FeedGroup[], day = false): { row: FeedRow; day: boolean }[] =>
+  groups.flatMap((g) => [...g.rows.map((row) => ({ row, day: day || g.day === true })), ...ordered(g.groups ?? [], day || g.day === true)])
+
 /** A group with a heading is a region of the page by that name; one with groups under it, such as a day of scenes, heads them. */
-function Group({ group, dense }: { group: FeedGroup; dense: boolean }) {
-  const inner = group.groups ? group.groups.map((g, i) => <Group key={`${g.title}-${i}`} group={g} dense={dense} />) : <Rows rows={group.rows} dense={dense} />
+function Group({ group, moments, dense }: { group: FeedGroup; moments: Moments; dense: boolean }) {
+  const inner = group.groups ? group.groups.map((g, i) => <Group key={`${g.title}-${i}`} group={g} moments={moments} dense={dense} />) : <Rows rows={group.rows} moments={moments} dense={dense} />
   if (group.title === '') return <div className="feed-group">{inner}</div>
   return (
     <section className="feed-group" aria-label={group.title} data-outer={group.groups ? '' : undefined}>
@@ -283,11 +298,15 @@ function Group({ group, dense }: { group: FeedGroup; dense: boolean }) {
 }
 
 export function FeedView({ block, dense = false }: { block: Feed; dense?: boolean }) {
+  const now = useNow()
   if (block.groups.every((g) => rowsIn(g) === 0)) return <p className="feed-empty">{block.empty}</p>
+  const rows = ordered(block.groups)
+  const texts = feedMoments(rows.map(({ row, day }) => ({ at: row.at, day })), now)
+  const moments: Moments = new Map(rows.map(({ row }, i) => [row, texts[i] ?? row.at]))
   return (
     <div className="feed" data-dense={dense || undefined}>
       {block.groups.map((group, i) => (
-        <Group key={`${group.title}-${i}`} group={group} dense={dense} />
+        <Group key={`${group.title}-${i}`} group={group} moments={moments} dense={dense} />
       ))}
       {turns(block.page) ? (
         <div className="feed-pager">

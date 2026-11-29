@@ -93,7 +93,9 @@ describe('asking, and the owner deciding', () => {
     const home = ok(owner(['show', 'home'])).stdout
     for (const line of list.split('\n').slice(1).filter((l) => l.trim() !== '')) expect(home, line).toContain(line)
     const ask = (ok(owner(['show', 'home', '--json'])).json().blocks as any[]).flatMap((b) => b.blocks ?? []).find((b: any) => b.kind === 'asks').asks[0]
-    expect(ask).toMatchObject({ by: { kind: 'agent', name: 'claude', grant: 'claude' }, text: WHY, command: 'plugin enable version', suggested: 0 })
+    expect(ask).toMatchObject({ by: { kind: 'agent', name: 'claude', grant: 'claude' }, text: WHY, why: WHY, command: 'plugin enable version', suggested: 0 })
+    // What approving runs is said by the plugin's title, though it is not enabled yet.
+    expect(ask.note).toContain('版本管理')
     expect(ask.actions.map((a: any) => a.call.command)).toEqual(['request approve', 'request decline'])
 
     // Approve runs the command as the owner; the agent sees the outcome at its next check, once; inspect shows it in full.
@@ -130,7 +132,10 @@ describe('asking, and the owner deciding', () => {
     expect(row.meta).toEqual(expect.arrayContaining([expect.objectContaining({ actor: { kind: 'agent', name: 'claude', grant: 'claude' }, text: expect.stringContaining(approved) })]))
     expect(rows.filter((r) => r.text.startsWith('pneuma-base request approve'))).toEqual([])
     // The owner's request list names the ask too; the row of asking is the agent's.
-    expect(rows.find((r) => r.text.includes(WHY) && !r.text.startsWith('pneuma-base '))).toMatchObject({ actor: { name: 'claude' }, whose: 'agent', text: expect.stringContaining('plugin enable version') })
+    const asking = rows.find((r) => r.text.includes(WHY) && !r.text.startsWith('pneuma-base '))
+    expect(asking).toMatchObject({ actor: { name: 'claude' }, whose: 'agent', text: expect.stringContaining('plugin enable version'), act: 'request', note: WHY })
+    // On the page it is what it asks for, the plugin by its title.
+    expect(asking.name).toContain('版本管理')
     expect(rows.find((r) => r.act === 'declined' && r.text.includes(declined))).toMatchObject({ actor: { kind: 'owner' }, whose: 'owner', text: expect.stringMatching(/^pneuma-base request decline /) })
     expect(rows.find((r) => r.text.includes(withdrawn))).toMatchObject({ actor: { name: 'claude' } })
   })

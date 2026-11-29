@@ -9,7 +9,7 @@ import { connectionFacts, NOTHING_WRITTEN, titleOf, WAY_WORD, whereOf } from './
 import { pluginTitle } from './claims.js'
 import { endpointOf } from './endpoint.js'
 import { ownerFace, type OwnerCommandInfo } from './owner.js'
-import { pairingActions, pairingsOf, pairingState, sentenceBlock, type PairingState } from './pairing.js'
+import { pairingAsks, pairingsOf, pairingState, sentenceBlock, type PairingState } from './pairing.js'
 import { eachPlugin } from './pipeline.js'
 import { codexHint, CONNECTABLE, lookedFor, signsOf, waysOf, type Way } from './products.js'
 import { when } from './requests.js'
@@ -70,29 +70,26 @@ async function knownAbout(ctx: ViewerCall['ctx'], grant: string): Promise<{ text
 /** How many pairings the page lists, the latest. */
 const PAIRINGS_SHOWN = 20
 
-// Only a request still waiting is marked; how a settled one ended is a word in its line.
+// How a settled pairing ended, the first word of its line.
 const PAIRING_WORD: Record<Exclude<PairingState, 'waiting'>, string> = { connected: '已连接', declined: '已拒绝', expired: '已过期' }
-const WAITING: Tag = { text: '待处理', tone: 'warn' }
 
 /**
  * Agents connecting themselves: the sentence to say to any agent while an endpoint runs for this
- * library, and the latest pairings, latest first, the waiting ones with 允许 and 拒绝. Null when
- * there is neither.
+ * library; the waiting pairings as the home page asks them; the latest settled ones, latest first.
+ * Null when there is none of these.
  */
-async function pairingSection({ ctx }: ViewerCall): Promise<Block | null> {
+async function pairingSection({ ctx, env }: ViewerCall): Promise<Block | null> {
   const { home, library, now } = ctx
   const endpoint = await endpointOf(home, library.root)
   const pairings = (await pairingsOf(home, library.root)).slice(-PAIRINGS_SHOWN).reverse()
   if (endpoint === null && pairings.length === 0) return null
-  const items = pairings.map((p) => {
+  const waiting = await pairingAsks(home, env, library, now)
+  const items = pairings.flatMap((p) => {
     const state = pairingState(p, now)
+    if (state === 'waiting') return []
     const d = p.decision
     const settled = d?.outcome === 'connected' ? [`授权 ${d.grant}`] : d?.outcome === 'declined' && d.reason !== null ? [`原因：${d.reason}`] : []
-    return {
-      cell: { text: titleOf(p.product), actor: { kind: 'agent' as const, name: p.product }, ...(state === 'waiting' ? { tag: WAITING } : {}) },
-      note: [...(state === 'waiting' ? [] : [PAIRING_WORD[state]]), `配对码 ${p.code}`, when(p.at), p.why, ...settled].join(' · '),
-      actions: state === 'waiting' ? pairingActions(p.id) : [],
-    }
+    return [{ cell: { text: titleOf(p.product), actor: { kind: 'agent' as const, name: p.product } }, note: [PAIRING_WORD[state], `配对码 ${p.code}`, when(p.at), p.why, ...settled].join(' · '), actions: [] }]
   })
   return {
     kind: 'section',
@@ -100,7 +97,11 @@ async function pairingSection({ ctx }: ViewerCall): Promise<Block | null> {
     note: null,
     about: '记录每次接入请求：待处理、已连接、已拒绝和已过期。',
     count: pairings.length,
-    blocks: [...(endpoint === null ? [] : [sentenceBlock(endpoint.url, '本页或首页')]), ...(items.length === 0 ? [] : [{ kind: 'list' as const, items }])],
+    blocks: [
+      ...(endpoint === null ? [] : [sentenceBlock(endpoint.url, '本页或首页')]),
+      ...(waiting.length === 0 ? [] : [{ kind: 'asks' as const, asks: waiting, empty: '' }]),
+      ...(items.length === 0 ? [] : [{ kind: 'list' as const, items }]),
+    ],
     actions: [],
   }
 }

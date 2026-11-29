@@ -1,7 +1,7 @@
 // The ledger's pages that tell what happened, each a feed of facts read from the log a page at a
 // time: the home page's part (since the owner last looked, and what needs looking at), the activity
 // page, the scenes and one scene.
-import { FIRST_WORDS, pageAt, pagingOf, PAGE_ROWS, shortDir, type Action, type Block, type Cell, type FeedGroup, type FeedRow, type Grant, type Instant, type LibraryPath, type Reopen, type Stat, type ViewAnswer } from '@pneuma-base/kernel'
+import { actWords, FIRST_WORDS, pageAt, pagingOf, PAGE_ROWS, PLUGIN_ACTS, shortDir, type Action, type Block, type Cell, type FeedGroup, type FeedRow, type Grant, type Instant, type LibraryPath, type Reopen, type Stat, type ViewAnswer } from '@pneuma-base/kernel'
 import { reopenFor, type Conversation } from './conversation.js'
 import { isAct, type Fact, type FactActor, type SceneId } from './facts.js'
 import { archived, type SceneRow } from './model.js'
@@ -84,17 +84,15 @@ function askedBy(f: Fact, grants: readonly Grant[]): Cell[] {
 
 const where = (lookup: Lookup, id: Fact & { item: unknown }) => lookup.items.get(id.item as never)?.path ?? null
 
-/** The acts whose object is a plugin, named on a page by its title. */
-const PLUGIN_ACTS: ReadonlySet<string> = new Set(['on', 'off', 'synced', 'uninstalled'])
-
 /**
  * The fact in parts, for a page that says less than its sentence: the kind of act, the path of the
  * item (where it is now; for an archive or a move, where the act left it or took it from), and the
  * words its actor wrote with it. An owner command is what it did to what, as it declares; one an older
- * ledger recorded without that is the command by its name. A fact a sentence says better, such as a
- * request or a command refused, has no parts.
+ * ledger recorded without that is the command by its name. A request is what it asks for, in the
+ * product's words, and its reason. A fact a sentence says better, such as a request an older ledger
+ * recorded, a request taken back or a command refused, has no parts.
  */
-function partsOf(lookup: Lookup, f: Fact): Pick<FeedRow, 'act' | 'path' | 'note'> {
+function partsOf(lookup: Lookup, f: Fact): Pick<FeedRow, 'act' | 'path' | 'name' | 'note'> {
   const note = (text: string | undefined) => (text ? { note: text } : {})
   const at = (path: string | null) => (path === null ? {} : { path: path as LibraryPath })
   switch (f.kind) {
@@ -113,6 +111,8 @@ function partsOf(lookup: Lookup, f: Fact): Pick<FeedRow, 'act' | 'path' | 'note'
     case 'owner.op':
       if (f.refused !== undefined) return {}
       return f.act === undefined ? { act: 'command', ...at(commandNow(f.command)) } : { act: actNow(f.act), ...at(f.object === undefined ? null : ((PLUGIN_ACTS.has(actNow(f.act)) ? lookup.titles?.get(f.object) : undefined) ?? objectNow(f.object))) }
+    case 'request':
+      return f.act === 'asked' && f.does !== undefined ? { act: 'request', name: actWords({ kind: f.does, object: f.object ?? null }, lookup.titles ?? new Map()), ...note(f.why) } : {}
     default:
       return {}
   }
@@ -172,7 +172,8 @@ const SEEN_ALL: Action = { label: '全部标为已读', tone: 'default', confirm
  */
 export async function homeAnswer(records: Read, lists: readonly StatusList[], news: { since: Instant | null; facts: readonly Fact[] }, agents: readonly FactActor[], grants: readonly Grant[], titles: ReadonlyMap<string, string>): Promise<ViewAnswer> {
   const { since } = news
-  const facts = news.facts.filter(isAct)
+  // Newest first, as the activity page and the menu bar panel tell them.
+  const facts = news.facts.filter(isAct).reverse()
   const lookup = await lookupOf(records, facts, { titles })
   const groups = sceneGroups(lookup, facts, grants)
   const done = groups.reduce((n, g) => n + g.rows.length, 0)
@@ -246,7 +247,7 @@ export async function activityAnswer(records: Read, params: Record<string, strin
   const page = agent !== '' ? (who === 'owner' ? { rows: [], more: null } : await records.where<Fact>('acts', 'agent', agent, opts)) : who !== '' ? await records.where<Fact>('acts', 'who', who, opts) : await records.under<Fact>('acts', '', opts)
   const facts = page.rows.map((r) => r.value)
   const lookup = await lookupOf(records, facts, { titles })
-  const groups = grouped(facts, (f) => dayTitle(f.at, now)).map(({ title, members }) => ({ title, count: members.length, rows: [], groups: sceneGroups(lookup, members, grants) }))
+  const groups = grouped(facts, (f) => dayTitle(f.at, now)).map(({ title, members }) => ({ title, count: members.length, rows: [], groups: sceneGroups(lookup, members, grants), day: true as const }))
   const shown = n(who, agent)
   const paging = pagingOf({ view: ACTIVITY_VIEW, params, rows: size, shown: facts.length, next: page.more?.after ?? null, total: shown })
   // How many: the tabs say it.
@@ -275,7 +276,7 @@ export async function scenesAnswer(records: Read, params: Record<string, string>
     ]
     return { key: scene.id, at: scene.first, actor: actorMark(lead, grants), text: sceneTask(scene) ?? `场景 ${shortScene(scene.id)}`, meta, link: sceneLink(scene.id) }
   }
-  const groups = grouped(scenes, (s) => dayTitle(s.first, now)).map(({ title, members }) => ({ title, count: members.length, rows: members.map(row) }))
+  const groups = grouped(scenes, (s) => dayTitle(s.first, now)).map(({ title, members }) => ({ title, count: members.length, rows: members.map(row), day: true as const }))
   const total = (await counters(records)).scenes ?? scenes.length
   const paging = pagingOf({ view: SCENES_VIEW, params, rows: size, shown: scenes.length, next: page.more?.after ?? null, total })
   // The newest scene opens in the panel when the window has room for both, as a click on its row would open it.
