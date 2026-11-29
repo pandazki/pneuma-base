@@ -1,4 +1,5 @@
 import { basename } from 'node:path'
+import { actDone } from './acts.js'
 import { backfilling, backfillingLine } from './backfill.js'
 import { makeAddress, resolveAddress } from './address.js'
 import { addressForm, chooseProvider, officialProviders, recordLibrary, type Runnable } from './providers.js'
@@ -11,7 +12,7 @@ import { performOwner, pluginContext } from './pipeline.js'
 import { askLine } from './requests.js'
 import { agentSign, ownerOnlyRefusal, type Env } from './session.js'
 import { bindProvider, storageOf } from './storage.js'
-import { usageOf, type Actor, type Context, type Instant, type OwnerAct, type OwnerActDone, type OwnerArgs, type OwnerParams, type OwnerResult, type OwnerValues, type Plugin, type PluginName, type PluginTable, type Requested, type Session } from '@pneuma-base/sdk'
+import { usageOf, type Actor, type Context, type Instant, type OwnerAct, type OwnerArgs, type OwnerParams, type OwnerResult, type OwnerValues, type Plugin, type PluginName, type PluginTable, type Requested, type Session } from '@pneuma-base/sdk'
 
 /** Who acts, in which session, on this machine, with no library at hand: the context of a command that needs none. */
 export type MachineContext = Omit<Context, 'library'> & { library: null }
@@ -37,7 +38,8 @@ export type LibraryCall = OwnerCall & { ctx: Context }
 
 /**
  * An owner command as the owner face lists it, and who provides it. `machine`: it needs no library.
- * `readOnly`: it changes nothing. `askable`: an agent may ask the owner for it with `ask`.
+ * `readOnly`: it changes nothing. `askable`: an agent may ask the owner for it with `ask`. `act`: what
+ * it does, as it declares it.
  */
 export type OwnerCommandInfo = {
   name: string
@@ -50,6 +52,7 @@ export type OwnerCommandInfo = {
   askable: boolean
   machine: boolean
   by: PluginName | 'kernel'
+  act?: OwnerAct
 }
 
 /**
@@ -57,20 +60,6 @@ export type OwnerCommandInfo = {
  * asked for unless `askable` is false. Read-only ones change nothing; setup ones configure plugins or targets.
  */
 type Gate = { destructive: boolean; ownerOnly: boolean; readOnly?: boolean; setup?: boolean; askable?: false; act?: OwnerAct }
-
-/** A command's act as this call ran it: what it was done to, from the first given of the arguments the act names, else its fixed name. */
-function actDone(act: OwnerAct, params: OwnerParams, args: OwnerArgs): OwnerActDone {
-  const valueOf = (name: string): string | undefined => {
-    const at = (params.positional ?? []).findIndex((p) => p.name === name)
-    const flag = args.flags[name]
-    // As the kernel reads a value: trimmed, and an empty one, as a form's hidden field sends, not given.
-    const given = (at >= 0 ? args.positional[at] : Array.isArray(flag) ? flag[0] : undefined)?.trim()
-    return given === '' ? undefined : given
-  }
-  const names = act.object === undefined ? [] : typeof act.object === 'string' ? [act.object] : act.object
-  const given = names.map(valueOf).find((v) => v !== undefined)
-  return { kind: act.kind, object: given ?? act.name ?? null }
-}
 
 /**
  * What reads the value `params.secret` asks for, at most once a call: the person's answer to its hint,
@@ -184,6 +173,7 @@ export const ownerFace = {
       askable: isAskable(c),
       machine: c.scope === 'machine',
       by: 'kernel',
+      ...(c.act ? { act: c.act } : {}),
     }))
     const own = plugins.flatMap((p) =>
       p.ownerCommands.map((c): OwnerCommandInfo => ({
@@ -197,6 +187,7 @@ export const ownerFace = {
         askable: isAskable(c),
         machine: false,
         by: p.name,
+        ...(c.act ? { act: c.act } : {}),
       })),
     )
     const all = [...kernel, ...own]

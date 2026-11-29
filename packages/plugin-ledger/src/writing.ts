@@ -258,7 +258,10 @@ export function recordOf(event: Event): FactBody | null {
   if (event.face === 'agent') {
     if (event.verb !== 'ask') return null
     const r = event.result
-    if (r.outcome === 'asked' && !r.again) return { kind: 'request', act: 'asked', request: r.request.id, line: r.request.line, why: r.request.why }
+    if (r.outcome === 'asked' && !r.again) {
+      const does = r.act ? { does: r.act.kind, ...(r.act.object === null ? {} : { object: r.act.object }) } : {}
+      return { kind: 'request', act: 'asked', request: r.request.id, line: r.request.line, why: r.request.why, ...does }
+    }
     if (r.outcome === 'withdrawn') return { kind: 'request', act: 'withdrawn', request: r.request.id, line: r.request.line }
     return null
   }

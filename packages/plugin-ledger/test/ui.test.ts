@@ -371,6 +371,10 @@ describe('the ledger’s part of the home page', () => {
     expect(feed.groups.map((g) => [g.title, g.count])).toEqual([['给小店选支付服务', 6]])
     expect(feed.groups[0]?.link).toEqual({ view: 'ledger.scene', params: { scene: 'sess-a' }, target: 'panel' })
     expect(feed.groups[0]?.rows.map((r) => r.text)).not.toContain('任务：给小店选支付服务')
+    // Newest first, as the activity page and the menu bar panel tell them.
+    const ats = feed.groups[0]?.rows.map((r) => r.at) ?? []
+    expect(new Set(ats).size).toBeGreaterThan(1)
+    expect(ats).toEqual([...ats].sort().reverse())
     expect(sectionNamed(first.blocks, '需要关注').blocks).toMatchObject([{ kind: 'text', tone: 'neutral' }])
 
     await agentFace.check({ since: 'last', includeArchived: false }, codex())

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mossnote 价格</title>
+<style>
+:root { --moss: #3f7d5a; --ink: #1d2b24; --paper: #f6f4ee; --line: #dcd8cc; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.6 -apple-system, "PingFang SC", "Helvetica Neue", sans-serif; color: var(--ink); background: var(--paper); }
+a { color: inherit; text-decoration: none; }
+.bar { display: flex; justify-content: space-between; align-items: center; padding: 20px 6vw; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; }
+.mark { width: 22px; height: 22px; border-radius: 7px; background: linear-gradient(135deg, #6fae7f, var(--moss)); }
+nav a { margin-left: 28px; color: #4c5a52; }
+.hero { padding: 9vh 6vw 7vh; max-width: 900px; }
+.hero h1 { font-size: clamp(36px, 6vw, 64px); line-height: 1.15; margin: 0 0 20px; letter-spacing: -0.02em; }
+.hero p { font-size: 19px; color: #4c5a52; max-width: 620px; }
+.actions { display: flex; gap: 14px; margin-top: 28px; }
+.actions a { padding: 12px 22px; border-radius: 999px; border: 1px solid var(--line); background: #fff; }
+.actions a.primary { background: var(--moss); border-color: var(--moss); color: #fff; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; padding: 0 6vw 8vh; }
+.grid article { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 22px; }
+.grid h3 { margin: 0 0 6px; font-size: 17px; }
+.grid p { margin: 0; color: #4c5a52; }
+.pricing { display: flex; flex-wrap: wrap; gap: 18px; padding: 0 6vw 10vh; }
+.plan { flex: 1 1 240px; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 26px; }
+.plan.best { border-color: var(--moss); box-shadow: 0 0 0 3px rgba(63, 125, 90, 0.15); }
+.price { font-size: 40px; font-weight: 700; margin: 8px 0; }
+.price span { font-size: 16px; font-weight: 400; color: #4c5a52; }
+footer { padding: 30px 6vw; color: #7b867f; border-top: 1px solid var(--line); font-size: 14px; }
+  .plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; padding: 0 6vw 8vh; }
+  .tax { color: #4c5a52; padding: 0 6vw 10vh; font-size: 14px; }
+</style>
+</head>
+<body>
+<header class="bar"><a class="brand" href="./"><span class="mark"></span>Mossnote</a></header>
+<section class="hero"><h1>价格</h1><p>欧洲地区显示含税价，税由支付服务代收代缴。</p></section>
+<section class="plans">
+  <div class="plan"><h3>个人</h3><p class="price">$5<span>/月</span></p><p>一个人，不限 notebook。</p></div>
+  <div class="plan"><h3>工作室 · 月付</h3><p class="price">$8<span>/人/月</span></p><p>共享 workspace，导出 PDF。</p></div>
+  <div class="plan best"><h3>工作室 · 年付</h3><p class="price">$76<span>/人/年</span></p><p>开发票方便，省两个月。</p></div>
+</section>
+<p class="tax">价格不含税；结算时按所在地区计算 VAT 或 sales tax。</p>
+</body>
+</html>

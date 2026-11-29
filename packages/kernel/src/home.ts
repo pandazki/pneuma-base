@@ -3,6 +3,7 @@
 import { asksOf } from './asks.js'
 import { callableIn } from './blocks.js'
 import { pluginTitle } from './claims.js'
+import { ownerFace } from './owner.js'
 import { pairingAsks } from './pairing.js'
 import { pluginPage, pluginViews, shown, type KernelPage, type Shown } from './plugin-views.js'
 import { requestAsks } from './requests.js'
@@ -25,7 +26,7 @@ export async function homePage(_params: Record<string, string>, call: ViewerCall
     const plugin = typeof by === 'string' ? ctx.library.plugins.find((p) => p.name === by) : undefined
     return plugin === undefined ? by : pluginTitle(plugin)
   }
-  const asks = [...(await pairingAsks(ctx.home, call.env, ctx.library, ctx.now)), ...(await requestAsks(ctx.library)), ...asked.asks.map((a) => ({ ...a, by: titleOf(a.by) }))]
+  const asks = [...(await pairingAsks(ctx.home, call.env, ctx.library, ctx.now)), ...(await requestAsks(ctx.library, ownerFace.commands(ctx.library.plugins))), ...asked.asks.map((a) => ({ ...a, by: titleOf(a.by) }))]
   const decide: Block = {
     kind: 'section',
     title: '待处理',

@@ -464,7 +464,9 @@ export default definePlugin({
 
 **首页。** 视图声明 `home: true`，它的块就放在首页上，在「待处理」之后，按配置次序，用每个筛选的默认值；它可以同时 `nav: false`，只在首页出现。首页是界面打开时的那一页，所以只放所有者一来就该看到的：发生了什么、哪里要留意，用 `feed`、`list`、`stats` 这些块。首页视图答复里的 `steps` 块例外：它不在原处画，它的步骤接在内核的「连接 Agent」「添加第一个条目」后面，并进首页最上面的「快速开始」；有一步没做，「快速开始」就在，都做完了就没了。一步做没做完由插件每次按资料库的状态算，不要记标记。溯源插件这样给出「向 Agent 发出第一条指令」。
 
-**问所有者。** `onAsks(ctx)` 答此刻只有所有者能定的事，`PluginAsk[]`，每件 `{ key, text, about, actions, suggested?, command? }`：`key` 在这个插件里不重复，`text` 是一句问话，`about` 是关于的库内路径或 `null`，`actions` 是几个回答（只给所有者的命令也行），`suggested` 是推荐的那个回答在 `actions` 里的位置，`command` 是这件事说到的一条命令行，照原样印在问话下面。它们出现在首页的「待处理」里（署插件的名字，第 2 节），也在 agent 的 `check` 里。
+**问所有者。** `onAsks(ctx)` 答此刻只有所有者能定的事，`PluginAsk[]`，每件 `{ key, text, about, actions, suggested?, command? }`：`key` 在这个插件里不重复，`text` 是整件事的一句话，`about` 是关于的库内路径或 `null`，`actions` 是几个回答（只给所有者的命令也行），`suggested` 是推荐的那个回答在 `actions` 里的位置，`command` 是这件事说到的一条命令行。它们出现在首页的「待处理」里，也在 agent 的 `check` 里；`show` 和 `check` 印 `text`、`command` 和每个回答的命令。
+
+页面说得少，按部分画，部分都可选：`name` 是头上的名称（一个 `Cell`，如 `{ text: 'brand/exports/', icon: 'folder' }`；不写时，关于一个路径的就以那个路径为头，否则是插件的名称），`kind` 是名称不说明是什么事时两到四个字的种类，`code` 是要所有者核对的码，`why` 是提的一方自己的原因，`note` 是一行灰字，用产品的话说推荐的回答会做什么（「启用插件 · 同步」）或现状（「未登记 · 3 个文件」），`more` 是其余，放在 ⓘ 里。一件部分都不给时，头是插件的名称，下面是 `text`。`text` 和 `command` 只在提示里，不在页面上。推荐的回答（没有推荐时第一个）是主按钮，其余里第一个不标 `as: 'menu'`、不危险的是旁边的普通按钮（拒绝），别的在「···」里。
 
 - `onAsks` 只读，首页每次显示、`check` 每次答都会问。插件按自己的记录答：所有者回答之后记录变了，就不再问这一件。
 - agent 请所有者做的事（`ask`）和一件的某个回答调的是同一条所有者命令、同样的参数时，请求代替这一件：请求在等时只出现请求，带着它的原因；所有者拒绝之后，这一件也不再出现；批准就跑了那条命令。所以回答要写全参数（不留输入），请求才认得出它。
@@ -732,7 +734,7 @@ pneuma-base secret remove search key
 
 | 字段 | 是什么 |
 | --- | --- |
-| `library` | 这次操作的资料库：`root`（绝对的真实路径）、`config`（`id`、插件名的列表、授权）、`plugins`（启用了、这台机器载得了的插件，按配置次序）、`unavailable`（启用了、载不了的名字）、`clashes`（撞名未生效的） |
+| `library` | 这次操作的资料库：`root`（绝对的真实路径）、`config`（`id`、插件名的列表、授权）、`plugins`（启用了、这台机器载得了的插件，按配置次序）、`unavailable`（启用了、载不了的名字）、`clashes`（撞名未生效的）、`titles`（这台机器上每个插件的名称，启用了没有都在，页面提到一个插件时用它：同步，不是 sync） |
 | `actor` | 谁在做：`{ kind: 'agent', name, grant }`，或 `{ kind: 'owner' }`，所有者没有名字（`recordStore` 盖的记录里写 `name: 'owner'`，第 5 节）。怎样定下见下面「谁算 agent」。类型里还有 `{ kind: 'plugin', name }`，内核不给 |
 | `session` | 这次会话：`id` 依次取 `--session`、环境变量 `PNEUMA_BASE_SESSION`、`CLAUDE_CODE_SESSION_ID`、`CODEX_THREAD_ID`、`ANTIGRAVITY_CONVERSATION_ID`，都没有就为这次调用造一个，`source` 相应是 `flag`、`env`、`minted`；`cwd` 是调用方的工作目录，界面里是服务进程的，所有者命令里写的相对路径按它解析；`machine` 是主机名；`transcript` 是这次会话的对话在这台机器上的哪个文件：`{ path, resume }`，`path` 把家目录写成 `~`，`resume` 是继续这段对话的命令，产品没有时为 `null`。`transcript` 只在会话号来自 `CLAUDE_CODE_SESSION_ID` 或 `CODEX_THREAD_ID`、文件也在时才有，别的时候是 `null`。它是指针：插件别读它指的文件 |
 | `now` | 这次操作的时刻，ISO 8601 |
@@ -948,10 +950,10 @@ export default definePlugin({ contract: CONTRACT, name: pluginName('copy'), cogn
 | `empty` | `title`、`hint`（文字或 `null`） | | 空的状态 |
 | `embed` | `url`（http 或 https）、`title`、`height` | | 资料库外的一个页面，放在沙箱框架里，带「在新标签页中打开」 |
 | `custom` | `entry`、`height`、`text`、`actions` | `data` | 插件自己画的页，见 4.5；`text` 是这一块用字说的同样的事 |
-| `feed` | `groups`（每组 `{ title, count, rows }`，`count` 可以是 `null`）、`empty` | 组的 `link`：打开组名说的东西；组的 `reopen`：组是一个场景时，再打开它的对话（同 `Cell` 的）；组的 `groups`：下一层的组，代替 `rows`；`page` | 发生过的事，按日或按场景分组；没有行时只显示 `empty`，一句灰字。每行 `{ key, at, actor, text, meta, link }`：`actor` 是 `ActorMark` 或一个名字，`meta` 是灰的一行 `Cell`，`link` 可以是 `null`；可选 `whose`（`agent`、`owner`、`approved`、`observed`：Agent 执行、所有者执行、所有者批准、检测到；界面只画 `approved` 和 `observed`，`show` 每行都印）、`action`（一个安静的按钮，比如撤销）或 `settled`（一个灰词，说它后来怎样了），`action` 和 `settled` 不同时有。再可选 `act`、`path`、`note`，把同一行拆开说：`act` 是哪种动作（`FeedAct`，全部在 sdk 的 `FEED_ACTS` 里，比如 `generated` 做的人添加、`imported` 从外面导入、`changed` 换了内容、`moved` 移动了、`archived` 归档、`note` 备注、`command` 执行了一条命令），`path` 是它说的那个条目的库内路径，`note` 是做的人随它写的话（添加的备注、一条备注或决策的原话、在做什么）。有 `act` 时界面把动作画成图标，条目只写名字（路径的最后一段），文件夹灰着写在旁边，和上一行同一个文件夹时不再写；`note` 是这一行的第二行，代替 `meta`；没有 `path` 时 `note` 就是这一行。`text` 仍是整句话：在这一行的提示里，`show` 和导出照印 |
+| `feed` | `groups`（每组 `{ title, count, rows }`，`count` 可以是 `null`）、`empty` | 组的 `day`：组名是一天，下面的时刻写钟点；组的 `link`：打开组名说的东西；组的 `reopen`：组是一个场景时，再打开它的对话（同 `Cell` 的）；组的 `groups`：下一层的组，代替 `rows`；`page` | 发生过的事，按日或按场景分组；没有行时只显示 `empty`，一句灰字。每行 `{ key, at, actor, text, meta, link }`：`actor` 是 `ActorMark` 或一个名字，`meta` 是灰的一行 `Cell`，`link` 可以是 `null`；可选 `whose`（`agent`、`owner`、`approved`、`observed`：Agent 执行、所有者执行、所有者批准、检测到；界面只画 `approved` 和 `observed`，`show` 每行都印）、`action`（一个安静的按钮，比如撤销）或 `settled`（一个灰词，说它后来怎样了），`action` 和 `settled` 不同时有。再可选 `act`、`path`、`name`、`note`，把同一行拆开说：`act` 是哪种动作（`FeedAct`，全部在 sdk 的 `FEED_ACTS` 里，比如 `generated` 做的人添加、`imported` 从外面导入、`changed` 换了内容、`moved` 移动了、`archived` 归档、`note` 备注、`command` 执行了一条命令），`path` 是它说的那个条目的库内路径，`name` 代替 `path`，是说的东西不是路径时整个写出的名字（比如一个请求要的「启用插件 · 同步」），`note` 是做的人随它写的话（添加的备注、一条备注或决策的原话、在做什么）。有 `act` 时界面把动作画成图标，条目只写名字（路径的最后一段），文件夹灰着写在旁边，和上一行同一个文件夹时不再写；`note` 是这一行的第二行，代替 `meta`；没有 `path` 时 `note` 就是这一行。`text` 仍是整句话：在这一行的提示里，`show` 和导出照印 |
 | `stats` | `stats`（每个 `{ label, value, note }`，`value` 是字，`note` 可以是 `null`） | | 几个数，每个一张小卡 |
 | `tree` | `param`、`selected`、`nodes`（每个 `{ value, label, count, children }`，`count` 可以是 `null`） | | 一棵树，比如文件夹。选一个节点，就是把这一页的参数 `param` 设为它的 `value` 再取一次；排在一页最前面时画在左边一栏。`show` 把每个节点印成打开它的命令 |
-| `asks` | `asks`（每件 `{ key, by, text, about, actions }`，`by` 是名字或 `ActorMark`，`about` 可以是 `null`）、`empty` | 每件的 `suggested`：推荐的回答在 `actions` 里的位置；`command`：这件事说到的命令行，印在问话下面 | 等所有者定的事；回答后在原处折成一行回执。首页用它放 `onAsks` 的问题，插件自己的页也能用 |
+| `asks` | `asks`（每件 `{ key, by, text, about, actions }`，`by` 是名字或 `ActorMark`，`about` 可以是 `null`）、`empty` | 每件的 `suggested`：推荐的回答在 `actions` 里的位置；`command`：这件事说到的命令行，在提示里和 `show` 里；`name`、`kind`、`code`、`why`、`note`、`more`：按部分画的头、种类、码、原因、灰字和 ⓘ（3.6「问所有者」） | 等所有者定的事；回答后在原处折成一行回执。首页用它放 `onAsks` 的问题，插件自己的页也能用 |
 | `steps` | `steps`（每步 `{ key, title, done, summary, blocks }`，`summary` 可以是 `null`） | | 几步要做的事。第一个没做的是当前的一步，它展开，显示它的块；别的折成一行，点开再看，做完的标题下面是 `summary`（做成了什么）。步里的块逐个核对。放在首页上的会并进「快速开始」（3.6） |
 | `drop` | `to`（资料库里的文件夹）、`command`、`action` | | 把文件添加到 `to`，记成所有者导入的。在 Mac 应用里是一块拖放和「选择…」的区域，经命令行添加；浏览器里接不住拖进来的文件，给出 `action`，按本机路径添加一个文件。`show` 印 `command` |
 | `chart` | `form`（`bars` 并排的柱、`stacked` 叠起来的柱、`line` 线）、`text`（说这张图在说什么的一句话）、`unit`（数的单位，比如「个」「次」，可以是空字）、`x`（横轴的标签）、`series`（1 到 4 个，每个 `{ label, values }`，`values` 和 `x` 一样多，都是数） | | 几个数随时间怎么变。`text` 是图的标题，数要在这句话里说出来，图只画形状。每个系列按次序取一个固定的颜色，浅色深色各一套，所以同一页的几张图颜色一致；系列名直接标在线的末端，放不下时画成图例；悬停或键盘移到一处，给出那一处每个系列的数。叠起来的柱不能有负数。`show` 印那句话和一张数表：一行一个横轴标签，一列一个系列，表头带单位 |

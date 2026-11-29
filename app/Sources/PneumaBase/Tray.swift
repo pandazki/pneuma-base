@@ -139,6 +139,7 @@ final class TrayPanel: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKNav
 
   private func make() -> WKWebView {
     let config = WKWebViewConfiguration()
+    config.websiteDataStore = pageStore
     config.userContentController.add(WeakHandler(self), name: "shell")
     let web = WKWebView(frame: NSRect(x: 0, y: 0, width: Self.width, height: height), configuration: config)
     web.underPageBackgroundColor = pageColor

@@ -1,14 +1,20 @@
-// What waits for the owner. Each ask is its sentence; the command it is about, exactly as it would
-// run; who raised it and the library path it is about, which opens in the panel; and its answers as
-// buttons, the suggested one dark. Once answered, it folds where it stood into one line: the answer,
-// what came of it and when. The line keeps its place while the page is open, after the next answer
-// no longer has the ask. An answer that failed leaves the ask open; its notice says why. `compact`,
-// for the menu bar panel: no card around them, and who raised each and what it is about only in its tooltip.
-import type { Ask, Block } from '@pneuma-base/kernel'
+// What waits for the owner, one shape wherever it shows: the home page, the menu bar panel, the Agent
+// page. A head: who asks, as their mark and name, or what it is about when that names it better; what
+// kind of ask where the name does not say it; a code the owner compares, set apart. Under it the
+// asker's reason, at most two lines; then, grey, what answering does or how things stand, and what else
+// it does behind ⓘ. The suggested answer is the one main button, the refusal a quiet one beside it, the
+// rest in 「···」. The whole ask, as the text form says it, and its command are the tooltip. Once
+// answered, it folds where it stood into one line: the answer, what came of it and when. The line keeps
+// its place while the page is open, after the next answer no longer has the ask. An answer that failed
+// leaves the ask open; its notice says why. `compact`, for the menu bar panel: no card around them; the
+// head and one line under it, each cut to one line, and the answers.
+import type { Action, Ask, Block, Cell, Link } from '@pneuma-base/kernel'
 import { Check } from 'lucide-react'
-import { useState } from 'react'
-import { CellView, Moment } from '../cells'
+import { useState, type KeyboardEvent } from 'react'
+import { MoreMenu } from '../actions'
+import { About, Moment } from '../cells'
 import { useEnv, type Done } from '../env'
+import { ViewIcon } from '../icons'
 import { ActorBadge } from './actor'
 
 type Asks = Extract<Block, { kind: 'asks' }>
@@ -22,6 +28,50 @@ function withFolded(asks: readonly Ask[], folded: ReadonlyMap<string, Folded>): 
   return rows
 }
 
+/**
+ * Where each answer stands, by its place in `actions`: the suggested one, else the first, the main
+ * button; the first other one not marked for the menu nor dangerous, the refusal, quiet beside it; the
+ * rest in the menu.
+ */
+function placeAnswers(actions: readonly Action[], suggested: number | undefined): { main: number | null; quiet: number | null; menu: number[] } {
+  const main = actions.length === 0 ? null : (suggested ?? 0)
+  const others = actions.map((_, i) => i).filter((i) => i !== main)
+  const quiet = others.find((i) => actions[i]?.as !== 'menu' && actions[i]?.tone !== 'danger') ?? null
+  return { main, quiet, menu: others.filter((i) => i !== quiet) }
+}
+
+/** Whether the ask says itself in parts; one that does not is its sentence under who raises it. */
+const inParts = (ask: Ask) => ask.name !== undefined || ask.kind !== undefined || ask.code !== undefined || ask.why !== undefined || ask.note !== undefined
+
+/** What heads an ask in place of who raises it: its `name`, else, for a plugin's ask about a place, the place. */
+const nameOf = (ask: Ask): Cell | null => ask.name ?? (typeof ask.by === 'string' && ask.about !== null ? { text: ask.about } : null)
+
+/** A name with its icon in a mark's place; with a link, or about a place, it opens what it names. */
+function Name({ cell, about }: { cell: Cell; about: string | null }) {
+  const { onLink } = useEnv()
+  const link: Link | null = cell.link ?? (about === null ? null : { view: 'item', params: { path: about }, target: 'panel' })
+  const open = link === null ? {} : { role: 'link', tabIndex: 0, onClick: () => onLink(link), onKeyDown: (e: KeyboardEvent) => e.key === 'Enter' && onLink(link) }
+  return (
+    <span className="asks-name" data-link={link === null ? undefined : ''} {...open}>
+      <span className="asks-icon" aria-hidden>
+        {cell.icon ? <ViewIcon name={cell.icon} /> : null}
+      </span>
+      <span className="asks-name-text">{cell.text}</span>
+    </span>
+  )
+}
+
+function Head({ ask }: { ask: Ask }) {
+  const name = nameOf(ask)
+  return (
+    <p className="asks-head">
+      {name ? <Name cell={name} about={ask.about} /> : <ActorBadge actor={ask.by} label />}
+      {ask.kind ? <span className="asks-kind">{ask.kind}</span> : null}
+      {ask.code ? <span className="asks-code">{ask.code}</span> : null}
+    </p>
+  )
+}
+
 function AskRow({ ask, compact, onAnswered }: { ask: Ask; compact: boolean; onAnswered(answer: string, done: Done): void }) {
   const { onAction } = useEnv()
   const [busy, setBusy] = useState<number | null>(null)
@@ -33,36 +83,45 @@ function AskRow({ ask, compact, onAnswered }: { ask: Ask; compact: boolean; onAn
     setBusy(null)
     if (done && done.tone !== 'bad') onAnswered(action.label, done)
   }
-  const about = ask.about
-  const by = typeof ask.by === 'string' ? ask.by : ask.by.name
+  const line = inParts(ask) ? (ask.why ?? null) : ask.text
+  // In the panel one line stands under the head: the reason, else how things stand.
+  const note = compact && line !== null ? null : (ask.note ?? null)
+  const tip = [ask.text, note === null ? ask.note : undefined, ask.command].filter((t) => t !== undefined && t !== line).join('\n')
+  const { main, quiet, menu } = placeAnswers(ask.actions, ask.suggested)
+  const button = (i: number, primary: boolean) => {
+    const action = ask.actions[i] as Action
+    return (
+      <button
+        key={i}
+        type="button"
+        className={`btn btn-sm ${primary ? 'btn-primary' : ''} ${action.tone === 'danger' ? 'btn-danger' : ''}`}
+        aria-busy={busy === i || undefined}
+        disabled={busy !== null && busy !== i}
+        onClick={() => void answer(i)}
+      >
+        {action.label}
+      </button>
+    )
+  }
   return (
     <li className="asks-row">
-      <p className="asks-text" title={compact ? [by, about].filter(Boolean).join(' · ') : undefined}>
-        {ask.text}
-      </p>
-      {ask.command ? <code className="asks-command">{ask.command}</code> : null}
-      {compact ? null : <p className="asks-meta">
-        {typeof ask.by === 'string' ? <span>{ask.by}</span> : <ActorBadge actor={ask.by} label />}
-        {about ? (
-          <span className="asks-about">
-            <CellView cell={{ text: about, mono: true, link: { view: 'item', params: { path: about }, target: 'panel' } }} />
-          </span>
+      <div className="asks-says" title={tip || undefined}>
+        <Head ask={ask} />
+        {line !== null ? <p className="asks-why">{line}</p> : null}
+        {note !== null ? (
+          <p className="asks-note">
+            <span className="asks-note-text">{note}</span>
+            {ask.more && !compact ? <About text={ask.more} title={note} /> : null}
+          </p>
         ) : null}
-      </p>}
-      <div className="asks-answers">
-        {ask.actions.map((action, i) => (
-          <button
-            key={`${action.label}-${i}`}
-            type="button"
-            className={`btn btn-sm ${i === ask.suggested ? 'btn-primary' : ''} ${action.tone === 'danger' ? 'btn-danger' : ''}`}
-            aria-busy={busy === i || undefined}
-            disabled={busy !== null && busy !== i}
-            onClick={() => void answer(i)}
-          >
-            {action.label}
-          </button>
-        ))}
       </div>
+      {main !== null ? (
+        <div className="asks-answers">
+          {button(main, true)}
+          {quiet !== null ? button(quiet, false) : null}
+          <MoreMenu actions={menu.map((i) => ask.actions[i] as Action)} run={(a) => void answer(ask.actions.indexOf(a))} />
+        </div>
+      ) : null}
     </li>
   )
 }

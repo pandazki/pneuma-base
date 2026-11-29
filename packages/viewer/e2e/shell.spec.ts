@@ -73,7 +73,8 @@ test('what this browser keeps: both colour schemes without a reload, 浅色, 深
       const of = (sel: string) => getComputedStyle(document.querySelector(sel) as Element).backgroundColor
       return { ground: of('body'), main: of('main'), detail: of('#detail-body'), ink: getComputedStyle(document.body).color }
     })
-  const ground = async () => (await colours()).ground
+  // Only the body: right after a reload the page's regions are not there yet.
+  const ground = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
   const LIGHT = 'rgb(248, 248, 248)'
   const DARK = 'rgb(14, 14, 16)'
 

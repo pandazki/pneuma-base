@@ -4,7 +4,7 @@
 // the settings window, from the section's head, has the same and what needs more room.
 import { FolderInput, Palette, Power, Settings2, SquareTerminal, type LucideIcon } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { About } from './blocks'
+import { About } from './cells'
 import { chooseScheme, useSchemeChoice, type SchemeChoice } from './scheme'
 import { IN_SHELL, tellShell } from './shell'
 

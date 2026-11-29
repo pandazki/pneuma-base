@@ -122,31 +122,35 @@ html[data-panel='tray'] #root {
   box-shadow: inset 0 0.5px 0 var(--line);
 }
 .tray .asks[data-compact] .asks-row {
-  gap: 2px;
+  gap: 6px;
   padding: 8px 8px 10px;
 }
 .tray .asks[data-compact] .asks-row[data-folded] {
   padding-block: 6px;
 }
-.tray .asks-text {
-  font-weight: 400;
+/* The part's own gap ends the last one: the line under it sits as close as the lines between them. */
+.tray .asks[data-compact] .asks-row:last-child {
+  padding-bottom: 2px;
 }
 .tray .asks-answers {
   gap: 6px;
-  margin-top: 6px;
 }
-/* An answer is a quiet wash on the panel; the suggested one a little stronger, not a dark block. */
+/* The main answer is a wash on the panel, not a dark block; the refusal beside it is its words alone. */
 .tray .asks-answers .btn {
-  background: var(--chip);
+  background: transparent;
   box-shadow: none;
+  color: var(--ink-2);
 }
 .tray .asks-answers .btn:hover:not(:disabled) {
-  background: var(--select);
+  background: var(--wash);
 }
 .tray .asks-answers .btn-primary {
   background: var(--select);
   color: var(--ink-strong);
   font-weight: 600;
+}
+.tray .asks-answers .btn-primary:hover:not(:disabled) {
+  background: var(--line-strong);
 }
 .tray .feed-empty {
   padding: 6px 8px;

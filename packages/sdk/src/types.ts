@@ -50,6 +50,8 @@ export type Library = {
   readonly config: LibraryConfig
   readonly plugins: readonly Plugin[] // enabled in this library and present in the plugin table, in config order
   readonly unavailable: readonly PluginName[] // enabled in this library but absent from the plugin table
+  /** The title of every plugin of the plugin table, enabled here or not, so a page names a plugin as a person would (同步, not sync). */
+  readonly titles: ReadonlyMap<string, string>
   /** Names a later plugin claims that an earlier one holds, left out of the later one: a problem in every answer (K8). */
   readonly clashes: readonly PluginProblem[]
 }
@@ -417,9 +419,12 @@ export type AskRefusal =
   | 'not-yours'
   | 'not-pending'
 
-/** `again`: the same request from the same agent was already pending; it is the one answered. */
+/**
+ * `again`: the same request from the same agent was already pending; it is the one answered. `act`:
+ * what the asked command does, as it declares it (`OwnerAct`), when it declares it.
+ */
 export type AskResult =
-  | { outcome: 'asked'; request: OwnerRequest; again: boolean; problems: PluginProblem[] }
+  | { outcome: 'asked'; request: OwnerRequest; again: boolean; act?: OwnerActDone; problems: PluginProblem[] }
   | { outcome: 'withdrawn'; request: OwnerRequest; problems: PluginProblem[] }
   | { outcome: 'refused'; reason: AskRefusal; text: string; problems: PluginProblem[] }
 
@@ -849,8 +854,10 @@ export type FeedAct = (typeof FEED_ACTS)[number]
  * the words the actor wrote with it (a put's note, the text
  * of a note or a decision, the task a session says it is on). With `act`, the page draws the act as an
  * icon and the item as its name, its folder grey beside it, and the note, when there is one, as the
- * row's second line in place of `meta`; with no `path` the note is the row's line. `text` stays the
- * whole sentence: in the row's tooltip, in the text form and wherever the parts are not drawn.
+ * row's second line in place of `meta`; with no `path` the note is the row's line. `name`: in place of
+ * `path`, what the row is about when that is no library path, said whole, such as what a request asks
+ * for (启用插件 · 同步). `text` stays the whole sentence: in the row's tooltip, in the text form and
+ * wherever the parts are not drawn.
  */
 export type FeedRow = {
   key: string
@@ -864,14 +871,16 @@ export type FeedRow = {
   link: Link | null
   act?: FeedAct
   path?: LibraryPath
+  name?: string
   note?: string
 }
 /**
  * Rows under a heading, such as a day or a scene; `link` opens what the heading names; `reopen`, the
  * scene's conversation, as a cell's. `groups`: headings of their own under this one, in place of its
- * rows, which are then empty, such as a day's scenes; one level deep.
+ * rows, which are then empty, such as a day's scenes; one level deep. `day`: the heading is a day, so
+ * the moments under it are clock times.
  */
-export type FeedGroup = { title: string; count: number | null; link?: Link; rows: FeedRow[]; reopen?: Reopen; groups?: FeedGroup[] }
+export type FeedGroup = { title: string; count: number | null; link?: Link; rows: FeedRow[]; reopen?: Reopen; groups?: FeedGroup[]; day?: true }
 /**
  * One row of a list: its cell, a grey `note` under it, and its actions. `about`: what the row is, said
  * whole, shown on demand beside the cell, as a section's. `toggle`: the row is a setting that is on or
@@ -890,12 +899,38 @@ export type ChartSeries = { label: string; values: number[] }
 /** A folder of a tree: the value its selection gives the view's parameter, and how many items it holds. */
 export type TreeNode = { value: string; label: string; count: number | null; children: TreeNode[] }
 /**
- * Something only the owner can settle: who raises it, a plugin's name or an actor; one sentence, a
- * question or a statement; `command`, a command line it is about, shown under the sentence exactly as
- * it would run; the library path it is `about`, which opens its panel; the answers, each an action,
- * and which of them is the `suggested` one, by its place in `actions`.
+ * Something only the owner can settle: who raises it, a plugin's name or an actor; `text`, the whole of
+ * it in one sentence, a question or a statement; `command`, a command line it is about, exactly as it
+ * would run; the library path it is `about`, which opens its panel; the answers, each an action, and
+ * which of them is the `suggested` one, by its place in `actions`. The text form prints `text`,
+ * `command` and every answer as its command.
+ *
+ * The page says it in parts, with less. The head is who raises it, as its mark and name, or `name`,
+ * what it is about when that names it better, such as a folder nobody registered (a plugin's ask about a
+ * place with no `name` is headed by the place); `kind`, what kind of ask in two to four characters
+ * where the name does not say it (请求连接); `code`, what the owner compares, such as a pairing's code,
+ * set apart. Under it `why`, the asker's reason in its own words. Then, grey, `note`: in the product's
+ * words, what the suggested answer does (启用插件 · 同步) or how things stand (未登记 · 3 个文件), with
+ * `more`, what else it does, said whole, behind ⓘ. An ask with none of these parts is headed by who
+ * raises it, `text` under it. The suggested answer, else the first, is the one main button; the first
+ * other one not marked `menu` nor dangerous, the refusal, a quiet button beside it; the rest in 「···」.
+ * `text` and `command` are in the tooltip, never on the card.
  */
-export type Ask = { key: string; by: string | ActorMark; text: string; command?: string; about: LibraryPath | null; actions: Action[]; suggested?: number }
+export type Ask = {
+  key: string
+  by: string | ActorMark
+  text: string
+  command?: string
+  about: LibraryPath | null
+  actions: Action[]
+  suggested?: number
+  name?: Cell
+  kind?: string
+  code?: string
+  why?: string
+  note?: string
+  more?: string
+}
 /** What `onAsks` answers: an ask without naming its plugin, which the kernel stamps as `by`. */
 export type PluginAsk = Omit<Ask, 'by'>
 /**

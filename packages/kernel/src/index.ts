@@ -1,4 +1,5 @@
 export * from '@pneuma-base/sdk'
+export { actWords, PLUGIN_ACTS } from './acts.js'
 export { agentFace } from './agent.js'
 export { CONTENT_LIMIT, libraryFile } from './content.js'
 export { rankHits, searchTerms, SENTENCE_HITS } from './terms.js'

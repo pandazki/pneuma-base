@@ -13,6 +13,7 @@ import {
   KERNEL_ENTRIES,
   probeWords,
   type Action,
+  type Cell,
   type Description,
   type LibraryPath,
   type OwnerAnswer,
@@ -27,6 +28,7 @@ import { refresh } from './look.js'
 import { nameOf, type SeenRow } from './model.js'
 import { getAll, looseDirs, partialDirs, statusList } from './queries.js'
 import { stateOf } from './state.js'
+import { STATUS_VIEW } from './ui.js'
 
 /** How many places one look at the home page or one check asks about. */
 const ASKS = 20
@@ -200,15 +202,16 @@ const ownerAction = (label: string, command: OwnerCommand, fixed: Record<string,
 const filesText = (p: Probe) => `${p.exceeded ? '至少 ' : ''}${p.files} 个`
 
 /**
- * The three answers to a closed directory. Registering every file in it is a named whole pass: it
- * says first what it will register, as far as a look into the directory found.
+ * The three answers to a closed directory: registering it as one item, and in a menu the other two.
+ * Registering every file in it is a named whole pass: it says first what it will register, as far as a
+ * look into the directory found.
  */
 export function closedActions(path: LibraryPath, look: Probe | null = null): Action[] {
   const recursive = ownerAction('登记目录内的文件', REGISTER, { dir: path, recursive: true })
   return [
     asOneItem(path),
-    { ...recursive, confirm: `将登记 ${path}/ 中所有层级的全部文件${look === null ? '' : `：${filesText(look)}`}，不含已忽略的。` },
-    ignoreAction(path),
+    { ...recursive, confirm: `将登记 ${path}/ 中所有层级的全部文件${look === null ? '' : `：${filesText(look)}`}，不含已忽略的。`, as: 'menu' },
+    { ...ignoreAction(path), as: 'menu' },
   ]
 }
 
@@ -220,6 +223,9 @@ export async function closedLooks(ctx: PluginContext, paths: readonly LibraryPat
 
 /** A closed directory in one sentence: nothing registered in it, and what a look into it found. */
 const closedText = (path: LibraryPath, look: Probe | null) => `${path}/ 未登记${look === null ? '' : `：${probeWords(look)}`}。`
+
+/** A folder as an ask's head: its path, the root by its name. */
+const folderName = (dir: Place): Cell => ({ text: dir === '' ? '资料库根目录' : `${dir}/`, icon: 'folder' })
 
 /**
  * One ask for each place with items nobody registered, at most ASKS of them: the loose files of an
@@ -238,14 +244,18 @@ export async function unownedAsks(ctx: PluginContext): Promise<PluginAsk[]> {
     about: dir === '' ? null : (dir as LibraryPath),
     actions: [ownerAction('全部标记为我导入', REGISTER, { dir: dir === '' ? '.' : dir, recursive: false }), ownerAction('忽略且不再提示', DISMISS, { dir: dir === '' ? '.' : dir })],
     suggested: 0,
+    name: folderName(dir),
+    note: `${partial.has(dir) ? '至少 ' : ''}${value.loose.length} 个未登记的文件`,
   }))
   const closed = await statusList(records, 'closed', false, ASKS)
   const looks = await closedLooks(ctx, closed.rows.map((m) => m.path))
   for (const m of closed.rows) {
     const look = looks.get(m.path) ?? null
-    asks.push({ key: `ledger:closed:${m.path}`, text: closedText(m.path, look), about: m.path, actions: closedActions(m.path, look) })
+    asks.push({ key: `ledger:closed:${m.path}`, text: closedText(m.path, look), about: m.path, actions: closedActions(m.path, look), name: folderName(m.path), note: look === null ? '未登记' : `未登记 · ${probeWords(look)}` })
   }
   const places = (page.more === null ? page.rows.length : await records.count('seen', 'loose', 'y')) + closed.count
   if (places <= ASKS) return asks
-  return [...asks.slice(0, ASKS - 1), { key: 'ledger:unregistered:more', text: `另有 ${places - (ASKS - 1)} 处位置有未登记的文件，均列在状态页：pneuma-base show ledger.status --kind unowned`, about: null, actions: [] }]
+  const left = places - (ASKS - 1)
+  const rest: Cell = { text: `另有 ${left} 处位置有未登记的文件`, icon: 'folder', link: { view: STATUS_VIEW, params: { kind: 'unowned' }, target: 'main' } }
+  return [...asks.slice(0, ASKS - 1), { key: 'ledger:unregistered:more', text: `另有 ${left} 处位置有未登记的文件，均列在状态页：pneuma-base show ledger.status --kind unowned`, about: null, actions: [], name: rest }]
 }

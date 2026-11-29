@@ -1,9 +1,9 @@
 // How a region offers what can be done without a row of text buttons, by mouse and by keyboard alone:
 // the item panel's head with its icons, their keys and its 「···」 menu, a note written where the history
-// is, and a table row whose actions show on hover or focus.
+// is, a table row whose actions show on hover or focus, and a waiting thing's one answer and its 「···」.
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, relay, test } from './support.ts'
+import { expect, fromMenu, relay, tempDir, test, write } from './support.ts'
 
 const ITEM = 'payments/comparison.md'
 
@@ -73,4 +73,21 @@ test('the panel head’s icons name their keys and its menu goes by keyboard; a 
   await expect(actions).toHaveCSS('opacity', '1')
   await page.keyboard.press('Enter')
   await expect.poll(() => existsSync(join(lib, ITEM))).toBe(true)
+})
+
+test('a directory nobody registered waits on home with one answer, the others in its 「···」; one chosen there answers it in place', async ({ page, pb }) => {
+  const lib = join(tempDir(), 'lib')
+  pb.run(['init', lib])
+  write(lib, 'exports/a.txt', 'a\n')
+  write(lib, 'exports/b.txt', 'b\n')
+  const { url } = await pb.view(lib)
+  await page.goto(url)
+  const waiting = page.getByRole('region', { name: '待处理' }).getByRole('listitem')
+  await expect(waiting).toHaveCount(1)
+  await expect(waiting.getByRole('button', { name: '登记为条目' })).toBeVisible()
+  await expect(waiting.getByRole('button', { name: '忽略', exact: true })).toHaveCount(0)
+
+  await fromMenu(waiting, '忽略')
+  await expect(waiting.getByRole('status')).toBeVisible()
+  expect(pb.run(['--library', lib, 'ignore', 'list']).stdout).toContain('exports')
 })

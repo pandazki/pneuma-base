@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { resolveAddress } from './address.js'
-import { settle } from './claims.js'
+import { pluginTitle, settle } from './claims.js'
 import { describeLibrary } from './cognition.js'
 import { DESCRIPTION_FILE } from './paths.js'
 import { storageOf, type Storage } from './storage.js'
@@ -36,7 +36,8 @@ function libraryOf(root: string, config: LibraryConfig, table: PluginTable): Lib
     if (plugin) plugins.push(plugin)
     else unavailable.push(name)
   }
-  return { root, config, ...settle(plugins), unavailable }
+  const titles = new Map([...table.values()].map((p) => [p.name, pluginTitle(p)]))
+  return { root, config, ...settle(plugins), unavailable, titles }
 }
 
 /**

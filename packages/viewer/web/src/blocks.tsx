@@ -12,7 +12,7 @@ import { Pager, turns } from './pieces/pager'
 import { StatsView } from './pieces/stats'
 import { TreeView } from './pieces/tree'
 import { ActionBar, InlineAction, placeActions } from './actions'
-import { CellView, Moment, TagView, wantsTab } from './cells'
+import { About, CellView, Moment, TagView, wantsTab } from './cells'
 import { useEnv } from './env'
 import { IconGrid, placed, RenameField, useFiles } from './files'
 import { CustomView } from './frame'
@@ -23,15 +23,6 @@ import { localMoments } from './time'
 
 export const sameLink = (a: Link | null, b: { view: string; params: Record<string, string> } | null) =>
   a !== null && b !== null && a.view === b.view && JSON.stringify(Object.entries(a.params).sort()) === JSON.stringify(Object.entries(b.params).sort())
-
-/** What a section is for, on demand: an ⓘ beside its title that says it in a tooltip, and to a screen reader as the section's description. */
-export function About({ text, title }: { text: string; title: string }) {
-  return (
-    <span className="about" role="img" tabIndex={0} aria-label={`${title}：${text}`} data-tip={text}>
-      <Info strokeWidth={2} aria-hidden />
-    </span>
-  )
-}
 
 /**
  * A section: its title with its count and, on demand, what it is for; its actions in its head, but an

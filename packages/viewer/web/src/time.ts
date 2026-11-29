@@ -34,15 +34,26 @@ export function shortTime(iso: string, now = new Date()): string {
 }
 
 /**
- * For the narrow column at the left of a feed's rows: 刚刚 or N 分钟前 within the hour, the clock time
- * alone today, 昨天 and the time, else the date alone.
+ * The moments of one feed, its rows in the order shown. The rule: a feed's moments are clock times (the
+ * time alone under a day's heading and for today, 昨天 and the time for yesterday, the date alone before
+ * that), except that the rows at the top of the feed within the last hour read 刚刚 or N 分钟前, so no
+ * row under a clock time is relative.
  */
-export function columnTime(iso: string, now = new Date()): string {
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return iso
-  const short = shortTime(iso, now)
-  if (sameDay(d, now)) return short.replace(/^今天 /, '')
-  return short.startsWith('昨天') ? short : short.replace(/ \d\d:\d\d$/, '')
+export function feedMoments(rows: readonly { at: string; day: boolean }[], now: Date): string[] {
+  let recent = true
+  return rows.map(({ at, day }) => {
+    const d = new Date(at)
+    if (Number.isNaN(d.getTime())) return at
+    const relative = recent ? ago(d, now) : null
+    if (relative !== null) return relative
+    recent = false
+    const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`
+    if (day || sameDay(d, now)) return hm
+    const yesterday = new Date(now)
+    yesterday.setDate(now.getDate() - 1)
+    if (sameDay(d, yesterday)) return `昨天 ${hm}`
+    return d.getFullYear() === now.getFullYear() ? `${d.getMonth() + 1}月${d.getDate()}日` : `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`
+  })
 }
 
 /** The whole moment to the second, local, with its offset from UTC. */

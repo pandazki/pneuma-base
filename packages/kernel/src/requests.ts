@@ -4,6 +4,7 @@
 // writers share without conflict; each request's state is a row derived from them.
 // ARCHITECTURE.md「请所有者做」.
 import { randomBytes } from 'node:crypto'
+import { actDone, actWords } from './acts.js'
 import type { OwnerCommandInfo } from './owner.js'
 import { isObject, isString } from './call.js'
 import { checkArgs } from './params.js'
@@ -294,7 +295,7 @@ export async function ask(req: AskRequest, ctx: Context, commands: readonly Owne
     if (first !== null) return { outcome: 'asked', request: first, again: true, problems: [] }
   }
   if (row?.value.over) return tooMany
-  return { outcome: 'asked', request: folded(id, [asked]) as OwnerRequest, again: false, problems: [] }
+  return { outcome: 'asked', request: folded(id, [asked]) as OwnerRequest, again: false, ...(c.act ? { act: actDone(c.act, c.params, req.args) } : {}), problems: [] }
 }
 
 async function withdraw(root: string, id: string, by: Asker, now: Instant): Promise<AskResult> {
@@ -332,11 +333,30 @@ export const DECLINE = { name: 'request decline', params: { positional: [ID, { n
 const approveAction = (id: RequestId): Action => ({ label: '批准', tone: 'default', confirm: null, ...formOf(APPROVE, { fixed: { id } }) })
 const declineAction = (id: RequestId): Action => ({ label: '拒绝', tone: 'default', confirm: null, ...formOf(DECLINE, { fixed: { id } }) })
 
-/** A pending request as an ask of the home page: raised by the agent, its reason the sentence, the command under it. */
-export async function requestAsks(library: Library): Promise<Ask[]> {
+/** What approving a request runs, in the product's words: the act its command declares, else the command's summary; null for a command the library no longer has. */
+function doesOf(r: OwnerRequest, commands: readonly OwnerCommandInfo[], titles: ReadonlyMap<string, string>): string | null {
+  const c = commands.find((x) => x.name === r.command)
+  if (c === undefined) return null
+  return c.act ? actWords(actDone(c.act, c.params, r.args), titles) : c.summary
+}
+
+/** A pending request as an ask of the home page: raised by the agent, its reason the sentence, what approving runs grey under it. */
+export async function requestAsks(library: Library, commands: readonly OwnerCommandInfo[]): Promise<Ask[]> {
   return (await pendingRequests(library.root)).map((r) => {
     const grant = r.by.grant === null ? undefined : library.config.grants.find((g) => g.id === r.by.grant)?.name
-    return { key: `request:${r.id}`, by: { kind: 'agent', name: r.by.name, ...(grant === undefined ? {} : { grant }) }, text: r.why, command: r.line, about: null, actions: [approveAction(r.id), declineAction(r.id)], suggested: 0 }
+    const does = doesOf(r, commands, library.titles)
+    return {
+      key: `request:${r.id}`,
+      by: { kind: 'agent', name: r.by.name, ...(grant === undefined ? {} : { grant }) },
+      text: r.why,
+      command: r.line,
+      about: null,
+      actions: [approveAction(r.id), declineAction(r.id)],
+      suggested: 0,
+      kind: '请求批准',
+      why: r.why,
+      ...(does === null ? {} : { note: does }),
+    }
   })
 }
 

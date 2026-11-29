@@ -403,6 +403,8 @@ describe('the plugin the kit makes', () => {
           expect.objectContaining({ label: '不发布', call: { face: 'owner', command: 'fake unpublish', args: { positional: [P], flags: {} } } }),
         ],
         suggested: 0,
+        name: expect.objectContaining({ text: P }),
+        note: expect.any(String),
       },
       expect.objectContaining({ about: Q }),
     ])
