@@ -36,9 +36,15 @@
 # found by it, never by the app's name. With PNEUMA_BASE_SHOTS set to a folder, it saves pictures of
 # the first-launch window, the panel and the files page as a list and as icons there, light and dark.
 #
-# `verify.sh pictures <library folder> <folder>` only takes pictures, into the second folder, of the
-# app on that library, light and dark: the window on home, activity, the configuration page and the
-# agents page, the window with the sidebar folded, and the panel.
+# `verify.sh pictures <library folder> <folder> [<list>]` only takes pictures, into the second folder,
+# of the app on that library, light and dark: the window on home, activity, the configuration page and
+# the agents page, the window with the sidebar folded, and the panel. With a list, the pictures it
+# names instead, one a line, tab-separated: the picture's name; the window's size in points
+# (`<width>,<height>`); the page's address fragment, `-` for home or `tray` for the panel; JavaScript
+# run in the page before, JavaScript polled until true, and JavaScript run after, each `-` for none.
+# Then the app registers nothing it hears while it pictures the library, and PICTURES_HOME gives the
+# HOME the library was built with (its PNEUMA_BASE_HOME is .pneuma-base in it).
+# scripts/readme-pictures.mjs takes the README's pictures this way.
 set -eu
 cd "$(dirname "$0")"
 app="$(pwd)/dist/Pneuma Base.app"
@@ -47,12 +53,17 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/pneuma-verify.XXXXXX")
 work=$(cd "$work" && pwd -P)
 fake_home="$work/home"
 pb_home="$work/pneuma-base-home"
+if [ "${1:-}" = pictures ] && [ -n "${PICTURES_HOME:-}" ]; then
+  fake_home=$PICTURES_HOME; pb_home=$PICTURES_HOME/.pneuma-base
+else
+  mkdir -p "$fake_home/.claude" "$fake_home/Library/Application Support/Claude"
+fi
 lib="$work/我的库"
 tag="verify$$"
 log="$pb_home/app/app.log"
 shots="${PNEUMA_BASE_SHOTS:-}"
 launcher="$pb_home/bin/pneuma-base"
-mkdir -p "$fake_home/.claude" "$fake_home/Library/Application Support/Claude" "$pb_home/app" "$work/Downloads" "$work/bin"
+mkdir -p "$pb_home/app" "$work/Downloads" "$work/bin"
 : > "$log"
 
 # The command line as the owner, with no agent-session variables, or as an agent with --as: the app's own Node and command line.
@@ -89,6 +100,8 @@ page_eval() {
   i=0; while [ "$(grep -c " eval: " "$log" || true)" -le "$n" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
   grep " eval: " "$log" | tail -1 | sed 's/^.* eval: //'
 }
+# Polls until the page's JavaScript $1 is true, for up to $2 seconds (default 10).
+page_until() { i=0; while [ "$(page_eval "$1")" != true ] && [ $i -lt "${2:-10}" ]; do sleep 1; i=$((i+1)); done; [ "$(page_eval "$1")" = true ]; }
 # Posts the page message $1, a JavaScript object, to the shell as the page does.
 shell_post() { page_eval "window.webkit.messageHandlers.shell.postMessage($1), \"posted\"" >/dev/null; }
 # From now on the page keeps the pneuma-shell events it hears in window.__heard, emptied here; `heard <js>` evaluates an expression over them.
@@ -99,16 +112,39 @@ fail() { echo "FAIL $1"; status=1; }
 status=0
 
 if [ "${1:-}" = pictures ]; then
-  plib="$2"; out="$3"; mkdir -p "$out"
+  plib="$2"; out="$3"; list="${4:-}"; mkdir -p "$out"
   start
   wait_for "app: status item shown" 10 || true
+  [ -z "$list" ] || { hook owner-files:off; wait_for "app: owner files off" 5 || true; }
   hook "library:$plib"
   wait_for "window: shown" 20 || { fail "pictures: the window did not open"; stop; exit 1; }
   sleep 2
-  hook "resize:1440,900"; sleep 1
+  [ -n "$list" ] || { hook "resize:1440,900"; sleep 1; }
   # The icon's click toggles the panel, which closes whenever another window takes the keyboard.
   open_tray() { mark; hook tray; logged "tray: shown" 2 || { sleep 0.5; hook tray; logged "tray: shown" 3; }; sleep 1.5; }
   picture() { mark; hook "$1:$out/$2.png"; logged "capture: wrote $2.png" 5 || echo "     (no picture $2)"; }
+  if [ -n "$list" ]; then
+    # A window the system counts as hidden runs no transitions: pictures are taken without them, so they show where each one ends.
+    page_eval '(() => { const s = document.createElement("style"); s.textContent = "*, *::before, *::after { transition: none !important }"; document.head.append(s); return "still" })()' >/dev/null
+    tab=$(printf '\t')
+    for look in light dark; do
+      hook "$look"; sleep 1
+      while IFS="$tab" read -r name size route before ready after <&3; do
+        if [ "$route" = tray ]; then open_tray; picture capture-tray "$name-$look"; hook "route:"; sleep 0.5; continue; fi
+        [ "$route" = - ] && route=
+        hook "resize:$size"; hook "route:$route"; sleep 1
+        [ "$before" = - ] || page_eval "$before" >/dev/null
+        [ "$ready" = - ] || page_until "$ready" 20 || echo "     ($name-$look: not ready)"
+        [ "$after" = - ] || page_eval "$after" >/dev/null
+        sleep 1.5
+        picture capture "$name-$look"
+      done 3< "$list"
+    done
+    hook system
+    stop
+    echo "pictures in $out"
+    exit $status
+  fi
   for look in light dark; do
     hook "$look"; sleep 1
     for page in "home=" "activity=view=ledger.activity" "settings=view=settings" "agents=view=agents"; do
@@ -428,8 +464,6 @@ curl -s -X POST -H 'content-type: application/json' -H 'accept: application/json
 # from the 显示 menu's command, with the system's thumbnails for the tiles in view; a scene's
 # conversation opens again by its product's rule and offers nothing where none can; a change made
 # outside shows in both views; a frame of the page is not heard.
-# Polls until the page's JavaScript $1 is true, for up to $2 seconds (default 10).
-page_until() { i=0; while [ "$(page_eval "$1")" != true ] && [ $i -lt "${2:-10}" ]; do sleep 1; i=$((i+1)); done; [ "$(page_eval "$1")" = true ]; }
 # Runs $2 on `el`, the first row or tile of the page's files for which the JavaScript predicate $1 on `e` holds.
 on_row() { page_eval "(() => { const el = [...document.querySelectorAll(\"[data-files] [data-key]\")].find((e) => $1); if (!el) return \"no row\"; $2; return \"done\" })()"; }
 key() { echo "e.dataset.key === \"$1\""; }
