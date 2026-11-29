@@ -124,8 +124,11 @@ export const decidePairing = (home: string, id: PairingId, decision: PairingDeci
 
 // ---- what allowing does ----
 
-/** What allowing a pairing runs: `agent connect` with this grant name and way, and what that writes, in words. */
-type AllowPlan = { grant: string; way: Way; where: string; args: OwnerArgs; line: string }
+/**
+ * What allowing a pairing runs: `agent connect` with this grant name and way, and what that writes, in
+ * words. `reused`: the library already has the grant, and allowing connects the agent under it.
+ */
+type AllowPlan = { grant: string; reused: boolean; way: Way; where: string; args: OwnerArgs; line: string }
 
 /**
  * The grant name allowing gives: the product's name, or `<product>-2`, `-3`, … when that name is a
@@ -152,7 +155,8 @@ export async function allowPlan(home: string, env: Env, library: Library, produc
     positional: [product],
     flags: { name: [grant], via: [way], ...(access.area === null ? {} : { area: [access.area] }), ...(access.readOnly ? { 'read-only': true as const } : {}) },
   }
-  return { grant, way, where: known === null ? NOTHING_WRITTEN : `写入 ${whereOf(known, way, grant, env)}`, args, line: commandLine('agent connect', args) }
+  const reused = library.config.grants.some((g) => g.name === grant)
+  return { grant, reused, way, where: known === null ? NOTHING_WRITTEN : `写入 ${whereOf(known, way, grant, env)}`, args, line: commandLine('agent connect', args) }
 }
 
 // ---- asking ----
@@ -278,9 +282,11 @@ const allowAction = (id: PairingId): Action => ({ label: '允许', tone: 'defaul
 const declineAction = (id: PairingId): Action => ({ label: '拒绝', tone: 'default', confirm: null, ...formOf(PAIR_DECLINE, { fixed: { id } }) })
 const pairingActions = (id: PairingId): Action[] => [allowAction(id), declineAction(id)]
 
+const grantWord = (plan: AllowPlan) => `${plan.reused ? '沿用已有授权' : '新建授权'} ${plan.grant}`
+
 /** What a waiting pairing asks the owner, in one sentence: who, the code, why, and what allowing does. */
 export const askText = (p: Pairing, plan: AllowPlan) =>
-  `${titleOf(p.product)} 请求接入此资料库，是否允许？配对码 ${p.code}。原因：${p.why}。允许后将新建授权 ${plan.grant}，以「${WAY_WORD[plan.way]}」连接，${plan.where}。`
+  `${titleOf(p.product)} 请求接入此资料库，是否允许？配对码 ${p.code}。原因：${p.why}。允许后将${grantWord(plan)}，以「${WAY_WORD[plan.way]}」连接，${plan.where}。`
 
 /** The pairings of the library at `root`, oldest first. */
 export const pairingsOf = async (home: string, root: string): Promise<Pairing[]> => (await readPairings(home)).filter((p) => p.library === root)
@@ -306,7 +312,7 @@ export async function pairingAsks(home: string, env: Env, library: Library, now:
       code: p.code,
       why: p.why,
       note: actWords({ kind: 'connected', object: WAY_WORD[plan.way] }, library.titles),
-      more: `允许后将新建授权 ${plan.grant}，${plan.where}。`,
+      more: `允许后将${grantWord(plan)}，${plan.where}。`,
     })
   }
   return asks

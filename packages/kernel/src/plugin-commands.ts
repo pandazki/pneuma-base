@@ -4,7 +4,7 @@
 // archive purge between them.
 import { join } from 'node:path'
 import { backfill, backfilledText } from './backfill.js'
-import { said, takenBy } from './claims.js'
+import { pluginTitle, said, takenBy } from './claims.js'
 import { command, done, refused, type KernelCommand } from './kernel-command.js'
 import { saveConfig } from './library.js'
 import { exists, typedDir } from './machine-files.js'
@@ -47,7 +47,7 @@ export const PLUGIN_LIBRARY_COMMANDS: readonly KernelCommand[] = [
       const problems = [...heard.problems, ...(heard.answer ? heard.answer.problems.map((message) => ({ plugin: name as PluginName, message })) : [])]
       // A library in use: the plugin backfills what was registered before it, from the first page.
       const filled = await backfilled(ctx, enabled, 'fresh')
-      const text = [`已启用插件 ${name}，资料库说明已重新生成。`, ...(filled.text === null ? [] : [filled.text])].join('\n')
+      const text = [`已启用插件「${pluginTitle(plugin)}」，资料库说明已重新生成。`, ...(filled.text === null ? [] : [filled.text])].join('\n')
       return done(text, filled.data, updated, [...described, ...problems, ...filled.problems])
     },
   }),
@@ -73,7 +73,8 @@ export const PLUGIN_LIBRARY_COMMANDS: readonly KernelCommand[] = [
         return { answer: { outcome: 'refused', reason: 'plugin-refused', text, offer }, problems: heard.problems }
       }
       const { library: updated, problems: described } = await saveConfig(library.root, { ...library.config, plugins: library.config.plugins.filter((p) => p !== name) }, call.table, call.ctx)
-      const text = `已停用插件 ${name}，资料库说明已重新生成。插件的数据目录 .pneuma-base/${name}/ 保留不变。${warning === null ? '' : `\n停用前的插件提示：${warning}`}`
+      const disabled = library.plugins.find((p) => p.name === name)
+      const text = `已停用插件「${disabled === undefined ? name : pluginTitle(disabled)}」，资料库说明已重新生成。插件的数据目录 .pneuma-base/${name}/ 保留不变。${warning === null ? '' : `\n停用前的插件提示：${warning}`}`
       return done(text, undefined, updated, [...heard.problems, ...described])
     },
   }),
