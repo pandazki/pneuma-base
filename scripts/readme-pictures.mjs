@@ -413,11 +413,11 @@ if (process.argv.includes('--library-only')) {
 const icons = 'window.dispatchEvent(new CustomEvent("pneuma-shell", { detail: { command: "icons" } })), "icons"'
 const tiles = '[...document.querySelectorAll(".tile[data-key]")]'
 const shots = [
-  ['home', '1180,890', '-', '-', 'document.body.innerText.includes("待处理") && document.body.innerText.includes("最近动态")', '-'],
+  ['home', '1180,850', '-', '-', 'document.body.innerText.includes("待处理") && document.body.innerText.includes("最近动态")', '-'],
   ['library', '1180,765', 'view=ledger.items&view.dir=research&panel=item&panel.path=research/pricing-comparison.md', '-', 'document.querySelector("[aria-label=详情]")?.innerText.includes("溯源") === true', '-'],
   ['files', '1180,540', 'view=files&view.dir=brand', icons, `${tiles}.length > 5 && ${tiles}.every((t) => t.querySelector("img"))`, `${tiles}.find((t) => t.dataset.key.endsWith("hero.png"))?.dispatchEvent(new MouseEvent("click", { bubbles: true, metaKey: true })), "selected"`],
   ['deploy', '1180,520', 'view=deploy.sites', '-', 'document.body.innerText.includes("space.example.com")', '-'],
-  ['agents', '1180,700', 'view=agents', '-', 'document.body.innerText.includes("voice-notes")', '-'],
+  ['agents', '1180,770', 'view=agents', '-', 'document.body.innerText.includes("voice-notes")', '-'],
   ['tray', '-', 'tray', '-', '-', '-'],
 ]
 const list = join(work, 'shots.tsv')

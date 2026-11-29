@@ -4,7 +4,7 @@ Pneuma Base 是一个人和自己的 Agent 共用的资料库。资料库是一�
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/home-dark.png">
-  <img src="docs/assets/home-light.png" width="900" alt="首页：待处理里有 gemini-cli 的配对、Codex 提交的请求和一个未登记的目录，最近动态列出 Claude Code、voice-notes、Codex 和 Cursor 昨天和今天做的事。">
+  <img src="docs/assets/home-light.png" width="900" alt="首页：待处理里有 Gemini CLI 请求连接（带配对码）、Codex 请求批准启用同步插件和未登记的目录 brand/exports/，各有一个主按钮；最近动态新的在前，列出 Codex、Cursor、voice-notes 和 Claude Code 今天和昨天做的事。">
 </picture>
 
 ## 拿到应用
@@ -19,14 +19,14 @@ Pneuma Base 是一个人和自己的 Agent 共用的资料库。资料库是一�
 
    <picture>
      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/tray-dark.png">
-     <img src="docs/assets/tray-light.png" width="340" alt="菜单栏的面板：资料库 Studio 的三件待处理和 Agent 的最近动态。">
+     <img src="docs/assets/tray-light.png" width="340" alt="菜单栏的面板：资料库 Studio 的三件待处理，各两行和回答的按钮，下面是 Agent 的最近动态。">
    </picture>
 
 2. **连接 Agent。** 「快速开始」的第一步列出这台机器上找到的 Agent（Claude Code、Codex、Cursor、Claude Desktop），点一个的「连接」。应用为它新建一份授权，把技能安装到它读技能的目录；不读技能的 Agent，把 MCP 服务登记进它的配置。别的 Agent 可以自己连接：把首页上的那句话发给它（「读取 http://127.0.0.1:7638/guide，连接我的 Pneuma Base 资料库。」，端口以首页上写的为准），它请求接入，你在首页「待处理」里核对配对码，点「允许」。Codex 在沙箱里运行，启动时要把资料库加进可写目录：`codex --add-dir <资料库目录>`。
 
    <picture>
      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/agents-dark.png">
-     <img src="docs/assets/agents-light.png" width="900" alt="Agent 页：已连接 Claude Code、Codex、Cursor 和 voice-notes，各自写明连接方式和最近访问，gemini-cli 的配对待处理。">
+     <img src="docs/assets/agents-light.png" width="900" alt="Agent 页：已连接 Claude Code、Codex、Cursor 和 voice-notes，各自写明连接方式和最近访问，Gemini CLI 请求连接，带配对码和「允许」「拒绝」。">
    </picture>
 
 3. **添加资料。** 把文件从访达拖到窗口上，它添加到资料库的 `inbox/`，记为你导入的。直接在访达里把文件拷进资料库的文件夹也可以：应用几秒后把它登记为你导入的。
