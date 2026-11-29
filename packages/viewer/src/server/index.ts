@@ -12,6 +12,7 @@ import { call, changes, init, passOf, save, state, stop, tableOf, view, type Ser
 import { addedStamp, pluginUiFile } from './files.js'
 import { readBody, sendJson, TooLarge } from './http.js'
 import { listenLoopback } from './listen.js'
+import { tr } from '../tr.js'
 
 export type { McpEndpoint, McpRequest } from './agent.js'
 
@@ -218,7 +219,7 @@ async function staticFile(res: ServerResponse, webRoot: string, pathname: string
   if (!s?.isFile()) {
     if (pathname === '/') {
       res.writeHead(503, { 'content-type': 'text/plain; charset=utf-8' })
-      return void res.end('管理界面未构建。请在 pneuma-base 仓库中运行 pnpm build。')
+      return void res.end(tr`管理界面未构建。请在 pneuma-base 仓库中运行 pnpm build。`)
     }
     return sendJson(res, { status: 404, json: { error: 'not found' } })
   }

@@ -7,6 +7,7 @@ import { ActionBar, useActionKeys } from './actions'
 import { ViewIcon } from './icons'
 import { topOf, type Tab } from './route'
 import { localMoments } from './time'
+import { tr } from './tr'
 
 /**
  * A tab's name, cut in the middle when it does not fit: a file keeps its extension and the last
@@ -68,9 +69,9 @@ export function DetailPanel({ tabs, active, labelOf, iconOf, result, actions, ch
     }
   }
   return (
-    <aside ref={panel} aria-label="详情" className="detail">
+    <aside ref={panel} aria-label={tr`详情`} className="detail">
       <div className="detail-head" data-drag data-chrome>
-        <div ref={strip} role="tablist" aria-label="详情" className="tabs" onKeyDown={onKeyDown}>
+        <div ref={strip} role="tablist" aria-label={tr`详情`} className="tabs" onKeyDown={onKeyDown}>
           {tabs.map((tab, i) => {
             const label = i === active && shown ? shown.title : labelOf(topOf(tab))
             return (
@@ -90,14 +91,14 @@ export function DetailPanel({ tabs, active, labelOf, iconOf, result, actions, ch
                   <ViewIcon name={(i === active ? shown?.icon : undefined) ?? iconOf(topOf(tab))} />
                   <TabName label={label} />
                 </button>
-                <button type="button" className="tab-close" aria-label={`关闭 ${label}`} tabIndex={-1} onClick={() => onClose(i)}>
+                <button type="button" className="tab-close" aria-label={tr`关闭 ${label}`} tabIndex={-1} onClick={() => onClose(i)}>
                   <X strokeWidth={2} aria-hidden />
                 </button>
               </div>
             )
           })}
         </div>
-        <button type="button" className="icon-btn" aria-label="关闭详情" data-tip="关闭详情 Esc" onClick={onCloseAll}>
+        <button type="button" className="icon-btn" aria-label={tr`关闭详情`} data-tip={tr`关闭详情 Esc`} onClick={onCloseAll}>
           <PanelRightClose strokeWidth={1.75} aria-hidden />
         </button>
       </div>
@@ -105,7 +106,7 @@ export function DetailPanel({ tabs, active, labelOf, iconOf, result, actions, ch
         <div className="detail-title">
           <div className="detail-name">
             {front && front.length > 1 ? (
-              <button type="button" className="icon-btn" aria-label="返回" data-tip="返回" onClick={onBack}>
+              <button type="button" className="icon-btn" aria-label={tr`返回`} data-tip={tr`返回`} onClick={onBack}>
                 <ArrowLeft strokeWidth={2} aria-hidden />
               </button>
             ) : null}

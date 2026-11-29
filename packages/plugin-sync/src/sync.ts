@@ -11,6 +11,7 @@ import { conflictName, machineSlug, moment, plan, type Files, type Plan } from '
 import { cacheDirsOf, ownOf, type Key } from './scope.js'
 import { targetMap, targetOwn, targetSide, targetItems, type TargetMap } from './target-side.js'
 import { isDirectory, TargetDir } from './target.js'
+import { tr } from './tr.js'
 
 export type Ready = {
   kind: 'ready'
@@ -201,19 +202,19 @@ export const pendingOf = (p: Plan) => ({ ...countsOf(p.steps, p.conflicts.length
 
 /** Deletions the owner made on purpose show only when there are some; a legacy run record has none. */
 export function countsText(c: Omit<Counts, 'skipped'>): string {
-  const deleted = c.deleted > 0 ? ` · 删除 ${c.deleted}（所有者用破坏性命令删除）` : ''
-  return `上传 ${c.pushed} · 下载 ${c.pulled} · 删除 ${c.removed}（其他位置仍有内容）${deleted} · 保留 ${c.kept} · 冲突 ${c.conflicts}`
+  const deleted = c.deleted > 0 ? tr` · 删除 ${c.deleted}（所有者用破坏性命令删除）` : ''
+  return tr`上传 ${c.pushed} · 下载 ${c.pulled} · 删除 ${c.removed}（其他位置仍有内容）${deleted} · 保留 ${c.kept} · 冲突 ${c.conflicts}`
 }
 
 export const when = (at: string) => `${at.slice(0, 10)} ${at.slice(11, 16)}Z`
 
 /** Why a plan is not ready; with `command`, as a command's answer, naming the command that sets the target, else as the page says it beside its own action. */
 export function notReadyText(prepared: Exclude<Prepared, Ready>, machine: string, command = true): string {
-  const set = command ? '用 sync target set --kind folder --to <目录> ' : ''
-  if (prepared.kind === 'no-target') return command ? `未设置同步目标。所有者${set}设置。` : '未设置同步目标。'
+  const set = command ? tr`用 sync target set --kind folder --to <目录> ` : ''
+  if (prepared.kind === 'no-target') return command ? tr`未设置同步目标。所有者${set}设置。` : tr`未设置同步目标。`
   const { record } = prepared
-  if (prepared.kind === 'target-overlaps') return `同步目标 ${record.target.path} 与资料库目录互相包含，无法同步。请${set}更换为资料库之外的目录。`
-  if (prepared.kind === 'target-failed') return `读取同步目标 ${record.target.path} 时出错：${prepared.message}`
-  const elsewhere = record.machine === machine ? `请挂载该目录所在的磁盘，或${set}更换同步目标。` : `该目标在机器 ${record.machine} 上设置；请${set}设置本机路径。`
-  return `同步目标 ${record.target.path} 在本机不存在。${elsewhere}`
+  if (prepared.kind === 'target-overlaps') return tr`同步目标 ${record.target.path} 与资料库目录互相包含，无法同步。请${set}更换为资料库之外的目录。`
+  if (prepared.kind === 'target-failed') return tr`读取同步目标 ${record.target.path} 时出错：${prepared.message}`
+  const elsewhere = record.machine === machine ? tr`请挂载该目录所在的磁盘，或${set}更换同步目标。` : tr`该目标在机器 ${record.machine} 上设置；请${set}设置本机路径。`
+  return tr`同步目标 ${record.target.path} 在本机不存在。${elsewhere}`
 }

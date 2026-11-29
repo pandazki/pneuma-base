@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type 
 import { Menu, type MenuEntry } from './controls'
 import { useEnv } from './env'
 import { ViewIcon } from './icons'
+import { tr } from './tr'
 
 /** Where each action of a region stands. */
 type Placed = { main: Action | null; quiet: boolean; icons: Action[]; menu: Action[]; inline: Action[] }
@@ -71,7 +72,7 @@ export function ActionButton({ action, small = false, primary = false, bare = fa
 }
 
 /** The 「···」 of a region: its actions as menu entries, the dangerous ones after a line. `run`: what choosing one does, else running it. */
-export function MoreMenu({ actions, label = '更多', run }: { actions: readonly Action[]; label?: string; run?: (action: Action) => void }) {
+export function MoreMenu({ actions, label = tr`更多`, run }: { actions: readonly Action[]; label?: string; run?: (action: Action) => void }) {
   const { onAction } = useEnv()
   if (actions.length === 0) return null
   const entries: MenuEntry[] = []
@@ -198,7 +199,7 @@ export function InlineAction({ action }: { action: Action }) {
         onKeyDown={onKeyDown}
       />
       {value.trim() !== '' ? (
-        <button type="button" className="icon-btn inline-send" aria-label={`${action.label}：提交`} data-tip="提交 ↵" onClick={() => void send()}>
+        <button type="button" className="icon-btn inline-send" aria-label={tr`${action.label}：提交`} data-tip={tr`提交 ↵`} onClick={() => void send()}>
           <ArrowUp strokeWidth={2} aria-hidden />
         </button>
       ) : null}

@@ -10,6 +10,7 @@ import { foldedRecords } from './folded.js'
 import { apply, parseFact, type Declared, type Deployments, type Fact, type FactBody, type OnTarget, type TargetKey, type ItemId } from './facts.js'
 import { plan, siteName, statusOf, want, type ContentId, type SiteName } from './model.js'
 import type { Look, Served, Target, TargetAdapter, TargetConfig, TargetEnv } from './target.js'
+import { tr } from '../../tr.js'
 
 /** What the kit was made with: the plugin's name, its title for people, and the kinds of target it can publish to. */
 export type Kit = { readonly name: PluginName; readonly title: string; readonly targets: readonly TargetAdapter[] }
@@ -64,7 +65,7 @@ async function secretOf(kit: Kit, adapter: TargetAdapter, ctx: PluginContext, na
   const declared = adapter.secrets?.find((s) => s.name === name)
   if (declared === undefined) throw new Error(`the ${adapter.kind} target reads a secret it does not declare: ${name}`)
   const value = await ctx.secrets.get(name)
-  if (value === null && declared.optional !== true) throw new Error(`未设置密钥 ${name}：用 ${setSecret(kit, name)} 设置，值从标准输入读取`)
+  if (value === null && declared.optional !== true) throw new Error(tr`未设置密钥 ${name}：用 ${setSecret(kit, name)} 设置，值从标准输入读取`)
   return value
 }
 
@@ -73,7 +74,7 @@ async function configured(kit: Kit, ctx: PluginContext): Promise<{ target: Targe
     const stored = await targetFile(ctx).read()
     return stored && { target: openTarget(kit, stored.target, ctx), set: { kind: adapterOf(kit, stored.target.kind)?.kind ?? stored.target.kind, given: stored.given ?? {} } }
   } catch {
-    throw new Error(`无法解析部署目标的配置：.pneuma-base/${kit.name}/config.json`)
+    throw new Error(tr`无法解析部署目标的配置：.pneuma-base/${kit.name}/config.json`)
   }
 }
 
@@ -319,7 +320,7 @@ export async function settle(run: Run, id: ItemId): Promise<Settled> {
       if (step.kind === 'publish') {
         const holder = run.d.sites.get(key)?.get(step.site)?.thing
         const other = holder === undefined || holder === id ? undefined : run.d.things.get(holder)
-        if (other) throw new Error(`站点名称 ${step.site} 已被 ${other.path} 占用`)
+        if (other) throw new Error(tr`站点名称 ${step.site} 已被 ${other.path} 占用`)
         const { url } = await publish(run, target, before.thing.path, step.site, step.content)
         record(run, { kind: 'publish', thing: id, target: key, site: step.site, fingerprint: step.content, url })
         done.push({ kind: 'publish', site: step.site, url })

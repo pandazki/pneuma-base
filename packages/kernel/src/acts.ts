@@ -1,36 +1,37 @@
 // What an owner command does, as it declares it (`OwnerAct`): as one call does it, and in the product's words.
 import type { FeedAct, OwnerAct, OwnerActDone, OwnerArgs, OwnerParams } from '@pneuma-base/sdk'
+import { tr } from './tr.js'
 
 /** Each kind of act as a word: the verb of an operation's name (CONTEXT.md section 8). */
 const ACT_WORDS: Record<FeedAct, string> = {
-  created: '初始化',
-  on: '启用',
-  off: '停用',
-  connected: '连接',
-  disconnected: '断开连接',
-  granted: '新建授权',
-  revoked: '撤销',
-  installed: '安装',
-  uninstalled: '卸载',
-  set: '设置',
-  synced: '同步',
-  exported: '导出',
-  declined: '拒绝',
-  hidden: '忽略',
-  shown: '取消忽略',
-  generated: '生成',
-  imported: '导入',
-  changed: '修改',
-  moved: '移动',
-  archived: '归档',
-  restored: '取消归档',
-  note: '备注',
-  decision: '决策',
-  task: '任务',
-  basis: '补充依据',
-  removed: '清除',
-  command: '执行',
-  request: '请求',
+  created: tr`初始化`,
+  on: tr`启用`,
+  off: tr`停用`,
+  connected: tr`连接`,
+  disconnected: tr`断开连接`,
+  granted: tr`新建授权`,
+  revoked: tr`撤销`,
+  installed: tr`安装`,
+  uninstalled: tr`卸载`,
+  set: tr`设置`,
+  synced: tr`同步`,
+  exported: tr`导出`,
+  declined: tr`拒绝`,
+  hidden: tr`忽略`,
+  shown: tr`取消忽略`,
+  generated: tr`生成`,
+  imported: tr`导入`,
+  changed: tr`修改`,
+  moved: tr`移动`,
+  archived: tr`归档`,
+  restored: tr`取消归档`,
+  note: tr`备注`,
+  decision: tr`决策`,
+  task: tr`任务`,
+  basis: tr`补充依据`,
+  removed: tr`清除`,
+  command: tr`执行`,
+  request: tr`请求`,
 }
 
 /** The acts whose object is a plugin, named on a page by its title. */
@@ -58,5 +59,5 @@ export function actWords(act: OwnerActDone, titles: ReadonlyMap<string, string>)
   const word = ACT_WORDS[act.kind]
   if (act.object === null) return word
   const title = PLUGIN_ACTS.has(act.kind) ? titles.get(act.object) : undefined
-  return title === undefined ? `${word} · ${act.object}` : `${word}插件 · ${title}`
+  return title === undefined ? `${word} · ${act.object}` : tr`${word}插件 · ${title}`
 }

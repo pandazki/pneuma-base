@@ -19,6 +19,7 @@ import { DESCRIPTION_FILE } from './paths.js'
 import { CONNECTABLE, waysOf, type Env, type Way } from './products.js'
 import { commandLine, quote, when } from './requests.js'
 import { formOf, type Action, type Ask, type Block, type Instant, type Library, type OwnerArgs } from '@pneuma-base/sdk'
+import { tr } from './tr.js'
 
 /** `p-` and 8 hexadecimal digits. */
 export type PairingId = string & { readonly __brand: 'PairingId' }
@@ -156,7 +157,7 @@ export async function allowPlan(home: string, env: Env, library: Library, produc
     flags: { name: [grant], via: [way], ...(access.area === null ? {} : { area: [access.area] }), ...(access.readOnly ? { 'read-only': true as const } : {}) },
   }
   const reused = library.config.grants.some((g) => g.name === grant)
-  return { grant, reused, way, where: known === null ? NOTHING_WRITTEN : `写入 ${whereOf(known, way, grant, env)}`, args, line: commandLine('agent connect', args) }
+  return { grant, reused, way, where: known === null ? NOTHING_WRITTEN : tr`写入 ${whereOf(known, way, grant, env)}`, args, line: commandLine('agent connect', args) }
 }
 
 // ---- asking ----
@@ -172,12 +173,12 @@ async function pollLine(home: string, p: Pairing): Promise<string> {
 }
 
 async function requestedText(home: string, p: Pairing, again: boolean): Promise<string> {
-  const head = again ? `相同的请求正在等待所有者处理，配对码不变：${p.code}。` : `已请求接入此资料库，配对码 ${p.code}。`
+  const head = again ? tr`相同的请求正在等待所有者处理，配对码不变：${p.code}。` : tr`已请求接入此资料库，配对码 ${p.code}。`
   return [
     head,
-    '向用户展示配对码：所有者在 Pneuma Base 首页看到同一配对码，核对后点击「允许」。',
-    `然后每隔几秒查询一次，直到状态不再是 waiting：${await pollLine(home, p)}`,
-    `${when(p.expires)} 前未获允许则过期。`,
+    tr`向用户展示配对码：所有者在 Pneuma Base 首页看到同一配对码，核对后点击「允许」。`,
+    tr`然后每隔几秒查询一次，直到状态不再是 waiting：${await pollLine(home, p)}`,
+    tr`${when(p.expires)} 前未获允许则过期。`,
   ].join('\n')
 }
 
@@ -192,17 +193,17 @@ async function libraryRoot(dir: string): Promise<string | null> {
 
 export async function requestPairing(req: PairRequest): Promise<PairRequested> {
   const { home, product, via, now } = req
-  if (!GRANT_NAME.test(product)) return refusal('usage', `不是有效的产品名称：${product}（须以小写字母或数字开头，仅含小写字母、数字和连字符）`)
+  if (!GRANT_NAME.test(product)) return refusal('usage', tr`不是有效的产品名称：${product}（须以小写字母或数字开头，仅含小写字母、数字和连字符）`)
   const why = req.why.replace(/\p{Cc}/gu, ' ').trim()
   const length = [...why].length
-  if (length === 0 || length > WHY_LIMIT) return refusal('usage', `须写明原因：1 到 ${WHY_LIMIT} 个字，所有者据此决定是否允许。`)
+  if (length === 0 || length > WHY_LIMIT) return refusal('usage', tr`须写明原因：1 到 ${WHY_LIMIT} 个字，所有者据此决定是否允许。`)
   const library = await libraryRoot(req.library)
-  if (library === null) return refusal('not-a-library', `${req.library} 不是资料库。`)
+  if (library === null) return refusal('not-a-library', tr`${req.library} 不是资料库。`)
   return alone(join(dirOf(home), '.asking'), async () => {
     const waiting = (await readPairings(home)).filter((p) => pairingState(p, now) === 'waiting')
     const same = waiting.find((p) => p.product === product && p.library === library)
     if (same) return { outcome: 'requested', pairing: same, again: true, text: await requestedText(home, same, true) }
-    if (waiting.length >= MAX_WAITING) return refusal('too-many', `本机已有 ${MAX_WAITING} 个配对等待所有者处理。请用户先处理首页上的待处理配对，或几分钟后再请求。`)
+    if (waiting.length >= MAX_WAITING) return refusal('too-many', tr`本机已有 ${MAX_WAITING} 个配对等待所有者处理。请用户先处理首页上的待处理配对，或几分钟后再请求。`)
     let code = newCode()
     while (waiting.some((p) => p.code === code)) code = newCode()
     const expires = new Date(Date.parse(now) + LIFETIME_MS).toISOString() as Instant
@@ -224,28 +225,28 @@ function connectedFacts(home: string, p: Pairing, d: Extract<PairingDecision, { 
     command: reach.command,
     mcp: reach.mcp,
     read: join(p.library, DESCRIPTION_FILE),
-    next: `每项任务开始时运行：${reach.command} start "<任务描述>"。`,
+    next: tr`每项任务开始时运行：${reach.command} start "<任务描述>"。`,
   }
 }
 
 function answerText(p: Pairing, state: PairingState, poll: string, connected: Connected | null): string {
   switch (state) {
     case 'waiting':
-      return `等待所有者处理。向用户展示配对码 ${p.code}：所有者在 Pneuma Base 首页核对后点击「允许」。每隔几秒查询一次：${poll}。${when(p.expires)} 前未获允许则过期。`
+      return tr`等待所有者处理。向用户展示配对码 ${p.code}：所有者在 Pneuma Base 首页核对后点击「允许」。每隔几秒查询一次：${poll}。${when(p.expires)} 前未获允许则过期。`
     case 'expired':
-      return '此配对已过期（10 分钟内未获允许）。如需连接，请重新请求。'
+      return tr`此配对已过期（10 分钟内未获允许）。如需连接，请重新请求。`
     case 'declined': {
-      const reason = p.decision?.outcome === 'declined' && p.decision.reason !== null ? `，原因：${p.decision.reason}` : ''
-      return `所有者已拒绝此接入请求${reason}。不要再次请求。`
+      const reason = p.decision?.outcome === 'declined' && p.decision.reason !== null ? tr`，原因：${p.decision.reason}` : ''
+      return tr`所有者已拒绝此接入请求${reason}。不要再次请求。`
     }
     case 'connected': {
       const c = connected as Connected
       return [
-        `已连接，授权名称 ${c.grant}（${WAY_WORD[c.way]}）。`,
-        `之后每条命令按此格式运行：${c.command} <命令> …`,
-        `先读取 ${c.read}。`,
-        `仅支持 MCP 的应用：${c.mcp.url === null ? '' : `${c.mcp.url}，或 `}${c.mcp.stdio}`,
-        `下一步：${c.next}`,
+        tr`已连接，授权名称 ${c.grant}（${WAY_WORD[c.way]}）。`,
+        tr`之后每条命令按此格式运行：${c.command} <命令> …`,
+        tr`先读取 ${c.read}。`,
+        tr`仅支持 MCP 的应用：${c.mcp.url === null ? '' : tr`${c.mcp.url}，或 `}${c.mcp.stdio}`,
+        tr`下一步：${c.next}`,
       ].join('\n')
     }
   }
@@ -264,29 +265,29 @@ export async function pairingAnswer(home: string, id: string, now: Instant): Pro
 
 // ---- on the owner's pages ----
 
-const ID = { name: 'id', hint: '配对编号', required: true } as const
+const ID = { name: 'id', hint: tr`配对编号`, required: true } as const
 export const PAIR_ALLOW = {
   name: 'pair allow',
   params: {
     positional: [ID],
     flags: [
-      { name: 'area', hint: '子文件夹', kind: 'value' },
-      { name: 'read-only', hint: '只读', kind: 'boolean' },
-      { name: 'name', hint: '授权名称，默认为产品名称', kind: 'value', pattern: GRANT_NAME.source },
+      { name: 'area', hint: tr`子文件夹`, kind: 'value' },
+      { name: 'read-only', hint: tr`只读`, kind: 'boolean' },
+      { name: 'name', hint: tr`授权名称，默认为产品名称`, kind: 'value', pattern: GRANT_NAME.source },
     ],
   },
 } as const
-export const PAIR_DECLINE = { name: 'pair decline', params: { positional: [ID, { name: 'reason', hint: '原因' }] } } as const
+export const PAIR_DECLINE = { name: 'pair decline', params: { positional: [ID, { name: 'reason', hint: tr`原因` }] } } as const
 
-const allowAction = (id: PairingId): Action => ({ label: '允许', tone: 'default', confirm: null, ...formOf(PAIR_ALLOW, { fixed: { id, name: false } }) })
-const declineAction = (id: PairingId): Action => ({ label: '拒绝', tone: 'default', confirm: null, ...formOf(PAIR_DECLINE, { fixed: { id } }) })
+const allowAction = (id: PairingId): Action => ({ label: tr`允许`, tone: 'default', confirm: null, ...formOf(PAIR_ALLOW, { fixed: { id, name: false } }) })
+const declineAction = (id: PairingId): Action => ({ label: tr`拒绝`, tone: 'default', confirm: null, ...formOf(PAIR_DECLINE, { fixed: { id } }) })
 const pairingActions = (id: PairingId): Action[] => [allowAction(id), declineAction(id)]
 
-const grantWord = (plan: AllowPlan) => `${plan.reused ? '沿用已有授权' : '新建授权'} ${plan.grant}`
+const grantWord = (plan: AllowPlan) => `${plan.reused ? tr`沿用已有授权` : tr`新建授权`} ${plan.grant}`
 
 /** What a waiting pairing asks the owner, in one sentence: who, the code, why, and what allowing does. */
 export const askText = (p: Pairing, plan: AllowPlan) =>
-  `${titleOf(p.product)} 请求接入此资料库，是否允许？配对码 ${p.code}。原因：${p.why}。允许后将${grantWord(plan)}，以「${WAY_WORD[plan.way]}」连接，${plan.where}。`
+  tr`${titleOf(p.product)} 请求接入此资料库，是否允许？配对码 ${p.code}。原因：${p.why}。允许后将${grantWord(plan)}，以「${WAY_WORD[plan.way]}」连接，${plan.where}。`
 
 /** The pairings of the library at `root`, oldest first. */
 export const pairingsOf = async (home: string, root: string): Promise<Pairing[]> => (await readPairings(home)).filter((p) => p.library === root)
@@ -308,11 +309,11 @@ export async function pairingAsks(home: string, env: Env, library: Library, now:
       command: plan.line,
       about: null,
       actions: pairingActions(p.id),
-      kind: '请求连接',
+      kind: tr`请求连接`,
       code: p.code,
       why: p.why,
       note: actWords({ kind: 'connected', object: WAY_WORD[plan.way] }, library.titles),
-      more: `允许后将${grantWord(plan)}，${plan.where}。`,
+      more: tr`允许后将${grantWord(plan)}，${plan.where}。`,
     })
   }
   return asks
@@ -321,5 +322,5 @@ export async function pairingAsks(home: string, env: Env, library: Library, now:
 /** The one sentence the owner says to any agent, to copy, and how it goes on from there. `where`: where the owner allows it. */
 export const sentenceBlock = (url: string, where: string): Block => ({
   kind: 'list',
-  items: [{ cell: { text: sentenceFor(url), copy: true, icon: 'message-square-plus' }, note: `发送给任意 Agent 后，Agent 将请求接入；核对配对码后在${where}允许。`, actions: [] }],
+  items: [{ cell: { text: sentenceFor(url), copy: true, icon: 'message-square-plus' }, note: tr`发送给任意 Agent 后，Agent 将请求接入；核对配对码后在${where}允许。`, actions: [] }],
 })

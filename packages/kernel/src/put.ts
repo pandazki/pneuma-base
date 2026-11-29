@@ -28,6 +28,7 @@ import {
   type ItemKind,
   type ThingNow,
 } from '@pneuma-base/sdk'
+import { tr } from './tr.js'
 
 /**
  * What the target path holds, against the incoming item: nothing; an item of the same kind with the
@@ -68,10 +69,10 @@ const refuse = (refused: PutRefusal, subject: string, problems: PluginProblem[] 
 function refusalOf(failure: StorageFailure, subject: string): Refused {
   if (failure.reason === 'noise') return refuse('ignored', subject)
   if (failure.reason === 'held' || failure.reason === 'refused' || failure.reason === 'busy') return refuse('busy', subject)
-  if (failure.reason === 'too_many') return refuse('too-many', `${subject}（至少 ${failure.at_least ?? ITEM_FILES} 个文件）`)
+  if (failure.reason === 'too_many') return refuse('too-many', tr`${subject}（至少 ${failure.at_least ?? ITEM_FILES} 个文件）`)
   if (failure.reason === 'no_such_place' || failure.reason === 'not_a_file' || failure.reason === 'not_a_dir') return refuse('no-such-file', subject)
   if (failure.reason === 'outside') return refuse('outside-library', subject)
-  throw new Error(`存储未能完成添加（${failure.reason}${failure.detail ? `：${failure.detail}` : ''}）：${subject}`)
+  throw new Error(tr`存储未能完成添加（${failure.reason}${failure.detail ? tr`：${failure.detail}` : ''}）：${subject}`)
 }
 
 /**
@@ -120,7 +121,7 @@ function joined(answers: readonly PluginNoteAnswer[]): PluginNoteAnswer {
 /** Holds these places for this put; a place another write holds refuses it as busy. */
 async function holdFor(store: Storage, holds: string[], places: readonly LibraryPath[], ttl: number): Promise<string | Refused> {
   const held = await store.hold(places, ttl)
-  if (isFailure(held)) return refusalOf(held, places.join('、'))
+  if (isFailure(held)) return refusalOf(held, places.join(tr`、`))
   holds.push(held.hold)
   return held.hold
 }
@@ -187,7 +188,7 @@ async function registerFiles(req: Extract<PutRequest, { kind: 'register' }>, sto
     after = page.more.after
   }
   const [first, ...more] = puts
-  if (first === undefined) return refuse('no-such-file', `${req.path}（此层级没有文件）`)
+  if (first === undefined) return refuse('no-such-file', tr`${req.path}（此层级没有文件）`)
   return { put: first, more, copied: false, notes: [], problems: [] }
 }
 

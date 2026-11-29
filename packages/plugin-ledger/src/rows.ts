@@ -4,6 +4,7 @@
 // the rows and the new cursor together). A read after a write in the same change sees the write. A
 // rebuild's change, too large for one put, is saved in parts (`commitInParts`).
 import type { RecordPlace, Row } from '@pneuma-base/kernel'
+import { tr } from './tr.js'
 
 export type Records = Pick<RecordPlace, 'get' | 'under' | 'where' | 'count' | 'put'>
 
@@ -67,7 +68,7 @@ export class Tx {
   }
 
   private knows(table: string): void {
-    if (this.taken.has(table)) throw new Error(`溯源索引表 ${table} 已先行保存，本次修改不再读取`)
+    if (this.taken.has(table)) throw new Error(tr`溯源索引表 ${table} 已先行保存，本次修改不再读取`)
   }
 
   private kept(map: Map<string, Map<string, Kept>>, table: string): Map<string, Kept> {

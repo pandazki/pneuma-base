@@ -32,11 +32,12 @@ import { makeContext, performOwner } from './pipeline.js'
 import { CONNECTABLE, homeOf, lookedFor, productNamed, signsOf, tilde, waysOf, type AgentProduct, type Env, type McpConfig, type Way } from './products.js'
 import { quote } from './requests.js'
 import type { Grant, Library, PluginTable } from '@pneuma-base/sdk'
+import { tr } from './tr.js'
 
-export const WAY_WORD: Record<Way, string> = { skill: '技能', mcp: 'MCP 服务', 'mcp-http': 'MCP 服务（HTTP）' }
+export const WAY_WORD: Record<Way, string> = { skill: tr`技能`, mcp: tr`MCP 服务`, 'mcp-http': tr`MCP 服务（HTTP）` }
 
 /** In words, what connecting a product the products table does not know writes into other programs: nothing. */
-export const NOTHING_WRITTEN = '不修改其他程序的文件'
+export const NOTHING_WRITTEN = tr`不修改其他程序的文件`
 
 export const titleOf = (name: string) => productNamed(name)?.title ?? name
 
@@ -52,7 +53,7 @@ export function whereOf(p: AgentProduct, way: Way, grant: string, env: Env): str
   const home = homeOf(env)
   if (way === 'skill') return tilde(join(home, p.skills as string, entryName(grant), 'SKILL.md'), home)
   const mcp = mcpOf(p, way)
-  return `${tilde(join(home, mcp.file), home)} 中的 ${mcp.key}`
+  return tr`${tilde(join(home, mcp.file), home)} 中的 ${mcp.key}`
 }
 
 /** How an agent connected under `grant` runs every verb, and how an application that only speaks MCP reaches the library. */
@@ -78,14 +79,14 @@ async function planOf(product: AgentProduct | null, way: Way, endpoint: Endpoint
   const plan = (mcp: McpConfig, entry: ServerEntry) => (mcp.format === 'toml' ? planToml(p, mcp, entry) : planJson(p, mcp, entry))
   if (way === 'mcp') return plan(mcpOf(product, way), serverCommand(p.grant, launcherPath(p.call.ctx.home)))
   if (endpoint === null) {
-    const text = `${product.title} 需通过本机地址连接，当前没有为此资料库开放的地址：Pneuma Base 应用运行时提供该地址，也可先运行 pneuma-base view ${quote(p.root)}。`
+    const text = tr`${product.title} 需通过本机地址连接，当前没有为此资料库开放的地址：Pneuma Base 应用运行时提供该地址，也可先运行 pneuma-base view ${quote(p.root)}。`
     return { kind: 'refused', outcome: refused('no-endpoint', text) }
   }
   return plan(mcpOf(product, way), { url: mcpUrl(endpoint.url, p.grant) })
 }
 
 const taken = (where: string) =>
-  refused('taken', `${where} 已存在同名内容，不是连接时写入的，或写入后已修改。未做改动。如需连接，请先将其移走，或用 --name 指定其他授权名称。`)
+  refused('taken', tr`${where} 已存在同名内容，不是连接时写入的，或写入后已修改。未做改动。如需连接，请先将其移走，或用 --name 指定其他授权名称。`)
 
 async function planSkill({ product, grant, root, call, mine, skillInstall }: Planning): Promise<Plan> {
   const home = homeOf(call.env)
@@ -115,7 +116,7 @@ async function planSkill({ product, grant, root, call, mine, skillInstall }: Pla
 /** Writes `next` over another program's file, if it still reads as it did when planned, keeping a copy of it first. */
 function writeOver(call: LibraryCall, grant: string, file: string, text: string | null, next: string, written: Written): () => Promise<Written> {
   return async () => {
-    if ((await readText(file)) !== text) throw new Error(`${tilde(file, homeOf(call.env))} 在连接期间被其他程序修改，请重新连接`)
+    if ((await readText(file)) !== text) throw new Error(tr`${tilde(file, homeOf(call.env))} 在连接期间被其他程序修改，请重新连接`)
     await keepBefore(call.ctx.home, grant, file)
     await writeBeside(file, next)
     return written
@@ -125,7 +126,7 @@ function writeOver(call: LibraryCall, grant: string, file: string, text: string 
 /** A refusal for a file that cannot be edited safely, with what to paste by hand and the grant to create first. */
 function pasteInstead(where: string, why: string, snippet: string, grant: string, product: AgentProduct, root: string): Plan {
   const create = `pneuma-base grant create ${grant} --agent ${product.name} --library ${root}`
-  return { kind: 'refused', outcome: refused('unreadable-config', `${where} ${why}，未修改。\n如需连接，请先新建授权：\n  ${create}\n再手动添加以下内容：\n${snippet}`) }
+  return { kind: 'refused', outcome: refused('unreadable-config', tr`${where} ${why}，未修改。\n如需连接，请先新建授权：\n  ${create}\n再手动添加以下内容：\n${snippet}`) }
 }
 
 async function planJson({ product, grant, root, call, mine }: Planning, mcp: McpConfig, entry: ServerEntry): Promise<Plan> {
@@ -141,11 +142,11 @@ async function planJson({ product, grant, root, call, mine }: Planning, mcp: Mcp
   const where = tilde(file, home)
   switch (added.outcome) {
     case 'unreadable':
-      return pasteInstead(where, `无法解析（${added.why}）`, JSON.stringify({ [name]: value }, null, 2), grant, product, root)
+      return pasteInstead(where, tr`无法解析（${added.why}）`, JSON.stringify({ [name]: value }, null, 2), grant, product, root)
     case 'present': {
       const kept = { kind: 'json' as const, file, key: mcp.key, name, created: own?.created ?? ('entry' as const), innerWas: own?.innerWas ?? null, dirs: own?.dirs ?? [] }
       if (canonical(added.value) === canonical(value)) return { kind: 'same', written: { ...kept, fingerprint } }
-      if (own === null || sha256(canonical(added.value)) !== own.fingerprint) return { kind: 'refused', outcome: taken(`${where} 中 ${mcp.key} 下的 ${name}`) }
+      if (own === null || sha256(canonical(added.value)) !== own.fingerprint) return { kind: 'refused', outcome: taken(tr`${where} 中 ${mcp.key} 下的 ${name}`) }
       return { kind: 'write', changes: where, write: writeOver(call, grant, file, text, replaceJsonEntry(text as string, mcp.key, name, value), { ...kept, fingerprint }) }
     }
     case 'added': {
@@ -182,8 +183,8 @@ async function planToml({ product, grant, root, call, mine }: Planning, mcp: Mcp
 function wroteText(w: Written, home: string): string {
   if (w.kind === 'none') return NOTHING_WRITTEN
   if (w.kind === 'skill') return tilde(w.file, home)
-  if (w.kind === 'json') return `${tilde(w.file, home)} 中 ${w.key} 下的 ${w.name}`
-  return `${tilde(w.file, home)} 中的 [${w.key}.${w.name}]`
+  if (w.kind === 'json') return tr`${tilde(w.file, home)} 中 ${w.key} 下的 ${w.name}`
+  return tr`${tilde(w.file, home)} 中的 [${w.key}.${w.name}]`
 }
 
 /** One connection as the owner reads it: the grant's area and access come from the library, which is authoritative. */
@@ -201,13 +202,13 @@ type ConnectionFacts = {
   problems: string[]
 }
 
-const STATE_WORD = { changed: '已修改', gone: '已缺失', unreadable: '所在文件无法解析' } as const
+const STATE_WORD = { changed: tr`已修改`, gone: tr`已缺失`, unreadable: tr`所在文件无法解析` } as const
 
 /** What is wrong with what a connection runs: the launcher, or the node and entry file a record from before it names. */
 async function commandProblems(c: Connection['command']): Promise<string[]> {
   if (c === null) return []
   if ('launcher' in c) return launcherProblems(c.launcher)
-  return [...((await exists(c.node)) ? [] : [`node 已缺失（${c.node}）`]), ...((await exists(c.entry)) ? [] : [`命令行程序已缺失（${c.entry}）`])]
+  return [...((await exists(c.node)) ? [] : [tr`node 已缺失（${c.node}）`]), ...((await exists(c.entry)) ? [] : [tr`命令行程序已缺失（${c.entry}）`])]
 }
 
 /** The connections recorded on this machine, those of the library at `root` when one is given, each checked against what is on disk now. */
@@ -221,8 +222,8 @@ export async function connectionFacts(home: string, env: Env, table: PluginTable
     const grant = library?.config.grants.find((g) => g.name === c.grant && g.id === c.grantId) ?? null
     const state = await stateOf(c.wrote)
     const problems = [
-      ...(state === 'in-place' ? [] : [`连接时写入的内容${STATE_WORD[state]}`]),
-      ...(library === null ? ['资料库不存在'] : grant === null ? ['授权已撤销'] : []),
+      ...(state === 'in-place' ? [] : [tr`连接时写入的内容${STATE_WORD[state]}`]),
+      ...(library === null ? [tr`资料库不存在`] : grant === null ? [tr`授权已撤销`] : []),
       ...(await commandProblems(c.command)),
     ]
     out.push({ grant: c.grant, product: c.product, title: titleOf(c.product), library: c.library, way: c.way, area: grant?.area ?? null, readOnly: grant?.readOnly ?? null, where: wroteText(c.wrote, homeOf(env)), inPlace: problems.length === 0, problems })
@@ -230,7 +231,7 @@ export async function connectionFacts(home: string, env: Env, table: PluginTable
   return out
 }
 
-const accessText = (g: Pick<Grant, 'area' | 'readOnly'>) => `${g.area === null ? '整个资料库' : `区域 ${g.area}/`}，${g.readOnly ? '只读' : '读写'}`
+const accessText = (g: Pick<Grant, 'area' | 'readOnly'>) => tr`${g.area === null ? tr`整个资料库` : tr`区域 ${g.area}/`}，${g.readOnly ? tr`只读` : tr`读写`}`
 
 type Base = { grantCreate: KernelCommand; grantRevoke: KernelCommand; skillInstall: KernelCommand }
 
@@ -242,7 +243,7 @@ export function agentCommands({ grantCreate, grantRevoke, skillInstall }: Base):
   return [
     command({
       name: 'agent detect',
-      summary: '检测本机的 Agent 产品及各自的连接方式；仅检查文件和程序是否存在',
+      summary: tr`检测本机的 Agent 产品及各自的连接方式；仅检查文件和程序是否存在`,
       params: {},
       destructive: false,
       ownerOnly: true,
@@ -253,13 +254,13 @@ export function agentCommands({ grantCreate, grantRevoke, skillInstall }: Base):
         const connections = (await allConnections(call.ctx.home)).filter((c) => root === null || c.library === root)
         const products = CONNECTABLE.map((p) => {
           const signs = signsOf(p, call.env)
-          return { name: p.name, title: p.title, found: signs.length > 0, signs, ways: waysOf(p).map((way) => ({ way, where: whereOf(p, way, '<授权名称>', call.env) })), connected: connections.filter((c) => c.product === p.name).map((c) => c.grant) }
+          return { name: p.name, title: p.title, found: signs.length > 0, signs, ways: waysOf(p).map((way) => ({ way, where: whereOf(p, way, tr`<授权名称>`, call.env) })), connected: connections.filter((c) => c.product === p.name).map((c) => c.grant) }
         })
         const lines = products.flatMap((p) => {
           const product = productNamed(p.name) as AgentProduct
-          const head = `${p.title}（${p.name}）：${p.found ? `已检测到，${p.signs.join('、')}` : `未检测到，已检查 ${lookedFor(product)}`}`
-          const ways = p.ways.map((w, i) => `  ${WAY_WORD[w.way]}${i === 0 && p.ways.length > 1 ? '（默认）' : ''}：${w.where}`)
-          const next = p.connected.length > 0 ? [`  已连接：${p.connected.join('、')}`] : p.found ? [`  连接：pneuma-base agent connect ${p.name} --library ${root ?? '<资料库目录>'}`] : []
+          const head = tr`${p.title}（${p.name}）：${p.found ? tr`已检测到，${p.signs.join(tr`、`)}` : tr`未检测到，已检查 ${lookedFor(product)}`}`
+          const ways = p.ways.map((w, i) => tr`  ${WAY_WORD[w.way]}${i === 0 && p.ways.length > 1 ? tr`（默认）` : ''}：${w.where}`)
+          const next = p.connected.length > 0 ? [tr`  已连接：${p.connected.join(tr`、`)}`] : p.found ? [tr`  连接：pneuma-base agent connect ${p.name} --library ${root ?? tr`<资料库目录>`}`] : []
           return [head, ...ways, ...next]
         })
         return done(lines.join('\n'), { products })
@@ -268,14 +269,14 @@ export function agentCommands({ grantCreate, grantRevoke, skillInstall }: Base):
     command({
       name: 'agent connect',
       act: { kind: 'connected', object: 'product' },
-      summary: '将 Agent 产品连接到此资料库：新建授权，再安装技能或登记 MCP 服务；产品表中没有的产品仅新建授权，由其自行通过 MCP 连接',
+      summary: tr`将 Agent 产品连接到此资料库：新建授权，再安装技能或登记 MCP 服务；产品表中没有的产品仅新建授权，由其自行通过 MCP 连接`,
       params: {
-        positional: [{ name: 'product', hint: '产品', required: true, pattern: GRANT_NAME.source }],
+        positional: [{ name: 'product', hint: tr`产品`, required: true, pattern: GRANT_NAME.source }],
         flags: [
-          { name: 'name', hint: '授权名称，默认为产品名称', kind: 'value', pattern: GRANT_NAME.source },
-          { name: 'area', hint: '子文件夹', kind: 'value' },
-          { name: 'read-only', hint: '只读', kind: 'boolean' },
-          { name: 'via', hint: '连接方式', kind: 'value', options: (Object.keys(WAY_WORD) as Way[]).map((value) => ({ value, label: WAY_WORD[value] })) },
+          { name: 'name', hint: tr`授权名称，默认为产品名称`, kind: 'value', pattern: GRANT_NAME.source },
+          { name: 'area', hint: tr`子文件夹`, kind: 'value' },
+          { name: 'read-only', hint: tr`只读`, kind: 'boolean' },
+          { name: 'via', hint: tr`连接方式`, kind: 'value', options: (Object.keys(WAY_WORD) as Way[]).map((value) => ({ value, label: WAY_WORD[value] })) },
         ],
       },
       destructive: false,
@@ -286,13 +287,13 @@ export function agentCommands({ grantCreate, grantRevoke, skillInstall }: Base):
         const title = titleOf(wanted)
         const ways: Way[] = product === null ? ['mcp-http'] : waysOf(product)
         const way = (via ?? ways[0]) as Way
-        if (!ways.includes(way)) return refused('no-such-way', `${title} 不支持此连接方式：${WAY_WORD[way]}。支持的方式：${ways.map((w) => WAY_WORD[w]).join('、')}。`)
-        if (product !== null && signsOf(product, call.env).length === 0) return refused('not-found', `本机未检测到 ${title}：已检查 ${lookedFor(product)}。请安装并至少打开一次后再连接。`)
+        if (!ways.includes(way)) return refused('no-such-way', tr`${title} 不支持此连接方式：${WAY_WORD[way]}。支持的方式：${ways.map((w) => WAY_WORD[w]).join(tr`、`)}。`)
+        if (product !== null && signsOf(product, call.env).length === 0) return refused('not-found', tr`本机未检测到 ${title}：已检查 ${lookedFor(product)}。请安装并至少打开一次后再连接。`)
         const grant = nameInput ?? wanted
         const { library } = call.ctx
         const mine = await readConnection(call.ctx.home, grant)
         if (mine !== null && (mine.product !== wanted || mine.library !== library.root || mine.way !== way)) {
-          return refused('name-taken', `授权名称 ${grant} 已用于将 ${titleOf(mine.product)}（${WAY_WORD[mine.way]}）连接到 ${mine.library}。请先运行 pneuma-base agent disconnect ${grant}，或用 --name 指定其他授权名称。`)
+          return refused('name-taken', tr`授权名称 ${grant} 已用于将 ${titleOf(mine.product)}（${WAY_WORD[mine.way]}）连接到 ${mine.library}。请先运行 pneuma-base agent disconnect ${grant}，或用 --name 指定其他授权名称。`)
         }
         const endpoint = way === 'mcp-http' ? await endpointOf(call.ctx.home, library.root) : null
         const plan = await planOf(product, way, endpoint, { grant, root: library.root, call, mine, skillInstall: install })
@@ -300,45 +301,45 @@ export function agentCommands({ grantCreate, grantRevoke, skillInstall }: Base):
 
         const reused = library.config.grants.some((g) => g.name === grant)
         const created = await create.run({ name: grant, agent: wanted, area, 'read-only': readOnly }, call)
-        if (created.answer.outcome === 'refused') return refused(created.answer.reason, `${created.answer.text}\n如需连接 ${title}，请用 --name 指定其他授权名称，例如 --name ${wanted}-2。`)
+        if (created.answer.outcome === 'refused') return refused(created.answer.reason, tr`${created.answer.text}\n如需连接 ${title}，请用 --name 指定其他授权名称，例如 --name ${wanted}-2。`)
         const updated = created.library ?? library
         const given = (created.answer.data as { grant: Grant }).grant
         const bound: LibraryCall = { ...call, ctx: { ...call.ctx, library: updated } }
         const home = homeOf(call.env)
-        const grantLine = `授权：${grant}（${reused ? '沿用已有授权' : '新建'}），${accessText(given)}`
+        const grantLine = tr`授权：${grant}（${reused ? tr`沿用已有授权` : tr`新建`}），${accessText(given)}`
         const launcher = await ensureLauncher(call.ctx.home, call.env)
         const launcherLine = launcher.changed ? [ranText(launcher)] : []
         if (plan.kind === 'same' && mine !== null && mine.grantId === given.id) {
-          const head = launcher.changed ? `${title} 已连接，连接时写入的内容未变，命令已修复。` : `${title} 已连接，未做任何修改。`
-          return done([head, grantLine, `已写入：${wroteText(plan.written, home)}`, ...launcherLine].join('\n'), { connection: mine }, updated)
+          const head = launcher.changed ? tr`${title} 已连接，连接时写入的内容未变，命令已修复。` : tr`${title} 已连接，未做任何修改。`
+          return done([head, grantLine, tr`已写入：${wroteText(plan.written, home)}`, ...launcherLine].join('\n'), { connection: mine }, updated)
         }
 
         const written = plan.kind === 'same' ? plan.written : await plan.write(bound)
         const connection: Connection = { format: 1, grant, grantId: given.id, product: wanted, library: library.root, way, at: call.ctx.now, wrote: written, command: { launcher: launcher.launcher.path } }
         await saveConnection(call.ctx.home, connection)
-        const before = plan.kind === 'write' && plan.changes !== null ? [`修改前的副本：${tilde(join(call.ctx.home, 'connections', grant, 'before'), home)}/`] : []
+        const before = plan.kind === 'write' && plan.changes !== null ? [tr`修改前的副本：${tilde(join(call.ctx.home, 'connections', grant, 'before'), home)}/`] : []
         const reach = reachOf(launcher.launcher.path, grant, endpoint)
-        const live = '（仅在 Pneuma Base 应用或 pneuma-base view 为此资料库运行时可连接）'
+        const live = tr`（仅在 Pneuma Base 应用或 pneuma-base view 为此资料库运行时可连接）`
         const how =
           product === null
-            ? [`命令：${reach.command} <命令> …`, ...(reach.mcp.url === null ? [] : [`MCP（HTTP）：${reach.mcp.url}${live}`]), `MCP（标准输入输出）：${reach.mcp.stdio}`]
+            ? [tr`命令：${reach.command} <命令> …`, ...(reach.mcp.url === null ? [] : [tr`MCP（HTTP）：${reach.mcp.url}${live}`]), tr`MCP（标准输入输出）：${reach.mcp.stdio}`]
             : way === 'mcp'
-              ? [`运行：${reach.mcp.stdio}`]
+              ? [tr`运行：${reach.mcp.stdio}`]
               : way === 'mcp-http'
-                ? [`连接：${reach.mcp.url ?? ''}${live}`]
+                ? [tr`连接：${reach.mcp.url ?? ''}${live}`]
                 : []
-        const next = product === null ? `Agent 先读取 ${join(library.root, 'PNEUMA-BASE.md')}，再通过上述命令或 MCP 操作。` : (product.next?.[way] ?? '')
+        const next = product === null ? tr`Agent 先读取 ${join(library.root, 'PNEUMA-BASE.md')}，再通过上述命令或 MCP 操作。` : (product.next?.[way] ?? '')
         const notice = way === 'skill' && product?.notice ? [product.notice(library.root)] : []
         const lines = [
-          `已将 ${title} 连接到此资料库（${WAY_WORD[way]}）。`,
+          tr`已将 ${title} 连接到此资料库（${WAY_WORD[way]}）。`,
           grantLine,
-          written.kind === 'none' ? `${NOTHING_WRITTEN}：由其自行连接。` : `${plan.kind === 'same' ? '已存在' : '已写入'}：${wroteText(written, home)}`,
+          written.kind === 'none' ? tr`${NOTHING_WRITTEN}：由其自行连接。` : tr`${plan.kind === 'same' ? tr`已存在` : tr`已写入`}：${wroteText(written, home)}`,
           ...how,
           ...launcherLine,
           ...before,
-          `下一步：${next}`,
+          tr`下一步：${next}`,
           ...notice,
-          `断开连接：pneuma-base agent disconnect ${grant}`,
+          tr`断开连接：pneuma-base agent disconnect ${grant}`,
         ]
         return done(lines.join('\n'), { connection }, updated)
       },
@@ -346,15 +347,15 @@ export function agentCommands({ grantCreate, grantRevoke, skillInstall }: Base):
     command({
       name: 'agent disconnect',
       act: { kind: 'disconnected', object: 'grant' },
-      summary: '断开已连接的 Agent：移除连接时写入的内容，再撤销授权',
-      params: { positional: [{ name: 'grant', hint: '授权名称', required: true }], flags: [{ name: 'keep-grant', hint: '保留授权', kind: 'boolean' }] },
+      summary: tr`断开已连接的 Agent：移除连接时写入的内容，再撤销授权`,
+      params: { positional: [{ name: 'grant', hint: tr`授权名称`, required: true }], flags: [{ name: 'keep-grant', hint: tr`保留授权`, kind: 'boolean' }] },
       destructive: false,
       ownerOnly: true,
       scope: 'machine',
       async run({ grant, 'keep-grant': keep }, call) {
         const record = await readConnection(call.ctx.home, grant)
-        if (record === null) return done(`本机没有名为 ${grant} 的连接，未执行任何操作。`, { removed: false })
-        if (call.ctx.library !== null && call.ctx.library.root !== record.library) return refused('other-library', `连接 ${grant} 属于 ${record.library}，不属于此资料库。`)
+        if (record === null) return done(tr`本机没有名为 ${grant} 的连接，未执行任何操作。`, { removed: false })
+        if (call.ctx.library !== null && call.ctx.library.root !== record.library) return refused('other-library', tr`连接 ${grant} 属于 ${record.library}，不属于此资料库。`)
         const title = titleOf(record.product)
         const home = homeOf(call.env)
         const act = async (bound: LibraryCall | null): Promise<Outcome> => {
@@ -364,18 +365,18 @@ export function agentCommands({ grantCreate, grantRevoke, skillInstall }: Base):
           const lines =
             wrote.kind === 'none'
               ? []
-              : [state === 'in-place' ? `已移除：${where}` : state === 'changed' ? `${where} 在连接后已修改，未做改动；如不再需要，请手动删除。` : state === 'gone' ? `${where} 已缺失。` : `${tilde(wrote.file, home)} 无法解析，未做改动。`]
+              : [state === 'in-place' ? tr`已移除：${where}` : state === 'changed' ? tr`${where} 在连接后已修改，未做改动；如不再需要，请手动删除。` : state === 'gone' ? tr`${where} 已缺失。` : tr`${tilde(wrote.file, home)} 无法解析，未做改动。`]
           let library = undefined
-          if (keep) lines.push(`已保留授权 ${grant}。重新连接：pneuma-base agent connect ${record.product} --library ${record.library}${grant === record.product ? '' : ` --name ${grant}`}`)
-          else if (bound === null) lines.push(`资料库 ${record.library} 不存在，授权随之失效。`)
-          else if (!bound.ctx.library.config.grants.some((g) => g.name === grant && g.id === record.grantId)) lines.push(`授权 ${grant} 不存在。`)
+          if (keep) lines.push(tr`已保留授权 ${grant}。重新连接：pneuma-base agent connect ${record.product} --library ${record.library}${grant === record.product ? '' : ` --name ${grant}`}`)
+          else if (bound === null) lines.push(tr`资料库 ${record.library} 不存在，授权随之失效。`)
+          else if (!bound.ctx.library.config.grants.some((g) => g.name === grant && g.id === record.grantId)) lines.push(tr`授权 ${grant} 不存在。`)
           else {
             const r = await revoke.run({ name: grant }, bound)
             library = r.library
-            lines.push(r.answer.outcome === 'done' ? `已撤销授权 ${grant}。` : r.answer.text)
+            lines.push(r.answer.outcome === 'done' ? tr`已撤销授权 ${grant}。` : r.answer.text)
           }
           await dropConnection(call.ctx.home, grant)
-          return done(`已断开 ${title}（${grant}）的连接。\n${lines.join('\n')}`, { removed: state === 'in-place', state }, library)
+          return done(tr`已断开 ${title}（${grant}）的连接。\n${lines.join('\n')}`, { removed: state === 'in-place', state }, library)
         }
         if (call.ctx.library !== null) return act({ ...call, ctx: call.ctx })
         const library = keep ? null : await openLibrary(record.library, call.table)
@@ -389,7 +390,7 @@ export function agentCommands({ grantCreate, grantRevoke, skillInstall }: Base):
     }),
     command({
       name: 'agent list',
-      summary: '已连接的 Agent：产品、授权、连接方式、区域、是否只读，连接时写入的内容是否完好；带 --library 时仅列出此资料库的连接',
+      summary: tr`已连接的 Agent：产品、授权、连接方式、区域、是否只读，连接时写入的内容是否完好；带 --library 时仅列出此资料库的连接`,
       params: {},
       destructive: false,
       ownerOnly: true,
@@ -397,10 +398,10 @@ export function agentCommands({ grantCreate, grantRevoke, skillInstall }: Base):
       scope: 'machine',
       async run(_values, call) {
         const connections = await connectionFacts(call.ctx.home, call.env, call.table, call.ctx.library?.root ?? null)
-        if (connections.length === 0) return done('暂无已连接的 Agent。运行 pneuma-base agent detect 查看本机的 Agent 产品。', { connections })
+        if (connections.length === 0) return done(tr`暂无已连接的 Agent。运行 pneuma-base agent detect 查看本机的 Agent 产品。`, { connections })
         const lines = connections.flatMap((c) => [
-          `${c.grant}  ${c.title}  ${WAY_WORD[c.way]}  ${c.area === null ? '整个资料库' : c.area}  ${c.readOnly === null ? '—' : c.readOnly ? '只读' : '读写'}  ${c.inPlace ? '使用中' : c.problems.join('；')}`,
-          `    ${c.where}${call.ctx.library === null ? `\n    资料库：${c.library}` : ''}`,
+          `${c.grant}  ${c.title}  ${WAY_WORD[c.way]}  ${c.area === null ? tr`整个资料库` : c.area}  ${c.readOnly === null ? '—' : c.readOnly ? tr`只读` : tr`读写`}  ${c.inPlace ? tr`使用中` : c.problems.join(tr`；`)}`,
+          `    ${c.where}${call.ctx.library === null ? tr`\n    资料库：${c.library}` : ''}`,
         ])
         return done(lines.join('\n'), { connections })
       },

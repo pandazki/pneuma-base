@@ -7,6 +7,7 @@ import { READS, readPending, type Budget } from './reader.js'
 import { fold, noticeChanges } from './registry.js'
 import { SearchIndex, type ChunkRow, type Ranked } from './store.js'
 import { firstLine, snippet } from './text.js'
+import { tr } from './tr.js'
 
 /** How many items find gives at most; start, which matches a sentence's words, gives the kernel's SENTENCE_HITS. */
 const FIND_HITS = 20
@@ -63,11 +64,11 @@ function fuse(words: readonly Ranked[], meaning: readonly Ranked[]): Fused[] {
 }
 
 function hitOf(found: Fused, row: ChunkRow, terms: readonly string[]): PluginHit {
-  const cut = row.truncated ? '（仅索引前 1 MB）' : ''
+  const cut = row.truncated ? tr`（仅索引前 1 MB）` : ''
   const detail =
     found.how === 'words'
-      ? `${row.inner || '全文'}：${snippet(row.body, terms)}${cut}`
-      : `语义：${row.inner ? `${row.inner} · ` : ''}${firstLine(row.body)}${cut}`
+      ? tr`${row.inner || tr`全文`}：${snippet(row.body, terms)}${cut}`
+      : tr`语义：${row.inner ? `${row.inner} · ` : ''}${firstLine(row.body)}${cut}`
   return { path: row.path, title: posix.basename(row.path), group: null, detail }
 }
 
@@ -103,7 +104,7 @@ export async function findHits(req: FindRequest, ctx: PluginContext): Promise<Pl
         if (vector) query = { embedder: embedding.id, vector }
       } catch (error) {
         const moved = movedKey(config, key !== null)
-        problems.push(`语义检索失败，仅进行了全文检索：${messageOf(error)}${moved ? `。${moved}` : ''}`)
+        problems.push(tr`语义检索失败，仅进行了全文检索：${messageOf(error)}${moved ? tr`。${moved}` : ''}`)
       }
     }
     const terms = searchTerms(text, 'words')
@@ -119,7 +120,7 @@ export async function findHits(req: FindRequest, ctx: PluginContext): Promise<Pl
       return row ? [hitOf(f, row, terms)] : []
     })
     if (req.match === 'terms' && fused.length > limit) {
-      hits.push({ path: null, title: `另有 ${fused.length - limit} 个条目的全文相关，未列出；请使用更具体的关键词缩小范围`, group: null, detail: null })
+      hits.push({ path: null, title: tr`另有 ${fused.length - limit} 个条目的全文相关，未列出；请使用更具体的关键词缩小范围`, group: null, detail: null })
     }
     return problems.length === 0 ? hits : { hits, problems }
   } finally {

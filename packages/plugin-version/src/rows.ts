@@ -8,6 +8,7 @@
 import type { Place, PluginContext, RecordPlace, Row } from '@pneuma-base/kernel'
 import { parseFact, type Fact, type ItemId } from './facts.js'
 import { fold, type Item } from './model.js'
+import { tr } from './tr.js'
 
 type Records = PluginContext['tools']['storage']['records']
 export type TokenRow = { thing: ItemId; deep?: string }
@@ -77,7 +78,7 @@ export async function syncRows(records: Records, seen: ReadonlyMap<Place, Seen> 
     const put = await records.put(tables, { cursor: page.cursor, expect: cursor })
     if (put.written) {
       if (!page.more) return
-    } else if (tries > 20) throw new Error('版本管理索引持续被其他进程改写，无法读取一致的状态')
+    } else if (tries > 20) throw new Error(tr`版本管理索引持续被其他进程改写，无法读取一致的状态`)
   }
 }
 

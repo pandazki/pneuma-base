@@ -6,6 +6,7 @@ import type { ActorMark } from '@pneuma-base/kernel'
 import type { CSSProperties } from 'react'
 import { useAgentIcon, useAgentTitle } from '../agents'
 import { useMarkLetters } from '../marks'
+import { tr } from '../tr'
 
 type Size = 18 | 24
 
@@ -17,7 +18,7 @@ function hueOf(name: string): number {
 }
 
 /** What a mark stands for, in words: the name it is shown by, and the grant an agent acted by where it is another name. */
-const markWords = (shown: string, actor: ActorMark | string) => (typeof actor === 'string' || !actor.grant || actor.grant === shown ? shown : `${shown} · 授权 ${actor.grant}`)
+const markWords = (shown: string, actor: ActorMark | string) => (typeof actor === 'string' || !actor.grant || actor.grant === shown ? shown : tr`${shown} · 授权 ${actor.grant}`)
 
 function Mark({ kind, letters, icon, size, style, tip }: { kind: 'agent' | 'owner' | 'named' | 'product'; letters: string; icon?: string; size: Size; style?: CSSProperties; tip?: string }) {
   const named = tip ? { role: 'img' as const, 'aria-label': tip, 'data-tip': tip } : { 'aria-hidden': true }
@@ -44,7 +45,7 @@ export function ActorBadge({ actor, size = 18, label = false, titled = false }: 
   const tip = titled || shown !== name ? markWords(shown, actor) : undefined
   const mark =
     typeof actor !== 'string' && actor.kind === 'owner' ? (
-      <Mark kind="owner" letters="我" size={size} tip={tip} />
+      <Mark kind="owner" letters={tr`我`} size={size} tip={tip} />
     ) : (
       <NameMark name={name} kind={typeof actor === 'string' ? 'named' : 'agent'} size={size} tip={tip} />
     )

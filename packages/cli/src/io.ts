@@ -3,6 +3,7 @@
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline/promises'
 import type { Env, Pass } from '@pneuma-base/kernel'
+import { tr } from './tr.js'
 
 export type Io = {
   env: Env
@@ -37,7 +38,7 @@ function terminalPass(err: (text: string) => void, interrupted: (stop: () => voi
           stop = true
         })
       }
-      err(`${p.text}${first ? '（按 Ctrl-C 停止）' : ''}`)
+      err(`${p.text}${first ? tr`（按 Ctrl-C 停止）` : ''}`)
     },
     stopped: () => stop,
   }
@@ -98,7 +99,7 @@ export function processIo(): Io {
     confirm: async (question) => {
       if (!process.stdin.isTTY) return false
       const rl = createInterface({ input: process.stdin, output: process.stderr })
-      const answer = await rl.question(`${question} 输入 yes 确认：`).catch(() => {
+      const answer = await rl.question(tr`${question} 输入 yes 确认：`).catch(() => {
         process.stderr.write('\n')
         return null
       })

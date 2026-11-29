@@ -2,6 +2,7 @@
 // hashing with no model, and `http`, an OpenAI-compatible /v1/embeddings the owner configures.
 import { createHash } from 'node:crypto'
 import { searchTerms } from '@pneuma-base/kernel'
+import { tr } from './tr.js'
 
 /**
  * What the owner sets. An http embedding's key is the plugin's secret `key`, on this machine and never
@@ -72,17 +73,17 @@ const errorCode = (error: unknown) => {
 /** Parses the server's answer at the boundary: one numeric vector per text, all of one length. */
 function vectorsOf(body: unknown, count: number): Float32Array[] {
   const data = (body as { data?: unknown } | null)?.data
-  if (!Array.isArray(data) || data.length !== count) throw new Error(`embedding 服务的响应格式错误：应为 ${count} 个向量`)
+  if (!Array.isArray(data) || data.length !== count) throw new Error(tr`embedding 服务的响应格式错误：应为 ${count} 个向量`)
   const out: Float32Array[] = new Array(count)
   for (const [position, row] of data.entries()) {
     const { index, embedding } = row as { index?: unknown; embedding?: unknown }
     const at = typeof index === 'number' ? index : position
     if (!Array.isArray(embedding) || embedding.length === 0 || !embedding.every((x) => typeof x === 'number') || at < 0 || at >= count) {
-      throw new Error('embedding 服务的响应格式错误：其中一项不是向量')
+      throw new Error(tr`embedding 服务的响应格式错误：其中一项不是向量`)
     }
     out[at] = unit(Float32Array.from(embedding as number[]))
   }
-  if (out.some((v) => v === undefined || v.length !== out[0]?.length)) throw new Error('embedding 服务的响应格式错误：向量缺失或长度不一致')
+  if (out.some((v) => v === undefined || v.length !== out[0]?.length)) throw new Error(tr`embedding 服务的响应格式错误：向量缺失或长度不一致`)
   return out
 }
 
@@ -102,10 +103,10 @@ export function httpEmbedding(config: Extract<EmbeddingConfig, { kind: 'http' }>
           signal: AbortSignal.timeout(timeoutMs),
         })
       } catch (error) {
-        if ((error as Error).name === 'TimeoutError') throw new Error(`embedding 服务 ${base} 在 ${timeoutMs / 1000} 秒内无响应`, { cause: error })
-        throw new Error(`无法连接 embedding 服务：${base}（${errorCode(error)}）`, { cause: error })
+        if ((error as Error).name === 'TimeoutError') throw new Error(tr`embedding 服务 ${base} 在 ${timeoutMs / 1000} 秒内无响应`, { cause: error })
+        throw new Error(tr`无法连接 embedding 服务：${base}（${errorCode(error)}）`, { cause: error })
       }
-      if (!response.ok) throw new Error(`embedding 服务返回 ${response.status}：${(await response.text().catch(() => '')).slice(0, 200)}`)
+      if (!response.ok) throw new Error(tr`embedding 服务返回 ${response.status}：${(await response.text().catch(() => '')).slice(0, 200)}`)
       return vectorsOf(await response.json().catch(() => null), texts.length)
     },
   }
@@ -118,13 +119,13 @@ export function embeddingFor(config: EmbeddingConfig, key: string | null): Embed
 /** For a record that named an environment variable for the key while the secret is not set: where the key lives. */
 export function movedKey(config: EmbeddingConfig | null, key: boolean): string | null {
   if (key || config?.kind !== 'http' || !config.keyEnv) return null
-  return `密钥之前取自环境变量 ${config.keyEnv}，现改为保存在此插件的密钥中，不再读取环境变量：用 ${SET_KEY} 设置，值从标准输入读取`
+  return tr`密钥之前取自环境变量 ${config.keyEnv}，现改为保存在此插件的密钥中，不再读取环境变量：用 ${SET_KEY} 设置，值从标准输入读取`
 }
 
 /** How the owner reads the embedding; `key`: whether its secret is set on this machine. */
 export function embeddingLabel(config: EmbeddingConfig | null, key: boolean): string {
-  if (config === null) return '未配置 embedding，find 仅进行全文检索'
-  if (config.kind === 'hash') return 'hash：特征哈希，无需模型'
+  if (config === null) return tr`未配置 embedding，find 仅进行全文检索`
+  if (config.kind === 'hash') return tr`hash：特征哈希，无需模型`
   const moved = movedKey(config, key)
-  return `http：${config.model} @ ${baseUrl(config.url)}${key ? '，密钥已设置' : moved ? `。${moved}` : ''}`
+  return tr`http：${config.model} @ ${baseUrl(config.url)}${key ? tr`，密钥已设置` : moved ? tr`。${moved}` : ''}`
 }

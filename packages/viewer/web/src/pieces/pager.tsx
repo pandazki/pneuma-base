@@ -6,12 +6,13 @@ import type { Paging } from '@pneuma-base/kernel'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { KeyboardEvent } from 'react'
 import { useEnv } from '../env'
+import { tr } from '../tr'
 
 /** The range of rows a page shows and the whole list's count, in words: 51–100，共 523 项. */
 function rangeText(page: Paging): string {
   const last = page.first + page.shown - 1
-  const range = page.shown === 0 ? '无' : page.shown === 1 ? `第 ${page.first.toLocaleString()} 项` : `${page.first.toLocaleString()}–${last.toLocaleString()}`
-  return `${range}，${page.atLeast ? '至少' : '共'} ${page.total.toLocaleString()} 项`
+  const range = page.shown === 0 ? tr`无` : page.shown === 1 ? tr`第 ${page.first.toLocaleString()} 项` : `${page.first.toLocaleString()}–${last.toLocaleString()}`
+  return page.atLeast ? tr`${range}，至少 ${page.total.toLocaleString()} 项` : tr`${range}，共 ${page.total.toLocaleString()} 项`
 }
 
 /** Whether a list has pages to turn to: one page that holds the whole list has none, and no foot. */
@@ -28,13 +29,13 @@ export function Pager({ page }: { page: Paging }) {
     turn(to)
   }
   return (
-    <nav className="pager" aria-label="分页" onKeyDown={onKeyDown}>
+    <nav className="pager" aria-label={tr`分页`} onKeyDown={onKeyDown}>
       <span className="pager-range">{rangeText(page)}</span>
       <div className="pager-turns">
-        <button type="button" className="icon-btn pager-turn" aria-label="上一页" aria-disabled={page.prev === null || undefined} onClick={() => turn(page.prev)}>
+        <button type="button" className="icon-btn pager-turn" aria-label={tr`上一页`} aria-disabled={page.prev === null || undefined} onClick={() => turn(page.prev)}>
           <ChevronLeft strokeWidth={2} aria-hidden />
         </button>
-        <button type="button" className="icon-btn pager-turn" aria-label="下一页" aria-disabled={page.next === null || undefined} onClick={() => turn(page.next)}>
+        <button type="button" className="icon-btn pager-turn" aria-label={tr`下一页`} aria-disabled={page.next === null || undefined} onClick={() => turn(page.next)}>
           <ChevronRight strokeWidth={2} aria-hidden />
         </button>
       </div>

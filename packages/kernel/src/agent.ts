@@ -33,8 +33,9 @@ import {
   type SayResult,
   type Section,
 } from '@pneuma-base/sdk'
+import { tr } from './tr.js'
 
-const NO_HEARER = '此资料库没有可记录此内容的插件'
+const NO_HEARER = tr`此资料库没有可记录此内容的插件`
 
 /** The seven verbs. Each ends at the pipeline's single exit, which sends its event (K5). */
 export const agentFace: AgentFace = {
@@ -83,7 +84,7 @@ async function annotate(req: FindRequest, ctx: Context, found: Hit[]): Promise<{
     const fits = (h: PluginHit): h is PluginHit & { path: LibraryPath } => h.path !== null && asked.has(h.path)
     return {
       hits: answered.filter(fits).map((h): Annotation => ({ ...h, by: plugin.name })),
-      problems: answered.filter((h) => !fits(h)).map((h) => ({ plugin: plugin.name, message: `onFound 返回了${h.path === null ? '没有路径的命中' : `未查询的路径 ${h.path}`}，未采用` })),
+      problems: answered.filter((h) => !fits(h)).map((h) => ({ plugin: plugin.name, message: tr`onFound 返回了${h.path === null ? tr`没有路径的命中` : tr`未查询的路径 ${h.path}`}，未采用` })),
     }
   })
   return { hits: heard.values.flatMap(({ value }) => value.hits), problems: [...heard.problems, ...heard.values.flatMap(({ value }) => value.problems)] }
@@ -125,8 +126,8 @@ async function marked(store: Storage, hits: Hit[]): Promise<Hit[]> {
   return hits.map((hit) => {
     if (hit.path === null || seen.has(hit.path)) return hit
     seen.add(hit.path)
-    const marks = [...(bundles.has(hit.path) ? ['目录'] : []), ...(regionOf(hit.path) === 'archive' ? ['已归档'] : [])].join('，')
-    return marks === '' ? hit : { ...hit, detail: hit.detail === null ? marks : `${marks}，${hit.detail}` }
+    const marks = [...(bundles.has(hit.path) ? [tr`目录`] : []), ...(regionOf(hit.path) === 'archive' ? [tr`已归档`] : [])].join(tr`，`)
+    return marks === '' ? hit : { ...hit, detail: hit.detail === null ? marks : tr`${marks}，${hit.detail}` }
   })
 }
 
@@ -212,7 +213,7 @@ async function say(req: SayRequest, ctx: Context): Promise<SayResult> {
     return {
       outcome: 'not-heard',
       reason: 'plugin-failed',
-      note: `插件 ${hearer.name} 记录失败`,
+      note: tr`插件 ${hearer.name} 记录失败`,
       problems: [{ plugin: hearer.name, message: messageOf(error) }],
     }
   }
@@ -225,7 +226,7 @@ async function check(req: CheckRequest, ctx: Context): Promise<CheckResult> {
   for (const plugin of ctx.library.plugins) {
     const c = behind.get(plugin.name)
     if (c === undefined || plugin.onCheck === undefined) continue
-    const section = { title: '启用前已登记的条目', body: backfillingLine(c) }
+    const section = { title: tr`启用前已登记的条目`, body: backfillingLine(c) }
     const at = heard.values.find((v) => v.plugin === plugin.name)
     if (at) at.value = [...at.value, section]
     else heard.values.push({ plugin: plugin.name, value: [section] })

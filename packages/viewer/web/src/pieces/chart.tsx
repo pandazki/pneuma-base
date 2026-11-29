@@ -8,6 +8,7 @@ import type { Block } from '@pneuma-base/kernel'
 import { useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { useWidth } from '../blocks'
 import { pageFonts, textWidth } from '../measure'
+import { tr } from '../tr'
 
 type Chart = Extract<Block, { kind: 'chart' }>
 
@@ -62,7 +63,7 @@ export function ChartView({ block }: { block: Chart }) {
             <td />
             {block.series.map((s) => (
               <th key={s.label} scope="col">
-                {block.unit === '' ? s.label : `${s.label}（${block.unit}）`}
+                {block.unit === '' ? s.label : tr`${s.label}（${block.unit}）`}
               </th>
             ))}
           </tr>
@@ -175,7 +176,7 @@ function Plot({ block }: { block: Chart }) {
             ))}
             {form === 'stacked' && series.length > 1 ? (
               <p className="chart-tip-row chart-tip-total">
-                <span className="chart-tip-label">合计</span>
+                <span className="chart-tip-label">{tr`合计`}</span>
                 <span className="chart-tip-value">{withUnit(totals[at] ?? 0, unit)}</span>
               </p>
             ) : null}

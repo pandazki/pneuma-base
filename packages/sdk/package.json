@@ -20,6 +20,10 @@
     "./frame": {
       "types": "./dist/frame.d.ts",
       "default": "./dist/frame.js"
+    },
+    "./i18n": {
+      "types": "./dist/i18n.d.ts",
+      "default": "./dist/i18n.js"
     }
   },
   "files": [

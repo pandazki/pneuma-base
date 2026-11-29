@@ -2,6 +2,7 @@
 // configuration, not a record: the last write wins, and nobody reads it half written.
 import { isDescribed, isFailure, type Expect, type Place } from '../storage.js'
 import type { PluginContext } from '../types.js'
+import { tr } from '../tr.js'
 
 export interface ConfigFile<T> {
   /** The configuration; null when the file is not there. Throws when it is not JSON or `parse` throws. */
@@ -33,7 +34,7 @@ export function configFile<T>(ctx: PluginContext, name: Place, parse: (raw: unkn
     async read() {
       const answer = await own.read(name)
       if (isFailure(answer)) {
-        if (answer.reason !== 'no_such_place') throw new Error(`无法读取 ${name}：${answer.reason}`)
+        if (answer.reason !== 'no_such_place') throw new Error(tr`无法读取 ${name}：${answer.reason}`)
         known = 'empty'
         return null
       }
@@ -41,7 +42,7 @@ export function configFile<T>(ctx: PluginContext, name: Place, parse: (raw: unkn
       const chunks = [answer.data ?? new Uint8Array()]
       for (let offset = answer.length; offset < answer.size; ) {
         const more = await own.read(name, { offset })
-        if (isFailure(more) || more.data === null || more.length === 0) throw new Error(`${name} 在读取过程中被修改`)
+        if (isFailure(more) || more.data === null || more.length === 0) throw new Error(tr`${name} 在读取过程中被修改`)
         chunks.push(more.data)
         offset += more.length
       }
@@ -56,10 +57,10 @@ export function configFile<T>(ctx: PluginContext, name: Place, parse: (raw: unkn
           known = written.entry.token ?? null
           return
         }
-        if (written.reason !== 'refused') throw new Error(`无法写入 ${name}：${written.reason}`)
+        if (written.reason !== 'refused') throw new Error(tr`无法写入 ${name}：${written.reason}`)
         expect = await stateNow()
       }
-      throw new Error(`写入 ${name} 时连续 ${TRIES} 次与其他写入冲突`)
+      throw new Error(tr`写入 ${name} 时连续 ${TRIES} 次与其他写入冲突`)
     },
     async remove() {
       for (let i = 0; i < TRIES; i++) {
@@ -70,9 +71,9 @@ export function configFile<T>(ctx: PluginContext, name: Place, parse: (raw: unkn
           known = 'empty'
           return
         }
-        if (removed.reason !== 'refused') throw new Error(`无法删除 ${name}（${removed.reason}）`)
+        if (removed.reason !== 'refused') throw new Error(tr`无法删除 ${name}（${removed.reason}）`)
       }
-      throw new Error(`删除 ${name} 时连续 ${TRIES} 次遇到其他进程写入`)
+      throw new Error(tr`删除 ${name} 时连续 ${TRIES} 次遇到其他进程写入`)
     },
   }
 }

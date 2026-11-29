@@ -6,6 +6,7 @@
 import type { FeedAct } from '@pneuma-base/kernel'
 import type { LedgerOrigin } from './facts.js'
 import type { SaidRow } from './model.js'
+import { tr } from './tr.js'
 
 type StoredOrigin = LedgerOrigin['kind']
 type OriginWord = 'imported' | 'generated' | 'unknown'
@@ -41,9 +42,9 @@ export const actNow = (act: string): FeedAct => ACT_NOW[act] ?? (act as FeedAct)
  * terms they are now (`OwnerAct.name`), and the names now.
  */
 const OBJECT_NOW: Readonly<Record<string, string>> = {
-  留住的旧版: '历史副本',
-  没登记的散文件: '未登记的文件',
-  嵌入模型: 'embedding 配置',
+  留住的旧版: tr`历史副本`,
+  没登记的散文件: tr`未登记的文件`,
+  嵌入模型: tr`embedding 配置`,
 }
 export const objectNow = (name: string): string => OBJECT_NOW[name] ?? name
 

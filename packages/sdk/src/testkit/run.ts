@@ -53,7 +53,7 @@ export async function tempDir(prefix: string): Promise<string> {
 }
 
 /** What a call may see of the test's environment. Nothing else passes, so no agent product's session variable ever does. */
-const PASSED = ['PATH', 'TMPDIR', 'TEMP', 'TMP', 'SYSTEMROOT', 'LANG', 'LC_ALL']
+const PASSED = ['PATH', 'TMPDIR', 'TEMP', 'TMP', 'SYSTEMROOT', 'LANG', 'LC_ALL', 'PNEUMA_BASE_LANG']
 
 /** The environment of a call made in the temporary home `home`: the owner's, with `extra` added. */
 export function cleanEnv(home: string, extra: Record<string, string> = {}): Record<string, string> {

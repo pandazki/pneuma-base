@@ -12,6 +12,8 @@ export default function setup(): () => void {
   const root = mkdtempSync(join(tmpdir(), 'pneuma-base-tests-'))
   process.env.PNEUMA_BASE_TEST_TMP = root
   process.env.PNEUMA_BASE_HOME ??= join(root, 'machine-home')
+  // The tests read the product's text in its source language, whatever this machine speaks.
+  process.env.PNEUMA_BASE_LANG = 'zh'
   // The registry's cache stays where it was, so the slow tests do not download everything again.
   process.env.npm_config_cache ??= join(homedir(), '.npm')
   process.env.HOME = join(root, 'user-home')

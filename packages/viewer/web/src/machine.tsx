@@ -7,6 +7,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { About } from './cells'
 import { chooseScheme, useSchemeChoice, type SchemeChoice } from './scheme'
 import { IN_SHELL, tellShell } from './shell'
+import { tr } from './tr'
 
 /** What the app tells of this machine's settings. */
 type Machine = {
@@ -20,9 +21,9 @@ type Machine = {
 }
 
 const CHOICES: { value: SchemeChoice; label: string }[] = [
-  { value: 'system', label: '跟随系统' },
-  { value: 'light', label: '浅色' },
-  { value: 'dark', label: '深色' },
+  { value: 'system', label: tr`跟随系统` },
+  { value: 'light', label: tr`浅色` },
+  { value: 'dark', label: tr`深色` },
 ]
 
 const isChoice = (v: unknown): v is SchemeChoice => v === 'system' || v === 'light' || v === 'dark'
@@ -70,7 +71,7 @@ function Row({ icon: Icon, name, note, about, children }: { icon: LucideIcon; na
 
 function Appearance({ value, onChange }: { value: SchemeChoice; onChange(choice: SchemeChoice): void }) {
   return (
-    <div className="segmented" role="radiogroup" aria-label="外观">
+    <div className="segmented" role="radiogroup" aria-label={tr`外观`}>
       {CHOICES.map((c) => (
         <button key={c.value} type="button" role="radio" aria-checked={c.value === value} onClick={() => onChange(c.value)}>
           {c.label}
@@ -99,8 +100,8 @@ function Section({ title, tools, children }: { title: string; tools?: ReactNode;
 function InBrowser() {
   const choice = useSchemeChoice()
   return (
-    <Section title="当前浏览器">
-      <Row icon={Palette} name="外观">
+    <Section title={tr`当前浏览器`}>
+      <Row icon={Palette} name={tr`外观`}>
         <Appearance value={choice} onChange={chooseScheme} />
       </Row>
     </Section>
@@ -111,27 +112,27 @@ function InShell() {
   const machine = useMachine()
   if (machine === null) return null
   const set = (key: 'ownerFiles' | 'login' | 'pathLink', value: boolean) => tellShell({ type: 'machine-set', key, value })
-  const path = machine.pathLink ?? (machine.launcherOnPath ? '已在 PATH 中' : null)
+  const path = machine.pathLink ?? (machine.launcherOnPath ? tr`已在 PATH 中` : null)
   return (
     <Section
-      title="本机"
+      title={tr`本机`}
       tools={
-        <button type="button" className="icon-btn" aria-label="在设置窗口中打开" data-tip="在设置窗口中打开" onClick={() => tellShell({ type: 'settings' })}>
+        <button type="button" className="icon-btn" aria-label={tr`在设置窗口中打开`} data-tip={tr`在设置窗口中打开`} onClick={() => tellShell({ type: 'settings' })}>
           <Settings2 strokeWidth={1.75} aria-hidden />
         </button>
       }
     >
-      <Row icon={Palette} name="外观">
+      <Row icon={Palette} name={tr`外观`}>
         <Appearance value={machine.appearance} onChange={(value) => tellShell({ type: 'machine-set', key: 'appearance', value })} />
       </Row>
-      <Row icon={FolderInput} name="直接拷入的文件记为我添加" about="启用后，在访达中拷入资料库或直接修改的文件，记为我导入或我修改（检测到）。">
-        <Switch name="直接拷入的文件记为我添加" on={machine.ownerFiles} onChange={(on) => set('ownerFiles', on)} />
+      <Row icon={FolderInput} name={tr`直接拷入的文件记为我添加`} about={tr`启用后，在访达中拷入资料库或直接修改的文件，记为我导入或我修改（检测到）。`}>
+        <Switch name={tr`直接拷入的文件记为我添加`} on={machine.ownerFiles} onChange={(on) => set('ownerFiles', on)} />
       </Row>
-      <Row icon={SquareTerminal} name="安装命令行工具" note={path} about="在 PATH 中的一个文件夹内创建名为 pneuma-base 的链接，指向本机命令。文件夹在设置窗口中选择。">
-        <Switch name="安装命令行工具" on={machine.pathLink !== null} disabled={machine.launcherOnPath} onChange={(on) => set('pathLink', on)} />
+      <Row icon={SquareTerminal} name={tr`安装命令行工具`} note={path} about={tr`在 PATH 中的一个文件夹内创建名为 pneuma-base 的链接，指向本机命令。文件夹在设置窗口中选择。`}>
+        <Switch name={tr`安装命令行工具`} on={machine.pathLink !== null} disabled={machine.launcherOnPath} onChange={(on) => set('pathLink', on)} />
       </Row>
-      <Row icon={Power} name="登录时启动" note={machine.loginNote}>
-        <Switch name="登录时启动" on={machine.login} onChange={(on) => set('login', on)} />
+      <Row icon={Power} name={tr`登录时启动`} note={machine.loginNote}>
+        <Switch name={tr`登录时启动`} on={machine.login} onChange={(on) => set('login', on)} />
       </Row>
     </Section>
   )

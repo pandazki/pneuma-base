@@ -5,6 +5,7 @@ import type { Action, PassProgress } from '@pneuma-base/kernel'
 import { CircleAlert, CircleCheck, LoaderCircle, TriangleAlert, X, type LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Tone } from './api'
+import { tr } from './tr'
 
 /**
  * `busy`: the action is under way. `offer`: what a refusal offers to do instead, a button in the notice.
@@ -94,7 +95,7 @@ export function useToasts(): Toasts {
   const ops = useMemo<Omit<Toasts, 'list'>>(
     () => ({
       push: (tone, text, offer = null) => add({ tone, text, offer, settled: false }),
-      busy: (label) => add({ tone: 'busy', text: `${label}\n正在进行…`, offer: null, settled: false }),
+      busy: (label) => add({ tone: 'busy', text: tr`${label}\n正在进行…`, offer: null, settled: false }),
       settle: (id, tone, text, offer = null) => {
         setList((all) => all.map((t) => (t.id === id ? { id: t.id, leaving: t.leaving, tone, text, offer, settled: true } : t)))
         // A pass ran long enough to be watched: what it did stays until closed.
@@ -175,7 +176,7 @@ export function Toaster({ toasts, onAction }: { toasts: Toasts; onAction?(action
       className="toaster"
       role="status"
       aria-live="polite"
-      aria-label="通知"
+      aria-label={tr`通知`}
       tabIndex={-1}
       data-chrome
       onPointerEnter={() => setOpen(true)}
@@ -288,7 +289,7 @@ function ToastItem({ toast, y, scale, behind, hidden, height, z, onMeasure, onCl
             </button>
           ) : null}
         </div>
-        <button type="button" className="toast-close" aria-label="关闭" data-tip="关闭" tabIndex={behind ? -1 : 0} onClick={onClose}>
+        <button type="button" className="toast-close" aria-label={tr`关闭`} data-tip={tr`关闭`} tabIndex={behind ? -1 : 0} onClick={onClose}>
           <X strokeWidth={2.5} aria-hidden />
         </button>
       </div>
@@ -305,13 +306,13 @@ function PassMeter({ progress, stopping, onStop, tabbable }: { progress: PassPro
   const { done, total, atLeast } = progress
   const known = total !== null && total > 0
   const share = known ? Math.min(1, done / total) : null
-  const count = total === null ? `${done.toLocaleString()}` : `${done.toLocaleString()} / ${atLeast ? '至少 ' : ''}${total.toLocaleString()}`
+  const count = total === null ? `${done.toLocaleString()}` : `${done.toLocaleString()} / ${atLeast ? tr`至少 ` : ''}${total.toLocaleString()}`
   return (
     <div className="pass-meter">
       <div
         className="pass-bar"
         role="progressbar"
-        aria-label="进度"
+        aria-label={tr`进度`}
         aria-valuemin={0}
         {...(known ? { 'aria-valuemax': total, 'aria-valuenow': Math.min(done, total) } : {})}
         aria-valuetext={count}
@@ -320,7 +321,7 @@ function PassMeter({ progress, stopping, onStop, tabbable }: { progress: PassPro
         <span style={share === null ? undefined : { width: `${(share * 100).toFixed(1)}%` }} />
       </div>
       <button type="button" className="btn btn-sm" disabled={stopping} tabIndex={tabbable ? 0 : -1} onClick={onStop}>
-        {stopping ? '正在停止…' : '停止'}
+        {stopping ? tr`正在停止…` : tr`停止`}
       </button>
     </div>
   )

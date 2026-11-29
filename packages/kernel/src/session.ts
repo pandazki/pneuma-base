@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Actor, Grant, Session } from '@pneuma-base/sdk'
 import { AGENT_PRODUCTS, homeOf, type AgentProduct, type Env } from './products.js'
+import { tr } from './tr.js'
 
 export type { Env } from './products.js'
 
@@ -43,9 +44,9 @@ export function identifyActor(input: { grant: Grant | null; as: string | null; e
 
 /** What shows the call comes from an agent session, in words for the refusal; null when nothing does. */
 function agentSessionSign(env: Env, viaGrant: boolean): string | null {
-  if (viaGrant) return '调用带有授权'
+  if (viaGrant) return tr`调用带有授权`
   const name = [...SESSION_VARIABLES, ...RECOGNISED.flatMap((p) => p.markers)].find((n) => Boolean(env[n]))
-  return name === undefined ? null : `环境中有 ${name}`
+  return name === undefined ? null : tr`环境中有 ${name}`
 }
 
 /**
@@ -53,7 +54,7 @@ function agentSessionSign(env: Env, viaGrant: boolean): string | null {
  * defence, K7), or an actor named an agent with `--as`. Null when nothing does.
  */
 export function agentSign(env: Env, viaGrant: boolean, actor: Actor): string | null {
-  return agentSessionSign(env, viaGrant) ?? (actor.kind === 'agent' ? `调用者为 Agent ${actor.name}` : null)
+  return agentSessionSign(env, viaGrant) ?? (actor.kind === 'agent' ? tr`调用者为 Agent ${actor.name}` : null)
 }
 
 /**
@@ -62,7 +63,7 @@ export function agentSign(env: Env, viaGrant: boolean, actor: Actor): string | n
  * such as losing data; `ask`: the line that asks the owner for it, when it may be asked for.
  */
 export function ownerOnlyRefusal(name: string, why: string | null, sign: string, ask: string | null = null): string {
-  const head = `「${name}」${why === null ? '' : `${why}，`}仅所有者可执行，不能在 Agent 会话中执行（${sign}）。`
-  if (ask !== null) return `${head}可提交请求，写明原因，由所有者批准：\n${ask}`
-  return `${head}请所有者在自己的终端中执行，或运行 pneuma-base view 在管理界面中操作。`
+  const head = tr`「${name}」${why === null ? '' : tr`${why}，`}仅所有者可执行，不能在 Agent 会话中执行（${sign}）。`
+  if (ask !== null) return tr`${head}可提交请求，写明原因，由所有者批准：\n${ask}`
+  return tr`${head}请所有者在自己的终端中执行，或运行 pneuma-base view 在管理界面中操作。`
 }

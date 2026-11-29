@@ -41,6 +41,7 @@ import { libraryFace } from './mcp/tools.js'
 import { KINDS, scaffold, type Kind } from './scaffold.js'
 import { answer, refusal, VERBS, type Answer, type Bound, type Verb, type VerbInput } from './verbs.js'
 import { view } from './view.js'
+import { tr } from './tr.js'
 
 // bin.ts and the test kit (packages/sdk/src/testkit/host.ts) take the channels from this module.
 export { memoryIo, processIo, type Io } from './io.js'
@@ -52,7 +53,7 @@ export { memoryIo, processIo, type Io } from './io.js'
  */
 export const endCall = (): void => releaseStorage()
 
-const USAGE = `用法：
+const USAGE = tr`用法：
   pneuma-base @<授权名称> <命令> …
   pneuma-base --library <资料库目录> [--as <Agent 名称>] <命令> …
 基本命令：start "<任务描述>" | find <关键词> [--include-archived] [--scene <场景编号>] [--origin imported|generated] | inspect <库内路径|条目编号|场景编号>
@@ -69,7 +70,7 @@ Agent 自行连接：guide [<产品>] [--library <资料库目录>] [--url]（�
 加 --json 输出结果对象。`
 
 /** `plugin new --help`: the scaffold's own usage. */
-const PLUGIN_NEW_USAGE = `用法：pneuma-base plugin new <目录> [--kind blank|deploy] [--name <插件名称>] [--packages <包文件目录>]
+const PLUGIN_NEW_USAGE = tr`用法：pneuma-base plugin new <目录> [--kind blank|deploy] [--name <插件名称>] [--packages <包文件目录>]
 在空目录或不存在的目录中生成插件项目，无需修改即可构建、通过自带的测试并安装到本机。不涉及任何资料库。
   --kind      blank（默认）：一种记录类型、一条带参数表的所有者命令、一个视图和一个自绘块；deploy：开发包中的部署库加一个发布到本地目录的目标
   --name      插件名称：以小写字母开头，仅含小写字母、数字和连字符；默认为目录名
@@ -82,12 +83,12 @@ const PLUGIN_NEW_USAGE = `用法：pneuma-base plugin new <目录> [--kind blank
  */
 function ownerHelp(commands: OwnerCommandInfo[], library: Library | null): string {
   const lines = commands.map((c) => {
-    const gate = c.destructive ? '；将丢失数据，仅所有者可执行，需当面确认' : c.ownerOnly ? '；仅所有者可执行' : ''
-    const machine = c.machine ? '；无需指定资料库' : ''
-    return `  ${[c.name, ...(c.usage === null ? [] : [c.usage])].join(' ')}\n      ${c.summary}${gate}${machine}${c.by === 'kernel' ? '' : `（${c.by}）`}`
+    const gate = c.destructive ? tr`；将丢失数据，仅所有者可执行，需当面确认` : c.ownerOnly ? tr`；仅所有者可执行` : ''
+    const machine = c.machine ? tr`；无需指定资料库` : ''
+    return `  ${[c.name, ...(c.usage === null ? [] : [c.usage])].join(' ')}\n      ${c.summary}${gate}${machine}${c.by === 'kernel' ? '' : tr`（${c.by}）`}`
   })
-  const head = `所有者命令${library === null ? '' : `（${library.root} 可用）`}，除 skill install 和无需指定资料库的命令外均需加 --library <资料库目录>：`
-  const more = library === null ? ['资料库中启用的插件各自提供命令，pneuma-base --help --library <资料库目录> 列出该资料库的全部可用命令。'] : []
+  const head = tr`所有者命令${library === null ? '' : tr`（${library.root} 可用）`}，除 skill install 和无需指定资料库的命令外均需加 --library <资料库目录>：`
+  const more = library === null ? [tr`资料库中启用的插件各自提供命令，pneuma-base --help --library <资料库目录> 列出该资料库的全部可用命令。`] : []
   return [head, ...lines, ...more].join('\n')
 }
 
@@ -165,18 +166,18 @@ function specOf(verb: Verb): Spec {
   }
 }
 
-const NO_ENDPOINT = '当前没有可用的 Pneuma Base 本机地址：Pneuma Base 应用运行时提供该地址，也可运行 pneuma-base view <资料库目录>。'
+const NO_ENDPOINT = tr`当前没有可用的 Pneuma Base 本机地址：Pneuma Base 应用运行时提供该地址，也可运行 pneuma-base view <资料库目录>。`
 
 /** The library of a command for an agent not connected yet: `--library`, else the one the running endpoint serves. */
 async function servedLibrary({ parsed, io, table, home }: Invocation): Promise<Library | Answer> {
   const dir = flagValue(parsed, 'library')
   const root = dir === null ? ((await endpointOf(home, null))?.library ?? null) : typedAddress(dir, io.cwd)
-  if (root === null) throw new UsageError('当前没有可用的 Pneuma Base 本机地址，需用 --library <资料库目录> 指定资料库。')
-  return (await openLibrary(root, table)) ?? refusal('not-a-library', `${dir ?? root} 不是资料库。`)
+  if (root === null) throw new UsageError(tr`当前没有可用的 Pneuma Base 本机地址，需用 --library <资料库目录> 指定资料库。`)
+  return (await openLibrary(root, table)) ?? refusal('not-a-library', tr`${dir ?? root} 不是资料库。`)
 }
 
 const productArg = (name: string): string => {
-  if (!GRANT_NAME.test(name)) throw new UsageError(`产品名称无效：${name}（需以小写字母或数字开头，仅含小写字母、数字和连字符）`)
+  if (!GRANT_NAME.test(name)) throw new UsageError(tr`产品名称无效：${name}（需以小写字母或数字开头，仅含小写字母、数字和连字符）`)
   return name
 }
 
@@ -193,7 +194,7 @@ const SPECS: Spec[] = [
       if (hasFlag(parsed, 'url')) {
         const dir = flagValue(parsed, 'library')
         const library = dir === null ? null : await openLibrary(typedAddress(dir, io.cwd), table)
-        if (dir !== null && library === null) return refusal('not-a-library', `${dir} 不是资料库。`)
+        if (dir !== null && library === null) return refusal('not-a-library', tr`${dir} 不是资料库。`)
         const endpoint = await endpointOf(home, library?.root ?? null)
         if (endpoint === null) return refusal('no-endpoint', NO_ENDPOINT)
         const json = { url: guideUrl(endpoint.url), port: endpoint.port, library: endpoint.library, sentence: sentenceFor(endpoint.url) }
@@ -219,7 +220,7 @@ const SPECS: Spec[] = [
       if ('exit' in library) return library
       const r = await requestPairing({ home: inv.home, library: library.root, product, why: why.join(' '), via: 'command-line', now: instant(Date.now()) })
       if (r.outcome === 'refused' && r.reason === 'usage') throw new UsageError(r.text)
-      return { json: r, lines: [r.outcome === 'refused' ? `拒绝（${r.reason}）：${r.text}` : r.text], exit: r.outcome === 'refused' ? 2 : 0 }
+      return { json: r, lines: [r.outcome === 'refused' ? tr`拒绝（${r.reason}）：${r.text}` : r.text], exit: r.outcome === 'refused' ? 2 : 0 }
     },
   },
   {
@@ -230,7 +231,7 @@ const SPECS: Spec[] = [
     run: async ({ args, home }) => {
       const id = args[0] as string
       const a = await pairingAnswer(home, id, instant(Date.now()))
-      return a === null ? refusal('no-such-pairing', `配对 ${id} 不存在。`) : { json: a, lines: [a.text], exit: 0 }
+      return a === null ? refusal('no-such-pairing', tr`配对 ${id} 不存在。`) : { json: a, lines: [a.text], exit: 0 }
     },
   },
   {
@@ -240,12 +241,12 @@ const SPECS: Spec[] = [
     library: false,
     run: async ({ parsed, io, table, builtins, home }) => {
       const grant = parsed.grant
-      if (grant === null) throw new UsageError('mcp 需指定 @<授权名称>：授权决定资料库和身份。')
-      if (['library', 'as'].some((f) => hasFlag(parsed, f))) throw new UsageError('mcp 仅接受 @<授权名称>：资料库和身份由授权决定，不使用 --library 或 --as。')
+      if (grant === null) throw new UsageError(tr`mcp 需指定 @<授权名称>：授权决定资料库和身份。`)
+      if (['library', 'as'].some((f) => hasFlag(parsed, f))) throw new UsageError(tr`mcp 仅接受 @<授权名称>：资料库和身份由授权决定，不使用 --library 或 --as。`)
       // Standard output carries the protocol alone: a refusal before it starts, and whatever a plugin logs, go to standard error.
       const resolved = await resolveGrant(home, grant, table)
       if (!resolved.ok) {
-        io.err(`拒绝（${resolved.reason}）：${resolved.text}`)
+        io.err(tr`拒绝（${resolved.reason}）：${resolved.text}`)
         return { json: undefined, lines: [], exit: 2 }
       }
       for (const method of ['log', 'info', 'debug'] as const) console[method] = console.error
@@ -277,7 +278,7 @@ const SPECS: Spec[] = [
     library: false,
     run: async ({ args, parsed, io }) => {
       const kind = flagValue(parsed, 'kind') ?? 'blank'
-      if (!(KINDS as readonly string[]).includes(kind)) throw new UsageError(`--kind 的值只能为 ${KINDS.join(' 或 ')}：${kind}`)
+      if (!(KINDS as readonly string[]).includes(kind)) throw new UsageError(tr`--kind 的值只能为 ${KINDS.join(tr` 或 `)}：${kind}`)
       const packages = flagValue(parsed, 'packages')
       const dir = resolve(io.cwd, args[0] as string)
       const r = scaffold({ dir, kind: kind as Kind, name: flagValue(parsed, 'name'), packages: packages === null ? null : resolve(io.cwd, packages) })
@@ -285,10 +286,10 @@ const SPECS: Spec[] = [
         if (r.reason === 'usage') throw new UsageError(r.text)
         return refusal(r.reason, r.text)
       }
-      const where = r.packages === null ? ['未指定 --packages：package.json 按包名依赖两个包，而这两个包未发布到 npm，npm install 将失败。请改用空目录，加 --packages <包文件目录> 重新生成。'] : []
-      const next = [`cd ${dir}`, 'npm install', 'npm test', 'npm run install-local', `npx -- pneuma-base plugin enable ${r.name} --library <资料库目录>`]
-      const standard = `插件规范：${r.standard ?? 'npm install 后位于 node_modules/pneuma-base/PLUGINS.md'}`
-      const lines = [`已在 ${dir} 生成插件 ${r.name}（${r.kind}），共 ${r.files.length} 个文件，README.md 说明每个文件的用途。`, standard, ...where, '下一步：', ...next.map((l) => `  ${l}`)]
+      const where = r.packages === null ? [tr`未指定 --packages：package.json 按包名依赖两个包，而这两个包未发布到 npm，npm install 将失败。请改用空目录，加 --packages <包文件目录> 重新生成。`] : []
+      const next = [`cd ${dir}`, 'npm install', 'npm test', 'npm run install-local', tr`npx -- pneuma-base plugin enable ${r.name} --library <资料库目录>`]
+      const standard = tr`插件规范：${r.standard ?? tr`npm install 后位于 node_modules/pneuma-base/PLUGINS.md`}`
+      const lines = [tr`已在 ${dir} 生成插件 ${r.name}（${r.kind}），共 ${r.files.length} 个文件，README.md 说明每个文件的用途。`, standard, ...where, tr`下一步：`, ...next.map((l) => `  ${l}`)]
       return { json: { outcome: 'done', problems: [], ...r }, lines, exit: 0 }
     },
   },
@@ -299,10 +300,10 @@ const SPECS: Spec[] = [
     library: false,
     run: async ({ args, parsed, io, builtins, home }) => {
       const port = flagValue(parsed, 'port')
-      if (port !== null && !/^\d{1,5}$/.test(port)) throw new UsageError(`--port 的值应为端口号：${port}`)
+      if (port !== null && !/^\d{1,5}$/.test(port)) throw new UsageError(tr`--port 的值应为端口号：${port}`)
       const dir = resolve(io.cwd, args[0] ?? '.')
       const stopped = await view({ dir, builtins, home, io, port: port === null ? undefined : Number(port), open: !hasFlag(parsed, 'no-open') })
-      return { json: stopped, lines: ['管理界面已关闭。'], exit: 0 }
+      return { json: stopped, lines: [tr`管理界面已关闭。`], exit: 0 }
     },
   },
 ]
@@ -319,14 +320,14 @@ function matchSpec(typed: readonly string[]): Spec | null {
 async function bind(inv: Invocation): Promise<Bound | Answer> {
   const { parsed, io, table, home } = inv
   const dir = flagValue(parsed, 'library')
-  if (parsed.grant !== null && (dir !== null || hasFlag(parsed, 'as'))) throw new UsageError('@<授权名称> 已决定资料库和身份，不能再使用 --library 或 --as。')
+  if (parsed.grant !== null && (dir !== null || hasFlag(parsed, 'as'))) throw new UsageError(tr`@<授权名称> 已决定资料库和身份，不能再使用 --library 或 --as。`)
   if (parsed.grant !== null) {
     const r = await resolveGrant(home, parsed.grant, table)
     return r.ok ? contextFor(inv, r.library, r.grant) : refusal(r.reason, r.text)
   }
-  if (dir === null) throw new UsageError('需用 @<授权名称> 或 --library <资料库目录> 指定资料库。')
+  if (dir === null) throw new UsageError(tr`需用 @<授权名称> 或 --library <资料库目录> 指定资料库。`)
   const library = await openLibrary(typedAddress(dir, io.cwd), table)
-  return library ? contextFor(inv, library, null) : refusal('not-a-library', `${dir} 不是资料库。可用 pneuma-base init <地址> 初始化资料库。`)
+  return library ? contextFor(inv, library, null) : refusal('not-a-library', tr`${dir} 不是资料库。可用 pneuma-base init <地址> 初始化资料库。`)
 }
 
 function contextFor({ parsed, io, home }: Invocation, library: Library, grant: Grant | null): Bound {
@@ -343,7 +344,7 @@ const words = (name: string) => name.split(' ')
 
 /** The library of a grant-bound command: the one its grant points at, used by the owner. */
 async function bindByGrant(inv: Invocation, grantName: string | undefined, command: string): Promise<Bound | Answer> {
-  if (grantName === undefined) throw new UsageError(`${command} 需指定授权名称`)
+  if (grantName === undefined) throw new UsageError(tr`${command} 需指定授权名称`)
   const resolved = await resolveGrant(inv.home, grantName, inv.table)
   return resolved.ok ? contextFor(inv, resolved.library, null) : refusal(resolved.reason, resolved.text)
 }
@@ -360,7 +361,7 @@ function machineCall(inv: Invocation): OwnerCall {
 /** An owner command, the kernel's or an enabled plugin's, run through the owner face's one entry. */
 async function ownerCommand(inv: Invocation, line: Line): Promise<Answer> {
   const typed = leadingWords(line)
-  const unknown = () => new UsageError(`未知命令：${typed.join(' ') || '（空）'}`)
+  const unknown = () => new UsageError(tr`未知命令：${typed.join(' ') || tr`（空）`}`)
   const answer = (r: OwnerResult): Answer => {
     if (r.outcome === 'refused' && r.reason === 'usage') throw new UsageError(r.text)
     return owner(r)
@@ -371,7 +372,7 @@ async function ownerCommand(inv: Invocation, line: Line): Promise<Answer> {
     if (!kernel) throw unknown()
     const args = argsOf(kernel, line)
     if (kernel.machine) return answer(await ownerFace.dispatch(machineCall(inv), kernel.name, args))
-    if (!GRANT_BOUND.has(kernel.name)) throw new UsageError('需用 @<授权名称> 或 --library <资料库目录> 指定资料库。')
+    if (!GRANT_BOUND.has(kernel.name)) throw new UsageError(tr`需用 @<授权名称> 或 --library <资料库目录> 指定资料库。`)
     bound = await bindByGrant(inv, args.positional[0], kernel.name)
   } else bound = await bind(inv)
   if ('exit' in bound) return bound
@@ -382,7 +383,7 @@ async function ownerCommand(inv: Invocation, line: Line): Promise<Answer> {
 
 async function runSpec(spec: Spec, inv: Invocation): Promise<Answer> {
   const name = spec.words.join(' ')
-  if (inv.args.length < spec.arity[0] || inv.args.length > spec.arity[1]) throw new UsageError(`${name} 的参数个数错误`)
+  if (inv.args.length < spec.arity[0] || inv.args.length > spec.arity[1]) throw new UsageError(tr`${name} 的参数个数错误`)
   if (!spec.library) return spec.run(inv)
   const bound = await bind(inv)
   return 'exit' in bound ? bound : spec.run(inv, bound)
@@ -431,12 +432,12 @@ export async function main(argv: readonly string[], builtins: PluginTable, io: I
     return result.exit
   } catch (error) {
     if (error instanceof UsageError) {
-      io.err(`用法错误：${error.message}`)
+      io.err(tr`用法错误：${error.message}`)
       // A command's own usage line, when the message ends with one, says more than the general one.
-      io.err(`${error.message.includes('\n用法：') ? '' : `${USAGE}\n`}所有者命令：pneuma-base --help --library <资料库目录> 列出该资料库的全部可用命令。`)
+      io.err(tr`${error.message.includes(tr`\n用法：`) ? '' : `${USAGE}\n`}所有者命令：pneuma-base --help --library <资料库目录> 列出该资料库的全部可用命令。`)
       return 1
     }
-    io.err(`出错：${error instanceof Error ? error.message : String(error)}`)
+    io.err(tr`出错：${error instanceof Error ? error.message : String(error)}`)
     return 1
   }
 }

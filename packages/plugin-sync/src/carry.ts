@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto'
 import { isFailure, type PluginContext } from '@pneuma-base/kernel'
 import type { Baseline, FactsBase } from './baseline.js'
 import type { TargetDir } from './target.js'
+import { tr } from './tr.js'
 
 /** The sync's own record place, whose facts say which items the other libraries registered. */
 const SYNC_PLACE = 'sync'
@@ -34,7 +35,7 @@ async function idsHere(ctx: PluginContext, place: string): Promise<Set<string>> 
   for (let cursor: string | null = null; ; ) {
     const page = await facts.since(cursor, FACT_PAGE)
     if (page === null) {
-      if (cursor === null) throw new Error(`无法读取记录区 ${place} 的记录`)
+      if (cursor === null) throw new Error(tr`无法读取记录区 ${place} 的记录`)
       out.clear()
       cursor = null
       continue
@@ -106,7 +107,7 @@ export async function pullFacts(ctx: PluginContext, target: TargetDir, base: Bas
     for (const { lib, file, ids } of files) {
       if (ids.length === 0) continue
       const carried = await carrier.facts(target.carriedName(place, lib, file), target.streamPath(place, lib, file))
-      if (isFailure(carried)) throw new Error(`记录区 ${place} 的记录同步失败（${carried.reason}）：${target.streamPath(place, lib, file)}`)
+      if (isFailure(carried)) throw new Error(tr`记录区 ${place} 的记录同步失败（${carried.reason}）：${target.streamPath(place, lib, file)}`)
       for (const id of ids) fb.pulled.add(id)
     }
     fb.read = read

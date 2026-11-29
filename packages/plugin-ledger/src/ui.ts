@@ -25,6 +25,7 @@ import { archived, type ItemRow, type OriginLike, type SceneRow } from './model.
 import { DEFAULT_PERIOD, PERIODS } from './stats.js'
 import { MARK_LABEL, originLabel, shortScene, STATE_LABEL, when, type Lookup } from './views.js'
 import { commandNow } from './words.js'
+import { tr } from './tr.js'
 
 export const HOME_VIEW = 'ledger.home'
 export const ITEMS_VIEW = 'ledger.items'
@@ -37,39 +38,39 @@ export const STATS_VIEW = 'ledger.stats'
 
 /** What the library page shows: the items not archived, the imported or the generated ones of them, or the archived ones. */
 export const SHOWS: { value: string; label: string }[] = [
-  { value: '', label: '全部' },
-  { value: 'imported', label: '导入' },
-  { value: 'generated', label: '生成' },
-  { value: 'archived', label: '已归档' },
+  { value: '', label: tr`全部` },
+  { value: 'imported', label: tr`导入` },
+  { value: 'generated', label: tr`生成` },
+  { value: 'archived', label: tr`已归档` },
 ]
 
 export const WHO_OPTIONS: { value: string; label: string }[] = [
-  { value: '', label: '全部' },
+  { value: '', label: tr`全部` },
   { value: 'agent', label: 'Agent' },
-  { value: 'owner', label: '我' },
+  { value: 'owner', label: tr`我` },
 ]
 
 // The library page takes `dir` from its folder tree and the status page `kind` from the home
 // page's links; neither is a filter of the page's head, so neither is declared. `after` continues a
 // long page where its last part ended.
 export const LEDGER_VIEWS: readonly ViewDecl[] = [
-  { id: ITEMS_VIEW, title: '资料库', icon: 'layers', nav: true, filters: [{ name: 'show', label: '显示', options: SHOWS, default: '' }] },
+  { id: ITEMS_VIEW, title: tr`资料库`, icon: 'layers', nav: true, filters: [{ name: 'show', label: tr`显示`, options: SHOWS, default: '' }] },
   {
     id: ACTIVITY_VIEW,
-    title: '活动',
+    title: tr`活动`,
     icon: 'activity',
     nav: true,
     filters: [
-      { name: 'who', label: '执行者', options: WHO_OPTIONS, default: '' },
-      { name: 'agent', label: 'Agent', options: [{ value: '', label: '全部 Agent' }], default: '', as: 'menu' },
+      { name: 'who', label: tr`执行者`, options: WHO_OPTIONS, default: '' },
+      { name: 'agent', label: 'Agent', options: [{ value: '', label: tr`全部 Agent` }], default: '', as: 'menu' },
     ],
   },
-  { id: STATS_VIEW, title: '统计', icon: 'chart-column', nav: true, filters: [{ name: 'period', label: '时间', options: [...PERIODS], default: DEFAULT_PERIOD }], with: ACTIVITY_VIEW },
-  { id: SCENES_VIEW, title: '场景', icon: 'history', nav: true, filters: [], with: ACTIVITY_VIEW },
-  { id: STATUS_VIEW, title: '状态', icon: 'gauge', nav: true, filters: [], with: ITEMS_VIEW },
-  { id: COPIES_VIEW, title: '历史副本', icon: 'box', nav: true, filters: [], with: ITEMS_VIEW },
-  { id: SCENE_VIEW, title: '场景', icon: 'history', nav: false, filters: [] },
-  { id: HOME_VIEW, title: '最近动态', icon: 'house', nav: false, filters: [], home: true },
+  { id: STATS_VIEW, title: tr`统计`, icon: 'chart-column', nav: true, filters: [{ name: 'period', label: tr`时间`, options: [...PERIODS], default: DEFAULT_PERIOD }], with: ACTIVITY_VIEW },
+  { id: SCENES_VIEW, title: tr`场景`, icon: 'history', nav: true, filters: [], with: ACTIVITY_VIEW },
+  { id: STATUS_VIEW, title: tr`状态`, icon: 'gauge', nav: true, filters: [], with: ITEMS_VIEW },
+  { id: COPIES_VIEW, title: tr`历史副本`, icon: 'box', nav: true, filters: [], with: ITEMS_VIEW },
+  { id: SCENE_VIEW, title: tr`场景`, icon: 'history', nav: false, filters: [] },
+  { id: HOME_VIEW, title: tr`最近动态`, icon: 'house', nav: false, filters: [], home: true },
 ]
 
 export const itemLink = (path: string): Link => ({ view: 'item', params: { path }, target: 'panel' })
@@ -81,7 +82,7 @@ export const moment = (at: Instant): Cell => ({ text: when(at), muted: true, at 
 // ---- who ----
 
 /** The owner as the pages name it, which the owner reads; text an agent or the command line reads says 所有者 (views.ts OWNER). */
-export const ME = '我'
+export const ME = tr`我`
 
 /** An actor as blocks draw it: an agent with the name of the grant it used, the owner; the ledger's own observations by its name. */
 export function actorMark(a: FactActor, grants: readonly Grant[]): ActorMark | string {
@@ -101,17 +102,17 @@ export function actorCell(a: FactActor, grants: readonly Grant[]): Cell {
 /** By which grant an agent acted, as a feed's meta: the grant's name, or that it had none; nothing for the owner. */
 export function grantCell(a: FactActor, grants: readonly Grant[]): Cell | null {
   if (a.kind !== 'agent') return null
-  if (a.grant === null) return { text: '未带授权', muted: true }
-  return { text: `授权 ${grants.find((g) => g.id === a.grant)?.name ?? a.grant}`, muted: true, normal: true }
+  if (a.grant === null) return { text: tr`未带授权`, muted: true }
+  return { text: tr`授权 ${grants.find((g) => g.id === a.grant)?.name ?? a.grant}`, muted: true, normal: true }
 }
 
 /** What a scene was doing: the task it said, else the owner operations done in it; null when neither. */
 export function sceneTask(scene: SceneRow): string | null {
   const task = [...new Set(scene.said.filter((s) => s.flavor === 'doing').map((s) => s.text))]
-  if (task.length > 0) return task.join('；')
+  if (task.length > 0) return task.join(tr`；`)
   const commands = [...new Set(scene.ops.map((op) => commandNow(op.command)))]
-  const prefix = scene.ops.every((op) => op.actor.kind === 'owner') ? '所有者操作' : '执行命令'
-  return commands.length > 0 ? `${prefix}：${commands.join('、')}` : null
+  const prefix = scene.ops.every((op) => op.actor.kind === 'owner') ? tr`所有者操作` : tr`执行命令`
+  return commands.length > 0 ? tr`${prefix}：${commands.join(tr`、`)}` : null
 }
 
 /** A scene as a link: what it was doing, else its short id; with how to open its conversation again while that is on this machine. */
@@ -119,7 +120,7 @@ export function sceneCell(lookup: Lookup, id: SceneId): Cell {
   const scene = lookup.scenes.get(id)
   const task = scene ? sceneTask(scene) : null
   const reopen = scene ? reopenFor(scene) : null
-  return { text: task ?? `场景 ${shortScene(id)}`, link: sceneLink(id), ...(reopen === null ? {} : { reopen }) }
+  return { text: task ?? tr`场景 ${shortScene(id)}`, link: sceneLink(id), ...(reopen === null ? {} : { reopen }) }
 }
 
 // ---- the owner's operations: each a call to one of the two faces ----
@@ -137,22 +138,22 @@ export const input = (name: string, label: string, opts: Partial<Omit<ActionInpu
 export function provenanceActions(path: string): Action[] {
   return [
     {
-      label: '标记为导入',
+      label: tr`标记为导入`,
       tone: 'default',
       confirm: null,
       inputs: [
-        input('source', '原始来源', { placeholder: 'URL、书名或其他来源；未知可留空' }),
-        input('by', '导入者', { value: 'owner', options: [{ value: 'owner', label: ME }, { value: '', label: '未知' }] }),
+        input('source', tr`原始来源`, { placeholder: tr`URL、书名或其他来源；未知可留空` }),
+        input('by', tr`导入者`, { value: 'owner', options: [{ value: 'owner', label: ME }, { value: '', label: tr`未知` }] }),
       ],
       call: { face: 'agent', verb: 'put', request: { kind: 'register', path, origin: { kind: 'imported', source: '{source}', by: '{by}' } } },
     },
     {
-      label: '标记为生成',
+      label: tr`标记为生成`,
       tone: 'default',
       confirm: null,
       inputs: [
-        input('from', '依据的条目', { placeholder: '路径，每行一个', multiple: true }),
-        input('outside', '外部依据', { placeholder: '每行一条，例如：对话中确认的需求', multiple: true }),
+        input('from', tr`依据的条目`, { placeholder: tr`路径，每行一个`, multiple: true }),
+        input('outside', tr`外部依据`, { placeholder: tr`每行一条，例如：对话中确认的需求`, multiple: true }),
       ],
       call: { face: 'agent', verb: 'put', request: { kind: 'register', path, origin: { kind: 'generated', from: ['{from}'], outside: ['{outside}'] } } },
     },
@@ -161,7 +162,7 @@ export function provenanceActions(path: string): Action[] {
 
 /** Accepting a direct change as the new version: say revised. */
 export const acceptAction = (path: string): Action => ({
-  label: '确认修改',
+  label: tr`确认修改`,
   tone: 'default',
   icon: 'check',
   confirm: null,
@@ -173,7 +174,7 @@ export const acceptAction = (path: string): Action => ({
 export function restoreAction(item: string, path: LibraryPath, isArchived: boolean, key: string): Action {
   const base = isArchived ? (originalPath(path) ?? path) : path
   const form = formOf(COPIES_RESTORE, { fixed: { item, fingerprint: key }, values: { to: withSuffix(base, key.slice(0, 8)) } })
-  return { label: '恢复到新路径', tone: 'default', confirm: null, as: 'icon', icon: 'archive-restore', ...form }
+  return { label: tr`恢复到新路径`, tone: 'default', confirm: null, as: 'icon', icon: 'archive-restore', ...form }
 }
 
 // ---- states, quiet when normal ----
@@ -192,5 +193,5 @@ export const pathCell = (item: Pick<ItemRow, 'path' | 'bundle'>): Cell => ({
   text: shownPath(item),
   mono: true,
   icon: item.bundle ? 'package' : 'file',
-  ...(archived(item) ? { tag: { text: '已归档', tone: 'neutral' as const } } : {}),
+  ...(archived(item) ? { tag: { text: tr`已归档`, tone: 'neutral' as const } } : {}),
 })

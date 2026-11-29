@@ -4,6 +4,7 @@ import { actionFault, askFault, type Callable } from './blocks.js'
 import { eachPlugin } from './pipeline.js'
 import { readRequests } from './requests.js'
 import type { Ask, Context, OwnerArgs, OwnerRequest, PluginAsk, PluginProblem } from '@pneuma-base/sdk'
+import { tr } from './tr.js'
 
 const argsKey = (args: OwnerArgs) => JSON.stringify([args.positional, Object.entries(args.flags).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))])
 
@@ -31,12 +32,12 @@ export async function asksOf(ctx: Context, callable: Callable): Promise<{ asks: 
   const problems = [...heard.problems]
   for (const { plugin, value } of heard.values) {
     if (!Array.isArray(value)) {
-      problems.push({ plugin, message: 'onAsks 返回的不是列表' })
+      problems.push({ plugin, message: tr`onAsks 返回的不是列表` })
       continue
     }
     for (const [i, raw] of (value as unknown[]).entries()) {
       const wrong = askFault(raw, `asks[${i}]`) ?? (raw as PluginAsk).actions.map((a) => actionFault(a, callable)).find((f) => f !== null) ?? null
-      if (wrong !== null) problems.push({ plugin, message: `一项待处理事项无效：${wrong}` })
+      if (wrong !== null) problems.push({ plugin, message: tr`一项待处理事项无效：${wrong}` })
       else asks.push({ ...(raw as PluginAsk), by: plugin })
     }
   }

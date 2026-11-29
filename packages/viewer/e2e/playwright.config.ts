@@ -2,7 +2,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { defineConfig } from '@playwright/test'
 
-// The management UI in the installed Google Chrome, against real servers started by the command line.
+// The management UI in the installed Google Chrome, against real servers started by the command line,
+// which speak the product's source language whatever this machine speaks.
+process.env.PNEUMA_BASE_LANG = 'zh'
 export default defineConfig({
   testDir: '.',
   testMatch: '*.spec.ts',

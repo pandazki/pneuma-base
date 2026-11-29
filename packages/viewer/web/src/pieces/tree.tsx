@@ -7,6 +7,7 @@ import type { Block, TreeNode } from '@pneuma-base/kernel'
 import { ChevronRight, Folder, FolderOpen } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useEnv } from '../env'
+import { tr } from '../tr'
 
 type Tree = Extract<Block, { kind: 'tree' }>
 
@@ -155,7 +156,7 @@ export function TreeView({ block }: { block: Tree }) {
   }
 
   return (
-    <ul role="tree" aria-label="文件夹" className="tree" onKeyDown={onKeyDown}>
+    <ul role="tree" aria-label={tr`文件夹`} className="tree" onKeyDown={onKeyDown}>
       {block.nodes.map((node) => item({ node, depth: 1, parent: null }))}
     </ul>
   )

@@ -32,6 +32,7 @@ import {
   type ViewRequest,
   type ViewResult,
 } from '@pneuma-base/sdk'
+import { tr } from './tr.js'
 
 /**
  * What showing a view needs besides the request: the operation's context, the plugins this
@@ -48,17 +49,17 @@ async function secretsSection(ctx: Context): Promise<Block | null> {
     for (const secret of plugin.secrets ?? []) {
       const has = set.includes(secret.name)
       const fixed = { plugin: plugin.name, name: secret.name }
-      const value: ActionInput = { name: 'value', label: '值', placeholder: null, value: null, options: null, secret: true }
+      const value: ActionInput = { name: 'value', label: tr`值`, placeholder: null, value: null, options: null, secret: true }
       const form = kernelForm('secret set', { fixed })
-      const setter: Action = { label: has ? '更换' : '设置', tone: 'default', confirm: null, inputs: [...form.inputs, value], call: { ...form.call, stdin: '{value}' }, ...(has ? { as: 'menu' as const } : {}) }
-      const tag: Tag | null = has ? null : secret.optional === true ? { text: '未设置（可选）', tone: 'neutral' } : { text: '未设置', tone: 'warn' }
+      const setter: Action = { label: has ? tr`更换` : tr`设置`, tone: 'default', confirm: null, inputs: [...form.inputs, value], call: { ...form.call, stdin: '{value}' }, ...(has ? { as: 'menu' as const } : {}) }
+      const tag: Tag | null = has ? null : secret.optional === true ? { text: tr`未设置（可选）`, tone: 'neutral' } : { text: tr`未设置`, tone: 'warn' }
       items.push({
         cell: { text: secret.title ?? secret.name, icon: 'key', ...(tag ? { tag } : {}) },
         note: pluginTitle(plugin),
         about: secret.description,
         actions: [
           setter,
-          ...(has ? [kernelAction('secret remove', '删除', { fixed, tone: 'danger', confirm: `删除密钥 ${secret.title ?? secret.name}？删除后插件 ${pluginTitle(plugin)} 在本机无法读取该密钥，使用前需重新设置。` })] : []),
+          ...(has ? [kernelAction('secret remove', tr`删除`, { fixed, tone: 'danger', confirm: tr`删除密钥 ${secret.title ?? secret.name}？删除后插件 ${pluginTitle(plugin)} 在本机无法读取该密钥，使用前需重新设置。` })] : []),
         ],
       })
     }
@@ -66,9 +67,9 @@ async function secretsSection(ctx: Context): Promise<Block | null> {
   if (items.length === 0) return null
   return {
     kind: 'section',
-    title: '密钥',
+    title: tr`密钥`,
     note: null,
-    about: `插件使用的凭证，仅保存在本机（${join(ctx.home, 'secrets')}），不写入资料库，不会同步；管理界面和命令行均不显示其值。`,
+    about: tr`插件使用的凭证，仅保存在本机（${join(ctx.home, 'secrets')}），不写入资料库，不会同步；管理界面和命令行均不显示其值。`,
     count: null,
     blocks: [{ kind: 'list', items }],
     actions: [],
@@ -91,37 +92,37 @@ function pluginsSection({ library }: Context, table: PluginTable): Block {
     const title = p === undefined ? name : pluginTitle(p)
     const fromMachine = known !== undefined && machineDirOf(known) !== null
     const note = [p?.summary ?? p?.cognition?.title ?? null, fromMachine ? (p?.version ?? null) : null].filter((s) => s !== null).join(' · ')
-    const about = [p?.about ?? '', title === name ? '' : `命令行中的名称：${name}。`].join('')
+    const about = [p?.about ?? '', title === name ? '' : tr`命令行中的名称：${name}。`].join('')
     const page = here ? pages.find((v) => v.plugin.name === name) : undefined
-    const remove = kernelAction('plugin disable', '停用', { fixed: { plugin: name, force: false } })
-    const add = kernelAction('plugin enable', '启用', { fixed: { plugin: name } })
+    const remove = kernelAction('plugin disable', tr`停用`, { fixed: { plugin: name, force: false } })
+    const add = kernelAction('plugin enable', tr`启用`, { fixed: { plugin: name } })
     return {
       cell: {
         text: title,
         icon: p?.views?.[0]?.icon ?? 'package',
         ...(page ? { link: { view: page.decl.id, params: {}, target: 'main' as const } } : {}),
-        ...(p === undefined ? { tag: { text: '未安装', tone: 'warn' as const } } : {}),
+        ...(p === undefined ? { tag: { text: tr`未安装`, tone: 'warn' as const } } : {}),
       },
       note: note === '' ? null : note,
       ...(about === '' ? {} : { about }),
       toggle: { on: here, action: here ? remove : add },
       actions: [
         // A plugin that learns what is registered from puts can backfill what was registered before it, again at any time.
-        ...(here && p?.catchUp !== undefined ? [{ ...kernelAction('plugin backfill', '补录启用前已登记的条目', { fixed: { plugin: name } }), as: 'menu' as const, icon: 'history' as const }] : []),
+        ...(here && p?.catchUp !== undefined ? [{ ...kernelAction('plugin backfill', tr`补录启用前已登记的条目`, { fixed: { plugin: name } }), as: 'menu' as const, icon: 'history' as const }] : []),
         // One installed on this machine leaves it once no library here uses it.
-        ...(!here && fromMachine ? [kernelAction('plugin uninstall', '卸载', { fixed: { plugin: name }, tone: 'danger', confirm: `卸载插件 ${title}？本机其他启用该插件的资料库将报告其不可用。` })] : []),
+        ...(!here && fromMachine ? [kernelAction('plugin uninstall', tr`卸载`, { fixed: { plugin: name }, tone: 'danger', confirm: tr`卸载插件 ${title}？本机其他启用该插件的资料库将报告其不可用。` })] : []),
       ],
     }
   }
   const names = [...table.keys(), ...config.plugins.filter((name) => !table.has(name))]
   return {
     kind: 'section',
-    title: '插件',
+    title: tr`插件`,
     note: null,
-    about: '启用插件后，资料库获得该插件的功能和页面；停用后，插件的数据目录保留不变。',
+    about: tr`启用插件后，资料库获得该插件的功能和页面；停用后，插件的数据目录保留不变。`,
     count: null,
-    blocks: names.length > 0 ? [{ kind: 'list', items: names.map(item) }] : [{ kind: 'text', tone: 'neutral', text: '此 pneuma-base 中没有可用插件。资料库仍可添加、搜索、查看和归档条目。' }],
-    actions: [{ ...kernelAction('plugin install', '从目录安装插件'), as: 'icon', icon: 'folder-plus' }],
+    blocks: names.length > 0 ? [{ kind: 'list', items: names.map(item) }] : [{ kind: 'text', tone: 'neutral', text: tr`此 pneuma-base 中没有可用插件。资料库仍可添加、搜索、查看和归档条目。` }],
+    actions: [{ ...kernelAction('plugin install', tr`从目录安装插件`), as: 'icon', icon: 'folder-plus' }],
   }
 }
 
@@ -130,7 +131,7 @@ async function settingsPage(_params: Record<string, string>, { ctx, table }: Vie
   const { root, config } = ctx.library
   const record: Block = {
     kind: 'section',
-    title: '记录',
+    title: tr`记录`,
     note: null,
     count: null,
     collapse: 'closed',
@@ -139,26 +140,26 @@ async function settingsPage(_params: Record<string, string>, { ctx, table }: Vie
       {
         kind: 'fields',
         fields: [
-          { label: '资料库 ID', value: { text: config.id, mono: true, muted: true } },
-          { label: '说明', value: { text: DESCRIPTION_FILE, mono: true } },
+          { label: tr`资料库 ID`, value: { text: config.id, mono: true, muted: true } },
+          { label: tr`说明`, value: { text: DESCRIPTION_FILE, mono: true } },
         ],
       },
     ],
   }
   const secrets = await secretsSection(ctx)
-  return shown('设置', null, [pluginsSection(ctx, table), ...(secrets ? [secrets] : []), await storageSection(ctx, [await ignoreSection(root)]), record])
+  return shown(tr`设置`, null, [pluginsSection(ctx, table), ...(secrets ? [secrets] : []), await storageSection(ctx, [await ignoreSection(root)]), record])
 }
 
 // ---- the face ----
 
 /** The kernel's own views, each with the page that answers it. */
 const KERNEL_VIEWS: readonly { decl: ViewDecl; page: KernelPage }[] = [
-  { decl: { id: 'home', title: '首页', icon: 'house', nav: true, filters: [] }, page: (params, call, rows) => homePage(params, call, rows, filesPage) },
-  { decl: { id: 'files', title: '文件', icon: 'folder', nav: true, filters: [] }, page: filesPage },
-  { decl: { id: 'archive', title: '已归档', icon: 'archive', nav: true, filters: [], with: 'files' }, page: archivePage },
+  { decl: { id: 'home', title: tr`首页`, icon: 'house', nav: true, filters: [] }, page: (params, call, rows) => homePage(params, call, rows, filesPage) },
+  { decl: { id: 'files', title: tr`文件`, icon: 'folder', nav: true, filters: [] }, page: filesPage },
+  { decl: { id: 'archive', title: tr`已归档`, icon: 'archive', nav: true, filters: [], with: 'files' }, page: archivePage },
   { decl: { id: 'agents', title: 'Agent', icon: 'users', nav: true, filters: [], ownerOnly: true }, page: agentsPage },
-  { decl: { id: 'settings', title: '设置', icon: 'settings', nav: true, filters: [], ownerOnly: true }, page: settingsPage },
-  { decl: { id: 'item', title: '条目', icon: 'file', nav: false, filters: [] }, page: itemPage },
+  { decl: { id: 'settings', title: tr`设置`, icon: 'settings', nav: true, filters: [], ownerOnly: true }, page: settingsPage },
+  { decl: { id: 'item', title: tr`条目`, icon: 'file', nav: false, filters: [] }, page: itemPage },
 ]
 
 export const viewerFace = {

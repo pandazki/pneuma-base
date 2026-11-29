@@ -5,6 +5,7 @@
 import { randomBytes } from 'node:crypto'
 import { isDescribed, isFailure, type Fingerprint, type Instant, type LibraryPath, type Place, type PluginContext } from '@pneuma-base/kernel'
 import { objectPlace, treePlace } from './model.js'
+import { tr } from './tr.js'
 
 /** A copy of an item's content in pending/, and what it is. */
 type Shot = { fingerprint: Fingerprint; kind: 'file' | 'tree'; bytes: number; files: number; pending: { place: Place; token: string } }
@@ -30,7 +31,7 @@ export async function keep(ctx: PluginContext, shot: Shot): Promise<void> {
   const moved = await own.move(shot.pending.place, to, { from: shot.pending.token, to: 'empty' })
   if (!isFailure(moved)) return
   const there = (moved.actual as { to?: { kind?: string } } | undefined)?.to?.kind
-  if (moved.reason !== 'refused' || there === undefined || there === 'none') throw new Error(`无法将内容写入版本存储（${moved.reason}）`)
+  if (moved.reason !== 'refused' || there === undefined || there === 'none') throw new Error(tr`无法将内容写入版本存储（${moved.reason}）`)
   await discard(ctx, shot)
 }
 

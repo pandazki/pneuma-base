@@ -25,6 +25,7 @@ import {
   type StorageFailure,
   type Written,
 } from '@pneuma-base/sdk'
+import { tr } from './tr.js'
 
 type Answer = { outcome: 'done' | 'failed' | 'refused'; [field: string]: unknown }
 /** How far a long operation is: files and bytes done, of how many (core/README.md, progress lines). */
@@ -99,12 +100,12 @@ class Served {
       if (this.child !== child) return
       this.child = null
       this.subscription = null
-      const error = new Error(`存储程序已停止（${why}）${this.stderr ? `：${this.stderr.trim()}` : ''}`)
+      const error = new Error(tr`存储程序已停止（${why}）${this.stderr ? tr`：${this.stderr.trim()}` : ''}`)
       for (const w of this.waiting.values()) w.reject(error)
       this.waiting.clear()
     }
     child.on('error', (error) => fail(error.message))
-    child.on('exit', (code, signal) => fail(signal ?? `退出码 ${code}`))
+    child.on('exit', (code, signal) => fail(signal ?? tr`退出码 ${code}`))
     child.stdin.on('error', () => undefined)
     this.hold(false)
     if (this.listening) this.subscribe(child)
@@ -190,7 +191,7 @@ class StorageError extends Error {
     op: string,
     readonly answer: StorageFailure,
   ) {
-    super(`存储操作 ${op} 失败：${answer.reason}${answer.detail ? `（${answer.detail}）` : ''}`)
+    super(tr`存储操作 ${op} 失败：${answer.reason}${answer.detail ? tr`（${answer.detail}）` : ''}`)
   }
 }
 

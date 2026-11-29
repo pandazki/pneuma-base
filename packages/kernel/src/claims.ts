@@ -1,5 +1,6 @@
 // The names a plugin claims, which no one else may hold: its `say` kinds, owner command names and view ids.
 import type { KERNEL_COMMAND_NAMES, Plugin, PluginName, PluginProblem } from '@pneuma-base/sdk'
+import { tr } from './tr.js'
 
 export type KernelCommandName = (typeof KERNEL_COMMAND_NAMES)[number]
 
@@ -12,7 +13,7 @@ export const pluginTitle = (p: Pick<Plugin, 'name' | 'title' | 'cognition'>): st
 
 /** A claim as the owner reads it. */
 export function said(c: Claim): string {
-  return `${c.kind === 'statement' ? '记录类型' : c.kind === 'command' ? '所有者命令' : '视图'}「${c.name}」`
+  return tr`${c.kind === 'statement' ? tr`记录类型` : c.kind === 'command' ? tr`所有者命令` : tr`视图`}「${c.name}」`
 }
 
 /** The names `plugin` claims. A view whose id lacks its `<name>.` prefix claims nothing: the viewer leaves it out. */
@@ -57,7 +58,7 @@ export function settle(plugins: readonly Plugin[]): { plugins: Plugin[]; clashes
     }) as Plugin
     kept.push(trimmed)
     for (const { claim, holder } of taken) {
-      clashes.push({ plugin: plugin.name, message: `${said(claim)}已属于插件 ${holder}，此处的同名项未生效。一个名称只能属于一个插件，请停用其中一个。` })
+      clashes.push({ plugin: plugin.name, message: tr`${said(claim)}已属于插件 ${holder}，此处的同名项未生效。一个名称只能属于一个插件，请停用其中一个。` })
     }
   }
   return { plugins: kept, clashes }

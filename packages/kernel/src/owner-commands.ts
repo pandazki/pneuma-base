@@ -20,19 +20,20 @@ import { REQUEST_COMMANDS } from './request-commands.js'
 import { SECRET_COMMANDS } from './secret-commands.js'
 import { STORAGE_COMMANDS } from './storage-commands.js'
 import { isDescribed, isFailure, type Grant, type GrantId } from '@pneuma-base/sdk'
+import { tr } from './tr.js'
 
 export type { Outcome } from './kernel-command.js'
 
 const grantCreate = command({
   name: 'grant create',
   act: { kind: 'granted', object: 'name' },
-  summary: '新建授权：授权对象、区域、只读或读写',
+  summary: tr`新建授权：授权对象、区域、只读或读写`,
   params: {
-    positional: [{ name: 'name', hint: '授权名称', required: true, pattern: GRANT_NAME.source }],
+    positional: [{ name: 'name', hint: tr`授权名称`, required: true, pattern: GRANT_NAME.source }],
     flags: [
-      { name: 'agent', hint: '授权对象', kind: 'value', required: true },
-      { name: 'area', hint: '子文件夹', kind: 'value' },
-      { name: 'read-only', hint: '只读', kind: 'boolean' },
+      { name: 'agent', hint: tr`授权对象`, kind: 'value', required: true },
+      { name: 'area', hint: tr`子文件夹`, kind: 'value' },
+      { name: 'read-only', hint: tr`只读`, kind: 'boolean' },
     ],
   },
   destructive: false,
@@ -43,51 +44,51 @@ const grantCreate = command({
     let area: Grant['area'] = null
     if (areaInput !== null) {
       const parsed = parseLibraryPath(library.root, areaInput)
-      if (parsed === null || regionOf(parsed) !== 'content') return refused('bad-area', `区域必须是资料库中的子文件夹：${areaInput}`)
+      if (parsed === null || regionOf(parsed) !== 'content') return refused('bad-area', tr`区域必须是资料库中的子文件夹：${areaInput}`)
       area = parsed
     }
     const local = await readGrantFile(call.ctx.home, name)
-    if (local && local.library !== library.root) return refused('grant-name-taken', `本机已有名为 ${name} 的授权，指向另一个资料库：${local.library}`)
+    if (local && local.library !== library.root) return refused('grant-name-taken', tr`本机已有名为 ${name} 的授权，指向另一个资料库：${local.library}`)
     const existing = library.config.grants.find((g) => g.name === name)
     if (existing && (existing.agent !== agent || existing.area !== area || existing.readOnly !== readOnly)) {
-      return refused('grant-exists', `此资料库已有名为 ${name} 的授权，授权对象为 ${existing.agent}。请先撤销再新建。`)
+      return refused('grant-exists', tr`此资料库已有名为 ${name} 的授权，授权对象为 ${existing.agent}。请先撤销再新建。`)
     }
     // Creating the same grant again keeps its id and rewrites the local copy.
     const grant: Grant = existing ?? { id: randomUUID() as GrantId, name, agent, area, readOnly }
     const saved = existing ? { library, problems: [] } : await saveConfig(library.root, { ...library.config, grants: [...library.config.grants, grant] }, call.table, call.ctx)
     const file = await writeGrantFile(call.ctx.home, { name: grant.name, library: library.root, grant: grant.id })
-    return done(`已新建授权 ${grant.name}，授权对象为 ${grant.agent}。本机副本：${file}`, { grant, file }, saved.library, saved.problems)
+    return done(tr`已新建授权 ${grant.name}，授权对象为 ${grant.agent}。本机副本：${file}`, { grant, file }, saved.library, saved.problems)
   },
 })
 
 const grantRevoke = command({
   name: 'grant revoke',
   act: { kind: 'revoked', object: 'name' },
-  summary: '撤销授权',
-  params: { positional: [{ name: 'name', hint: '授权名称', required: true }] },
+  summary: tr`撤销授权`,
+  params: { positional: [{ name: 'name', hint: tr`授权名称`, required: true }] },
   destructive: false,
   ownerOnly: true,
   scope: 'library',
   async run({ name }, call) {
     const { library } = call.ctx
     const grant = library.config.grants.find((g) => g.name === name)
-    if (!grant) return refused('no-such-grant', `此资料库没有名为 ${name} 的授权`)
+    if (!grant) return refused('no-such-grant', tr`此资料库没有名为 ${name} 的授权`)
     const saved = await saveConfig(library.root, { ...library.config, grants: library.config.grants.filter((g) => g.id !== grant.id) }, call.table, call.ctx)
     const local = await readGrantFile(call.ctx.home, name)
     if (local?.library === library.root) await removeGrantFile(call.ctx.home, name)
-    return done(`已撤销授权 ${name}。`, { grant }, saved.library, saved.problems)
+    return done(tr`已撤销授权 ${name}。`, { grant }, saved.library, saved.problems)
   },
 })
 
 const skillInstall = command({
   name: 'skill install',
   act: { kind: 'installed', object: 'grant' },
-  summary: '为 Agent 产品写入指向资料库说明的技能',
+  summary: tr`为 Agent 产品写入指向资料库说明的技能`,
   params: {
-    positional: [{ name: 'grant', hint: '授权名称', required: true }],
+    positional: [{ name: 'grant', hint: tr`授权名称`, required: true }],
     flags: [
-      { name: 'agent', hint: 'Agent 产品', kind: 'value' },
-      { name: 'dir', hint: '技能目录', kind: 'value', required: true },
+      { name: 'agent', hint: tr`Agent 产品`, kind: 'value' },
+      { name: 'dir', hint: tr`技能目录`, kind: 'value', required: true },
     ],
   },
   destructive: false,
@@ -97,13 +98,13 @@ const skillInstall = command({
   async run({ grant: grantName, agent: agentInput, dir }, call) {
     const { library } = call.ctx
     const grant = library.config.grants.find((g) => g.name === grantName)
-    if (!grant) return refused('no-such-grant', `此资料库没有名为 ${grantName} 的授权`)
+    if (!grant) return refused('no-such-grant', tr`此资料库没有名为 ${grantName} 的授权`)
     const agent = agentInput ?? grant.agent
     const folder = join(typedDir(dir, call.ctx.session.cwd), `pneuma-base-${grant.name}`)
     const file = join(folder, 'SKILL.md')
     const { launcher } = await ensureLauncher(call.ctx.home, call.env)
     await writeAtomic(file, skillText(grant.name, library.root, launcher.path), folder)
-    const text = `已为 ${agent} 写入技能：${file}`
+    const text = tr`已为 ${agent} 写入技能：${file}`
     if (agent !== 'codex' && !agent.startsWith('codex-')) return done(text, { file })
     const hint = codexHint(library.root)
     return done(`${text}\n${hint}`, { file, hint })
@@ -117,8 +118,8 @@ export const KERNEL_COMMANDS: readonly KernelCommand[] = [
   skillInstall,
   command({
     name: 'archive purge',
-    act: { kind: 'removed', name: '归档' },
-    summary: '清空归档',
+    act: { kind: 'removed', name: tr`归档` },
+    summary: tr`清空归档`,
     params: {},
     destructive: true,
     ownerOnly: true,
@@ -128,15 +129,15 @@ export const KERNEL_COMMANDS: readonly KernelCommand[] = [
       const store = storageOf(call.ctx.library.root)
       for (let tries = 0; ; tries++) {
         const [there] = await store.glance([ARCHIVE_DIR])
-        if (there === undefined || !isDescribed(there) || there.kind !== 'dir') return done('暂无归档条目。', { removed: 0, paths: [] })
+        if (there === undefined || !isDescribed(there) || there.kind !== 'dir') return done(tr`暂无归档条目。`, { removed: 0, paths: [] })
         const paths = (await itemsUnder(store, ARCHIVE_DIR)).map((t) => t.path)
         const removed = await store.remove(ARCHIVE_DIR, there.token ?? '')
         if (isFailure(removed)) {
           if (removed.reason === 'refused' && tries < 3) continue
-          return refused('busy', `归档目录正在被修改，未清空：${removed.reason}`)
+          return refused('busy', tr`归档目录正在被修改，未清空：${removed.reason}`)
         }
         const heard = paths.length === 0 ? { problems: [] } : await eachPlugin(call.ctx, (plugin, pctx) => plugin.onPurged?.(paths, pctx))
-        return done(`已清空归档，删除 ${paths.length} 个条目。`, { removed: paths.length, paths }, undefined, heard.problems)
+        return done(tr`已清空归档，删除 ${paths.length} 个条目。`, { removed: paths.length, paths }, undefined, heard.problems)
       }
     },
   }),

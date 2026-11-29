@@ -4,6 +4,7 @@ import { X } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { api, type CallReply } from './api'
 import { FilterChoice, Segmented } from './controls'
+import { tr } from './tr'
 
 /** A `multiple` input's values: its lines, trimmed, empty ones left out. */
 const lines = (text: string) => text.split('\n').map((l) => l.trim()).filter((l) => l !== '')
@@ -38,7 +39,7 @@ export async function perform(action: Action, values: Record<string, string>, co
   if (save === undefined) return api.pass(fill(action.call, values, action.inputs), confirmed, onProgress)
   const rest = Object.fromEntries(Object.entries(values).filter(([name]) => name !== save.input))
   const name = save.name.replace(/\{([^{}]+)\}/g, (whole, input: string) => rest[input] ?? whole)
-  return (await api.save(fill(action.call, rest, action.inputs), confirmed, save.input, name)) ?? { tone: 'good', text: `已导出 ${name}`, result: null }
+  return (await api.save(fill(action.call, rest, action.inputs), confirmed, save.input, name)) ?? { tone: 'good', text: tr`已导出 ${name}`, result: null }
 }
 
 const initial = (inputs: ActionInput[]) => Object.fromEntries(inputs.map((i) => [i.name, i.value ?? i.options?.[0]?.value ?? '']))
@@ -182,14 +183,14 @@ export function ActionDialog({ action, preset = {}, leaving, onCancel, onSubmit 
 <p id="dialog-confirm">{action.confirm}</p>
             ) : null}
           </div>
-          <button type="button" className="icon-btn" aria-label="关闭" data-tip="关闭" onClick={onCancel}>
+          <button type="button" className="icon-btn" aria-label={tr`关闭`} data-tip={tr`关闭`} onClick={onCancel}>
             <X strokeWidth={2} aria-hidden />
           </button>
         </div>
         {shown.length > 0 ? (
           <div className="dialog-body">
             {shown.map((input) => {
-              const hint = wrong.has(input.name) && !input.hint ? '格式错误' : input.hint
+              const hint = wrong.has(input.name) && !input.hint ? tr`格式错误` : input.hint
               const hintId = hint ? `hint-${input.name}` : undefined
               // An input whose label is empty says itself, as a choice of named kinds does: no label is drawn, and the dialog's title names it.
               const label = input.label || name
@@ -250,7 +251,7 @@ export function ActionDialog({ action, preset = {}, leaving, onCancel, onSubmit 
         ) : null}
         <div className="dialog-foot">
           <button type="button" className="btn" data-cancel onClick={onCancel}>
-            取消
+            {tr`取消`}
           </button>
           <button type="submit" className={`btn ${danger ? 'btn-danger' : 'btn-primary'}`} disabled={wrong.size > 0 || unchosen}>
             {name}

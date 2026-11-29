@@ -8,6 +8,7 @@ import { useState } from 'react'
 import { ActionBar } from './actions'
 import { Blocks } from './blocks'
 import { IN_SHELL, tellShell } from './shell'
+import { tr } from './tr'
 
 type State = 'done' | 'current' | 'todo'
 
@@ -22,7 +23,7 @@ function Mark({ state }: { state: State }) {
 function StepRow({ step, n, state }: { step: Step; n: number; state: State }) {
   const [open, setOpen] = useState(false)
   const shown = state === 'current' || open
-  const label = `第 ${n} 步，${step.title}，${state === 'done' ? '已完成' : state === 'current' ? '进行中' : '未完成'}`
+  const label = tr`第 ${n} 步，${step.title}，${state === 'done' ? tr`已完成` : state === 'current' ? tr`进行中` : tr`未完成`}`
   return (
     <li className="step" data-state={state} aria-label={label}>
       {state !== 'current' ? (
@@ -76,7 +77,7 @@ export function DropView({ block }: { block: Extract<Block, { kind: 'drop' }> })
           <Upload strokeWidth={1.75} />
         </span>
         <ActionBar actions={[block.action]} small={false} />
-        <span className="drop-hint">添加到 {block.to}/，标记为我导入</span>
+        <span className="drop-hint">{tr`添加到 ${block.to}/，标记为我导入`}</span>
       </div>
     )
   }
@@ -86,9 +87,9 @@ export function DropView({ block }: { block: Extract<Block, { kind: 'drop' }> })
         <Upload strokeWidth={1.75} />
       </span>
       <span className="drop-title">
-        将文件或文件夹拖到此处，或 <span className="drop-choose">选择…</span>
+        {tr`将文件或文件夹拖到此处，或`} <span className="drop-choose">{tr`选择…`}</span>
       </span>
-      <span className="drop-hint">添加到 {block.to}/，标记为我导入；拖到窗口任意位置均可</span>
+      <span className="drop-hint">{tr`添加到 ${block.to}/，标记为我导入；拖到窗口任意位置均可`}</span>
     </button>
   )
 }

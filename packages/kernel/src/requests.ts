@@ -28,6 +28,7 @@ import {
   type RequestOutcome,
   type Row,
 } from '@pneuma-base/sdk'
+import { tr } from './tr.js'
 
 /** How many requests one agent may have waiting on the owner at once. */
 const MAX_PENDING = 20
@@ -66,12 +67,12 @@ function invocation(ctx: Pick<Context, 'actor'> & { library: Library | null }): 
   const { actor, library } = ctx
   const grant = actor.kind === 'agent' && actor.grant !== null ? library?.config.grants.find((g) => g.id === actor.grant) : undefined
   if (grant) return `pneuma-base @${grant.name}`
-  return ['pneuma-base', '--library', library === null ? '<资料库目录>' : quote(library.root), ...(actor.kind === 'agent' ? ['--as', quote(actor.name)] : [])].join(' ')
+  return ['pneuma-base', '--library', library === null ? tr`<资料库目录>` : quote(library.root), ...(actor.kind === 'agent' ? ['--as', quote(actor.name)] : [])].join(' ')
 }
 
 /** The line that asks the owner for this command, as the refusal of it in an agent's session ends. */
 export function askLine(ctx: Pick<Context, 'actor'> & { library: Library | null }, name: string, args: OwnerArgs): string {
-  return `${invocation(ctx)} ask "<原因>" ${commandLine(name, args)}`
+  return tr`${invocation(ctx)} ask "<原因>" ${commandLine(name, args)}`
 }
 
 // ---- reading ----
@@ -169,7 +170,7 @@ async function backfilled(root: string): Promise<void> {
     const rows: Row[] = [...touched.values()].map((row) => ({ key: row.id, fields: fieldsOf(row), value: row }))
     const put = await records.put({ requests: rows, ...(cursor === null ? { meta: [{ key: 'version', value: ROWS_VERSION }] } : {}) }, { cursor: batch.cursor, expect: cursor })
     if (put.written && !batch.more) return
-    if (tries > 50) throw new Error('请求记录持续被其他进程改写')
+    if (tries > 50) throw new Error(tr`请求记录持续被其他进程改写`)
   }
 }
 
@@ -225,22 +226,22 @@ const oneLine = (text: string) =>
     .split('\n')
     .map((l) => l.trim())
     .filter((l) => l !== '')
-    .join('；')
+    .join(tr`；`)
 
 /** Where a request stands, in one sentence: pending, withdrawn, declined and why, approved and what the command answered. */
 export function endText(r: OwnerRequest): string {
   const s = r.status
   switch (s.kind) {
     case 'pending':
-      return '待处理'
+      return tr`待处理`
     case 'withdrawn':
-      return `已撤回（${when(s.at)}）`
+      return tr`已撤回（${when(s.at)}）`
     case 'declined':
-      return `已拒绝（${when(s.at)}）${s.reason === null ? '' : `，原因：${s.reason}`}`
+      return tr`已拒绝（${when(s.at)}）${s.reason === null ? '' : tr`，原因：${s.reason}`}`
     case 'approved': {
       const o = s.outcome
-      const answered = o.outcome === 'failed' ? `运行时出错：${o.message}` : o.outcome === 'refused' ? `命令被拒绝（${o.reason}）：${oneLine(o.text)}` : `运行结果：${oneLine(o.text)}`
-      return `已批准（${when(s.at)}），${answered}`
+      const answered = o.outcome === 'failed' ? tr`运行时出错：${o.message}` : o.outcome === 'refused' ? tr`命令被拒绝（${o.reason}）：${oneLine(o.text)}` : tr`运行结果：${oneLine(o.text)}`
+      return tr`已批准（${when(s.at)}），${answered}`
     }
   }
 }
@@ -256,9 +257,9 @@ const refusal = (reason: Refused['reason'], text: string): Refused => ({ outcome
 
 /** Why `c` cannot be asked for, or null when it can: owner-only, losing no data, and not marked as the owner's in person. */
 function notAskable(c: OwnerCommandInfo, ctx: Context): Refused | null {
-  if (c.destructive) return refusal('red-line', `「${c.name}」将丢失数据，属于限制操作：仅所有者可执行，需当面确认，不能提交请求代批。如确有需要，请直接告知所有者。`)
-  if (!c.ownerOnly) return refusal('run-it-yourself', `「${c.name}」可直接执行，无需请求所有者：${invocation(ctx)} ${c.name}${c.usage === null ? '' : ` ${c.usage}`}`)
-  if (!c.askable) return refusal('not-askable', `「${c.name}」不能提交请求代批：须由所有者在自己的终端中执行。如确有需要，请直接告知所有者。`)
+  if (c.destructive) return refusal('red-line', tr`「${c.name}」将丢失数据，属于限制操作：仅所有者可执行，需当面确认，不能提交请求代批。如确有需要，请直接告知所有者。`)
+  if (!c.ownerOnly) return refusal('run-it-yourself', tr`「${c.name}」可直接执行，无需请求所有者：${invocation(ctx)} ${c.name}${c.usage === null ? '' : ` ${c.usage}`}`)
+  if (!c.askable) return refusal('not-askable', tr`「${c.name}」不能提交请求代批：须由所有者在自己的终端中执行。如确有需要，请直接告知所有者。`)
   return null
 }
 
@@ -268,13 +269,13 @@ function notAskable(c: OwnerCommandInfo, ctx: Context): Refused | null {
  */
 export async function ask(req: AskRequest, ctx: Context, commands: readonly OwnerCommandInfo[]): Promise<AskResult> {
   const by = askerOf(ctx.actor)
-  if (by === null) return refusal('not-an-agent', 'ask 用于 Agent 向所有者提交请求；所有者可直接运行该命令。')
+  if (by === null) return refusal('not-an-agent', tr`ask 用于 Agent 向所有者提交请求；所有者可直接运行该命令。`)
   const { root } = ctx.library
   if (req.kind === 'withdraw') return withdraw(root, req.id, by, ctx.now)
   const c = commands.find((x) => x.name === req.command)
-  if (c === undefined) return refusal('unknown-command', `所有者命令 ${req.command} 不存在。${invocation(ctx)} --help 列出此资料库可用的命令。`)
+  if (c === undefined) return refusal('unknown-command', tr`所有者命令 ${req.command} 不存在。${invocation(ctx)} --help 列出此资料库可用的命令。`)
   const why = req.why.trim()
-  const wrong = notAskable(c, ctx) ?? (why === '' ? refusal('usage', 'ask 须写明原因，所有者据此决定是否批准。') : null)
+  const wrong = notAskable(c, ctx) ?? (why === '' ? refusal('usage', tr`ask 须写明原因，所有者据此决定是否批准。`) : null)
   if (wrong !== null) return wrong
   const checked = checkArgs(c.name, c.params, req.args)
   if ('usage' in checked) return refusal('usage', checked.usage)
@@ -282,7 +283,7 @@ export async function ask(req: AskRequest, ctx: Context, commands: readonly Owne
   const mine = await pendingRequests(root, by)
   const same = mine.find((r) => r.line === line)
   if (same) return { outcome: 'asked', request: same, again: true, problems: [] }
-  const tooMany = refusal('too-many', `已有 ${MAX_PENDING} 个请求等待所有者处理。请等待处理，或用 ask --withdraw <请求编号> 撤回不再需要的请求。`)
+  const tooMany = refusal('too-many', tr`已有 ${MAX_PENDING} 个请求等待所有者处理。请等待处理，或用 ask --withdraw <请求编号> 撤回不再需要的请求。`)
   if (mine.length >= MAX_PENDING) return tooMany
   const asked = { kind: 'asked' as const, at: ctx.now, by, session: ctx.session.id, why, command: c.name, args: req.args }
   const id = `r-${randomBytes(4).toString('hex')}` as RequestId
@@ -300,9 +301,9 @@ export async function ask(req: AskRequest, ctx: Context, commands: readonly Owne
 
 async function withdraw(root: string, id: string, by: Asker, now: Instant): Promise<AskResult> {
   const r = await requestNamed(root, id)
-  if (r === null) return refusal('no-such-request', `请求 ${id} 不存在。`)
-  if (!sameAsker(r.by, by)) return refusal('not-yours', `请求 ${id} 由 ${r.by.name} 提交，仅提交该请求的 Agent 可撤回。`)
-  if (!isPending(r)) return refusal('not-pending', `请求 ${id} ${endText(r)}，无法撤回。`)
+  if (r === null) return refusal('no-such-request', tr`请求 ${id} 不存在。`)
+  if (!sameAsker(r.by, by)) return refusal('not-yours', tr`请求 ${id} 由 ${r.by.name} 提交，仅提交该请求的 Agent 可撤回。`)
+  if (!isPending(r)) return refusal('not-pending', tr`请求 ${id} ${endText(r)}，无法撤回。`)
   await append(root, r.id, { kind: 'withdrawn', at: now })
   return { outcome: 'withdrawn', request: { ...r, status: { kind: 'withdrawn', at: now } }, problems: [] }
 }
@@ -326,12 +327,12 @@ export async function requestsFor(ctx: Context): Promise<CheckResult['requests']
 
 // ---- the owner's side ----
 
-const ID = { name: 'id', hint: '请求编号', required: true } as const
+const ID = { name: 'id', hint: tr`请求编号`, required: true } as const
 export const APPROVE = { name: 'request approve', params: { positional: [ID] } } as const
-export const DECLINE = { name: 'request decline', params: { positional: [ID, { name: 'reason', hint: '原因' }] } } as const
+export const DECLINE = { name: 'request decline', params: { positional: [ID, { name: 'reason', hint: tr`原因` }] } } as const
 
-const approveAction = (id: RequestId): Action => ({ label: '批准', tone: 'default', confirm: null, ...formOf(APPROVE, { fixed: { id } }) })
-const declineAction = (id: RequestId): Action => ({ label: '拒绝', tone: 'default', confirm: null, ...formOf(DECLINE, { fixed: { id } }) })
+const approveAction = (id: RequestId): Action => ({ label: tr`批准`, tone: 'default', confirm: null, ...formOf(APPROVE, { fixed: { id } }) })
+const declineAction = (id: RequestId): Action => ({ label: tr`拒绝`, tone: 'default', confirm: null, ...formOf(DECLINE, { fixed: { id } }) })
 
 /** What approving a request runs, in the product's words: the act its command declares, else the command's summary; null for a command the library no longer has. */
 function doesOf(r: OwnerRequest, commands: readonly OwnerCommandInfo[], titles: ReadonlyMap<string, string>): string | null {
@@ -353,7 +354,7 @@ export async function requestAsks(library: Library, commands: readonly OwnerComm
       about: null,
       actions: [approveAction(r.id), declineAction(r.id)],
       suggested: 0,
-      kind: '请求批准',
+      kind: tr`请求批准`,
       why: r.why,
       ...(does === null ? {} : { note: does }),
     }
@@ -362,8 +363,8 @@ export async function requestAsks(library: Library, commands: readonly OwnerComm
 
 /** A pending request in the lines `show home` prints for its ask. */
 export const pendingLines = (r: OwnerRequest) => [
-  `- ${r.why}（${r.by.name}）`,
+  tr`- ${r.why}（${r.by.name}）`,
   `    ${r.line}`,
-  `    $ request approve ${r.id}  # 批准（仅所有者）（推荐）`,
-  `    $ request decline ${r.id} [<原因>]  # 拒绝（仅所有者）`,
+  tr`    $ request approve ${r.id}  # 批准（仅所有者）（推荐）`,
+  tr`    $ request decline ${r.id} [<原因>]  # 拒绝（仅所有者）`,
 ]

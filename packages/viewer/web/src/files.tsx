@@ -13,6 +13,7 @@ import { BlockView } from './blocks'
 import { Menu, type MenuEntry } from './controls'
 import { useEnv } from './env'
 import { IN_SHELL, tellShell, type MenuItem, type ShellCommand, type ShellFileEvent } from './shell'
+import { tr } from './tr'
 
 type Table = Extract<Block, { kind: 'table' }>
 type Placed = TableRow & { place: RowPlace }
@@ -157,7 +158,7 @@ function QuickView({ row, onClose, onArrow }: { row: Placed; onClose(): void; on
       <div className="quick-view-card" onClick={(e) => e.stopPropagation()}>
         <div className="quick-view-head">
           <span className="truncate">{name}</span>
-          <button type="button" className="icon-btn" aria-label="关闭" data-tip="关闭" onClick={onClose}>
+          <button type="button" className="icon-btn" aria-label={tr`关闭`} data-tip={tr`关闭`} onClick={onClose}>
             <X strokeWidth={2} aria-hidden />
           </button>
         </div>
@@ -190,7 +191,7 @@ export function RenameField({ name, onDone }: { name: string; onDone(name: strin
     <input
       ref={ref}
       className="rename-field"
-      aria-label="新名称"
+      aria-label={tr`新名称`}
       defaultValue={name}
       spellCheck={false}
       onClick={(e) => e.stopPropagation()}
@@ -408,8 +409,8 @@ export function useFiles(block: Table): Files | null {
         return
       }
       const lead: MenuEntry[] = [
-        ...(on.some((r) => r.place.kind === 'file') ? [{ label: '快速查看', keys: '空格', onSelect: () => preview(on) }] : []),
-        { label: '复制路径', onSelect: () => copyPaths(on) },
+        ...(on.some((r) => r.place.kind === 'file') ? [{ label: tr`快速查看`, keys: tr`空格`, onSelect: () => preview(on) }] : []),
+        { label: tr`复制路径`, onSelect: () => copyPaths(on) },
       ]
       const safe = own.filter((a) => !a.danger).map((a) => ({ label: a.label, onSelect: a.run }))
       const danger = own.filter((a) => a.danger).map((a) => ({ label: a.label, danger: true, onSelect: a.run }))
@@ -542,7 +543,7 @@ export function useFiles(block: Table): Files | null {
   const overlay = (
     <>
       {quickRow ? <QuickView row={quickRow} onClose={() => setQuick(false)} onArrow={(k, s) => move(k === 'ArrowUp' || k === 'ArrowLeft' ? -1 : 1, s)} /> : null}
-      {menu ? <Menu label="所选文件" entries={menu.entries} at={menu.at} onClose={() => setMenu(null)} /> : null}
+      {menu ? <Menu label={tr`所选文件`} entries={menu.entries} at={menu.at} onClose={() => setMenu(null)} /> : null}
     </>
   )
 
@@ -558,7 +559,7 @@ function Badges({ row }: { row: Placed }) {
     <>
       {tag ? <span className="tile-badge" data-tone={tag.tone} aria-label={tag.text} data-tip={tag.text} role="img" /> : null}
       {row.place.elsewhere ? (
-        <span className="tile-cloud" aria-label="内容未下载" data-tip="内容未下载" role="img">
+        <span className="tile-cloud" aria-label={tr`内容未下载`} data-tip={tr`内容未下载`} role="img">
           <Cloud strokeWidth={2} aria-hidden />
         </span>
       ) : null}
@@ -630,7 +631,7 @@ export function IconGrid({ block, files, pager }: { block: Table; files: Files; 
         data-files
         role="listbox"
         aria-multiselectable
-        aria-label="文件"
+        aria-label={tr`文件`}
         onKeyDown={(e) => files.onKeyDown(e, across())}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}

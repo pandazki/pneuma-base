@@ -1,5 +1,6 @@
 // Moments in the viewer's local time: short on the page, relative for the recent past, whole on hover.
 import { useEffect, useState } from 'react'
+import { tr } from './tr'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
@@ -12,7 +13,7 @@ const MINUTE = 60_000
 function ago(d: Date, now: Date): string | null {
   const ms = now.getTime() - d.getTime()
   if (ms < -MINUTE || ms >= 60 * MINUTE) return null
-  return ms < 2 * MINUTE ? '刚刚' : `${Math.floor(ms / MINUTE)} 分钟前`
+  return ms < 2 * MINUTE ? tr`刚刚` : tr`${Math.floor(ms / MINUTE)} 分钟前`
 }
 
 /**
@@ -25,12 +26,12 @@ export function shortTime(iso: string, now = new Date()): string {
   const recent = ago(d, now)
   if (recent) return recent
   const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`
-  if (sameDay(d, now)) return `今天 ${hm}`
+  if (sameDay(d, now)) return tr`今天 ${hm}`
   const yesterday = new Date(now)
   yesterday.setDate(now.getDate() - 1)
-  if (sameDay(d, yesterday)) return `昨天 ${hm}`
-  if (d.getFullYear() === now.getFullYear()) return `${d.getMonth() + 1}月${d.getDate()}日 ${hm}`
-  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`
+  if (sameDay(d, yesterday)) return tr`昨天 ${hm}`
+  if (d.getFullYear() === now.getFullYear()) return tr`${d.getMonth() + 1}月${d.getDate()}日 ${hm}`
+  return tr`${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`
 }
 
 /**
@@ -51,8 +52,8 @@ export function feedMoments(rows: readonly { at: string; day: boolean }[], now: 
     if (day || sameDay(d, now)) return hm
     const yesterday = new Date(now)
     yesterday.setDate(now.getDate() - 1)
-    if (sameDay(d, yesterday)) return `昨天 ${hm}`
-    return d.getFullYear() === now.getFullYear() ? `${d.getMonth() + 1}月${d.getDate()}日` : `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`
+    if (sameDay(d, yesterday)) return tr`昨天 ${hm}`
+    return d.getFullYear() === now.getFullYear() ? tr`${d.getMonth() + 1}月${d.getDate()}日` : tr`${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`
   })
 }
 

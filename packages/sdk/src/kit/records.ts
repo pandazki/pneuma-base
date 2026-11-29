@@ -6,6 +6,7 @@
 import { randomBytes } from 'node:crypto'
 import { isFailure, type Place, type PlaceStore } from '../storage.js'
 import type { Instant, PluginContext } from '../types.js'
+import { tr } from '../tr.js'
 
 /** Who wrote a record, from the context's actor. */
 export type RecordActor = { kind: 'agent' | 'owner' | 'plugin'; name: string }
@@ -66,7 +67,7 @@ function stampOf<B extends object>(ctx: PluginContext, body: B): Envelope & B {
 function recordOf<B extends object>(raw: unknown, parse: Parse<B>): (Envelope & B) | string {
   const actor = isObject(raw) ? raw.actor : null
   if (!isObject(raw) || typeof raw.id !== 'string' || typeof raw.at !== 'string' || typeof raw.session !== 'string' || !isObject(actor) || typeof actor.kind !== 'string' || typeof actor.name !== 'string') {
-    return '缺 id、at、actor 或 session'
+    return tr`缺 id、at、actor 或 session`
   }
   const body = parse(raw)
   return typeof body === 'string' ? body : { ...body, id: raw.id, at: raw.at as Instant, actor: actor as RecordActor, session: raw.session }
@@ -90,7 +91,7 @@ function linesOf(text: string, at: string): Stored[] {
     try {
       return [{ at: `${at}#${i + 1}`, raw: JSON.parse(line) as unknown }]
     } catch {
-      return [{ at: `${at}#${i + 1}`, raw: null, bad: '不是一行 JSON' }]
+      return [{ at: `${at}#${i + 1}`, raw: null, bad: tr`不是一行 JSON` }]
     }
   })
 }
@@ -169,7 +170,7 @@ export function recordStore<B extends object>(ctx: PluginContext, name: string, 
         const page: RecordPage<B> | null = await store.since(cursor)
         if (page === null) {
           // The facts were rewritten under the cursor while reading: read them all again.
-          if (cursor === null) throw new Error(`无法读取 ${name} 的记录`)
+          if (cursor === null) throw new Error(tr`无法读取 ${name} 的记录`)
           all.records.length = 0
           all.skipped.length = 0
           cursor = null

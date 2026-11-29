@@ -49,42 +49,43 @@ import { useEnv } from '../env'
 import { feedMoments, fullTime, useNow } from '../time'
 import { ActorBadge } from './actor'
 import { Pager, turns } from './pager'
+import { tr } from '../tr'
 
 type Feed = Extract<Block, { kind: 'feed' }>
 
 /** The words for whose act a row was; an agent's own and the owner's own say nothing more than the mark. */
-const WHOSE: Record<NonNullable<FeedRow['whose']>, string | null> = { agent: null, owner: null, approved: '所有者批准', observed: '检测到' }
+const WHOSE: Record<NonNullable<FeedRow['whose']>, string | null> = { agent: null, owner: null, approved: tr`所有者批准`, observed: tr`检测到` }
 
 /** Each kind of act as the icon a row shows, and its word for a screen reader. */
 const ACTS: Record<FeedAct, { icon: LucideIcon; word: string }> = {
-  created: { icon: FolderPlus, word: '初始化' },
-  on: { icon: ToggleRight, word: '启用' },
-  off: { icon: ToggleLeft, word: '停用' },
-  connected: { icon: Plug, word: '连接' },
-  disconnected: { icon: Unplug, word: '断开连接' },
-  granted: { icon: KeyRound, word: '新建授权' },
-  revoked: { icon: Ban, word: '撤销' },
-  installed: { icon: PackagePlus, word: '安装' },
-  uninstalled: { icon: PackageMinus, word: '卸载' },
-  set: { icon: SlidersHorizontal, word: '设为' },
-  synced: { icon: RefreshCw, word: '同步' },
-  exported: { icon: ArrowUpFromLine, word: '导出' },
-  declined: { icon: CircleX, word: '拒绝' },
-  hidden: { icon: EyeOff, word: '忽略' },
-  shown: { icon: Eye, word: '取消忽略' },
-  generated: { icon: Sparkles, word: '生成' },
-  imported: { icon: ArrowDownToLine, word: '导入' },
-  changed: { icon: Pencil, word: '修改' },
-  moved: { icon: FolderInput, word: '移动' },
-  archived: { icon: Archive, word: '归档' },
-  restored: { icon: ArchiveRestore, word: '取消归档' },
-  note: { icon: MessageSquareText, word: '备注' },
-  decision: { icon: Flag, word: '决策' },
-  task: { icon: Play, word: '任务' },
-  basis: { icon: Link2, word: '补充依据' },
-  removed: { icon: Trash2, word: '清除' },
-  command: { icon: Terminal, word: '执行' },
-  request: { icon: MessageCircleQuestion, word: '请求' },
+  created: { icon: FolderPlus, word: tr`初始化` },
+  on: { icon: ToggleRight, word: tr`启用` },
+  off: { icon: ToggleLeft, word: tr`停用` },
+  connected: { icon: Plug, word: tr`连接` },
+  disconnected: { icon: Unplug, word: tr`断开连接` },
+  granted: { icon: KeyRound, word: tr`新建授权` },
+  revoked: { icon: Ban, word: tr`撤销` },
+  installed: { icon: PackagePlus, word: tr`安装` },
+  uninstalled: { icon: PackageMinus, word: tr`卸载` },
+  set: { icon: SlidersHorizontal, word: tr`设为` },
+  synced: { icon: RefreshCw, word: tr`同步` },
+  exported: { icon: ArrowUpFromLine, word: tr`导出` },
+  declined: { icon: CircleX, word: tr`拒绝` },
+  hidden: { icon: EyeOff, word: tr`忽略` },
+  shown: { icon: Eye, word: tr`取消忽略` },
+  generated: { icon: Sparkles, word: tr`生成` },
+  imported: { icon: ArrowDownToLine, word: tr`导入` },
+  changed: { icon: Pencil, word: tr`修改` },
+  moved: { icon: FolderInput, word: tr`移动` },
+  archived: { icon: Archive, word: tr`归档` },
+  restored: { icon: ArchiveRestore, word: tr`取消归档` },
+  note: { icon: MessageSquareText, word: tr`备注` },
+  decision: { icon: Flag, word: tr`决策` },
+  task: { icon: Play, word: tr`任务` },
+  basis: { icon: Link2, word: tr`补充依据` },
+  removed: { icon: Trash2, word: tr`清除` },
+  command: { icon: Terminal, word: tr`执行` },
+  request: { icon: MessageCircleQuestion, word: tr`请求` },
 }
 
 /** What following a link takes from a click or a key: a tab of its own with ⌘ or Ctrl, or the middle button. */

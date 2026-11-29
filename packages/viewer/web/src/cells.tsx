@@ -9,6 +9,7 @@ import { ViewIcon } from './icons'
 import { cellFont, fitMiddle } from './measure'
 import { IN_SHELL, tellShell } from './shell'
 import { fullTime, shortTime, useNow } from './time'
+import { tr } from './tr'
 
 /** A moment in the viewer's local time, short and relative for the recent past, the whole of it on hover. */
 export function Moment({ at, format = shortTime }: { at: string; format?: (iso: string, now: Date) => string }) {
@@ -23,7 +24,7 @@ export function Moment({ at, format = shortTime }: { at: string; format?: (iso: 
 /** What something is for, on demand: an ⓘ beside its name that says it in a tooltip, and to a screen reader as its description. */
 export function About({ text, title }: { text: string; title: string }) {
   return (
-    <span className="about" role="img" tabIndex={0} aria-label={`${title}：${text}`} data-tip={text}>
+    <span className="about" role="img" tabIndex={0} aria-label={tr`${title}：${text}`} data-tip={text}>
       <Info strokeWidth={2} aria-hidden />
     </span>
   )
@@ -58,8 +59,8 @@ function CopyButton({ value }: { value: string }) {
       type="button"
       className="copy"
       data-done={copied || undefined}
-      aria-label={copied ? '已复制' : '复制'}
-      data-tip={copied ? '已复制' : '复制'}
+      aria-label={copied ? tr`已复制` : tr`复制`}
+      data-tip={copied ? tr`已复制` : tr`复制`}
       onClick={(e) => {
         e.stopPropagation()
         navigator.clipboard.writeText(value).then(() => setCopied(true), () => undefined)
@@ -77,8 +78,8 @@ function RevealButton({ path }: { path: string }) {
     <button
       type="button"
       className="copy"
-      aria-label="在访达中显示"
-      data-tip="在访达中显示"
+      aria-label={tr`在访达中显示`}
+      data-tip={tr`在访达中显示`}
       onClick={(e) => {
         e.stopPropagation()
         tellShell({ type: 'reveal-local', path })
@@ -96,8 +97,8 @@ export function ReopenButton({ reopen }: { reopen: Reopen }) {
     <button
       type="button"
       className="icon-btn reopen"
-      aria-label="打开对话"
-      data-tip="打开对话"
+      aria-label={tr`打开对话`}
+      data-tip={tr`打开对话`}
       onClick={(e) => {
         e.stopPropagation()
         tellShell({ type: 'reopen', url: reopen.url, run: reopen.run, reveal: reopen.reveal })

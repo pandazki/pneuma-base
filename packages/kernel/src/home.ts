@@ -10,6 +10,7 @@ import { requestAsks } from './requests.js'
 import { kernelSteps, startPart } from './start.js'
 import type { ViewerCall } from './viewer.js'
 import type { ActorMark, Block } from '@pneuma-base/sdk'
+import { tr } from './tr.js'
 
 /**
  * The page the owner opens on: 「快速开始」 while a step of getting started is left (start.ts); what waits
@@ -29,10 +30,10 @@ export async function homePage(_params: Record<string, string>, call: ViewerCall
   const asks = [...(await pairingAsks(ctx.home, call.env, ctx.library, ctx.now)), ...(await requestAsks(ctx.library, ownerFace.commands(ctx.library.plugins))), ...asked.asks.map((a) => ({ ...a, by: titleOf(a.by) }))]
   const decide: Block = {
     kind: 'section',
-    title: '待处理',
+    title: tr`待处理`,
     note: null,
     count: asks.length > 0 ? asks.length : null,
-    blocks: [{ kind: 'asks', asks, empty: '暂无待处理事项' }],
+    blocks: [{ kind: 'asks', asks, empty: tr`暂无待处理事项` }],
     actions: [],
     ...(asks.length === 0 ? { normal: true as const } : {}),
   }
@@ -48,8 +49,8 @@ export async function homePage(_params: Record<string, string>, call: ViewerCall
   const blocks: Block[] = [...(start === null ? [] : [start]), decide, ...rest]
   if (parts.length === 0) {
     const files = await bare({}, call, rows)
-    const why = ctx.library.plugins.length === 0 ? '此资料库未启用插件：首页仅显示待处理事项和资料库文件。启用插件后，此处显示 Agent 的操作和需要关注的条目。' : '已启用的插件未向首页添加内容，下方为资料库文件。'
-    blocks.push({ kind: 'text', tone: 'neutral', text: why }, { kind: 'section', title: '资料库文件', note: null, count: null, blocks: files.blocks, actions: [] })
+    const why = ctx.library.plugins.length === 0 ? tr`此资料库未启用插件：首页仅显示待处理事项和资料库文件。启用插件后，此处显示 Agent 的操作和需要关注的条目。` : tr`已启用的插件未向首页添加内容，下方为资料库文件。`
+    blocks.push({ kind: 'text', tone: 'neutral', text: why }, { kind: 'section', title: tr`资料库文件`, note: null, count: null, blocks: files.blocks, actions: [] })
   }
-  return shown('首页', null, blocks, problems)
+  return shown(tr`首页`, null, blocks, problems)
 }

@@ -4,6 +4,7 @@
 import { randomBytes } from 'node:crypto'
 import { isFailure, type Instant, type PluginContext } from '@pneuma-base/kernel'
 import type { EmbeddingConfig } from './embed.js'
+import { tr } from './tr.js'
 
 const DIR = 'embedder'
 const PAGE = 1000
@@ -62,6 +63,6 @@ export async function recordEmbedding(ctx: PluginContext, embedding: EmbeddingCo
     const name = `${ctx.now.replace(/[^0-9]/g, '')}-${randomBytes(4).toString('hex')}.json`
     const written = await ctx.tools.storage.own.write(`${DIR}/${name}`, { data: `${JSON.stringify(record)}\n` }, 'empty')
     if (!isFailure(written)) return
-    if (written.reason !== 'refused') throw new Error(`embedding 配置写入失败：${written.reason}`)
+    if (written.reason !== 'refused') throw new Error(tr`embedding 配置写入失败：${written.reason}`)
   }
 }

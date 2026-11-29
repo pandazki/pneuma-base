@@ -1,6 +1,7 @@
 // The page's only way to the library: the server's /api, with the token from the page's address.
 import { knowAgentMarks } from './agents'
 import type { Call, ListedView, PassProgress, PluginProblem, ViewRequest, ViewResult } from '@pneuma-base/kernel'
+import { tr } from './tr'
 
 const TOKEN = new URLSearchParams(window.location.search).get('token') ?? ''
 
@@ -41,7 +42,7 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     })
   } catch {
-    throw new Unreachable('无法连接服务')
+    throw new Unreachable(tr`无法连接服务`)
   }
   const json = (await res.json().catch(() => null)) as { error?: string } | null
   if (!res.ok) throw new ApiError(res.status, json?.error ?? res.statusText)
@@ -57,7 +58,7 @@ async function streamed(call: Call, confirmed: boolean, pass: string, onProgress
   try {
     res = await fetch('/api/call', { method: 'POST', headers: { 'x-pneuma-token': TOKEN, 'content-type': 'application/json' }, body: JSON.stringify({ call, confirmed, pass }) })
   } catch {
-    throw new Unreachable('无法连接服务')
+    throw new Unreachable(tr`无法连接服务`)
   }
   if (!res.ok || res.body === null) {
     const json = (await res.json().catch(() => null)) as { error?: string } | null
@@ -67,7 +68,7 @@ async function streamed(call: Call, confirmed: boolean, pass: string, onProgress
   let buffered = ''
   for (;;) {
     const { value, done } = await reader.read().catch(() => {
-      throw new Unreachable('无法连接服务')
+      throw new Unreachable(tr`无法连接服务`)
     })
     if (done) break
     buffered += value
@@ -83,7 +84,7 @@ async function streamed(call: Call, confirmed: boolean, pass: string, onProgress
       }
     }
   }
-  throw new Unreachable('无法连接服务')
+  throw new Unreachable(tr`无法连接服务`)
 }
 
 /**
@@ -96,7 +97,7 @@ async function saved(call: Call, confirmed: boolean, input: string, name: string
   try {
     res = await fetch('/api/save', { method: 'POST', headers: { 'x-pneuma-token': TOKEN, 'content-type': 'application/json' }, body: JSON.stringify({ call, save: input, name, confirmed }) })
   } catch {
-    throw new Unreachable('无法连接服务')
+    throw new Unreachable(tr`无法连接服务`)
   }
   if ((res.headers.get('content-type') ?? '').startsWith('application/json')) {
     const json = (await res.json().catch(() => null)) as { error?: string } | null

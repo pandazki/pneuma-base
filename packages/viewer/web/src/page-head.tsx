@@ -7,6 +7,7 @@ import { sortAfter } from './blocks'
 import { Choice, Menu } from './controls'
 import { ViewIcon } from './icons'
 import type { FileLook } from './prefs'
+import { tr } from './tr'
 
 /**
  * Where a page of folders stands: back and forward, as ⌘[ and ⌘] do, then each folder from the root,
@@ -16,12 +17,12 @@ export function PathBar({ trail, onGo }: { trail: Crumb[]; onGo(link: Link): voi
   const nav = (window as unknown as { navigation?: { canGoBack?: boolean; canGoForward?: boolean } }).navigation
   const last = trail.length - 1
   return (
-    <nav className="path-bar" aria-label="位置">
+    <nav className="path-bar" aria-label={tr`位置`}>
       <span className="path-steps">
-        <button type="button" className="icon-btn" aria-label="后退" data-tip="后退 ⌘[" disabled={nav?.canGoBack === false} onClick={() => window.history.back()}>
+        <button type="button" className="icon-btn" aria-label={tr`后退`} data-tip={tr`后退 ⌘[`} disabled={nav?.canGoBack === false} onClick={() => window.history.back()}>
           <ChevronLeft strokeWidth={2} aria-hidden />
         </button>
-        <button type="button" className="icon-btn" aria-label="前进" data-tip="前进 ⌘]" disabled={nav?.canGoForward === false} onClick={() => window.history.forward()}>
+        <button type="button" className="icon-btn" aria-label={tr`前进`} data-tip={tr`前进 ⌘]`} disabled={nav?.canGoForward === false} onClick={() => window.history.forward()}>
           <ChevronRight strokeWidth={2} aria-hidden />
         </button>
       </span>
@@ -45,32 +46,32 @@ export function PathBar({ trail, onGo }: { trail: Crumb[]; onGo(link: Link): voi
   )
 }
 
-const SORT_LABELS: Record<SortKey, string> = { name: '名称', modified: '修改时间', kind: '类型', size: '大小' }
+const SORT_LABELS: Record<SortKey, string> = { name: tr`名称`, modified: tr`修改时间`, kind: tr`类型`, size: tr`大小` }
 
 /** A page of files: list or icons (⌘1, ⌘2), and the sort, as a small menu whose current key, chosen again, turns it round. */
 export function LookTools({ look, sorted, onLook, onSort }: { look: FileLook['look']; sorted: { by: SortKey; desc: boolean } | undefined; onLook(look: FileLook['look']): void; onSort(sort: string): void }) {
   const looks = [
-    { value: 'list' as const, label: '列表', keys: '⌘1', Icon: List },
-    { value: 'icons' as const, label: '图标', keys: '⌘2', Icon: LayoutGrid },
+    { value: 'list' as const, label: tr`列表`, keys: '⌘1', Icon: List },
+    { value: 'icons' as const, label: tr`图标`, keys: '⌘2', Icon: LayoutGrid },
   ]
   return (
     <div className="look-tools">
       {sorted ? (
         <Menu
-          label="排序"
+          label={tr`排序`}
           entries={(Object.keys(SORT_LABELS) as SortKey[]).map((key) => ({
             label: SORT_LABELS[key],
             icon: sorted.by === key ? sorted.desc ? <ArrowDown strokeWidth={2} /> : <ArrowUp strokeWidth={2} /> : <span className="menu-blank" />,
             onSelect: () => onSort(sortAfter(sorted, key)),
           }))}
           trigger={({ ref, open, toggle, onKeyDown }) => (
-            <button ref={ref} type="button" className="icon-btn" aria-haspopup="menu" aria-expanded={open} aria-label={`排序：${SORT_LABELS[sorted.by]}`} data-tip={`排序：${SORT_LABELS[sorted.by]}`} onClick={toggle} onKeyDown={onKeyDown}>
+            <button ref={ref} type="button" className="icon-btn" aria-haspopup="menu" aria-expanded={open} aria-label={tr`排序：${SORT_LABELS[sorted.by]}`} data-tip={tr`排序：${SORT_LABELS[sorted.by]}`} onClick={toggle} onKeyDown={onKeyDown}>
               <ArrowUpDown strokeWidth={2} aria-hidden />
             </button>
           )}
         />
       ) : null}
-      <div className="look-switch" role="radiogroup" aria-label="显示方式">
+      <div className="look-switch" role="radiogroup" aria-label={tr`显示方式`}>
         {looks.map(({ value, label, keys, Icon }) => (
           <button key={value} type="button" role="radio" className="icon-btn" aria-checked={look === value} aria-label={label} data-tip={`${label} ${keys}`} aria-keyshortcuts={value === 'list' ? 'Meta+1' : 'Meta+2'} onClick={() => onLook(value)}>
             <Icon strokeWidth={2} aria-hidden />
@@ -89,7 +90,7 @@ function FilterMenu({ label, options, value, onChange }: { label: string; option
       label={label}
       entries={options.map((o) => ({ label: o.label, icon: o.value === value ? <Check strokeWidth={2} /> : <span className="menu-blank" />, keys: o.count === undefined ? undefined : String(o.count), onSelect: () => onChange(o.value) }))}
       trigger={({ ref, open, toggle, onKeyDown }) => (
-        <button ref={ref} type="button" className="btn btn-quiet filter-menu" aria-haspopup="menu" aria-expanded={open} aria-label={`${label}：${current?.label ?? ''}`} onClick={toggle} onKeyDown={onKeyDown}>
+        <button ref={ref} type="button" className="btn btn-quiet filter-menu" aria-haspopup="menu" aria-expanded={open} aria-label={tr`${label}：${current?.label ?? ''}`} onClick={toggle} onKeyDown={onKeyDown}>
           {current?.label}
           <ChevronDown strokeWidth={2} aria-hidden />
         </button>
@@ -113,7 +114,7 @@ export function Filters({ decl, answered, params, onChange }: { decl: ViewDecl |
     .filter((f) => f.options.length > 1)
   if (filters.length === 0) return null
   return (
-    <div className="filters" role="toolbar" aria-label="筛选">
+    <div className="filters" role="toolbar" aria-label={tr`筛选`}>
       {filters.map((f) =>
         f.as === 'menu' ? (
           <FilterMenu key={f.name} label={f.label} options={f.options} value={f.value} onChange={(value) => onChange(f.name, value)} />
@@ -129,7 +130,7 @@ export function Filters({ decl, answered, params, onChange }: { decl: ViewDecl |
 export function ViewSwitch({ entry, current, onSelect }: { entry: ListedView[]; current: string; onSelect(view: string): void }) {
   if (entry.length < 2) return null
   return (
-    <nav className="view-switch" aria-label="本组页面">
+    <nav className="view-switch" aria-label={tr`本组页面`}>
       {entry.map((v) => (
         <button key={v.id} type="button" className="icon-btn" aria-label={v.title} aria-current={v.id === current ? 'page' : undefined} data-tip={v.title} onClick={() => onSelect(v.id)}>
           <ViewIcon name={v.icon} />

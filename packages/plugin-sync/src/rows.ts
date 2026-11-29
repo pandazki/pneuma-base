@@ -4,6 +4,7 @@
 // which no fact says: rows are a cache, and losing them costs only reading the content again.
 import type { Fingerprint, Instant, LibraryPath, PluginContext, RecordPlace, Row } from '@pneuma-base/kernel'
 import { parseFact, type DeletedFact, type RunFact, type SyncFact, type TargetFact } from './facts.js'
+import { tr } from './tr.js'
 
 /**
  * Registered items, by library path. Field `token`: the state sync last read, of a directory item every
@@ -171,7 +172,7 @@ export async function foldAll(ctx: PluginContext): Promise<void> {
     await fold(change, page.facts.flatMap(({ fact }) => parseFact(fact) ?? []))
     if (await change.save({ cursor: page.cursor, expect: cursor })) {
       if (!page.more) return
-    } else if (tries > 20) throw new Error('同步索引持续被其他进程改写，无法读取一致的状态')
+    } else if (tries > 20) throw new Error(tr`同步索引持续被其他进程改写，无法读取一致的状态`)
   }
 }
 

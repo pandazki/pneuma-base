@@ -12,6 +12,7 @@ import { getAll, scenesNamed } from './queries.js'
 import { pagesOf, wherePages } from './rows.js'
 import { originLabel, sceneLine } from './views.js'
 import { storedOrigin } from './words.js'
+import { tr } from './tr.js'
 
 type ItemFind = Extract<FindRow, { item: ItemId }>
 type SceneFind = Extract<FindRow, { texts: string; scene: SceneId }> & { item?: undefined }
@@ -31,8 +32,8 @@ function itemHit(scenes: ReadonlyMap<string, SceneRow>, row: Pick<ItemFind, 'pat
 
 function sceneHit(s: SceneRow): PluginHit {
   const decided = s.said.filter((x) => x.flavor === 'decided').map((x) => x.text)
-  const parts = [...(s.cwds.length ? [`位置 ${s.cwds.map((d) => shortDir(d)).join('、')}`] : []), ...(decided.length ? [`决策：${decided.join('；')}`] : [])]
-  return { path: null, title: `场景 ${s.id}`, group: sceneLine(s), detail: parts.length ? parts.join(' · ') : null }
+  const parts = [...(s.cwds.length ? [tr`位置 ${s.cwds.map((d) => shortDir(d)).join(tr`、`)}`] : []), ...(decided.length ? [tr`决策：${decided.join(tr`；`)}`] : [])]
+  return { path: null, title: tr`场景 ${s.id}`, group: sceneLine(s), detail: parts.length ? parts.join(' · ') : null }
 }
 
 const bareHit = (path: LibraryPath): PluginHit => ({ path, title: posix.basename(path), group: null, detail: null })

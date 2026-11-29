@@ -10,6 +10,7 @@ import { connectAction, connectFound, disconnectAction, foundAll, plain, setting
 import { look, looks, itemPath, itemsAt, type Kit, type Run } from './reconcile.js'
 import type { Look, TargetAdapter, TargetPage } from './target.js'
 import { MEANING, STATUS } from './words.js'
+import { tr } from '../../tr.js'
 
 export const sitesView = (kit: Kit) => `${kit.name}.sites`
 
@@ -34,7 +35,7 @@ export function switchAction(plugin: string, l: Look): Action | null {
   if (!l.thing.on && l.standing.archived) return null
   const on = !l.thing.on
   const { inputs, call } = formOf({ name: switchName(plugin, on), params: SWITCH_PARAMS }, { fixed: { path: l.thing.path } })
-  return { ...plain(on ? '发布' : '取消发布', call, inputs), as: 'icon', icon: 'power' }
+  return { ...plain(on ? tr`发布` : tr`取消发布`, call, inputs), as: 'icon', icon: 'power' }
 }
 
 const switchActions = (kit: Kit, l: Look): Action[] => [switchAction(kit.name, l)].filter((a) => a !== null)
@@ -49,7 +50,7 @@ function refreshOf(run: Run): { refresh?: number } {
 /** How many have an address, when any has: what is published, whether or not it is the current content. */
 const subtitleOf = (all: readonly Look[]) => {
   const published = all.filter((l) => l.url !== null).length
-  return published === 0 ? null : `${published} 个已发布`
+  return published === 0 ? null : tr`${published} 个已发布`
 }
 
 /** The address opens in a new tab when it is a web address, and can always be copied. */
@@ -79,18 +80,18 @@ function markOf(run: Run, l: Look & { refused?: string | null }): Tag | null {
 async function whereTo(run: Run): Promise<Block> {
   const { kit } = run
   const found = await foundAll(kit, run.ctx)
-  const items: ListItem[] = found.map((f) => ({ cell: { text: f.found.label, ...iconOf(f.adapter) }, note: null, actions: [{ ...connectFound(kit, f, '连接'), as: 'primary' }] }))
+  const items: ListItem[] = found.map((f) => ({ cell: { text: f.found.label, ...iconOf(f.adapter) }, note: null, actions: [{ ...connectFound(kit, f, tr`连接`), as: 'primary' }] }))
   const groups = [...new Set(kit.targets.flatMap((t) => (t.group ? [t.group.name] : [])))]
   for (const name of groups) {
     const kinds = kit.targets.filter((t) => t.group?.name === name)
     const any = found.some((f) => kinds.includes(f.adapter))
-    items.push({ cell: { text: any ? `其他 ${name}` : name, ...iconOf(kinds[0]) }, note: null, actions: [connectAction(kit, kinds, '连接…', { choose: (t) => t.group?.choice ?? t.label })] })
+    items.push({ cell: { text: any ? tr`其他 ${name}` : name, ...iconOf(kinds[0]) }, note: null, actions: [connectAction(kit, kinds, tr`连接…`, { choose: (t) => t.group?.choice ?? t.label })] })
   }
   const loose = kit.targets.filter((t) => t.group === undefined)
   // With nothing found and no group, the kinds themselves are the rows.
-  const rows = items.length === 0 ? loose.map((t): ListItem => ({ cell: { text: t.label, ...iconOf(t) }, note: null, actions: [connectAction(kit, [t], '连接…')] })) : []
+  const rows = items.length === 0 ? loose.map((t): ListItem => ({ cell: { text: t.label, ...iconOf(t) }, note: null, actions: [connectAction(kit, [t], tr`连接…`)] })) : []
   const menu = items.length === 0 ? [] : loose.map((t): Action => ({ ...connectAction(kit, [t], `${t.label}…`), as: 'menu' }))
-  return { kind: 'section', title: '部署目标', note: null, count: null, blocks: [{ kind: 'list', items: [...items, ...rows] }], actions: menu }
+  return { kind: 'section', title: tr`部署目标`, note: null, count: null, blocks: [{ kind: 'list', items: [...items, ...rows] }], actions: menu }
 }
 
 const iconOf = (t: TargetAdapter | undefined): { icon?: IconName } => (t?.icon === undefined ? {} : { icon: t.icon })
@@ -105,10 +106,10 @@ function destination(run: Run, all: readonly Look[], found: readonly FoundOf[]):
     text: target.label,
     ...iconOf(adapter),
     ...(target.local ? { local: true as const } : {}),
-    ...(unreachable ? { tag: { text: '无法连接', tone: 'bad' as const, tip: unreachable } } : {}),
+    ...(unreachable ? { tag: { text: tr`无法连接`, tone: 'bad' as const, tip: unreachable } } : {}),
   }
   const actions: Action[] = [
-    { ...connectAction(kit, kit.targets, '更换部署目标…', { found, start: set.kind }), as: 'menu' },
+    { ...connectAction(kit, kit.targets, tr`更换部署目标…`, { found, start: set.kind }), as: 'menu' },
     ...(adapter === undefined ? [] : (target.settings ?? []).map((s): Action => ({ ...settingAction(kit, set.kind, set.given, s, adapter), as: 'menu' }))),
     { ...disconnectAction(kit, target.label), as: 'menu' },
   ]
@@ -136,8 +137,8 @@ async function publishItem(run: Run): Promise<Action> {
   const options = await undeclaredDirs(run)
   const { inputs, call } = formOf({ name: switchName(run.kit.name, true), params: SWITCH_PARAMS }, options.length === 0 ? {} : { choices: { path: options }, values: { path: options[0]?.value ?? '' } })
   // The paths say what they are: the choice has no label, its filter field a word for what it finds by.
-  const chosen = options.length === 0 ? inputs : inputs.map((i) => ({ ...i, label: '', placeholder: '名称' }))
-  return { ...plain('发布条目', call, chosen), icon: 'plus', as: 'primary' }
+  const chosen = options.length === 0 ? inputs : inputs.map((i) => ({ ...i, label: '', placeholder: tr`名称` }))
+  return { ...plain(tr`发布条目`, call, chosen), icon: 'plus', as: 'primary' }
 }
 
 /** An item as a row: its name, its folder in grey, its mark, its address at the end, and its switch. */
@@ -163,9 +164,9 @@ export async function sitesPage(run: Run): Promise<ViewAnswer> {
   // The items in the content, and an archived one only while something of it is still published.
   const shown = all.filter((l) => run.ctx.tools.regionOf(l.thing.path) === 'content' || l.status === 'pending-unpublish')
   const waiting = all.some((l) => l.status === 'pending' || l.status === 'pending-unpublish')
-  const retry: Action = { ...plain('重试', { face: 'owner', command: `${kit.name} sync`, args: { positional: [], flags: {} } }), icon: 'refresh-cw', as: 'icon' }
+  const retry: Action = { ...plain(tr`重试`, { face: 'owner', command: `${kit.name} sync`, args: { positional: [], flags: {} } }), icon: 'refresh-cw', as: 'icon' }
   const head: Block = { kind: 'actions', head: true, actions: [await publishItem(run), ...(waiting ? [retry] : [])] }
-  const items: Block = shown.length === 0 ? { kind: 'empty', title: '暂无可部署的条目', hint: null } : { kind: 'list', items: shown.map((l) => listItemOf(run, l)) }
+  const items: Block = shown.length === 0 ? { kind: 'empty', title: tr`暂无可部署的条目`, hint: null } : { kind: 'list', items: shown.map((l) => listItemOf(run, l)) }
   const found = await foundAll(kit, run.ctx)
   return { title: kit.title, subtitle: subtitleOf(all), blocks: [head, ...(view?.before?.(all) ?? []), destination(run, all, found), items, ...(view?.page?.(all) ?? [])], ...refreshOf(run) }
 }
@@ -174,12 +175,12 @@ export async function sitesPage(run: Run): Promise<ViewAnswer> {
 export async function targetPage(run: Run, page: TargetPage): Promise<ViewAnswer> {
   const draw = run.target?.view?.pages?.[page.name]
   if (run.target === null || draw === undefined) {
-    const text = run.target === null ? '未连接部署目标。连接部署目标后显示此页面。' : `当前部署目标（${run.target.label}）不提供此页面。`
+    const text = run.target === null ? tr`未连接部署目标。连接部署目标后显示此页面。` : tr`当前部署目标（${run.target.label}）不提供此页面。`
     return { title: page.title, subtitle: null, blocks: [{ kind: 'text', tone: 'warn', text }] }
   }
   const all = await looks(run)
   const unreachable = all.find((l) => l.unreachable !== null)?.unreachable
-  const warning: Block[] = unreachable ? [{ kind: 'text', tone: 'bad', text: `无法读取部署目标：${unreachable}` }] : []
+  const warning: Block[] = unreachable ? [{ kind: 'text', tone: 'bad', text: tr`无法读取部署目标：${unreachable}` }] : []
   return { title: page.title, subtitle: subtitleOf(all), blocks: [...warning, ...draw(all)], ...refreshOf(run) }
 }
 
@@ -200,9 +201,9 @@ export async function itemSection(run: Run, path: LibraryPath): Promise<ItemSect
   const mark = markOf(run, l)
   // The row's mark with its reason, and the address: one line, as on the page. Published and unpublished say nothing.
   const line = shownOnly([
-    { label: '状态', value: mark ? { text: '', tag: { text: mark.text, tone: mark.tone } } : { text: '', normal: true } },
-    { label: '原因', value: mark?.tip ? { text: mark.tip } : { text: '', normal: true } },
-    { label: '地址', value: addressCell(l) },
+    { label: tr`状态`, value: mark ? { text: '', tag: { text: mark.text, tone: mark.tone } } : { text: '', normal: true } },
+    { label: tr`原因`, value: mark?.tip ? { text: mark.tip } : { text: '', normal: true } },
+    { label: tr`地址`, value: addressCell(l) },
   ])
   const fields = shownOnly(view?.fields?.(l) ?? [])
   const meaning = l.status === 'archived' ? MEANING.archived(l) : null
@@ -221,5 +222,5 @@ async function undeclaredSection(run: Run, path: LibraryPath): Promise<ItemSecti
   const { tools } = run.ctx
   if (run.target === null || tools.regionOf(path) !== 'content' || (await itemPath(tools, path)) !== path || (await itemsAt(tools, [path]))[0] !== 'bundle') return null
   const { inputs, call } = formOf({ name: switchName(run.kit.name, true), params: SWITCH_PARAMS }, { fixed: { path } })
-  return { title: run.kit.title, blocks: [], actions: [{ ...plain('发布…', call, inputs), as: 'menu', confirm: `发布 ${posix.basename(path)} 到 ${run.target.label}？` }] }
+  return { title: run.kit.title, blocks: [], actions: [{ ...plain(tr`发布…`, call, inputs), as: 'menu', confirm: tr`发布 ${posix.basename(path)} 到 ${run.target.label}？` }] }
 }

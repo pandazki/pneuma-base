@@ -6,6 +6,7 @@ import { readdir, readFile, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import { writeAtomic } from './machine-files.js'
 import type { Instant } from '@pneuma-base/sdk'
+import { tr } from './tr.js'
 
 /** The port the server tries first; when it is taken, the next free one after it. */
 export const PREFERRED_PORT = 7638
@@ -62,4 +63,4 @@ export const guideUrl = (origin: string, product: string | null = null): string 
 export const mcpUrl = (origin: string, grant: string): string => `${origin}/mcp/${grant}`
 
 /** The one sentence the owner says to any agent. */
-export const sentenceFor = (origin: string): string => `读取 ${guideUrl(origin)}，连接我的 Pneuma Base 资料库。`
+export const sentenceFor = (origin: string): string => tr`读取 ${guideUrl(origin)}，连接我的 Pneuma Base 资料库。`

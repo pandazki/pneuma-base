@@ -7,12 +7,13 @@ import { join, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { CONTRACT, FEED_ACTS, KERNEL_COMMAND_NAMES, PLUGIN_NAME, RESERVED_PLUGIN_NAMES, SECRET_NAME, type Plugin, type PluginTable } from '@pneuma-base/sdk'
 import { exists, regularFile, replaceWith } from './machine-files.js'
+import { tr } from './tr.js'
 
 /** The plugin contract versions this kernel runs. */
 const SUPPORTED_CONTRACTS: readonly number[] = [CONTRACT]
 
 /** Where the plugin standard says what a plugin written against contract 1 changes. */
-const FROM_1 = '插件规范 PLUGINS.md 的「从第 1 版到第 2 版」一节'
+const FROM_1 = tr`插件规范 PLUGINS.md 的「从第 1 版到第 2 版」一节`
 
 /** Flags every command line call takes; no command declares one of these. */
 const GLOBAL_FLAG_NAMES: readonly string[] = ['library', 'as', 'session', 'json', 'help']
@@ -62,7 +63,7 @@ const checkedBuiltins = new WeakSet<Plugin>()
 function checkBuiltin(name: string, plugin: Plugin): void {
   if (checkedBuiltins.has(plugin)) return
   const wrong = whatIsWrong(plugin, name)
-  if (wrong.length > 0) throw new Error(`内置插件 ${name} 未通过插件校验：${wrong.join('；')}`)
+  if (wrong.length > 0) throw new Error(tr`内置插件 ${name} 未通过插件校验：${wrong.join(tr`；`)}`)
   checkedBuiltins.add(plugin)
 }
 
@@ -123,7 +124,7 @@ async function stampOf(dir: string): Promise<string> {
  * null to take the name it gives.
  */
 export async function loadDir(dir: string, name: string | null): Promise<Plugin | { failed: string }> {
-  if (!(await regularFile(join(dir, 'index.js')))) return { failed: `${dir} 中缺少 index.js` }
+  if (!(await regularFile(join(dir, 'index.js')))) return { failed: tr`${dir} 中缺少 index.js` }
   let file = join(dir, 'index.js')
   let module: { default?: unknown }
   try {
@@ -137,10 +138,10 @@ export async function loadDir(dir: string, name: string | null): Promise<Plugin 
     // A module that threw is cached as failed, so asking again before a file changes gives the same reason.
     module = (await import(`${pathToFileURL(file).href}?${VERSION}=${tag}`)) as { default?: unknown }
   } catch (error) {
-    return { failed: `加载 ${file} 时出错：${error instanceof Error ? error.message : String(error)}` }
+    return { failed: tr`加载 ${file} 时出错：${error instanceof Error ? error.message : String(error)}` }
   }
   const wrong = whatIsWrong(module.default, name)
-  return wrong.length === 0 ? (module.default as Plugin) : { failed: `${file} 的默认导出不是有效的插件：${wrong.join('；')}` }
+  return wrong.length === 0 ? (module.default as Plugin) : { failed: tr`${file} 的默认导出不是有效的插件：${wrong.join(tr`；`)}` }
 }
 
 // ---- installing on this machine ----
@@ -215,7 +216,7 @@ const isPattern = (v: unknown) => {
 /** Checks the list `items` entry by entry; `id` gives the name an entry claims, which may appear once. */
 function eachOf(items: unknown, what: string, wrong: string[], entry: (v: unknown) => string | null, id: (v: unknown) => unknown = () => undefined): void {
   if (!Array.isArray(items)) {
-    wrong.push(`${what} 不是列表`)
+    wrong.push(tr`${what} 不是列表`)
     return
   }
   const seen = new Set<unknown>()
@@ -224,7 +225,7 @@ function eachOf(items: unknown, what: string, wrong: string[], entry: (v: unknow
     if (problem !== null) wrong.push(problem)
     const claimed = id(item)
     if (claimed === undefined) continue
-    if (seen.has(claimed)) wrong.push(`${String(claimed)} 重复声明`)
+    if (seen.has(claimed)) wrong.push(tr`${String(claimed)} 重复声明`)
     seen.add(claimed)
   }
 }
@@ -240,76 +241,76 @@ function eachOf(items: unknown, what: string, wrong: string[], entry: (v: unknow
  * answers and whether it throws (K8), and where the plugin writes.
  */
 function whatIsWrong(p: unknown, name: string | null): string[] {
-  if (!isObject(p)) return ['不是对象']
+  if (!isObject(p)) return [tr`不是对象`]
   const wrong: string[] = []
   const check = (ok: boolean, what: string) => {
     if (!ok) wrong.push(what)
   }
-  const supported = `第 ${SUPPORTED_CONTRACTS.join('、')} 版`
-  if (p.contract === undefined) wrong.push(`缺少 contract，即插件依据的插件契约版本；此 pneuma-base 支持${supported}`)
-  else if (p.contract === 1) wrong.push(`contract 为 1：此 pneuma-base 仅运行第 ${CONTRACT} 版插件契约。需修改之处见${FROM_1}`)
-  else check(SUPPORTED_CONTRACTS.includes(p.contract as number), `contract 为 ${JSON.stringify(p.contract)}，此 pneuma-base 仅支持${supported}插件契约`)
-  if (name !== null) check(p.name === name, `名称为 ${JSON.stringify(p.name)}，与目录名 ${name} 不一致`)
-  else check(isText(p.name) && PLUGIN_NAME.test(p.name), `名称 ${JSON.stringify(p.name)} 不是有效的插件名称：须以小写字母开头，仅含小写字母、数字和连字符`)
+  const supported = tr`第 ${SUPPORTED_CONTRACTS.join(tr`、`)} 版`
+  if (p.contract === undefined) wrong.push(tr`缺少 contract，即插件依据的插件契约版本；此 pneuma-base 支持${supported}`)
+  else if (p.contract === 1) wrong.push(tr`contract 为 1：此 pneuma-base 仅运行第 ${CONTRACT} 版插件契约。需修改之处见${FROM_1}`)
+  else check(SUPPORTED_CONTRACTS.includes(p.contract as number), tr`contract 为 ${JSON.stringify(p.contract)}，此 pneuma-base 仅支持${supported}插件契约`)
+  if (name !== null) check(p.name === name, tr`名称为 ${JSON.stringify(p.name)}，与目录名 ${name} 不一致`)
+  else check(isText(p.name) && PLUGIN_NAME.test(p.name), tr`名称 ${JSON.stringify(p.name)} 不是有效的插件名称：须以小写字母开头，仅含小写字母、数字和连字符`)
   const own = isText(p.name) ? p.name : String(name)
-  check(!RESERVED_PLUGIN_NAMES.includes(own), `名称 ${own} 为命令行或内核保留，插件不能使用`)
-  for (const key of ['version', 'title', 'summary', 'about']) check(optional(p[key], isText), `${key} 不是字符串`)
-  check(optional(p.keeps, (v) => v === 'every' || v === 'some'), 'keeps 只能为 every 或 some')
+  check(!RESERVED_PLUGIN_NAMES.includes(own), tr`名称 ${own} 为命令行或内核保留，插件不能使用`)
+  for (const key of ['version', 'title', 'summary', 'about']) check(optional(p[key], isText), tr`${key} 不是字符串`)
+  check(optional(p.keeps, (v) => v === 'every' || v === 'some'), tr`keeps 只能为 every 或 some`)
   const c = p.cognition
-  check(c === null || (isObject(c) && isText(c.title) && isText(c.text)), 'cognition 既不是 null 也不是 { title, text }')
-  eachOf(p.storage, 'storage', wrong, (d) => (isObject(d) && isText(d.dir) && (d.kind === 'body' || d.kind === 'cache') ? null : `storage 的每一项须为 { dir, kind: 'body' | 'cache' }`))
-  eachOf(p.statements, 'statements', wrong, (k) => (isText(k) && k !== '' ? null : 'statements 的每一项须为非空字符串'), (k) => k)
+  check(c === null || (isObject(c) && isText(c.title) && isText(c.text)), tr`cognition 既不是 null 也不是 { title, text }`)
+  eachOf(p.storage, 'storage', wrong, (d) => (isObject(d) && isText(d.dir) && (d.kind === 'body' || d.kind === 'cache') ? null : tr`storage 的每一项须为 { dir, kind: 'body' | 'cache' }`))
+  eachOf(p.statements, 'statements', wrong, (k) => (isText(k) && k !== '' ? null : tr`statements 的每一项须为非空字符串`), (k) => k)
   eachOf(p.ownerCommands, 'ownerCommands', wrong, (cmd) => commandWrong(cmd, own), (cmd) => (isObject(cmd) ? cmd.name : undefined))
   if (p.views !== undefined) eachOf(p.views, 'views', wrong, (v) => viewWrong(v, own), (v) => (isObject(v) ? v.id : undefined))
   if (p.secrets !== undefined) {
     const secretWrong = (s: unknown) =>
       isObject(s) && isText(s.name) && SECRET_NAME.test(s.name) && isText(s.description) && optional(s.title, isText) && (s.optional === undefined || typeof s.optional === 'boolean')
         ? null
-        : 'secrets 的每一项须为 { name, description }，可带字符串 title 和 optional: true 或 false；name 须以小写字母开头，仅含小写字母、数字和连字符'
+        : tr`secrets 的每一项须为 { name, description }，可带字符串 title 和 optional: true 或 false；name 须以小写字母开头，仅含小写字母、数字和连字符`
     eachOf(p.secrets, 'secrets', wrong, secretWrong, (s) => (isObject(s) ? s.name : undefined))
   }
-  for (const hook of Object.keys(HOOKS)) check(optional(p[hook], (v) => typeof v === 'function'), `${hook} 不是函数`)
-  check(p.onDescribe === undefined || c !== null, 'onDescribe 的段落接在认知段之后，cognition 为 null 时不得声明 onDescribe')
+  for (const hook of Object.keys(HOOKS)) check(optional(p[hook], (v) => typeof v === 'function'), tr`${hook} 不是函数`)
+  check(p.onDescribe === undefined || c !== null, tr`onDescribe 的段落接在认知段之后，cognition 为 null 时不得声明 onDescribe`)
   return wrong
 }
 
 function commandWrong(cmd: unknown, plugin: string): string | null {
-  if (!isObject(cmd) || !isText(cmd.name)) return 'ownerCommands 的每一项须为带 name 的所有者命令'
+  if (!isObject(cmd) || !isText(cmd.name)) return tr`ownerCommands 的每一项须为带 name 的所有者命令`
   const name = cmd.name
-  if (!name.startsWith(`${plugin} `)) return `所有者命令「${name}」未以「${plugin} 」开头`
-  if ((KERNEL_COMMAND_NAMES as readonly string[]).includes(name)) return `所有者命令「${name}」为内核命令`
+  if (!name.startsWith(`${plugin} `)) return tr`所有者命令「${name}」未以「${plugin} 」开头`
+  if ((KERNEL_COMMAND_NAMES as readonly string[]).includes(name)) return tr`所有者命令「${name}」为内核命令`
   const typed = isText(cmd.summary) && isBoolean(cmd.destructive) && isBoolean(cmd.ownerOnly) && typeof cmd.run === 'function'
   const flags = optional(cmd.readOnly, isBoolean) && optional(cmd.setup, isBoolean) && optional(cmd.askable, (v) => v === false)
-  if (!typed || !flags) return `所有者命令「${name}」须有字符串 summary、布尔值 destructive 和 ownerOnly、函数 run；readOnly 和 setup 为布尔值，askable 省略或为 false`
-  if (!optional(cmd.act, isAct)) return `所有者命令「${name}」的 act 须有 kind（${FEED_ACTS.join('、')} 之一），object 省略、为字符串或字符串列表，name 省略或为字符串`
-  if (cmd.params === undefined) return `所有者命令「${name}」缺少 params：每条命令须声明参数，无参数时写 params: {}`
+  if (!typed || !flags) return tr`所有者命令「${name}」须有字符串 summary、布尔值 destructive 和 ownerOnly、函数 run；readOnly 和 setup 为布尔值，askable 省略或为 false`
+  if (!optional(cmd.act, isAct)) return tr`所有者命令「${name}」的 act 须有 kind（${FEED_ACTS.join(tr`、`)} 之一），object 省略、为字符串或字符串列表，name 省略或为字符串`
+  if (cmd.params === undefined) return tr`所有者命令「${name}」缺少 params：每条命令须声明参数，无参数时写 params: {}`
   const wrong = paramsWrong(cmd.params)
-  return wrong === null ? null : `所有者命令「${name}」的 params：${wrong}`
+  return wrong === null ? null : tr`所有者命令「${name}」的 params：${wrong}`
 }
 
 const FLAG_NAME = /^[a-z][a-z0-9-]*$/
 
 /** What is wrong with a command's `params`, in Chinese; null when nothing is. */
 function paramsWrong(params: unknown): string | null {
-  if (!isObject(params)) return '须为 { positional, flags }'
+  if (!isObject(params)) return tr`须为 { positional, flags }`
   const positional = params.positional ?? []
   const flags = params.flags ?? []
-  if (!Array.isArray(positional) || !Array.isArray(flags)) return 'positional 和 flags 须为列表'
+  if (!Array.isArray(positional) || !Array.isArray(flags)) return tr`positional 和 flags 须为列表`
   const names = new Set<string>()
   const named = (p: unknown, what: string): string | null => {
-    if (!isObject(p) || !isText(p.name) || p.name === '' || !isText(p.hint)) return `${what}的每一项须有字符串 name 和 hint`
-    if (names.has(p.name)) return `${p.name} 重复声明`
+    if (!isObject(p) || !isText(p.name) || p.name === '' || !isText(p.hint)) return tr`${what}的每一项须有字符串 name 和 hint`
+    if (names.has(p.name)) return tr`${p.name} 重复声明`
     names.add(p.name)
-    return optional(p.required, isBoolean) && optional(p.pattern, isPattern) ? null : `${p.name} 的 required 须为布尔值，pattern 须为正则表达式`
+    return optional(p.required, isBoolean) && optional(p.pattern, isPattern) ? null : tr`${p.name} 的 required 须为布尔值，pattern 须为正则表达式`
   }
   let optionalSeen = false
   for (const [i, p] of positional.entries()) {
-    const wrong = named(p, '位置参数')
+    const wrong = named(p, tr`位置参数`)
     if (wrong !== null) return wrong
     const a = p as Record<string, unknown>
-    if (!optional(a.many, isBoolean)) return `${String(a.name)} 的 many 须为布尔值`
-    if (a.many === true && i !== positional.length - 1) return `仅最后一个位置参数可为 many：${String(a.name)}`
-    if (a.required === true && optionalSeen) return `必填位置参数 ${String(a.name)} 不能位于可选参数之后`
+    if (!optional(a.many, isBoolean)) return tr`${String(a.name)} 的 many 须为布尔值`
+    if (a.many === true && i !== positional.length - 1) return tr`仅最后一个位置参数可为 many：${String(a.name)}`
+    if (a.required === true && optionalSeen) return tr`必填位置参数 ${String(a.name)} 不能位于可选参数之后`
     if (a.required !== true) optionalSeen = true
   }
   for (const f of flags) {
@@ -317,24 +318,24 @@ function paramsWrong(params: unknown): string | null {
     if (wrong !== null) return wrong
     const flag = f as Record<string, unknown>
     const id = String(flag.name)
-    if (!FLAG_NAME.test(id)) return `--${id} 不是有效名称：须以小写字母开头，仅含小写字母、数字和连字符`
-    if (GLOBAL_FLAG_NAMES.includes(id)) return `--${id} 是全局参数，不能重复声明`
-    if (flag.kind !== 'value' && flag.kind !== 'list' && flag.kind !== 'boolean') return `--${id} 的 kind 只能为 value、list 或 boolean`
-    if (flag.kind === 'boolean' && (flag.required !== undefined || flag.pattern !== undefined)) return `--${id} 为开关，不能设置 required 或 pattern`
+    if (!FLAG_NAME.test(id)) return tr`--${id} 不是有效名称：须以小写字母开头，仅含小写字母、数字和连字符`
+    if (GLOBAL_FLAG_NAMES.includes(id)) return tr`--${id} 是全局参数，不能重复声明`
+    if (flag.kind !== 'value' && flag.kind !== 'list' && flag.kind !== 'boolean') return tr`--${id} 的 kind 只能为 value、list 或 boolean`
+    if (flag.kind === 'boolean' && (flag.required !== undefined || flag.pattern !== undefined)) return tr`--${id} 为开关，不能设置 required 或 pattern`
     if (flag.options !== undefined) {
       const ok = flag.kind === 'value' && Array.isArray(flag.options) && flag.options.length > 0 && flag.options.every((o) => isObject(o) && isText(o.value) && isText(o.label))
-      if (!ok) return `--${id} 的 options 仅用于 value，须为非空的 { value, label } 列表`
+      if (!ok) return tr`--${id} 的 options 仅用于 value，须为非空的 { value, label } 列表`
     }
   }
   const { secret } = params
   if (secret === undefined) return null
-  if (!isObject(secret) || !isText(secret.name) || !FLAG_NAME.test(secret.name) || !isText(secret.hint)) return 'secret 须为 { name, hint }，name 以小写字母开头，仅含小写字母、数字和连字符'
-  return names.has(secret.name) ? `${secret.name} 重复声明` : null
+  if (!isObject(secret) || !isText(secret.name) || !FLAG_NAME.test(secret.name) || !isText(secret.hint)) return tr`secret 须为 { name, hint }，name 以小写字母开头，仅含小写字母、数字和连字符`
+  return names.has(secret.name) ? tr`${secret.name} 重复声明` : null
 }
 
 function viewWrong(view: unknown, plugin: string): string | null {
-  if (!isObject(view) || !isText(view.id)) return 'views 的每一项须为带 id 的视图'
-  if (!view.id.startsWith(`${plugin}.`)) return `视图 ${view.id} 未以 ${plugin}. 开头`
+  if (!isObject(view) || !isText(view.id)) return tr`views 的每一项须为带 id 的视图`
+  if (!view.id.startsWith(`${plugin}.`)) return tr`视图 ${view.id} 未以 ${plugin}. 开头`
   const ok = isText(view.title) && isText(view.icon) && typeof view.nav === 'boolean' && Array.isArray(view.filters) && optional(view.ownerOnly, isBoolean) && optional(view.home, isBoolean) && optional(view.with, isText)
-  return ok ? null : `视图 ${view.id} 须有字符串 title 和 icon、布尔值 nav、列表 filters；ownerOnly 和 home 省略或为布尔值，with 省略或为字符串`
+  return ok ? null : tr`视图 ${view.id} 须有字符串 title 和 icon、布尔值 nav、列表 filters；ownerOnly 和 home 省略或为布尔值，with 省略或为字符串`
 }

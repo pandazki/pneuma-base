@@ -9,6 +9,7 @@ import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { Instant, LibraryPath, PluginContext } from '@pneuma-base/sdk'
 import { defineTarget, type Configured, type ContentId, type SiteName, type Target, type TargetAdapter, type TargetEnv } from '@pneuma-base/sdk/kit'
+import { tr } from './tr.js'
 
 const DEFAULT_TIMEOUT = 120
 
@@ -38,12 +39,12 @@ async function overlaps(ctx: PluginContext, dir: string): Promise<boolean> {
 export const folderTarget: TargetAdapter = defineTarget({
   kind: 'folder',
   formerly: ['dir'],
-  label: '本地文件夹',
+  label: tr`本地文件夹`,
   icon: 'folder',
-  params: [{ name: 'to', hint: '目录', kind: 'value', required: true }],
+  params: [{ name: 'to', hint: tr`目录`, kind: 'value', required: true }],
   async configure({ to }, ctx) {
     const dir = resolve(ctx.session.cwd, to)
-    if (await overlaps(ctx, dir)) return { ok: false, reason: 'inside-library', text: `部署目标不能位于资料库中，也不能包含资料库：${dir}` }
+    if (await overlaps(ctx, dir)) return { ok: false, reason: 'inside-library', text: tr`部署目标不能位于资料库中，也不能包含资料库：${dir}` }
     return { ok: true, config: { to: dir } }
   },
   open(config) {
@@ -113,14 +114,14 @@ const strings = (v: unknown): v is string[] => Array.isArray(v) && v.length > 0 
  */
 export const commandTarget: TargetAdapter = defineTarget({
   kind: 'command',
-  label: '自定义命令',
+  label: tr`自定义命令`,
   icon: 'terminal',
   form: ['publish', 'unpublish', 'url', 'timeout'],
   params: [
-    { name: 'publish', hint: '发布命令，可用 {dir} {name}', kind: 'list', required: true },
-    { name: 'unpublish', hint: '取消发布命令，可用 {name}', kind: 'list', required: true },
-    { name: 'url', hint: '地址模板，可用 {name}', kind: 'value' },
-    { name: 'timeout', hint: '超时秒数', kind: 'value', pattern: '[1-9][0-9]*' },
+    { name: 'publish', hint: tr`发布命令，可用 {dir} {name}`, kind: 'list', required: true },
+    { name: 'unpublish', hint: tr`取消发布命令，可用 {name}`, kind: 'list', required: true },
+    { name: 'url', hint: tr`地址模板，可用 {name}`, kind: 'value' },
+    { name: 'timeout', hint: tr`超时秒数`, kind: 'value', pattern: '[1-9][0-9]*' },
   ],
   async configure({ publish, unpublish, url, timeout }) {
     try {
@@ -141,7 +142,7 @@ function commandsAt(config: CommandConfig, env: TargetEnv): Target {
   const run = (argv: string[], dir: string, site: SiteName) => runCommand(argv.map((w) => w.replaceAll('{dir}', dir).replaceAll('{name}', site)), dir, config.timeout)
   return {
     key: `command:${JSON.stringify(config.publish)}`,
-    label: '自定义命令',
+    label: tr`自定义命令`,
     async publish(site, dir) {
       await run(config.publish, dir, site)
       return { url: config.url === null ? null : config.url.replaceAll('{name}', site) }
@@ -165,9 +166,9 @@ function runCommand(argv: string[], cwd: string, timeout: number): Promise<void>
       if (!error) return resolve()
       const said = stderr.trim().split('\n').slice(-3).join(' / ')
       const code = (error as NodeJS.ErrnoException).code
-      if (error.killed) reject(new Error(`命令超时（${timeout} 秒），已停止：${file}`))
-      else if (code === 'ENOENT') reject(new Error(`命令不存在：${file}`))
-      else reject(new Error(`命令以退出码 ${String(code)} 结束：${file}${said ? `：${said}` : ''}`))
+      if (error.killed) reject(new Error(tr`命令超时（${timeout} 秒），已停止：${file}`))
+      else if (code === 'ENOENT') reject(new Error(tr`命令不存在：${file}`))
+      else reject(new Error(tr`命令以退出码 ${String(code)} 结束：${file}${said ? tr`：${said}` : ''}`))
     })
   })
 }
@@ -201,8 +202,8 @@ function words(command: string): string[] {
       started = true
     }
   }
-  if (quote !== null) throw new Error(`命令中的引号未配对：${command}`)
+  if (quote !== null) throw new Error(tr`命令中的引号未配对：${command}`)
   if (started) out.push(word)
-  if (out.length === 0) throw new Error('命令为空')
+  if (out.length === 0) throw new Error(tr`命令为空`)
   return out
 }

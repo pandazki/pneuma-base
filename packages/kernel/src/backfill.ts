@@ -9,6 +9,7 @@ import { randomBytes } from 'node:crypto'
 import type { Context, Plugin, PluginContext, PluginName, RegisteredPage, RegisteredItem } from '@pneuma-base/sdk'
 import { isObject } from './call.js'
 import { storageOf } from './storage.js'
+import { tr } from './tr.js'
 
 /** The kernel's record place: facts of how far each plugin's backfilling got. */
 const PLACE = 'kernel'
@@ -50,7 +51,7 @@ export async function registerPage(ctx: Context, opts: { after?: string; limit?:
   const quiet: Context = { ...ctx, pass: undefined }
   const limit = Math.min(Math.max(1, Math.floor(opts.limit ?? PAGE)), MOST)
   const page: unknown = await keeper.registered({ after: opts.after ?? null, limit }, pluginContext(quiet, keeper.name))
-  if (!isObject(page) || !Array.isArray(page.things)) throw new Error(`插件 ${keeper.name} 的 registered 返回的不是已登记条目的分页`)
+  if (!isObject(page) || !Array.isArray(page.things)) throw new Error(tr`插件 ${keeper.name} 的 registered 返回的不是已登记条目的分页`)
   const more = isObject(page.more) && typeof page.more.after === 'string' ? { after: page.more.after } : null
   return { things: page.things.flatMap((t) => itemOf(t) ?? []), more, total: isCount(page.total) ? page.total : null, keeper: keeper.name }
 }
@@ -73,7 +74,7 @@ async function progressOf(root: string, names: readonly string[]): Promise<Map<s
       if (f !== null) latest.set(f.plugin, f)
     }
     const put = await records.put({ [TABLE]: [...latest.values()].map((c) => ({ key: c.plugin, value: c })) }, { cursor: batch.cursor, expect: got.cursor })
-    if (!put.written && tries > 20) throw new Error('补录记录持续被其他进程改写')
+    if (!put.written && tries > 20) throw new Error(tr`补录记录持续被其他进程改写`)
   }
 }
 
@@ -91,16 +92,16 @@ export async function backfilling(ctx: Context): Promise<Map<PluginName, Backfil
 const COMMAND = (name: string) => `pneuma-base plugin backfill ${name}`
 
 /** How far a plugin's backfill got, in words. */
-export const backfillingCount = (c: Backfilling): string => `启用前已登记的${c.total === null ? '条目' : ` ${c.total} 个条目`}已补录 ${c.done} 个`
+export const backfillingCount = (c: Backfilling): string => tr`启用前已登记的${c.total === null ? tr`条目` : tr` ${c.total} 个条目`}已补录 ${c.done} 个`
 
 /** The one line a plugin's answers carry until its backfilling has finished. */
-export const backfillingLine = (c: Backfilling): string => `${backfillingCount(c)}；继续补录：${COMMAND(c.plugin)}`
+export const backfillingLine = (c: Backfilling): string => tr`${backfillingCount(c)}；继续补录：${COMMAND(c.plugin)}`
 
 /** What a run of backfilling came to, in one line. */
 export function backfilledText(name: string, r: Backfilled, keeper: boolean): string {
-  if (r.nothing) return keeper ? '资料库中暂无已登记的条目。' : '此资料库未启用记录登记的插件。'
-  if (r.finished) return `${name} 已补录启用前已登记的 ${r.done} 个条目。`
-  return `${name} 已补录启用前已登记的 ${r.done}${r.total === null ? '' : ` / ${r.total}`} 个条目；继续补录：${COMMAND(name)}`
+  if (r.nothing) return keeper ? tr`资料库中暂无已登记的条目。` : tr`此资料库未启用记录登记的插件。`
+  if (r.finished) return tr`${name} 已补录启用前已登记的 ${r.done} 个条目。`
+  return tr`${name} 已补录启用前已登记的 ${r.done}${r.total === null ? '' : ` / ${r.total}`} 个条目；继续补录：${COMMAND(name)}`
 }
 
 /**
@@ -124,7 +125,7 @@ export async function backfill(ctx: Context, plugin: Plugin, how: 'fresh' | 'res
   if (page.keeper === null || (going === null && page.things.length === 0)) return { done: 0, total: page.total, finished: true, nothing: true, keeper: page.keeper !== null }
   const run = going?.run ?? randomBytes(4).toString('hex')
   const total = page.total ?? going?.total ?? null
-  const text = () => `${plugin.name} 正在补录启用前已登记的条目：${done}${total === null ? '' : ` / ${total}`} 个`
+  const text = () => tr`${plugin.name} 正在补录启用前已登记的条目：${done}${total === null ? '' : ` / ${total}`} 个`
   const note = (finished: boolean) => records.append([{ kind: 'catch-up', plugin: plugin.name, run, after, done, total, finished, at: ctx.now }])
   if (going === null) await note(false)
   pctx.pass?.report({ done, total, text: text() })
