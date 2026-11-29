@@ -1,5 +1,5 @@
 // The menu bar panel: the home page's content in the app's small window. Its head is the
-// library's name, which opens the window on home, with how many things wait when any do; at the right
+// library's name, which opens the window on home, with how many items wait when any do; at the right
 // an icon for the window and the 「···」 menu (the app's: appearance, libraries, settings, quit). Then
 // what waits for the owner, three at most, decided right here as on the home page; then the latest
 // rows of what agents did, one line each. It draws the same blocks the home page answers and knows no

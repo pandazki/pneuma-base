@@ -3,7 +3,7 @@
 // is valid is the one in force. Files an earlier version wrote there load as they are.
 import { randomBytes } from 'node:crypto'
 import { isFailure, type Instant, type PluginContext } from '@pneuma-base/kernel'
-import type { EmbedderConfig } from './embed.js'
+import type { EmbeddingConfig } from './embed.js'
 
 const DIR = 'embedder'
 const PAGE = 1000
@@ -11,18 +11,18 @@ const PAGE = 1000
 const RECORD_LIMIT = 64 * 1024
 
 /** `embedder` null: the owner cleared it. */
-type EmbedderRecord = { format: 1; at: Instant; embedder: EmbedderConfig | null }
+type EmbeddingRecord = { format: 1; at: Instant; embedder: EmbeddingConfig | null }
 
 /** Parses a record read from storage; anything else is not one. */
-function parseRecord(text: string): EmbedderRecord | null {
+function parseRecord(text: string): EmbeddingRecord | null {
   try {
-    const raw = JSON.parse(text) as Partial<EmbedderRecord>
+    const raw = JSON.parse(text) as Partial<EmbeddingRecord>
     const e = raw.embedder as Record<string, unknown> | null | undefined
     if (raw.format !== 1 || e === undefined) return null
-    if (e === null || e.kind === 'hash') return raw as EmbedderRecord
+    if (e === null || e.kind === 'hash') return raw as EmbeddingRecord
     // keyEnv: a record written before the key moved to a secret; still valid, read only to say so.
     const valid = e.kind === 'http' && typeof e.url === 'string' && typeof e.model === 'string' && (e.keyEnv === undefined || e.keyEnv === null || typeof e.keyEnv === 'string')
-    return valid ? (raw as EmbedderRecord) : null
+    return valid ? (raw as EmbeddingRecord) : null
   } catch {
     return null
   }
@@ -44,8 +44,8 @@ async function recordNames(ctx: PluginContext): Promise<string[]> {
   }
 }
 
-/** The embedder in force: the latest valid record's, or none. */
-export async function currentEmbedder(ctx: PluginContext): Promise<EmbedderConfig | null> {
+/** The embedding in force: the latest valid record's, or none. */
+export async function currentEmbedding(ctx: PluginContext): Promise<EmbeddingConfig | null> {
   const own = ctx.tools.storage.own
   for (const name of (await recordNames(ctx)).sort().reverse()) {
     const read = await own.read(`${DIR}/${name}`, { length: RECORD_LIMIT })
@@ -56,8 +56,8 @@ export async function currentEmbedder(ctx: PluginContext): Promise<EmbedderConfi
 }
 
 /** Writes a new record under a unique name, expecting nothing there, so no record is ever replaced. */
-export async function recordEmbedder(ctx: PluginContext, embedder: EmbedderConfig | null): Promise<void> {
-  const record: EmbedderRecord = { format: 1, at: ctx.now, embedder }
+export async function recordEmbedding(ctx: PluginContext, embedding: EmbeddingConfig | null): Promise<void> {
+  const record: EmbeddingRecord = { format: 1, at: ctx.now, embedder: embedding }
   for (;;) {
     const name = `${ctx.now.replace(/[^0-9]/g, '')}-${randomBytes(4).toString('hex')}.json`
     const written = await ctx.tools.storage.own.write(`${DIR}/${name}`, { data: `${JSON.stringify(record)}\n` }, 'empty')

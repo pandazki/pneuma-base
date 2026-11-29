@@ -1,6 +1,6 @@
 // C9 and C10 in the UI: the library of the whole story, every plugin installed, seen and worked from
 // the page. Every plugin's page is in the navigation; the deploy page lists the seven sites in the
-// content with their addresses and its switch puts one online, which an agent then sees in check; a site's panel gathers
+// content with their addresses and its switch publishes one, which an agent then sees in check; a site's panel gathers
 // the ledger's provenance, the version timeline and the deploy section; the sync and search pages
 // render; the activity is exported as a file.
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
@@ -20,7 +20,7 @@ const SITES: Record<string, string> = {
   camping: '露营装备：帐篷和睡袋',
 }
 
-/** The story up to the owner's switches, through the command line: ten sites, three online, three archived, one versioned and changed, synced. */
+/** The story up to the owner's switches, through the command line: ten sites, three published, three archived, one versioned and changed, synced. */
 function storyLibrary(pb: Cli): { lib: string; www: string } {
   const root = tempDir('pb-e2e-story-')
   const lib = join(root, 'lib')
@@ -64,7 +64,7 @@ test('the whole story in the UI: every plugin’s page, the deploy switch, a sit
   // Every plugin's page is in the navigation: the home page, the plugins' in configuration order, then the kernel's.
   expect(await navTitles(page)).toEqual(['首页', '资料库', '活动', '文件', 'Agent', '版本管理', '部署', '设置'])
 
-  // The deploy page: the seven sites in the content, the archived ones offline and so not there; an address for each one online.
+  // The deploy page: the seven sites in the content, the archived ones unpublished and so not there; an address for each one published.
   await nav.getByRole('button', { name: '部署' }).click()
   const sites = main.getByRole('listitem').filter({ has: page.getByRole('switch') })
   await expect(sites).toHaveCount(7)

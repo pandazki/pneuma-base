@@ -7,7 +7,7 @@ const MINUTE = 60_000
 
 /**
  * Within the last hour: 刚刚 under two minutes, else N 分钟前; null for anything older or in the future.
- * Recorded moments are whole minutes, so a thing done a second ago can be stamped up to two minutes back.
+ * Recorded moments are whole minutes, so an item done a second ago can be stamped up to two minutes back.
  */
 function ago(d: Date, now: Date): string | null {
   const ms = now.getTime() - d.getTime()

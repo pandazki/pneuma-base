@@ -1,7 +1,7 @@
 // B3, B4, D9: a plugin is a directory (index.js, what it imports, an optional ui/) the owner installs
 // on this machine, replaces, lists and uninstalls; a running UI server uses a changed plugin on its
 // next request. That these are the owner's alone is packages/kernel/test/owner.test.ts's; a secret set
-// from the configuration page, packages/kernel/test/secrets.test.ts's.
+// from the settings page, packages/kernel/test/secrets.test.ts's.
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'

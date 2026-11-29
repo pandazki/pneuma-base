@@ -1,14 +1,14 @@
 // The kernel's helpers on a plugin's context, `PluginContext.tools`, bound to the operation's library:
 // storage in its own words, at the places a plugin's records point, through the one door.
 import { type Context, type LibraryPath, type Pass, type Place, type PlaceReader, type PlaceStore, type PluginName, type PluginStorage, type PluginTools, type WriteSource } from '@pneuma-base/sdk'
-import { registerPage } from './catch-up.js'
+import { registerPage } from './backfill.js'
 import { changesWithin } from './changes.js'
 import { archivedPath, originalPath, parseLibraryPath, regionOf } from './paths.js'
 import { PLACE as REQUESTS } from './requests.js'
 import { storageOf, type Area, type Source, type Storage, type StorageProgress } from './storage.js'
 import { loggedStorage } from './tool-log.js'
 import { rankHits, searchTerms, SENTENCE_HITS } from './terms.js'
-import { enclosingBundle, markBundle, THING_FILES, THING_RULE, whatIs } from './things.js'
+import { enclosingBundle, markBundle, ITEM_FILES, ITEM_RULE, whatIs } from './items.js'
 
 /** Hears storage's progress on one read or write of the place, for the operation's named whole pass. */
 type StorageHeard = (place: Place, verb: '读取' | '写入', progress: StorageProgress) => void
@@ -36,10 +36,10 @@ export function relayedPass(pass: Pass): { pass: Pass; heard: StorageHeard } {
   }
 }
 
-/** A deep look counts a directory's files as a thing's content counts them, up to as many as a thing may have. */
-const DEEP = { rule: THING_RULE, limit: THING_FILES }
+/** A deep look counts a directory's files as a thing's content counts them, up to as many as an item may have. */
+const DEEP = { rule: ITEM_RULE, limit: ITEM_FILES }
 
-/** One area as a plugin sees it: a directory's content always counted by the rule things follow. */
+/** One area as a plugin sees it: a directory's content always counted by the rule items follow. */
 function placeStore(area: Area, own: PluginName, heard?: StorageHeard): PlaceStore {
   const source = (from: WriteSource): Source => ('place' in from ? { place: from.place, ...(from.own ? { records: own } : {}) } : from)
   const progress = (place: Place, verb: '读取' | '写入') => (heard === undefined ? {} : { progress: (p: StorageProgress) => heard(place, verb, p) })
@@ -48,10 +48,10 @@ function placeStore(area: Area, own: PluginName, heard?: StorageHeard): PlaceSto
     overview: (place, opts) => area.overview(place, opts),
     look: (places, opts = {}) => area.look(places, opts.deep ? { deep: DEEP } : {}),
     lookRows: (table, field, { deep, ...opts } = {}) => area.lookRows({ place: own, table, field }, { ...opts, ...(deep ? { deep: DEEP } : {}) }),
-    content: (place, opts = {}) => area.content(place, { rule: THING_RULE, limit: opts.limit ?? THING_FILES, ...(opts.manifest === undefined ? {} : { manifest: opts.manifest }), ...progress(place, '读取') }),
+    content: (place, opts = {}) => area.content(place, { rule: ITEM_RULE, limit: opts.limit ?? ITEM_FILES, ...(opts.manifest === undefined ? {} : { manifest: opts.manifest }), ...progress(place, '读取') }),
     read: (place, opts) => area.read(place, opts),
     write: (place, from, expect, opts = {}) =>
-      area.write(place, source(from), expect, { rule: THING_RULE, limit: opts.limit ?? THING_FILES, ...(opts.hold === undefined ? {} : { hold: opts.hold }), ...progress(place, '写入') }),
+      area.write(place, source(from), expect, { rule: ITEM_RULE, limit: opts.limit ?? ITEM_FILES, ...(opts.hold === undefined ? {} : { hold: opts.hold }), ...progress(place, '写入') }),
     move: (from, to, expect, opts) => area.move(from, to, expect, opts),
     remove: (place, expect, opts) => area.remove(place, expect, opts),
   }

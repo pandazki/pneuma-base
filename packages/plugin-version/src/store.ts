@@ -1,15 +1,15 @@
 // The versions' content, in the plugin's own place, addressed by content: a file at
-// objects/<first two hex>/<sha256>, a directory thing whole at trees/<first two hex>/<fingerprint>, each
-// written once, so the same content is stored once across versions and across things. A copy is one
-// write from the thing's place into pending/, fingerprinted in the same pass, then moved to its address.
+// objects/<first two hex>/<sha256>, a directory item whole at trees/<first two hex>/<fingerprint>, each
+// written once, so the same content is stored once across versions and across items. A copy is one
+// write from the item's place into pending/, fingerprinted in the same pass, then moved to its address.
 import { randomBytes } from 'node:crypto'
 import { isDescribed, isFailure, type Fingerprint, type Instant, type LibraryPath, type Place, type PluginContext } from '@pneuma-base/kernel'
 import { objectPlace, treePlace } from './model.js'
 
-/** A copy of a thing's content in pending/, and what it is. */
+/** A copy of an item's content in pending/, and what it is. */
 type Shot = { fingerprint: Fingerprint; kind: 'file' | 'tree'; bytes: number; files: number; pending: { place: Place; token: string } }
 
-/** Copies the thing at `path` into pending/. Null when nothing is there; a failure when it could not be copied now. */
+/** Copies the item at `path` into pending/. Null when nothing is there; a failure when it could not be copied now. */
 export async function snapshot(ctx: PluginContext, path: LibraryPath): Promise<Shot | null | { failed: string }> {
   const own = ctx.tools.storage.own
   const place = `pending/${randomBytes(8).toString('hex')}`

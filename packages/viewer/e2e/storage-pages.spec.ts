@@ -2,7 +2,7 @@
 // time with the page in the address; a directory with nothing registered in it is one row whose answers
 // are the row's; registering all of one and reading every thing's content are named passes that say
 // first what they will read, show how far they are with a way to stop, and then say what they did.
-// What the row of such a directory and a thing's panel say is packages/kernel/test/viewer.test.ts's and
+// What the row of such a directory and an item's panel say is packages/kernel/test/viewer.test.ts's and
 // packages/plugin-ledger/test/ui.test.ts's; the facets, packages/kernel/test/facets.test.ts's.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -72,7 +72,7 @@ test('registering all of a directory nobody registered says first how many, then
   await expect(notices).toContainText('20000')
   await expect(big.getByRole('button', { name: '登记为条目' })).toHaveCount(0)
 
-  // Reading every registered thing's content: how many first, how far it is, and a stop that keeps what was read.
+  // Reading every registered item's content: how many first, how far it is, and a stop that keeps what was read.
   await page.goto(`${url}#view=ledger.status`)
   await main.getByRole('button', { name: '深度检查' }).click()
   await expect(dialog).toContainText('20000')

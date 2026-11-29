@@ -1,6 +1,6 @@
 // Run 2 C5 over HTTP: an owner operation the page sends to the server's /api/call that is refused says
 // why and leaves no fact in the ledger. That each operation from the page does what its command does is
-// buttons.test.ts's, and that an owner operation is news in an agent's check held-and-owner.test.ts's;
+// buttons.test.ts's, and that an owner operation is news in an agent's check copies-and-owner.test.ts's;
 // that a destructive call runs only with the page's confirmation and never in an agent session is
 // packages/viewer/test/server.test.ts's.
 import { readdirSync, readFileSync } from 'node:fs'

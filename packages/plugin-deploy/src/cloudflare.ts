@@ -1,6 +1,6 @@
 // PneumaSpace on Cloudflare: apps through its control API, as the owner's account (control.ts). The
-// content id is the digest of the package (package.ts), which the control API reports for the release
-// online, so content already there or already in an earlier release is never uploaded again: each app
+// content id is the digest of the package (package.ts), which the control API reports for the published
+// release, so content already there or already in an earlier release is never uploaded again: each app
 // takes 200 uploads in its lifetime. Taking down removes, never purges; switching on again resumes the
 // app. The account key is read, at each run, from the one place the connection names: the owner.json
 // PneumaSpace's command line wrote on this machine for its host, the credentials file the owner named,
@@ -180,7 +180,7 @@ export const cloudflareTarget = defineTarget({
 
       /**
        * Refuses, before anything is sent, a site the contract would refuse. A removed app is resumed
-       * first: PneumaSpace publishes only to a live app. Content already online is left as it is,
+       * first: PneumaSpace publishes only to a live app. Content already published is left as it is,
        * content of an earlier release is put back with `rollback`, and only new content is uploaded.
        */
       async publish(site, _dir, meta) {

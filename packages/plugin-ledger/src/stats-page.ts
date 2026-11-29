@@ -64,7 +64,7 @@ function builtOn(s: Stats, owner: string): Block {
             {
               kind: 'list',
               items: r.top.map((t) => {
-                // An archived thing by the path people know it by, as the library page shows it.
+                // An archived item by the path people know it by, as the library page shows it.
                 const shown = regionOf(t.path) === 'archive' ? originalPath(t.path) : null
                 const cell: Cell = { text: shown ?? t.path, mono: true, icon: 'file', link: itemLink(t.path), ...(shown === null ? {} : { tag: { text: '已归档', tone: 'neutral' as const } }) }
                 return { cell, note: `被 ${t.uses} 个新生成的条目引用 · ${t.by.map((name) => (name === OWNER_KEY ? owner : name)).join('、')}`, actions: [] }

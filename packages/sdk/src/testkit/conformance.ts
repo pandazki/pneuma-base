@@ -86,7 +86,7 @@ export async function conformance(subject: Subject, options: ConformanceOptions 
   try {
     await checkLibrary(plugin, install, options, fail, reminders)
     if ((found.get('loads') as string[]).length === 0) await checkExamples(plugin, install, options, fail, reminders)
-    if ((found.get('loads') as string[]).length === 0) await checkCatchUp(plugin, install, options, fail, reminders)
+    if ((found.get('loads') as string[]).length === 0) await checkBackfill(plugin, install, options, fail, reminders)
   } catch (error) {
     fail('loads', error instanceof Error ? error.message : String(error))
   }
@@ -605,7 +605,7 @@ async function checkRemove(
   for (const x of state.problems) fail('remove', `停用后，界面报告问题：${x.plugin}：${x.message}`)
 }
 
-// ---- two more libraries: catching up ----
+// ---- two more libraries: backfilling ----
 
 const EARLY_FILE = 'conformance/early.md'
 const EARLY_SITE = 'conformance/early-site'
@@ -626,7 +626,7 @@ async function putEarly(sb: Sandbox): Promise<void> {
   }
 }
 
-/** What the plugin answers about the two things: its hits, its sections, its part of each item panel. */
+/** What the plugin answers about the two items: its hits, its sections, its part of each item panel. */
 async function answersAbout(p: Plugin, sb: Sandbox): Promise<[string, string][]> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the command line's JSON, as the other checks read it
   const agent = async (args: string[]): Promise<any> => jsonOf(await sb.agent(AGENT, SESSION, [...args, '--json']))
@@ -643,11 +643,11 @@ async function answersAbout(p: Plugin, sb: Sandbox): Promise<[string, string][]>
 }
 
 /**
- * A library where the plugin heard two things put, and one where they were put before it was added:
- * after catching up, its answers about them are the same. The plugin that keeps the register is not
+ * A library where the plugin heard two items put, and one where they were put before it was added:
+ * after backfilling, its answers about them are the same. The plugin that keeps the register is not
  * checked: there is nothing it could learn the register from but itself.
  */
-async function checkCatchUp(p: Plugin, install: Install, options: ConformanceOptions, fail: (c: CheckName, what: string) => void, reminders: string[]): Promise<void> {
+async function checkBackfill(p: Plugin, install: Install, options: ConformanceOptions, fail: (c: CheckName, what: string) => void, reminders: string[]): Promise<void> {
   if (p.registered !== undefined) {
     reminders.push('该插件自行记录资料库的登记内容（registered），未检查 catchup。')
     return
@@ -697,8 +697,8 @@ async function checkExamples(p: Plugin, install: Install, options: ConformanceOp
     const shim = join(bin, 'pneuma-base')
     await writeFile(shim, `#!/bin/sh\nexec "${process.execPath}" "${sb.cli}" "$@"\n`)
     await chmod(shim, 0o755)
-    const issued = await sb.owner(['grant', 'create', GRANT, '--agent', AGENT, '--json'])
-    if (issued.json?.outcome !== 'done') throw new Error(`新建授权失败：${issued.stdout}${issued.stderr}`)
+    const created = await sb.owner(['grant', 'create', GRANT, '--agent', AGENT, '--json'])
+    if (created.json?.outcome !== 'done') throw new Error(`新建授权失败：${created.stdout}${created.stderr}`)
     await options.setup?.({ sandbox: sb, cwd, bin })
     const env = { ...sb.env, PATH: `${bin}:${sb.env.PATH ?? ''}`, PNEUMA_BASE_SESSION: 'conformance-examples' }
     for (const example of examples) {

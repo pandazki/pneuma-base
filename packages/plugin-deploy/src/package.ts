@@ -1,6 +1,6 @@
 // The package PneumaSpace on Cloudflare takes for a static app (contract pneuma-space.cf/1): JSON with
 // the manifest and every file of the site, base64 under public/, with its content type. Its sha256 is
-// the content id, and the digest the control API reports for the release online, so equal content has
+// the content id, and the digest the control API reports for the published release, so equal content has
 // an equal id before anything is uploaded. The bytes depend only on the files (the kit hands them sorted
 // by path). What the contract refuses is told here, before anything is sent.
 import { createHash } from 'node:crypto'

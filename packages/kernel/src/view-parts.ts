@@ -37,8 +37,8 @@ export function kernelAction(name: KernelCommandName, label: string, opts: FormO
   return { label, tone: opts.tone ?? 'default', confirm: opts.confirm ?? null, inputs, call }
 }
 
-/** Registering a directory nobody looked into as one thing the owner brought: put of what is already there. */
-export const asOneThing = (path: LibraryPath): Action => ({
+/** Registering a directory nobody looked into as one item the owner imported: put of what is already there. */
+export const asOneItem = (path: LibraryPath): Action => ({
   label: '登记为条目',
   tone: 'default',
   confirm: null,
@@ -46,8 +46,8 @@ export const asOneThing = (path: LibraryPath): Action => ({
   call: { face: 'agent', verb: 'put', request: { kind: 'register', path, origin: { kind: 'imported', source: null, by: 'owner' }, note: null } },
 })
 
-/** Leaving a directory alone: it joins the library's noise, so nothing mentions it again. */
-export const leaveAlone = (path: LibraryPath): Action => kernelAction('ignore add', '忽略', { fixed: { path, name: false } })
+/** Ignoring a directory: it joins the library's ignore rules, so nothing mentions it again. */
+export const ignoreAction = (path: LibraryPath): Action => kernelAction('ignore add', '忽略', { fixed: { path, name: false } })
 
 const PROVIDERS: Record<string, string> = { icloud: 'iCloud', dropbox: 'Dropbox', googledrive: 'Google Drive', onedrive: 'OneDrive', box: 'Box' }
 export const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -69,8 +69,8 @@ export function elsewhereWords(provider: string | null, size: number | null): st
 }
 
 /**
- * What can be done with any thing a table lists, said once for the table: archive it, move it, and
- * rename it in place, which is a move within its folder. `{path}` is the thing, `{in}` its folder.
+ * What can be done with any item a table lists, said once for the table: archive it, move it, and
+ * rename it in place, which is a move within its folder. `{path}` is the item, `{in}` its folder.
  */
 export const placeActions = (): { actions: Action[]; rename: Action } => ({
   actions: [

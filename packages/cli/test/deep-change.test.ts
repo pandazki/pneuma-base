@@ -1,4 +1,4 @@
-// A change deep inside a directory registered as one thing, its first level untouched: the acts whose
+// A change deep inside a directory registered as one item, its first level untouched: the acts whose
 // correctness needs it (a sync, a version taken, a deployment) look at every file's state and see it;
 // check does not go deep, and with a listener learns of it from the change log. What each plugin reads
 // to see it is the plugin's cost, the conformance check `bounded`'s.
@@ -31,7 +31,7 @@ const owner = (lib: string, args: string[], env: Record<string, string> = {}) =>
 
 const DEEP = 'web/site/a/b/deep.txt'
 
-/** A library with sync, versions and deployment, each with a target, and a site registered as one thing, versioned, online and synced. */
+/** A library with sync, versions and deployment, each with a target, and a site registered as one item, versioned, published and synced. */
 function library(): { lib: string; synced: string; deployed: string } {
   const lib = join(tempDir(), 'lib')
   const synced = tempDir()

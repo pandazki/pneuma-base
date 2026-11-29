@@ -19,7 +19,7 @@ export const isPeriod = (v: string | null | undefined): v is Period => PERIODS.s
 /** What the charts count by: a day, a week from Monday, a month; `all` takes the shortest that keeps the bars few. */
 export type Grain = 'day' | 'week' | 'month'
 
-/** What needs looking at in the things not archived, as recorded, and how many are archived. */
+/** What needs looking at in the items not archived, as recorded, and how many are archived. */
 export type Open = { stale: number; changed: number; unknown: number; archived: number }
 
 export type AgentRow = {
@@ -82,7 +82,7 @@ export type RequestRow = { by: FactActor; hour: string; outcome: Outcome }
 export type Outcome = 'pending' | 'withdrawn' | 'declined' | 'approved' | 'refused'
 
 /**
- * The owner's name among the makers a thing built on was made by, in the hour rows: a key the rows keep,
+ * The owner's name among the makers an item built on was made by, in the hour rows: a key the rows keep,
  * not text; the page names the owner as its face does (stats-page.ts).
  */
 export const OWNER_KEY = '主人'
@@ -126,7 +126,7 @@ export async function requestTo(tx: Tx, id: string, outcome: Outcome): Promise<v
   tx.set('requests', id, { ...req, outcome })
 }
 
-/** Counts a made thing's sources into the hour it was made in, after taking out what was counted before. */
+/** Counts a made item's sources into the hour it was made in, after taking out what was counted before. */
 export async function countReuse(tx: Tx, item: ItemRow, next: ItemRow['reuse']): Promise<void> {
   for (const [r, sign] of [
     [item.reuse, -1],
@@ -264,7 +264,7 @@ export async function statsFrom(records: Pick<Records, 'get' | 'under'>, period:
     return carry
   })
 
-  // The most built-upon things, as the rows name them now; one removed since is left out.
+  // The most built-upon items, as the rows name them now; one removed since is left out.
   const ranked = [...uses].filter(([, u]) => u.n > 0).sort((a, b) => b[1].n - a[1].n)
   const top: Stats['reuse']['top'] = []
   for (let i = 0; i < ranked.length && top.length < TOP * 4; i += TOP * 4) {
@@ -279,12 +279,12 @@ export async function statsFrom(records: Pick<Records, 'get' | 'under'>, period:
 
   const names = new Set([...sessions.keys(), ...agents.keys()])
   const agentRows: AgentRow[] = [...names].map((name) => {
-    const { brought, made, decided, ...c } = agents.get(name) ?? emptyAgent()
+    const { brought: imported, made: generated, decided, ...c } = agents.get(name) ?? emptyAgent()
     const s = sum(sessions.get(name) ?? [])
-    return { name, sessions: s, imported: brought, generated: made, decisions: decided, ...c, pending: c.asked - c.approved - c.refused - c.declined - c.withdrawn }
+    return { name, sessions: s, imported: imported, generated: generated, decisions: decided, ...c, pending: c.asked - c.approved - c.refused - c.declined - c.withdrawn }
   })
   const byAgent = [...sessions].map(([agent, list]) => ({ agent, total: sum(list), byBucket: list })).sort((a, b) => b.total - a.total || (a.agent < b.agent ? -1 : 1))
-  const made = sum(put.made)
+  const generated = sum(put.made)
   return {
     period,
     from: new Date(from).toISOString() as Instant,
@@ -292,10 +292,10 @@ export async function statsFrom(records: Pick<Records, 'get' | 'under'>, period:
     grain,
     buckets: buckets.map((b) => b.label),
     facts: counts.facts ?? 0,
-    put: { imported: sum(put.brought), generated: made, byBucket: { imported: put.brought, generated: put.made } },
+    put: { imported: sum(put.brought), generated: generated, byBucket: { imported: put.brought, generated: put.made } },
     sessions: { total: sum(byAgent.map((a) => a.total)), byAgent },
     reuse: {
-      generated: made,
+      generated: generated,
       fromLibrary: reuse.fromLibrary,
       otherSession: reuse.otherSession,
       otherAgent: reuse.otherAgent,

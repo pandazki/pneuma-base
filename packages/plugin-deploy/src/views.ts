@@ -1,7 +1,7 @@
 // What PneumaSpace adds to the kit's page and item panel, the same for both kinds: its traffic columns and
 // fields, the release history, a preview of the served page where one can be framed; and its own page,
 // the board (ui/board.html). All of it is drawn from the Seen each kind's `serving` makes of what its
-// API answered. The release history is read-only: which content is online is the library's.
+// API answered. The release history is read-only: which content is published is the library's.
 import { instant, type Block, type Cell, type Tag } from '@pneuma-base/sdk'
 import { STATUS, switchAction, type Look, type TargetView } from '@pneuma-base/sdk/kit'
 
@@ -109,8 +109,8 @@ export type BoardData = {
 }
 
 /**
- * The board in words, from the same data the frame draws: each card's thing, state, address, release
- * and traffic, and why previews are not shown when they are not; then the things switched off.
+ * The board in words, from the same data the frame draws: each card's item, state, address, release
+ * and traffic, and why previews are not shown when they are not; then the items switched off.
  */
 function boardText(data: BoardData, requests: string): string {
   const minute = (at: number) => `${instant(at).slice(0, 10)} ${instant(at).slice(11, 16)}Z`
@@ -130,7 +130,7 @@ function boardText(data: BoardData, requests: string): string {
   return [...on, ...off].join('\n')
 }
 
-/** The board, from every declared thing as it stands; each switch is the kit's, as the plugin `plugin`'s page offers it. */
+/** The board, from every declared item as it stands; each switch is the kit's, as the plugin `plugin`'s page offers it. */
 function boardBlock(plane: Plane, all: readonly Look<Seen>[], plugin: string): Block {
   const shown = all.filter((l) => l.status !== 'archived')
   const actions = Object.fromEntries(

@@ -77,7 +77,7 @@ describe('fold', () => {
     expect(Object.fromEntries(rows.items().map((item) => [item.id, item.absorbedInto]))).toEqual({ i_a: 'i_notes', i_deep: 'i_notes', i_beside: null, i_notes: null, i_later: null })
     expect(rows.item('i_notes')?.bundle).toBe(true)
     expect(rows.path('notes/a.md')).toBe('i_a')
-    // A bundle is one thing: the directories inside it are no open directories.
+    // A bundle is one item: the directories inside it are no open directories.
     expect([...rows.all('dirs').keys()]).toEqual(['other'])
 
     const archived = await folded([...facts, f(6, { kind: 'item.move', item: id('i_notes'), from: p('notes'), to: p('_archive/notes'), archive: 'in' })])

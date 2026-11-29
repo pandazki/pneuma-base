@@ -1,13 +1,13 @@
-// The reconciler: for a declared thing, read what the library has and what the target holds, decide
-// (model.ts), and do the difference. Every hook and command runs it for the things it touched. What
+// The reconciler: for a declared item, read what the library has and what the target holds, decide
+// (model.ts), and do the difference. Every hook and command runs it for the items it touched. What
 // the library has comes through the context's tools, in storage's words (content.ts).
 import { join } from 'node:path'
 import type { LibraryPath, PluginContext, PluginName, PluginTools } from '../../types.js'
 import { configFile } from '../config-file.js'
 import { recordStore, type RecordStore, type Skipped } from '../records.js'
-import { changing, fingerprintOf, NotStaged, withStaged, type ThingKind } from './content.js'
+import { changing, fingerprintOf, NotStaged, withStaged, type ItemKind } from './content.js'
 import { foldedRecords } from './folded.js'
-import { apply, parseFact, type Declared, type Deployments, type Fact, type FactBody, type OnTarget, type TargetKey, type ThingId } from './facts.js'
+import { apply, parseFact, type Declared, type Deployments, type Fact, type FactBody, type OnTarget, type TargetKey, type ItemId } from './facts.js'
 import { plan, siteName, statusOf, want, type ContentId, type SiteName } from './model.js'
 import type { Look, Served, Target, TargetAdapter, TargetConfig, TargetEnv } from './target.js'
 
@@ -119,18 +119,18 @@ const messageOf = (error: unknown) => (error instanceof Error ? error.message : 
 /** The site name a library path has on the configured target; the default rule without one. */
 const nameOf = (run: Run, path: LibraryPath): SiteName => run.target?.siteName?.(path) ?? siteName(path)
 
-/** What each path holds as a thing, from one glance: a file or a bundle, or null. */
-export async function thingsAt(tools: PluginTools, paths: readonly LibraryPath[]): Promise<(ThingKind | null)[]> {
+/** What each path holds as an item, from one glance: a file or a bundle, or null. */
+export async function itemsAt(tools: PluginTools, paths: readonly LibraryPath[]): Promise<(ItemKind | null)[]> {
   if (paths.length === 0) return []
   return (await tools.what(paths)).map((at) => (at.kind === 'file' || at.kind === 'bundle' ? at.kind : null))
 }
 
 /**
- * The content id of the thing at a path: the target's own when it has one, from a copy of the files
+ * The content id of the item at a path: the target's own when it has one, from a copy of the files
  * (every byte read and copied, each time); else the fingerprint storage gives (read now, unless storage
  * knows it already). Throws `NotStaged` when the content cannot be told now.
  */
-async function contentAt(run: Run, path: LibraryPath, kind: ThingKind | null): Promise<ContentId | null> {
+async function contentAt(run: Run, path: LibraryPath, kind: ItemKind | null): Promise<ContentId | null> {
   const { target, ctx } = run
   if (kind === null) return null
   const { identify } = target ?? {}
@@ -170,13 +170,13 @@ async function identifiedBefore(run: Run, paths: readonly LibraryPath[]): Promis
   return { same, deep, by }
 }
 
-/** What the records say the current target holds for a thing. */
-function recorded(run: Run, id: ThingId): Map<SiteName, OnTarget> {
+/** What the records say the current target holds for an item. */
+function recorded(run: Run, id: ItemId): Map<SiteName, OnTarget> {
   const sites = run.target ? run.d.sites.get(run.target.key as TargetKey) : undefined
   return new Map([...(sites ?? [])].filter(([, s]) => s.thing === id))
 }
 
-/** A site a thing holds on the target: the content served there and where. */
+/** A site an item holds on the target: the content served there and where. */
 type OnSite = { readonly content: ContentId; readonly url: string | null }
 /**
  * A look and the address of each site it holds, which a target that reports may tell apart from the
@@ -185,49 +185,49 @@ type OnSite = { readonly content: ContentId; readonly url: string | null }
 type Seen = Look & { sites: ReadonlyMap<SiteName, OnSite>; refused: string | null }
 
 /** Reads without changing anything. */
-export async function look(run: Run, id: ThingId): Promise<Seen> {
+export async function look(run: Run, id: ItemId): Promise<Seen> {
   return (await lookAll(run, [id]))[0] as Seen
 }
 
-/** Every declared thing as it stands, by path, the archived ones last. */
+/** Every declared item as it stands, by path, the archived ones last. */
 export async function looks(run: Run): Promise<Seen[]> {
   const key = (path: LibraryPath) => `${run.ctx.tools.regionOf(path) === 'archive' ? 1 : 0}${path}`
   return lookAll(run, [...run.d.things.values()].sort((a, b) => (key(a.path) < key(b.path) ? -1 : 1)).map((t) => t.id))
 }
 
 /**
- * The things as they stand. The content is identified only when it can matter: switched on and not
- * archived. A target that reports is asked once, about the name each thing's path has (for an
- * archived thing, the path it had) and the names the records give it; of those, a thing holds the
- * ones the target serves, leaving out a name the records give another declared thing.
+ * The items as they stand. The content is identified only when it can matter: switched on and not
+ * archived. A target that reports is asked once, about the name each item's path has (for an
+ * archived item, the path it had) and the names the records give it; of those, an item holds the
+ * ones the target serves, leaving out a name the records give another declared item.
  */
-async function lookAll(run: Run, ids: readonly ThingId[]): Promise<Seen[]> {
+async function lookAll(run: Run, ids: readonly ItemId[]): Promise<Seen[]> {
   const { tools } = run.ctx
   const { target } = run
   const holders = target ? run.d.sites.get(target.key as TargetKey) : undefined
-  const things = ids.map((id) => run.d.things.get(id) as Declared)
+  const items = ids.map((id) => run.d.things.get(id) as Declared)
   // The content matters only for what is switched on and not archived; one glance says what those paths hold.
-  const counted = things.filter((t) => t.on && tools.regionOf(t.path) !== 'archive')
-  const kinds = new Map((await thingsAt(tools, counted.map((t) => t.path))).map((kind, i) => [(counted[i] as Declared).id, kind]))
+  const counted = items.filter((t) => t.on && tools.regionOf(t.path) !== 'archive')
+  const kinds = new Map((await itemsAt(tools, counted.map((t) => t.path))).map((kind, i) => [(counted[i] as Declared).id, kind]))
   // A bundle's content is read only when a file in it is not as it was when it was last identified.
   const bundles = await identifiedBefore(run, counted.filter((t) => kinds.get(t.id) === 'bundle').map((t) => t.path))
   const identified: { key: string; value: IdentifiedRow }[] = []
   const parts = []
-  for (const thing of things) {
-    const id = thing.id
-    const archived = tools.regionOf(thing.path) === 'archive'
+  for (const item of items) {
+    const id = item.id
+    const archived = tools.regionOf(item.path) === 'archive'
     let content: ContentId | null = null
     let refused: string | null = null
     try {
-      if (kinds.has(id)) content = bundles.same.get(thing.path) ?? (await contentAt(run, thing.path, kinds.get(id) ?? null))
-      const deep = bundles.deep.get(thing.path)
-      if (content !== null && deep !== undefined) identified.push({ key: thing.path, value: { deep, content, by: bundles.by } })
+      if (kinds.has(id)) content = bundles.same.get(item.path) ?? (await contentAt(run, item.path, kinds.get(id) ?? null))
+      const deep = bundles.deep.get(item.path)
+      if (content !== null && deep !== undefined) identified.push({ key: item.path, value: { deep, content, by: bundles.by } })
     } catch (error) {
       if (!(error instanceof NotStaged)) throw error
       refused = error.message
     }
-    const standing = { on: thing.on, archived, content }
-    const original = archived ? tools.originalPath(thing.path) : thing.path
+    const standing = { on: item.on, archived, content }
+    const original = archived ? tools.originalPath(item.path) : item.path
     const named = original === null ? null : nameOf(run, original)
     const mine = recorded(run, id)
     const ours = (name: SiteName) => {
@@ -235,7 +235,7 @@ async function lookAll(run: Run, ids: readonly ThingId[]): Promise<Seen[]> {
       return holder === undefined || holder === id || !run.d.things.has(holder)
     }
     const names = [...new Set([...(named === null ? [] : [named]), ...mine.keys()])].filter(ours)
-    parts.push({ thing, standing, archived, named, mine, names, refused })
+    parts.push({ thing: item, standing, archived, named, mine, names, refused })
   }
   if (identified.length > 0) await tools.storage.records.put({ [IDENTIFIED]: identified })
   let answer: ReadonlyMap<SiteName, Served> | null = null
@@ -249,7 +249,7 @@ async function lookAll(run: Run, ids: readonly ThingId[]): Promise<Seen[]> {
       unreachable = messageOf(error)
     }
   }
-  return parts.map(({ thing, standing, archived, named, mine, names, refused }) => {
+  return parts.map(({ thing: item, standing, archived, named, mine, names, refused }) => {
     const told = (name: SiteName | null | undefined) => (name != null && names.includes(name) ? answer?.get(name) : undefined)
     const sites = new Map<SiteName, OnSite>(
       answer === null
@@ -262,23 +262,23 @@ async function lookAll(run: Run, ids: readonly ThingId[]): Promise<Seen[]> {
     const held = new Map([...sites].map(([site, s]) => [site, s.content]))
     const site = archived ? null : named
     const shown = site !== null && sites.has(site) ? site : [...sites.keys()][0]
-    // Content that cannot be told now is wanted online and is not: pending.
+    // Content that cannot be told now is wanted published and is not: pending.
     const status = unreachable !== null ? 'unknown' : refused !== null ? 'pending' : statusOf(site, standing, held)
     const detail = run.view ? (told(shown)?.detail ?? told(named)?.detail ?? null) : null
-    return { thing, standing, held, status, site, url: (shown === undefined ? undefined : sites.get(shown))?.url ?? null, unreachable, detail, sites, refused }
+    return { thing: item, standing, held, status, site, url: (shown === undefined ? undefined : sites.get(shown))?.url ?? null, unreachable, detail, sites, refused }
   })
 }
 
-/** The library path an input names: the thing itself, or the bundle it lies in. Null outside the content and the archive. */
-export async function thingPath(tools: PluginTools, input: string): Promise<LibraryPath | null> {
+/** The library path an input names: the item itself, or the bundle it lies in. Null outside the content and the archive. */
+export async function itemPath(tools: PluginTools, input: string): Promise<LibraryPath | null> {
   const r = await tools.resolve(input)
   return r === null || r.region === 'kernel' ? null : (r.bundle ?? r.path)
 }
 
-/** The declared thing an input names: by its path, or for an archived thing also by the path it had. */
-export async function declaredAt(run: Run, input: string): Promise<ThingId | null> {
+/** The declared item an input names: by its path, or for an archived item also by the path it had. */
+export async function declaredAt(run: Run, input: string): Promise<ItemId | null> {
   const { tools } = run.ctx
-  const path = await thingPath(tools, input)
+  const path = await itemPath(tools, input)
   if (path === null) return null
   return run.d.byPath.get(path) ?? (tools.regionOf(path) === 'content' ? run.d.byPath.get(tools.archivedPath(path)) : undefined) ?? null
 }
@@ -289,10 +289,10 @@ type Problem = { kind: 'no-target' } | { kind: 'failed'; message: string }
 export type Settled = Look & { done: Done[]; problem: Problem | null }
 
 /**
- * Brings the records in line with what a target that reports serves for a thing: a publish that
+ * Brings the records in line with what a target that reports serves for an item: a publish that
  * reached the target before the fact was written, or a site taken down behind the plugin's back.
  */
-function adopt(run: Run, id: ThingId, seen: Seen): void {
+function adopt(run: Run, id: ItemId, seen: Seen): void {
   const { target } = run
   if (!target?.serving) return
   const key = target.key as TargetKey
@@ -301,8 +301,8 @@ function adopt(run: Run, id: ThingId, seen: Seen): void {
   for (const site of mine.keys()) if (!seen.sites.has(site)) record(run, { kind: 'unpublish', thing: id, target: key, site })
 }
 
-/** Makes the target hold what is wanted for one thing, recording each step the target did. */
-export async function settle(run: Run, id: ThingId): Promise<Settled> {
+/** Makes the target hold what is wanted for one item, recording each step the target did. */
+export async function settle(run: Run, id: ItemId): Promise<Settled> {
   const before = await look(run, id)
   const stop = before.unreachable ?? before.refused
   if (stop !== null) return { ...before, done: [], problem: { kind: 'failed', message: stop } }
@@ -337,7 +337,7 @@ export async function settle(run: Run, id: ThingId): Promise<Settled> {
 }
 
 /**
- * Takes down the sites on the current target that no declared thing owns, such as those of a
+ * Takes down the sites on the current target that no declared item owns, such as those of a
  * declaration purged with the archive. A target that reports is asked first; a site it does not
  * serve is only recorded as down.
  */
@@ -369,12 +369,12 @@ export async function sweep(run: Run): Promise<{ done: Done[]; failed: { site: S
 }
 
 /**
- * Copies the files the thing's content counts to a fresh directory in the cache (a single file keeps
+ * Copies the files the item's content counts to a fresh directory in the cache (a single file keeps
  * its name; a bundle's are its manifest's), checks they are the content decided on, and hands that
  * directory to the target.
  */
 async function publish(run: Run, target: Target, path: LibraryPath, site: SiteName, content: ContentId): Promise<{ url: string | null }> {
-  const [kind] = await thingsAt(run.ctx.tools, [path])
+  const [kind] = await itemsAt(run.ctx.tools, [path])
   if (kind === null || kind === undefined) throw changing(path)
   return withStaged(run.ctx.tools.storage, path, kind, stageRoot(run.ctx), async (staged) => {
     if ((target.identify ? await target.identify(staged.files) : staged.fingerprint) !== content) throw changing(path)

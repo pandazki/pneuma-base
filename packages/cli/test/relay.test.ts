@@ -24,7 +24,7 @@ const ok = (r: { code: number; stdout: string; stderr: string }) => {
   return r
 }
 
-const DOING = '给电子书小店选支付服务'
+const TASK = '给电子书小店选支付服务'
 const DECIDED = '主人决定用 Paddle，因为它替他处理欧洲的税'
 const OUTSIDE = '主人在对话里说：客户主要在欧洲'
 const SOURCES = {
@@ -48,7 +48,7 @@ beforeAll(() => {
   writeFileSync(join(dirA, 'comparison.md'), '# 支付服务对比\n\nStripe、Paddle、Lemon Squeezy 的费率和欧洲增值税的处理。\n')
   writeFileSync(join(dirA, 'recommendation.md'), '# 建议\n\n电子书小店的支付用 Paddle。\n')
 
-  ok(A(['start', DOING]))
+  ok(A(['start', TASK]))
   ok(A(['put', 'stripe.html', '--to', 'payments/sources/stripe-pricing.html', '--imported', '--source', SOURCES['payments/sources/stripe-pricing.html']]))
   ok(A(['put', 'paddle.html', '--to', 'payments/sources/paddle-pricing.html', '--imported', '--source', SOURCES['payments/sources/paddle-pricing.html']]))
   ok(A(['put', '-', '--to', 'payments/sources/lemonsqueezy-pricing.html', '--imported', '--source', SOURCES['payments/sources/lemonsqueezy-pricing.html']], '<html>Lemon Squeezy: 5% + 50c</html>'))
@@ -60,11 +60,11 @@ beforeAll(() => {
 
 describe('session B, told nothing', () => {
   it('learns from start, find and inspect what session A did, where, why and what it decided, and the related things; puts back a file made from A’s output; inspect leads step by step back to A’s brought-in sources; A, coming back later, sees in start what B did', () => {
-    // start tells it what session A did, where, why, and what it decided, and finds the related things.
+    // start tells it what session A did, where, why, and what it decided, and finds the related items.
     const json = B(['start', '把支付服务接进电子书小店', '--json']).json()
     // That start was a look; the text asks from the same moment the look did, as a start would.
     const text = ok(B(['check', '--since', '2000-01-01T00:00:00Z'])).stdout + ok(B(['find', '把支付服务接进电子书小店'])).stdout
-    for (const readable of ['sess-a', 'claude-code', shown(dirA), DOING, DECIDED, 'payments/comparison.md', 'payments/sources/stripe-pricing.html']) expect(text).toContain(readable)
+    for (const readable of ['sess-a', 'claude-code', shown(dirA), TASK, DECIDED, 'payments/comparison.md', 'payments/sources/stripe-pricing.html']) expect(text).toContain(readable)
 
     const since = json.check.sections.find((s: any) => s.title === '最近动态')
     const sceneA = since.data.scenes.find((s: any) => s.scene === 'sess-a')
@@ -77,7 +77,7 @@ describe('session B, told nothing', () => {
 
     // inspect gives who, when, where, what for, the basis and its state, what built on it, and the decision; of a scene, its card.
     const comparison = ok(B(['inspect', 'payments/comparison.md'])).stdout
-    for (const readable of ['生成', 'claude-code', shown(dirA), '场景 sess-a', `任务：${DOING}`, `外部：${OUTSIDE}`, '被引用：payments/recommendation.md', `决策：${DECIDED}`]) {
+    for (const readable of ['生成', 'claude-code', shown(dirA), '场景 sess-a', `任务：${TASK}`, `外部：${OUTSIDE}`, '被引用：payments/recommendation.md', `决策：${DECIDED}`]) {
       expect(comparison).toContain(readable)
     }
     for (const source of Object.keys(SOURCES)) expect(comparison).toMatch(new RegExp(`${source}\\s+一致`))
@@ -88,14 +88,14 @@ describe('session B, told nothing', () => {
       path: 'payments/comparison.md',
       origin: { kind: 'generated' },
       entered: { scene: 'sess-a', actor: { kind: 'agent', name: 'claude-code' }, where: { cwd: dirA, sessionSource: 'flag' } },
-      doing: DOING,
+      doing: TASK,
       outside: [OUTSIDE],
       dependents: [{ path: 'payments/recommendation.md' }],
     })
     expect(data.basis.map((b: any) => [b.path, b.state])).toEqual(Object.keys(SOURCES).map((p) => [p, 'consistent']))
 
     const card = ok(B(['inspect', 'sess-a'])).stdout
-    for (const readable of ['claude-code', shown(dirA), DOING, DECIDED, 'payments/recommendation.md']) expect(card).toContain(readable)
+    for (const readable of ['claude-code', shown(dirA), TASK, DECIDED, 'payments/recommendation.md']) expect(card).toContain(readable)
 
     // B puts back a file made from A's output.
     writeFileSync(join(dirB, 'integration.md'), '# 接入 Paddle\n')
@@ -108,18 +108,18 @@ describe('session B, told nothing', () => {
     const own = B(['inspect', 'payments/integration-notes.md', '--json']).json().sections[0].data
     expect(own.entered).toMatchObject({ scene: 'sess-b', actor: { name: 'codex' }, where: { cwd: dirB, sessionSource: 'env' } })
 
-    // Follow the basis, one inspect per step, until only brought-in things remain.
-    const brought = new Map<string, string | null>()
+    // Follow the basis, one inspect per step, until only brought-in items remain.
+    const imported = new Map<string, string | null>()
     const seen = new Set<string>()
     const walk = (path: string): void => {
       if (seen.has(path)) return
       seen.add(path)
       const data = B(['inspect', path, '--json']).json().sections[0].data
-      if (data.origin.kind === 'imported') brought.set(path, data.origin.source)
+      if (data.origin.kind === 'imported') imported.set(path, data.origin.source)
       for (const b of data.basis) walk(b.path)
     }
     walk('payments/integration-notes.md')
-    expect(Object.fromEntries(brought)).toEqual({ ...SOURCES, 'payments/sources/eu-vat-note.txt': null })
+    expect(Object.fromEntries(imported)).toEqual({ ...SOURCES, 'payments/sources/eu-vat-note.txt': null })
     expect(seen).toEqual(new Set(['payments/integration-notes.md', 'payments/recommendation.md', 'payments/comparison.md', ...Object.keys(SOURCES), 'payments/sources/eu-vat-note.txt']))
 
     const later = ok(sb.run(['@claude', 'start', '看看支付接入的进展', '--session', 'sess-a2'], { cwd: dirA })).stdout

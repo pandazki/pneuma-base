@@ -83,7 +83,7 @@ it('every button of 部署, connecting, publishing, waiting and unpublished, and
   expect(labels(none.actions)).toEqual(['连接', '连接…', '本地文件夹…', '自定义命令…'])
   expect(none.text).toContain('$ deploy target set --kind cloudflare --host space.example.com  # 连接（仅所有者）')
 
-  // Connected and empty: put one online, and the destination's menu.
+  // Connected and empty: publish one, and the destination's menu.
   expect((await sb.owner(['deploy', 'target', 'set', '--kind', 'cloudflare', '--host', 'space.example.com'])).code).toBe(0)
   await readTargets(true)
   const empty = await shown(sb, ['deploy.sites'])
@@ -99,7 +99,7 @@ it('every button of 部署, connecting, publishing, waiting and unpublished, and
   expect(three.text).toMatch(/shop\s+\[待发布（.+）\]/)
   for (const name of ['shop', 'blog', 'docs']) expect(three.text).toContain(`/apps/library-sites-${name}/`)
 
-  // Taken down, a site is nobody's to put online until the owner says so; its panel offers it.
+  // Taken down, a site is nobody's to publish until the owner says so; its panel offers it.
   expect((await sb.owner(['deploy', 'unpublish', 'sites/docs'])).code).toBe(0)
   await mkdir(join(sb.work, 'new'))
   await writeFile(join(sb.work, 'new', 'index.html'), '<h1>new</h1>')

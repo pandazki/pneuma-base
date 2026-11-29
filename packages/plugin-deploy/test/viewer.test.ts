@@ -1,5 +1,5 @@
 // The plugin's page, its section of the item panel and its board page, through the viewer's server,
-// with one site online on the acceptance stack and one declared and switched off. Skipped unless
+// with one site published on the acceptance stack and one declared and switched off. Skipped unless
 // SPACE_ADMIN names a PneumaSpace that answers (stack.ts).
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'

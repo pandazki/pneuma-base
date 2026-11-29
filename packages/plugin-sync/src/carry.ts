@@ -10,7 +10,7 @@ import { isFailure, type PluginContext } from '@pneuma-base/kernel'
 import type { Baseline, FactsBase } from './baseline.js'
 import type { TargetDir } from './target.js'
 
-/** The sync's own record place, whose facts say which things the other libraries registered. */
+/** The sync's own record place, whose facts say which items the other libraries registered. */
 const SYNC_PLACE = 'sync'
 const FACT_PAGE = 10000
 

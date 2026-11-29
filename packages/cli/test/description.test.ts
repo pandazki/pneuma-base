@@ -44,7 +44,7 @@ describe('the description', () => {
     expect(sb.runWithTestPlugins(['plugin', 'enable', 'thrower', '--library', lib]).code).toBe(3)
     expect(sentence()).toEqual([SAME_NAME_SOME])
     sb.runWithTestPlugins(['plugin', 'disable', 'thrower', '--library', lib])
-    // The version plugin keeps only what agents declared versioned; the ledger keeps every replaced thing.
+    // The version plugin keeps only what agents declared versioned; the ledger keeps every replaced item.
     expect(sb.run(['plugin', 'enable', 'version', '--library', lib]).code).toBe(0)
     expect(sentence()).toEqual([SAME_NAME_SOME])
     expect(sb.run(['plugin', 'enable', 'ledger', '--library', lib]).code).toBe(0)

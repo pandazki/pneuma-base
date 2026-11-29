@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { agentFace, ownerFace, type AcceptedPut, type GrantId, type Origin, type PlaceOverExisting, type Plugin, type PutResult, type ReviseOutcome } from '../src/index.js'
 import { fixture, outsideFile, plugin, type Fixture } from './support.js'
 
-const brought = { kind: 'imported', source: null, by: null } as const
+const imported = { kind: 'imported', source: null, by: null } as const
 const sha = { a: 'ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb' }
 
 function refused(r: PutResult) {
@@ -33,10 +33,10 @@ describe('an origin and a note from a form', () => {
     const stdin = (content: string) => ({ kind: 'stdin' as const, content: new TextEncoder().encode(content) })
     await agentFace.put({ kind: 'register', path: 'a.md', origin: { kind: 'imported', source: '  ', by: '' } }, f.ctx)
     await agentFace.put({ kind: 'register', path: 'b.md', origin: { kind: 'generated', from: ['src.md', ''], outside: ['', ' 主人说的 '] } }, f.ctx)
-    await agentFace.put({ kind: 'register', path: 'a.md', origin: brought, note: ' 第一稿 ' }, f.ctx)
-    await agentFace.put({ kind: 'place', from: stdin('b'), to: 'b.md', origin: brought, note: '按新成本重算' }, f.ctx)
-    await agentFace.put({ kind: 'register', path: 'a.md', origin: brought, note: '  ' }, f.ctx)
-    await agentFace.put({ kind: 'place', from: stdin('b'), to: 'b.md', origin: brought }, f.ctx)
+    await agentFace.put({ kind: 'register', path: 'a.md', origin: imported, note: ' 第一稿 ' }, f.ctx)
+    await agentFace.put({ kind: 'place', from: stdin('b'), to: 'b.md', origin: imported, note: '按新成本重算' }, f.ctx)
+    await agentFace.put({ kind: 'register', path: 'a.md', origin: imported, note: '  ' }, f.ctx)
+    await agentFace.put({ kind: 'place', from: stdin('b'), to: 'b.md', origin: imported }, f.ctx)
     expect(seen.slice(0, 2).map((r) => r.kind === 'register' && r.origin)).toEqual([
       { kind: 'imported', source: null, by: null },
       { kind: 'generated', from: ['src.md'], outside: ['主人说的'] },
@@ -51,7 +51,7 @@ describe('register', () => {
     f.write('a.md', 'a')
     f.write('d/a.md', 'a')
     f.write('other/a.md', 'a')
-    const register = (path: string) => agentFace.put({ kind: 'register', path, origin: brought }, f.ctx)
+    const register = (path: string) => agentFace.put({ kind: 'register', path, origin: imported }, f.ctx)
     for (const [cell, path, reason] of [
       ['a file outside the library', outsideFile('a'), 'outside-library'],
       ['above the root', '../x', 'outside-library'],
@@ -73,15 +73,15 @@ describe('place', () => {
     f.write('src.md', 's')
     f.write('_archive/old.md', 'o')
     const src = { kind: 'file', path: outsideFile('a') } as const
-    const place = (to: string, from: { kind: 'file'; path: string } = src, origin: Origin<string> = brought) => agentFace.put({ kind: 'place', from, to, origin }, f.ctx)
+    const place = (to: string, from: { kind: 'file'; path: string } = src, origin: Origin<string> = imported) => agentFace.put({ kind: 'place', from, to, origin }, f.ctx)
     expect(refused(await place('../a.md')), 'above the root').toBe('outside-library')
     expect(refused(await place('_archive/a.md')), 'into the archive').toBe('outside-library')
     expect(refused(await place('a.md', { kind: 'file', path: '/nonexistent/zzz' })), 'source missing').toBe('no-such-file')
 
-    const made = (from: string[]) => ({ kind: 'generated' as const, from, outside: [] })
-    expect(await place('a.md', src, made(['src.md', 'gone.md'])), 'made from a file not there').toMatchObject({ outcome: 'refused', reason: 'no-such-file', subject: 'gone.md' })
+    const generated = (from: string[]) => ({ kind: 'generated' as const, from, outside: [] })
+    expect(await place('a.md', src, generated(['src.md', 'gone.md'])), 'made from a file not there').toMatchObject({ outcome: 'refused', reason: 'no-such-file', subject: 'gone.md' })
     expect(() => f.read('a.md')).toThrow(/ENOENT/)
-    expect(refused(await place('a.md', src, made(['src.md', 'old.md']))), 'made from an archived file').toBe('accepted:a.md')
+    expect(refused(await place('a.md', src, generated(['src.md', 'old.md']))), 'made from an archived file').toBe('accepted:a.md')
 
     await asGrantee(f, 'work')
     expect(refused(await place('elsewhere/a.md')), 'outside the grant').toBe('outside-grant')
@@ -93,10 +93,10 @@ describe('place', () => {
 
   it('copies onto a missing target, takes the same content without copying, and refuses different content, the target unchanged, when no plugin revises or the reviser declines or throws', async () => {
     const f = await fixture()
-    expect(await agentFace.put({ kind: 'place', from: { kind: 'file', path: outsideFile('a') }, to: 'deep/dir/a.md', origin: brought }, f.ctx)).toEqual({ outcome: 'accepted', path: 'deep/dir/a.md', fingerprint: sha.a, copied: true, notes: [], problems: [] })
+    expect(await agentFace.put({ kind: 'place', from: { kind: 'file', path: outsideFile('a') }, to: 'deep/dir/a.md', origin: imported }, f.ctx)).toEqual({ outcome: 'accepted', path: 'deep/dir/a.md', fingerprint: sha.a, copied: true, notes: [], problems: [] })
     expect(f.read('deep/dir/a.md')).toBe('a')
     f.write('a.md', 'a')
-    expect(await agentFace.put({ kind: 'place', from: { kind: 'stdin', content: new TextEncoder().encode('a') }, to: 'a.md', origin: brought }, f.ctx)).toMatchObject({ outcome: 'accepted', copied: false, fingerprint: sha.a })
+    expect(await agentFace.put({ kind: 'place', from: { kind: 'stdin', content: new TextEncoder().encode('a') }, to: 'a.md', origin: imported }, f.ctx)).toMatchObject({ outcome: 'accepted', copied: false, fingerprint: sha.a })
 
     const revisers: [string, Plugin[]][] = [
       ['no plugin revises', []],
@@ -106,7 +106,7 @@ describe('place', () => {
     for (const [cell, plugins] of revisers) {
       const g = await fixture(plugins)
       g.write('a.md', 'old')
-      expect(refused(await agentFace.put({ kind: 'place', from: { kind: 'file', path: outsideFile('new') }, to: 'a.md', origin: brought }, g.ctx)), cell).toBe('would-overwrite')
+      expect(refused(await agentFace.put({ kind: 'place', from: { kind: 'file', path: outsideFile('new') }, to: 'a.md', origin: imported }, g.ctx)), cell).toBe('would-overwrite')
       expect(g.read('a.md'), cell).toBe('old')
     }
   })
@@ -126,7 +126,7 @@ describe('place', () => {
     })
     const f = await fixture([keeper])
     f.write('a.md', 'old')
-    const r = await agentFace.put({ kind: 'place', from: { kind: 'file', path: outsideFile('a') }, to: 'a.md', origin: brought }, f.ctx)
+    const r = await agentFace.put({ kind: 'place', from: { kind: 'file', path: outsideFile('a') }, to: 'a.md', origin: imported }, f.ctx)
     expect(r).toMatchObject({ outcome: 'accepted', copied: true, fingerprint: sha.a, problems: [] })
     expect(f.read('a.md')).toBe('a')
     expect(seen.held).toBe('old')
@@ -150,7 +150,7 @@ describe('revise asks every plugin that has the hook', () => {
       })
     const f = await fixture([reviser('one', first), plugin('quiet'), reviser('two', second)])
     f.write('a.md', 'old')
-    const r = await agentFace.put({ kind: 'place', from: { kind: 'file', path: outsideFile('new') }, to: 'a.md', origin: brought }, f.ctx)
+    const r = await agentFace.put({ kind: 'place', from: { kind: 'file', path: outsideFile('new') }, to: 'a.md', origin: imported }, f.ctx)
     return { r, asked, content: f.read('a.md') }
   }
   const held = (note: string | null): ReviseOutcome => ({ outcome: 'held', note })

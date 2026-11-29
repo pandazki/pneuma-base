@@ -154,7 +154,7 @@ describe('what the owner deletes with a destructive command stays deleted (CONTE
   let a: Library
   let b: Library
 
-  /** The text of every file under `dir`, things and records and the target's own folder alike; storage's cache left out. */
+  /** The text of every file under `dir`, items and records and the target's own folder alike; storage's cache left out. */
   const texts = (dir: string) =>
     readdirSync(dir, { recursive: true, withFileTypes: true })
       .filter((e) => e.isFile() && !join(e.parentPath, e.name).includes('/.pneuma-base/cache/'))

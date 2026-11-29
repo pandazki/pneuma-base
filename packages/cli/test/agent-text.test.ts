@@ -9,8 +9,8 @@ import { sandbox, tempDir, type Sandbox } from './helpers.js'
 const SA = '3f9a2c7e-1111-4222-8333-444455556666'
 const SA2 = '3f9a2c7e-2222-4222-8333-444455556666'
 const SB = '9b1d4e2a-aaaa-4bbb-8ccc-ddddeeeeffff'
-const DOING_A = '比较三家印刷厂的画册报价'
-const DOING_B = '给选定的印刷厂写下单邮件'
+const TASK_A = '比较三家印刷厂的画册报价'
+const TASK_B = '给选定的印刷厂写下单邮件'
 
 let sb: Sandbox
 let lib: string
@@ -42,7 +42,7 @@ beforeAll(() => {
   writeFileSync(join(dirA, 'fast.txt'), '速印通印刷厂：5 个工作日，10500 元\n')
   writeFileSync(join(dirA, 'solid.txt'), '恒雅彩印印刷厂：7 个工作日，9900 元\n')
   writeFileSync(join(dirA, 'comparison.md'), '# 三家印刷厂的报价比较\n\n首选恒雅彩印。\n')
-  A(['start', DOING_A])
+  A(['start', TASK_A])
   A(['put', 'fast.txt', '--to', 'print/quotes/fast.txt', '--imported', '--by', 'owner'])
   A(['put', 'solid.txt', '--to', 'print/quotes/solid.txt', '--imported', '--by', 'owner'])
   A(['put', 'comparison.md', '--to', 'print/comparison.md', '--generated', '--from', 'print/quotes/fast.txt', 'print/quotes/solid.txt'])
@@ -56,7 +56,7 @@ beforeAll(() => {
 describe('start, find and inspect, for the agent that comes next', () => {
   it('print short scene ids and directories in text, whole in --json; start only the parts that have something; find the hits of one scene under one heading, without the caller’s own; inspect provenance first, a scene by a unique prefix', () => {
     // start: its three parts, only news since, with short scene ids and directories.
-    const text = B(['start', DOING_B]).stdout
+    const text = B(['start', TASK_B]).stdout
     expect(text.match(/^【.+】$/gm)).toHaveLength(3)
     expect(text).toContain('场景 3f9a2c7e · claude-code · 位置 ~/work/print-job')
     expect(text).not.toContain(SA)
@@ -72,7 +72,7 @@ describe('start, find and inspect, for the agent that comes next', () => {
 
     // find: one heading per scene, each hit one short line.
     const out = lines(B(['find', 'print']).stdout)
-    expect(out[0]).toMatch(new RegExp(`^场景 3f9a2c7e · claude-code · \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\dZ · 任务：${DOING_A}$`))
+    expect(out[0]).toMatch(new RegExp(`^场景 3f9a2c7e · claude-code · \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\dZ · 任务：${TASK_A}$`))
     expect(out.slice(1).sort()).toEqual(['  print/comparison.md  生成', '  print/quotes/fast.txt  导入（所有者提供）', '  print/quotes/solid.txt  导入（所有者提供）'])
     const hits = B(['find', 'print', '--json']).json().hits
     expect(hits.filter((h: any) => h.by === 'ledger').map((h: any) => h.group)).toEqual([out[0], out[0], out[0]])
@@ -110,6 +110,6 @@ describe('start, find and inspect, for the agent that comes next', () => {
     A(['say', 'note', '另一次会话'], SA2)
     const ambiguous = B(['inspect', '3f9a2c7e']).stdout
     for (const id of [SA, SA2]) expect(ambiguous).toContain(id)
-    expect(B(['inspect', '3f9a2c7e-1']).stdout).toContain(DOING_A)
+    expect(B(['inspect', '3f9a2c7e-1']).stdout).toContain(TASK_A)
   })
 })

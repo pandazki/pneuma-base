@@ -2,7 +2,7 @@
 // by check as unowned, changed, moved and taken back, and missing; the library does not fail. Each
 // case by position is the ledger's (packages/plugin-ledger/test/look.test.ts); here, how check
 // prints them and the remedies it names.
-// C5: a thing made from S is marked stale when S changes, source-gone when S is deleted, and the
+// C5: an item made from S is marked stale when S changes, source-gone when S is deleted, and the
 // mark goes when S holds its old content again. How the ledger's pages and inspect word each is
 // packages/plugin-ledger/test/ui.test.ts's. One library for the file.
 import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
@@ -46,7 +46,7 @@ describe('changes made outside the tool (C4) and staleness (C5)', () => {
     for (const name of ['kept', 'edited', 'moved', 'deleted']) ok(agent(['put', '-', '--to', `${name}.md`, '--imported'], `${name} content`))
     byHand('dropped.md', 'nobody registered me')
     byHand('edited.md', 'edited by hand')
-    // elsewhere/ holds a registered thing, so it is an open directory, the one kind check lists.
+    // elsewhere/ holds a registered item, so it is an open directory, the one kind check lists.
     ok(agent(['put', '-', '--to', 'elsewhere/anchor.md', '--imported'], 'anchor'))
     renameSync(join(lib, 'moved.md'), join(lib, 'elsewhere/moved.md'))
     rmSync(join(lib, 'deleted.md'))

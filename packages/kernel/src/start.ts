@@ -14,7 +14,7 @@ import { KERNEL_ENTRIES } from './places.js'
 import { storageOf } from './storage.js'
 import type { ViewerCall } from './viewer.js'
 
-/** Where the app puts what the owner drops on it, and where the step tells the owner to put things. */
+/** Where the app puts what the owner drops on it, and where the step tells the owner to put items. */
 const INBOX = 'inbox'
 
 const shellWord = (v: string) => (/^[\w@%+=:,./~-]+$/u.test(v) ? v : `'${v.replaceAll("'", `'\\''`)}'`)
@@ -61,28 +61,28 @@ async function connectStep({ ctx, table, env }: ViewerCall): Promise<Step> {
 const FIRST_LOOK = 50
 
 /**
- * Put the first thing in: a drop area in the app, the command in a browser. Done once the root holds
- * anything but the kernel's own; a hidden name such as .DS_Store is not a thing put in. One look at
+ * Put the first item in: a drop area in the app, the command in a browser. Done once the root holds
+ * anything but the kernel's own; a hidden name such as .DS_Store is not an item put in. One look at
  * one page of the root, so the step costs the same however much the library holds.
  */
-async function firstThingStep({ ctx }: ViewerCall): Promise<Step> {
+async function firstItemStep({ ctx }: ViewerCall): Promise<Step> {
   const { root } = ctx.library
   const page = await storageOf(root).overview('', { limit: FIRST_LOOK })
-  const things = isFailure(page) ? [] : page.entries.filter((e) => !KERNEL_ENTRIES.has(e.place) && !e.place.startsWith('.'))
+  const items = isFailure(page) ? [] : page.entries.filter((e) => !KERNEL_ENTRIES.has(e.place) && !e.place.startsWith('.'))
   const atLeast = !isFailure(page) && page.more !== null ? '至少 ' : ' '
   const command = `pneuma-base put <文件或文件夹> --to ${INBOX}/<名称> --imported --by owner --library ${shellWord(root)}`
   return {
     key: 'first',
     title: '添加第一个条目',
-    done: things.length > 0,
-    summary: things.length > 0 ? `资料库根目录中有${atLeast}${things.length} 个条目` : null,
+    done: items.length > 0,
+    summary: items.length > 0 ? `资料库根目录中有${atLeast}${items.length} 个条目` : null,
     blocks: [{ kind: 'drop', to: INBOX, command, action: { ...placeAction(INBOX), label: '从本机添加…', as: 'primary' } }],
   }
 }
 
 /** The kernel's own steps, in the order the owner takes them. */
 export async function kernelSteps(call: ViewerCall): Promise<Step[]> {
-  return [await connectStep(call), await firstThingStep(call)]
+  return [await connectStep(call), await firstItemStep(call)]
 }
 
 /**

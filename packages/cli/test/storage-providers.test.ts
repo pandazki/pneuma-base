@@ -4,7 +4,7 @@
 // the owner has not accepted the trust statement, or the download breaks off; init chooses the provider
 // by the address's form and records it on this machine. Releases come from a stand-in host on this
 // machine. Installs that run the whole contract suite are in storage-providers.slow.test.ts; the
-// configuration page's storage section is packages/kernel/test/viewer.test.ts's.
+// settings page's storage section is packages/kernel/test/viewer.test.ts's.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'

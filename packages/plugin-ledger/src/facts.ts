@@ -1,5 +1,5 @@
 // The ledger's body: immutable facts, appended through storage, one write per hook. ARCHITECTURE.md
-// 「记什么」; where storage puts them is storage's (core/README.md). A thing is known by its
+// 「记什么」; where storage puts them is storage's (core/README.md). An item is known by its
 // state token, which storage gave when the fact was written; its fingerprint is there only when its
 // content passed through the kernel or somebody read it. Facts written before tokens existed have none.
 import { randomBytes } from 'node:crypto'
@@ -9,7 +9,7 @@ import { commandNow } from './words.js'
 export type ItemId = string & { readonly __brand: 'ItemId' }
 export type SceneId = string & { readonly __brand: 'SceneId' }
 
-/** One source of a made thing, as it was when the thing was made from it: its state token and, when known, its fingerprint. */
+/** One source of a made item, as it was when the item was made from it: its state token and, when known, its fingerprint. */
 export type BasisRow = { item: ItemId; fingerprint: Fingerprint | null; token?: string }
 export type Basis = { items: BasisRow[]; outside: string[] }
 
@@ -20,16 +20,16 @@ export type LedgerOrigin =
 
 type SaidFlavor = 'doing' | 'decided' | 'note'
 
-/** What storage said of a thing when a fact recorded it: its state token and its moment. Absent in facts written before tokens. */
+/** What storage said of an item when a fact recorded it: its state token and its moment. Absent in facts written before tokens. */
 export type Seen = { token?: string; modified?: string }
 
-/** One thing of an `items.enter`: what an `item.enter` says of it, but for the origin they share. */
+/** One item of an `items.enter`: what an `item.enter` says of it, but for the origin they share. */
 export type Entered = Seen & { item: ItemId; path: LibraryPath; fingerprint: Fingerprint | null; size: number; bundle?: true }
 
 export type FactBody =
   | { kind: 'said'; flavor: SaidFlavor; text: string; about: ItemId | null }
   | (Seen & { kind: 'item.enter'; item: ItemId; path: LibraryPath; fingerprint: Fingerprint | null; size: number; origin: LedgerOrigin; bundle?: true; note?: string }) // bundle: a marked directory; note: what this put changed
-  | { kind: 'items.enter'; items: Entered[]; origin: LedgerOrigin } // many things entered in one act, all with one origin: the owner registering what nobody had
+  | { kind: 'items.enter'; items: Entered[]; origin: LedgerOrigin } // many items entered in one act, all with one origin: the owner registering what nobody had
   | (Seen & { kind: 'item.revise'; item: ItemId; base: Fingerprint | null; fingerprint: Fingerprint | null; size: number; basis?: Basis; held: string | null; claimed: boolean; by?: 'owner'; note?: string }) // by: the owner made the edit the actor recorded
   | (Seen & { kind: 'item.move'; item: ItemId; from: LibraryPath; to: LibraryPath; archive: 'in' | 'out' | null })
   | { kind: 'item.basis'; item: ItemId; fingerprint: Fingerprint | null; basis: Basis }
@@ -37,7 +37,7 @@ export type FactBody =
   | { kind: 'owner.op'; command: string; summary: string; destructive: boolean; readOnly?: true; setup?: true; request?: { id: string; by: FactActor }; refused?: string; declined?: { id: string; by: FactActor | null }; line?: string; act?: FeedAct | 'brought'; object?: string } // request: the owner approved it at an agent's request; refused: the command's reason when it then refused; declined: the request a `request decline` turned down, and who had asked; line: the command as given, its name and arguments, under the name it had then (words.ts reads it as now); act and object: what it did and to what, as the command declares (`brought`: what `ledger register` declared before it was `imported`) (readOnly: one an older ledger wrote; looking is no longer recorded)
   | { kind: 'request'; act: 'asked' | 'withdrawn'; request: string; line: string; why?: string } // an agent asked the owner to run a command, or took the request back
   | { kind: 'checked' } // the actor looked at what changed: its check, or the owner's 全部标为已读 on the home page
-  | { kind: 'unowned.left'; paths: LibraryPath[] } // the owner left these things unregistered, not to be asked about them again
+  | { kind: 'unowned.left'; paths: LibraryPath[] } // the owner left these items unregistered, not to be asked about them again
 
 export type FactActor = { kind: 'agent' | 'owner' | 'plugin'; name: string; grant: string | null }
 

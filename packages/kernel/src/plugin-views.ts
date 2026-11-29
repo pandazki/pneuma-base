@@ -1,6 +1,6 @@
 // A plugin's views and the page one of them gives, for the viewer face and the home page alike.
 import { checkBlocks, checkFilters, checkOpen, checkRefresh, checkTrail, callableIn } from './blocks.js'
-import { catchingUp, catchingUpCount } from './catch-up.js'
+import { backfilling, backfillingCount } from './backfill.js'
 import { pluginTitle } from './claims.js'
 import { messageOf, pluginContext } from './pipeline.js'
 import { kernelAction } from './view-parts.js'
@@ -38,12 +38,12 @@ export async function pluginPage(plugin: Plugin, decl: ViewDecl, req: ViewReques
     if (!answered(answer)) throw new Error(`onView answered something that is not a view for ${decl.id}`)
     const checked = checkBlocks(answer.blocks, plugin, callableIn(ctx.library))
     const { problems } = checked
-    // A plugin still catching up says so first, with the command that goes on.
-    const behind = (await catchingUp(ctx)).get(plugin.name)
+    // A plugin still backfilling says so first, with the command that goes on.
+    const behind = (await backfilling(ctx)).get(plugin.name)
     const blocks: Block[] =
       behind === undefined
         ? checked.blocks
-        : [{ kind: 'section', title: '启用前已登记的条目', note: catchingUpCount(behind), count: null, blocks: [], actions: [kernelAction('plugin backfill', '继续', { fixed: { plugin: plugin.name } })] }, ...checked.blocks]
+        : [{ kind: 'section', title: '启用前已登记的条目', note: backfillingCount(behind), count: null, blocks: [], actions: [kernelAction('plugin backfill', '继续', { fixed: { plugin: plugin.name } })] }, ...checked.blocks]
     const { refresh, problems: refreshProblems } = checkRefresh((answer as ViewAnswer).refresh, plugin)
     const { filters, problems: filterProblems } = checkFilters((answer as ViewAnswer).filters, decl, plugin)
     const { open, problems: openProblems } = checkOpen((answer as ViewAnswer).open, plugin)

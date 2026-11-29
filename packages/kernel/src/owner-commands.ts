@@ -3,14 +3,14 @@ import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { agentCommands } from './agent-commands.js'
-import { catchUp, caughtUpText } from './catch-up.js'
+import { backfill, backfilledText } from './backfill.js'
 import { said, takenBy } from './claims.js'
 import { skillText } from './cognition.js'
 import { exists, writeAtomic } from './machine-files.js'
 import { ensureLauncher, launcherInstall } from './launcher.js'
 import { installDir, loadDir, machineDirOf, machinePlugins, machinePluginsDir, uninstallDir, whyNotLoaded } from './plugin-table.js'
 import { storageOf } from './storage.js'
-import { thingsUnder } from './things.js'
+import { itemsUnder } from './items.js'
 import { GRANT_NAME, readGrantFile, removeGrantFile, writeGrantFile } from './grants.js'
 import { command, done, refused, type KernelCommand } from './kernel-command.js'
 import { saveConfig } from './library.js'
@@ -164,14 +164,14 @@ export const KERNEL_COMMANDS: readonly KernelCommand[] = [
         return refused('name-taken', `未启用插件 ${name}：${what}。一个名称只能属于一个插件；如需改用 ${name}，请先停用 ${holders}。`)
       }
       const { library: updated, problems: described } = await saveConfig(library.root, { ...library.config, plugins: [...library.config.plugins, name as PluginName] }, call.table, call.ctx)
-      const added = updated.plugins.find((p) => p.name === name)
+      const enabled = updated.plugins.find((p) => p.name === name)
       const ctx = { ...call.ctx, library: updated }
-      const heard = await hear(added, (p, pctx) => p.onAdd?.(pctx), ctx)
+      const heard = await hear(enabled, (p, pctx) => p.onAdd?.(pctx), ctx)
       const problems = [...heard.problems, ...(heard.answer ? heard.answer.problems.map((message) => ({ plugin: name as PluginName, message })) : [])]
-      // A library in use: the plugin catches up on what was registered before it, from the first page.
-      const caught = await caughtUp(ctx, added, 'fresh')
-      const text = [`已启用插件 ${name}，资料库说明已重新生成。`, ...(caught.text === null ? [] : [caught.text])].join('\n')
-      return done(text, caught.data, updated, [...described, ...problems, ...caught.problems])
+      // A library in use: the plugin backfills what was registered before it, from the first page.
+      const filled = await backfilled(ctx, enabled, 'fresh')
+      const text = [`已启用插件 ${name}，资料库说明已重新生成。`, ...(filled.text === null ? [] : [filled.text])].join('\n')
+      return done(text, filled.data, updated, [...described, ...problems, ...filled.problems])
     },
   }),
   command({
@@ -212,8 +212,8 @@ export const KERNEL_COMMANDS: readonly KernelCommand[] = [
       const plugin = call.ctx.library.plugins.find((p) => p.name === name)
       if (!plugin) return refused('not-enabled', `此资料库未启用插件 ${name}`)
       if (!plugin.catchUp) return refused('nothing-to-backfill', `插件 ${name} 不跟踪已登记的条目，无需补录。`)
-      const caught = await caughtUp(call.ctx, plugin, 'resume')
-      return done(caught.text ?? '', caught.data, undefined, caught.problems)
+      const filled = await backfilled(call.ctx, plugin, 'resume')
+      return done(filled.text ?? '', filled.data, undefined, filled.problems)
     },
   }),
   skillInstall,
@@ -231,7 +231,7 @@ export const KERNEL_COMMANDS: readonly KernelCommand[] = [
       for (let tries = 0; ; tries++) {
         const [there] = await store.glance([ARCHIVE_DIR])
         if (there === undefined || !isDescribed(there) || there.kind !== 'dir') return done('暂无归档条目。', { removed: 0, paths: [] })
-        const paths = (await thingsUnder(store, ARCHIVE_DIR)).map((t) => t.path)
+        const paths = (await itemsUnder(store, ARCHIVE_DIR)).map((t) => t.path)
         const removed = await store.remove(ARCHIVE_DIR, there.token ?? '')
         if (isFailure(removed)) {
           if (removed.reason === 'refused' && tries < 3) continue
@@ -421,12 +421,12 @@ async function machineListing(home: string, table: PluginTable, library: Library
 
 /** One plugin's lifecycle hook, if it is installed here and has it: what it answered, or the problem it threw (K8). */
 /** A plugin's catching up as a command answers it: one line, the counts, and the plugin's problem when its hook threw. */
-async function caughtUp(ctx: Context, plugin: Plugin | undefined, how: 'fresh' | 'resume'): Promise<{ text: string | null; data?: unknown; problems: PluginProblem[] }> {
+async function backfilled(ctx: Context, plugin: Plugin | undefined, how: 'fresh' | 'resume'): Promise<{ text: string | null; data?: unknown; problems: PluginProblem[] }> {
   if (!plugin) return { text: null, problems: [] }
   try {
-    const r = await catchUp(ctx, plugin, how)
+    const r = await backfill(ctx, plugin, how)
     if (r === null || (how === 'fresh' && r.nothing)) return { text: null, problems: [] }
-    return { text: caughtUpText(plugin.name, r, r.keeper), data: { catchUp: { done: r.done, total: r.total, finished: r.finished } }, problems: [] }
+    return { text: backfilledText(plugin.name, r, r.keeper), data: { catchUp: { done: r.done, total: r.total, finished: r.finished } }, problems: [] }
   } catch (error) {
     return { text: `${plugin.name} 补录启用前已登记的条目时出错；继续补录：pneuma-base plugin backfill ${plugin.name}`, problems: [{ plugin: plugin.name, message: messageOf(error) }] }
   }

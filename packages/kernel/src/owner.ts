@@ -1,5 +1,5 @@
 import { basename } from 'node:path'
-import { catchingUp, catchingUpLine } from './catch-up.js'
+import { backfilling, backfillingLine } from './backfill.js'
 import { makeAddress, resolveAddress } from './address.js'
 import { addressForm, chooseProvider, officialProviders, recordLibrary, type Runnable } from './providers.js'
 import { said, takenBy } from './claims.js'
@@ -146,7 +146,7 @@ export async function initLibrary(
   const root = await makeAddress(address)
   bindProvider(root, provider)
   await recordLibrary(opts.home, root, provider.name)
-  // Storage's part first (ARCHITECTURE.md「资料库」): its cache area, and the noise declared at the root with the default names.
+  // Storage's part first (ARCHITECTURE.md「资料库」): its cache area, and the ignore rules declared at the root with the default names.
   await storageOf(root).init()
   const at = { actor: opts.actor, session: opts.session, home: opts.home, now: new Date().toISOString() as Instant }
   const { library, problems } = await saveConfig(root, newConfig(opts.plugins as PluginName[]), opts.table, at)
@@ -222,9 +222,9 @@ export const ownerFace = {
         const answer = await command.run({ ...args, values, secret: secretOf(command.params, call) }, pluginContext(ctx, plugin.name, { command: true }))
         // A configuration of the plugin's own may change what its paragraph of the description says.
         const problems = command.setup === true && answer.outcome === 'done' ? await writeDescription(ctx) : []
-        // A plugin still catching up says so in one line under each of its commands' answers.
-        const behind = (await catchingUp(ctx)).get(plugin.name)
-        return { answer: behind === undefined ? answer : { ...answer, text: `${answer.text}\n${catchingUpLine(behind)}` }, problems }
+        // A plugin still backfilling says so in one line under each of its commands' answers.
+        const behind = (await backfilling(ctx)).get(plugin.name)
+        return { answer: behind === undefined ? answer : { ...answer, text: `${answer.text}\n${backfillingLine(behind)}` }, problems }
       })
     }
     return refuse('unknown-command', `所有者命令 ${name} 不存在`)

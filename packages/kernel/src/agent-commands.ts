@@ -124,8 +124,8 @@ function writeOver(call: LibraryCall, grant: string, file: string, text: string 
 
 /** A refusal for a file that cannot be edited safely, with what to paste by hand and the grant to issue first. */
 function pasteInstead(where: string, why: string, snippet: string, grant: string, product: AgentProduct, root: string): Plan {
-  const issue = `pneuma-base grant create ${grant} --agent ${product.name} --library ${root}`
-  return { kind: 'refused', outcome: refused('unreadable-config', `${where} ${why}，未修改。\n如需连接，请先新建授权：\n  ${issue}\n再手动添加以下内容：\n${snippet}`) }
+  const create = `pneuma-base grant create ${grant} --agent ${product.name} --library ${root}`
+  return { kind: 'refused', outcome: refused('unreadable-config', `${where} ${why}，未修改。\n如需连接，请先新建授权：\n  ${create}\n再手动添加以下内容：\n${snippet}`) }
 }
 
 async function planJson({ product, grant, root, call, mine }: Planning, mcp: McpConfig, entry: ServerEntry): Promise<Plan> {
@@ -236,7 +236,7 @@ type Base = { grantCreate: KernelCommand; grantRevoke: KernelCommand; skillInsta
 
 /** The four commands, built on the kernel's own `grant create`, `grant revoke` and `skill install`. */
 export function agentCommands({ grantCreate, grantRevoke, skillInstall }: Base): KernelCommand[] {
-  const issue = grantCreate as Extract<KernelCommand, { scope: 'library' }>
+  const create = grantCreate as Extract<KernelCommand, { scope: 'library' }>
   const revoke = grantRevoke as Extract<KernelCommand, { scope: 'library' }>
   const install = skillInstall as Extract<KernelCommand, { scope: 'library' }>
   return [
@@ -299,10 +299,10 @@ export function agentCommands({ grantCreate, grantRevoke, skillInstall }: Base):
         if (plan.kind === 'refused') return plan.outcome
 
         const reused = library.config.grants.some((g) => g.name === grant)
-        const issued = await issue.run({ name: grant, agent: wanted, area, 'read-only': readOnly }, call)
-        if (issued.answer.outcome === 'refused') return refused(issued.answer.reason, `${issued.answer.text}\n如需连接 ${title}，请用 --name 指定其他授权名称，例如 --name ${wanted}-2。`)
-        const updated = issued.library ?? library
-        const given = (issued.answer.data as { grant: Grant }).grant
+        const created = await create.run({ name: grant, agent: wanted, area, 'read-only': readOnly }, call)
+        if (created.answer.outcome === 'refused') return refused(created.answer.reason, `${created.answer.text}\n如需连接 ${title}，请用 --name 指定其他授权名称，例如 --name ${wanted}-2。`)
+        const updated = created.library ?? library
+        const given = (created.answer.data as { grant: Grant }).grant
         const bound: LibraryCall = { ...call, ctx: { ...call.ctx, library: updated } }
         const home = homeOf(call.env)
         const grantLine = `授权：${grant}（${reused ? '沿用已有授权' : '新建'}），${accessText(given)}`

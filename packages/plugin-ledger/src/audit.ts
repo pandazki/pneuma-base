@@ -39,7 +39,7 @@ const EXPORT_PAGE = 1000
 const EXPORT_COLUMNS = ['id', 'at', 'actor', 'actor_kind', 'grant', 'session', 'kind', 'path', 'text', 'whose', 'request'] as const
 type ExportRow = Record<(typeof EXPORT_COLUMNS)[number], string>
 
-/** The library path a fact is about: the one it records, where it records one; else where that thing is now. */
+/** The library path a fact is about: the one it records, where it records one; else where that item is now. */
 function pathOf(lookup: Lookup, f: Fact): string {
   if (f.kind === 'item.enter') return f.path
   if (f.kind === 'item.move') return f.to

@@ -60,14 +60,14 @@ const run = (lib: string, args: string[], input?: string) => {
   return r
 }
 
-/** What `check` says, as data: its sections' titles and rows, without the ids each library gives its things. */
+/** What `check` says, as data: its sections' titles and rows, without the ids each library gives its items. */
 const check = (lib: string) =>
   (run(lib, ['check', '--json']).json().sections as { title: string; data: unknown }[]).map(({ title, data }) => ({
     title,
     data: JSON.parse(JSON.stringify(data, (key, value: unknown) => (key === 'item' ? undefined : value))) as unknown,
   }))
 
-/** A library as both runs start: registered things, an open directory, a closed one and noise. */
+/** A library as both runs start: registered items, an open directory, a closed one and an ignored one. */
 function library(): string {
   const lib = join(tempDir(), 'lib')
   expect(sb.run(['init', lib]).code).toBe(0)

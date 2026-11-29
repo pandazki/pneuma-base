@@ -32,7 +32,7 @@ function on(local: string, body: FactBody, opts: { scene?: string; actor?: FactA
   }
 }
 const NOW = new Date('2026-11-26T10:00:00+08:00').toISOString() as Instant
-const made = (rows: [string, string][], outside: string[] = []) => ({ kind: 'made' as const, basis: basis(rows, outside) })
+const generated = (rows: [string, string][], outside: string[] = []) => ({ kind: 'made' as const, basis: basis(rows, outside) })
 const said = (flavor: 'doing' | 'decided' | 'note', text: string): FactBody => ({ kind: 'said', flavor, text, about: null })
 
 describe('the period and its buckets', () => {
@@ -59,7 +59,7 @@ describe('the period and its buckets', () => {
     // 01:00 on the 26th in Shanghai is the 25th in UTC: the local day decides.
     expect((await statsOf(facts, '30d', NOW)).put.byBucket.imported.slice(-8)).toEqual([1, 1, 0, 0, 0, 0, 0, 1])
 
-    const day = await statsOf([on('2026-11-26 08:00', enter('i_a', 'a.md', 'a')), on('2026-11-26 09:00', enter('i_b', 'b.md', 'b', made([['i_a', 'a']])))], 'all', NOW)
+    const day = await statsOf([on('2026-11-26 08:00', enter('i_a', 'a.md', 'a')), on('2026-11-26 09:00', enter('i_b', 'b.md', 'b', generated([['i_a', 'a']])))], 'all', NOW)
     expect(day.buckets).toEqual(['11月26日'])
     expect(day.put).toMatchObject({ imported: 1, generated: 1, byBucket: { imported: [1], generated: [1] } })
     const years = Array.from({ length: 40 }, (_, i) => on(`${2023 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}-15 12:00`, enter(`i_${i}`, `n/${i}.md`, `${i}`), { scene: `s${i}` }))
@@ -80,7 +80,7 @@ describe('is it used', () => {
   it('counts each thing once when it first enters, by how it came, aliases, adoptions and the owner registering what was there not being puts; and a session on the day an agent first acted in it, under that agent, a look alone and a session begun before the period not counted', async () => {
     const facts = [
       on('2026-11-25 09:00', enter('i_a', 'a.md', 'a')),
-      on('2026-11-25 09:01', enter('i_b', 'b.md', 'b', made([['i_a', 'a']]))),
+      on('2026-11-25 09:01', enter('i_b', 'b.md', 'b', generated([['i_a', 'a']]))),
       on('2026-11-25 09:02', enter('i_c', 'c.md', 'c', { kind: 'adopted' })),
       on('2026-11-25 09:03', enter('i_c2', 'c.md', 'c')),
       on('2026-11-25 09:04', { kind: 'items.enter', items: [{ item: id('i_r1'), path: p('r1.md'), fingerprint: fp('r1'), size: 1 }, { item: id('i_r2'), path: p('r2.md'), fingerprint: fp('r2'), size: 1 }], origin: { kind: 'brought', source: null, by: 'owner' } }, { actor: owner, scene: 'adhoc-owner' }),
@@ -114,10 +114,10 @@ describe('is earlier work built on', () => {
   // from c and a, and e from what was said outside the library alone.
   const facts = [
     on('2026-11-21 09:00', enter('i_a', 'src/a.md', 'a'), { scene: 's1' }),
-    on('2026-11-21 09:10', enter('i_b', 'b.md', 'b', made([['i_a', 'a']])), { scene: 's1' }),
-    on('2026-11-22 09:00', enter('i_c', 'c.md', 'c', made([['i_b', 'b']])), { scene: 's2' }),
-    on('2026-11-23 09:00', enter('i_d', 'd.md', 'd', made([['i_c', 'c'], ['i_a', 'a']])), { scene: 's3', actor: codex }),
-    on('2026-11-23 09:30', enter('i_e', 'e.md', 'e', made([], ['主人说的'])), { scene: 's3', actor: codex }),
+    on('2026-11-21 09:10', enter('i_b', 'b.md', 'b', generated([['i_a', 'a']])), { scene: 's1' }),
+    on('2026-11-22 09:00', enter('i_c', 'c.md', 'c', generated([['i_b', 'b']])), { scene: 's2' }),
+    on('2026-11-23 09:00', enter('i_d', 'd.md', 'd', generated([['i_c', 'c'], ['i_a', 'a']])), { scene: 's3', actor: codex }),
+    on('2026-11-23 09:30', enter('i_e', 'e.md', 'e', generated([], ['主人说的'])), { scene: 's3', actor: codex }),
   ]
 
   it('says how many things made in the period were made from the library, from another session, from another agent, counting a source given later with say basis and never the thing itself; ranks the most built-upon things by how many things made in the period name them, with who built on them', async () => {
@@ -128,7 +128,7 @@ describe('is earlier work built on', () => {
     const later = await statsOf(facts, '7d', new Date('2026-11-29T10:00:00+08:00').toISOString() as Instant)
     expect(later.reuse).toMatchObject({ generated: 2, fromLibrary: 1, otherSession: 1, otherAgent: 1 })
 
-    const based = [...facts, on('2026-11-24 09:00', { kind: 'item.basis', item: id('i_e'), fingerprint: fp('e'), basis: basis([['i_b', 'b'], ['i_e', 'e']]) }), on('2026-11-24 10:00', enter('i_f', 'f.md', 'f', made([['i_f', 'f']])), { scene: 's4', actor: gemini })]
+    const based = [...facts, on('2026-11-24 09:00', { kind: 'item.basis', item: id('i_e'), fingerprint: fp('e'), basis: basis([['i_b', 'b'], ['i_e', 'e']]) }), on('2026-11-24 10:00', enter('i_f', 'f.md', 'f', generated([['i_f', 'f']])), { scene: 's4', actor: gemini })]
     expect((await statsOf(based, '7d', NOW)).reuse).toMatchObject({ generated: 5, fromLibrary: 4, otherSession: 3, otherAgent: 2 })
 
     expect((await statsOf(facts, '7d', NOW)).reuse.top).toEqual([
@@ -175,7 +175,7 @@ describe('is it kept in order', () => {
   const revise = (item: string, from: string, to: string, extra: object = {}): FactBody => ({ kind: 'item.revise', item: id(item), base: fp(from), fingerprint: fp(to), size: 1, held: null, claimed: false, ...extra })
   const facts = [
     on('2026-11-22 09:00', enter('i_s', 's.md', 's')),
-    on('2026-11-22 09:01', enter('i_m', 'm.md', 'm', made([['i_s', 's']]))),
+    on('2026-11-22 09:01', enter('i_m', 'm.md', 'm', generated([['i_s', 's']]))),
     on('2026-11-22 09:02', enter('i_u', 'u.md', 'u', { kind: 'adopted' })),
     on('2026-11-22 09:03', enter('i_x', 'x.md', 'x')),
     // The 23rd: the source changes, so m may be out of date; x is changed directly and only seen.

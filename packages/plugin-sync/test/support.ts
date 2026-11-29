@@ -41,7 +41,7 @@ export function write(root: string, path: string, content: string): void {
 export const read = (root: string, path: string) => readFileSync(join(root, path), 'utf8')
 
 /**
- * The things under `root` and their text, a library's or a target's: every file but the library's
+ * The items under `root` and their text, a library's or a target's: every file but the library's
  * record area and description and the target's own folder. A directory thing's marker is one of them.
  */
 export function contents(root: string): Map<string, string> {

@@ -31,7 +31,7 @@ const ok = <R extends { code: number; stdout: string; stderr: string }>(r: R): R
   return r
 }
 const sections = (r: { json: () => any }) => r.json().sections as { title: string; body: string; data: any }[]
-/** A check section's data; for a list of things, the first ones it names, which are all of them below twenty. */
+/** A check section's data; for a list of items, the first ones it names, which are all of them below twenty. */
 const section = (list: { title: string; data: any }[], title: string) => {
   const data = list.find((s) => s.title === title)?.data
   return data?.shown ?? data
@@ -92,7 +92,7 @@ describe('a new version over an old one (C6)', () => {
     const dropped = sections(ok(agent(['inspect', 'dropped.md', '--json'])))[0]?.data
     expect(readFileSync(join(lib, dropped.held[0]), 'utf8')).toBe('by hand')
 
-    // A directory thing: what is made from a file inside it is made from it; a new tree over it keeps the old tree.
+    // A directory item: what is made from a file inside it is made from it; a new tree over it keeps the old tree.
     write(outside, { 'site/index.html': '<h1>v1</h1>', 'site/css/site.css': 'body{}', 'site/img/logo.png': Buffer.from([0, 1, 2, 255]) })
     ok(agent(['put', 'site', '--to', 'sites/a', '--generated']))
     ok(agent(['put', '-', '--to', 'review.md', '--generated', '--from', 'sites/a/index.html'], 'review'))
@@ -111,17 +111,17 @@ describe('a new version over an old one (C6)', () => {
   })
 
   it.skipIf(!HAS_PTY)('in a terminal, input that ends (Ctrl+D) is no confirmation: refused, exit 2; typing yes confirms', () => {
-    const heldDir = join(lib, '.pneuma-base/ledger/held')
-    const held = readdirSync(heldDir).length
-    expect(held).toBeGreaterThan(0)
+    const copiesDir = join(lib, '.pneuma-base/ledger/held')
+    const copies = readdirSync(copiesDir).length
+    expect(copies).toBeGreaterThan(0)
     const ended = inTerminal('EOF', ['ledger', 'copies', 'drop', '--library', lib])
     expect(ended.stdout).not.toMatch(/Aborted|Ctrl\+D/)
     expect(ended.stdout).toContain('not-confirmed')
     expect(ended.code).toBe(2)
-    expect(readdirSync(heldDir)).toHaveLength(held)
+    expect(readdirSync(copiesDir)).toHaveLength(copies)
     const confirmed = inTerminal('yes', ['ledger', 'copies', 'drop', '--library', lib])
     expect(confirmed.code, confirmed.stdout).toBe(0)
-    expect(existsSync(heldDir) ? readdirSync(heldDir) : []).toEqual([])
+    expect(existsSync(copiesDir) ? readdirSync(copiesDir) : []).toEqual([])
   })
 })
 

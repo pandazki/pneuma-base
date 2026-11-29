@@ -18,8 +18,8 @@ function take(target: TargetDir, key: Key, seen: Seen | null, base: BaseEntry | 
   map.files.set(key, base?.at === seen.at ? base.fp : target.fingerprint(key, seen.kind))
 }
 
-/** The things at `keys` in the target. */
-export function targetThings(target: TargetDir, keys: Iterable<Key>, base: ReadonlyMap<Key, BaseEntry>, map: TargetMap): void {
+/** The items at `keys` in the target. */
+export function targetItems(target: TargetDir, keys: Iterable<Key>, base: ReadonlyMap<Key, BaseEntry>, map: TargetMap): void {
   for (const key of keys) take(target, key, target.seen(key), base.get(key), map)
 }
 

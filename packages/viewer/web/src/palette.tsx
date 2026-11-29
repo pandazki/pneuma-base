@@ -9,9 +9,9 @@ import { Layer, ViewIcon } from './chrome'
 import { Kbd } from './controls'
 import { localMoments } from './time'
 
-/** A found thing: its path or title, the kernel's marks (目录, 已归档), what plugins said of it. */
+/** A found item: its path or title, the kernel's marks (目录, 已归档), what plugins said of it. */
 type Found = { key: string; path: LibraryPath | null; marks: string[]; details: string[]; group: string | null }
-/** Found things under a heading; `about` says what the group is, from its entries without a path. */
+/** Found items under a heading; `about` says what the group is, from its entries without a path. */
 type FoundGroup = { heading: string | null; about: string[]; items: Found[] }
 
 /**

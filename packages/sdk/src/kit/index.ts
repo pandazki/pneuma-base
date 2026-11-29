@@ -6,7 +6,7 @@ export { recordStore, type Envelope, type RecordActor, type RecordPage, type Rec
 export { configFile, type ConfigFile } from './config-file.js'
 export { deployPlugin, type DeployOptions } from './deploy/plugin.js'
 export { siteName, plan, statusOf, want, type ContentId, type Held, type SiteName, type Standing, type State, type Step } from './deploy/model.js'
-export type { Declared, ThingId } from './deploy/facts.js'
+export type { Declared, ItemId } from './deploy/facts.js'
 export {
   defineTarget,
   type Configured,

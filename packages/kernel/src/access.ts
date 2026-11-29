@@ -23,8 +23,8 @@ export function mayWrite(ctx: Context, path: LibraryPath): boolean {
 }
 
 /**
- * Whether the caller may read a thing's content: inside its grant's area, read-only or not; an
- * archived thing by the path it came from. Facts are no content: every verb gives them as before.
+ * Whether the caller may read an item's content: inside its grant's area, read-only or not; an
+ * archived item by the path it came from. Facts are no content: every verb gives them as before.
  */
 export function mayRead(ctx: Context, path: LibraryPath): boolean {
   const { actor } = ctx

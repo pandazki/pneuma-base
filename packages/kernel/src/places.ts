@@ -1,5 +1,5 @@
 // The three kinds of directory, derived from the records and stored nowhere (ARCHITECTURE.md「目录的三种」):
-// open, when it holds something registered at some depth (the root always is); a thing,
+// open, when it holds something registered at some depth (the root always is); an item,
 // when the whole directory is registered as one; closed otherwise, one entry of the level above that
 // nothing goes into. Storage is looked at only where these say.
 import { createHash } from 'node:crypto'
@@ -11,7 +11,7 @@ import { isDescribed, type Context, type Library, type LibraryPath, type Place, 
 
 type DirKind = 'open' | 'thing' | 'closed'
 
-/** What the records say is registered: each place, and whether it is a directory registered as one thing. */
+/** What the records say is registered: each place, and whether it is a directory registered as one item. */
 type Registered = { open: ReadonlySet<Place>; things: ReadonlySet<Place> }
 
 /** The directories above `path`, the root (`''`) first and its parent last. */
@@ -72,7 +72,7 @@ const stamps = new Map<string, { mark: string; shown: string }>()
  * A short stamp that changes when the management UI's page has something new to show: where each
  * plugin's facts end now, the tokens of the open directories (an entry come or gone), and the newest
  * change storage reported to a file in an open directory's level. A change in a directory nobody
- * looked into, or inside a thing, does not move it. Never a walk.
+ * looked into, or inside an item, does not move it. Never a walk.
  */
 export async function changeStamp(ctx: Context): Promise<string> {
   const store = storageOf(ctx.library.root)

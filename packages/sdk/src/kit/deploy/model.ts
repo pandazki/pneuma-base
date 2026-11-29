@@ -1,6 +1,6 @@
 // The deploy kit's one decision and what follows from it, as pure functions. README.md "一个决定",
 // "状态" and "状态 × 操作": every operation changes one of the three inputs to `want`, then the
-// reconciler runs `plan` for the affected thing. test/kit-model.test.ts runs the table cell by cell.
+// reconciler runs `plan` for the affected item. test/kit-model.test.ts runs the table cell by cell.
 import { createHash } from 'node:crypto'
 import type { LibraryPath } from '../../types.js'
 
@@ -10,27 +10,27 @@ export type SiteName = string & { readonly __brand: 'SiteName' }
 export type ContentId = string & { readonly __brand: 'ContentId' }
 
 /**
- * What the library says about a declared thing now. `content` is the id of what is at its path; null
- * when nothing is there, or when it cannot matter because the switch is off or the thing is archived.
+ * What the library says about a declared item now. `content` is the id of what is at its path; null
+ * when nothing is there, or when it cannot matter because the switch is off or the item is archived.
  */
 export type Standing = { on: boolean; archived: boolean; content: ContentId | null }
 
-/** What the target should hold for a thing: its current content under its site name, or nothing. */
+/** What the target should hold for an item: its current content under its site name, or nothing. */
 type Want = { site: SiteName; content: ContentId } | null
 
-/** What the target holds for one thing, by site name. */
+/** What the target holds for one item, by site name. */
 export type Held = ReadonlyMap<SiteName, ContentId>
 
 export type Step = { kind: 'publish'; site: SiteName; content: ContentId } | { kind: 'unpublish'; site: SiteName }
 
-/** The decision: on, not archived and present means online with the current content under `site`; anything else means nothing on the target. */
+/** The decision: on, not archived and present means published with the current content under `site`; anything else means nothing on the target. */
 export function want(site: SiteName | null, s: Standing): Want {
   return s.on && !s.archived && s.content !== null && site !== null ? { site, content: s.content } : null
 }
 
 /**
  * The steps that make the target hold what is wanted: publish the wanted content when the target
- * lacks it, then take down the thing's other sites. Publishing comes first so a moved site is never
+ * lacks it, then take down the item's other sites. Publishing comes first so a moved site is never
  * offline in between; the reconciler stops at the first failed step. Empty when the target already
  * matches, so running it again changes nothing.
  */

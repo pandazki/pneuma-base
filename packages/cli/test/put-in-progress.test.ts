@@ -31,7 +31,7 @@ it('check never reports a path being put as nobody’s or as changed directly', 
   const agent = (...args: string[]) => run(sb, ['--library', lib, '--as', 'race-agent', '--session', 'race', 'put', ...args])
   const putter = (async () => {
     for (let i = 0; i < puts; i++) {
-      // Of every four puts, the third moves the thing put before it and the fourth gives new content to it.
+      // Of every four puts, the third moves the item put before it and the fourth gives new content to it.
       const from = join(outside, `p${i}.txt`)
       const r =
         i % 4 === 2

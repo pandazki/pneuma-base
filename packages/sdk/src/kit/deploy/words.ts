@@ -37,7 +37,7 @@ export function lookText(l: Look): string {
 
 const UNSETTLED: ReadonlySet<Status> = new Set(['pending', 'pending-unpublish', 'missing', 'unknown'])
 
-/** check: the declared things whose target does not match their switch and content. */
+/** check: the declared items whose target does not match their switch and content. */
 export function unsettledText(kit: Kit, all: readonly Look[], targetSet: boolean): { body: string; data: unknown } | null {
   const off = all.filter((l) => UNSETTLED.has(l.status))
   if (off.length === 0) return null

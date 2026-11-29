@@ -99,7 +99,7 @@ describe('the library page', () => {
     // A row stands under the folder it is in, said once by the group; the name is all its cell says.
     expect(rows.map((r) => r.group)).toEqual([undefined, undefined, 'src'])
     expect(rows[0]?.cells.who).toMatchObject({ actor: { kind: 'agent', name: 'claude-code' } })
-    // Made and consistent are what most things are: the page leaves them unsaid, the text form says them.
+    // Made and consistent are what most items are: the page leaves them unsaid, the text form says them.
     expect(rows[0]?.cells.state).toEqual({ text: '一致', muted: true, normal: true })
     expect(rows[0]?.cells.origin).toEqual({ text: '生成', muted: true, normal: true })
     expect(rows[2]?.cells.origin).toEqual({ text: '导入', muted: true })
@@ -181,8 +181,8 @@ describe('the ledger’s part of the item panel', () => {
 
     const stripe = sectionNamed(shown(await show('item', { path: 'src/stripe.html' })).blocks, '溯源')
     expect(fieldIn(stripe.blocks, '来源')?.value.text).toBe('导入')
-    const brought = sectionNamed(stripe.blocks, '来源').blocks[0]
-    expect(brought?.kind === 'fields' && brought.fields.map((f) => f.value.text || f.value.tag?.text)).toEqual(['https://stripe.com/pricing'])
+    const imported = sectionNamed(stripe.blocks, '来源').blocks[0]
+    expect(imported?.kind === 'fields' && imported.fields.map((f) => f.value.text || f.value.tag?.text)).toEqual(['https://stripe.com/pricing'])
 
     writeFileSync(join(root, 'dropped.md'), 'by hand')
     const dropped = shown(await show('item', { path: 'dropped.md' }))
@@ -287,7 +287,7 @@ describe('the standing view', () => {
     const r = shown(await show('ledger.status'))
     const sections = r.blocks.filter((b) => b.kind === 'section')
     expect(sections.map((s) => s.kind === 'section' && `${s.title}:${s.count}`)).toEqual(['可能已过期:1', '来源缺失:1', '上游已标记:1', '未登记:2', '外部修改:1', '已缺失:1', '已移动:1'])
-    // Each a list of things: the path opening the item panel, a note only where it says more than the section.
+    // Each a list of items: the path opening the item panel, a note only where it says more than the section.
     const items = (title: string) => listIn(sectionNamed(r.blocks, title))
     const itemsOf = (title: string) => items(title).map((i) => ({ path: i.cell.text, note: i.note, open: i.cell.link?.params.path }))
     expect(itemsOf('可能已过期')).toEqual([{ path: 'comparison.md', note: '依据 src/stripe.html 已修改', open: 'comparison.md' }])
@@ -297,7 +297,7 @@ describe('the standing view', () => {
     expect(itemsOf('已缺失')).toEqual([{ path: 'gone-src.md', note: null, open: 'gone-src.md' }])
     expect(itemsOf('已移动')).toEqual([{ path: 'moving.md', note: '已移动到 src/here.md', open: 'src/here.md' }])
     expect(items('可能已过期')[0]?.cell.link).toEqual({ view: 'item', params: { path: 'comparison.md' }, target: 'panel' })
-    // The same operations as the panel's on its rows: provenance for things nobody registered, accepting a direct change.
+    // The same operations as the panel's on its rows: provenance for items nobody registered, accepting a direct change.
     expect(items('未登记').map((i) => [i.cell.text, i.note, i.cell.link?.params.path, i.actions.map((a) => a.label), i.actions.map((a) => a.call.face === 'agent' && a.call.verb === 'put' && a.call.request.kind === 'register' && a.call.request.path)])).toEqual([
       ['adopted.md', '已登记，来源未知', 'adopted.md', ['标记为导入', '标记为生成'], ['adopted.md', 'adopted.md']],
       ['dropped.md', null, 'dropped.md', ['标记为导入', '标记为生成'], ['dropped.md', 'dropped.md']],
@@ -308,12 +308,12 @@ describe('the standing view', () => {
     const adopted = rowsOf(await show('ledger.items')).find((row) => row.cells.path?.text === 'adopted.md')
     expect(adopted?.cells.origin).toMatchObject({ text: '', tag: { tone: 'warn' } })
 
-    // The panel at the new path knows the thing that moved there.
+    // The panel at the new path knows the item that moved there.
     const panel = sectionNamed(shown(await show('item', { path: 'src/here.md' })).blocks, '溯源').blocks
     expect(fieldIn(panel, '状态')?.value).toMatchObject({ text: 'src/here.md', tag: { text: '已移动到' } })
   })
 
-  // ARCHITECTURE.md「怎么看资料库」: nothing below a directory no record points into is opened, so a thing moved there is
+  // ARCHITECTURE.md「怎么看资料库」: nothing below a directory no record points into is opened, so an item moved there is
   // not followed: it is not where it was, and the directory is one line to answer.
   it('does not follow a thing into a directory nobody looked into', async () => {
     const { root, show, codex } = await relayed()
@@ -383,10 +383,10 @@ describe('the ledger’s part of the home page', () => {
     await agentFace.say({ kind: 'task', about: null, text: '整理首页文案', args: {} }, claudeIn('sess-c'))
     expect(sectionNamed(shown(await asCodex()).blocks, '最近动态')).toMatchObject({ count: null, blocks: [{ kind: 'feed', groups: [] }, { kind: 'list' }] })
     await agentFace.say({ kind: 'note', about: null, text: '首页先不动', args: {} }, claudeIn('sess-c'))
-    const doing = sectionNamed(shown(await asCodex()).blocks, '最近动态')
-    const doingFeed = doing.blocks[0]
-    expect(doingFeed?.kind === 'feed' && doingFeed.groups.map((g) => [g.title, g.count, g.rows.map((r) => [r.act, r.note, r.text, r.meta.map((c) => c.text)])])).toEqual([['', null, [['note', '首页先不动', '备注：首页先不动', ['整理首页文案', '未带授权']]]]])
-    expect(doing).toMatchObject({ count: 1, note: null })
+    const task = sectionNamed(shown(await asCodex()).blocks, '最近动态')
+    const taskFeed = task.blocks[0]
+    expect(taskFeed?.kind === 'feed' && taskFeed.groups.map((g) => [g.title, g.count, g.rows.map((r) => [r.act, r.note, r.text, r.meta.map((c) => c.text)])])).toEqual([['', null, [['note', '首页先不动', '备注：首页先不动', ['整理首页文案', '未带授权']]]]])
+    expect(task).toMatchObject({ count: 1, note: null })
 
     writeFileSync(join(root, 'src/stripe.html'), 'stripe, new prices')
     const attention = sectionNamed(shown(await asCodex()).blocks, '需要关注')
@@ -440,7 +440,7 @@ describe('things nobody registered', () => {
       ['登记目录内的文件', { face: 'owner', command: 'ledger register', args: { positional: ['notes'], flags: { recursive: true } } }],
       ['忽略', { face: 'owner', command: 'ignore add', args: { positional: ['notes'], flags: {} } }],
     ])
-    // Nothing else to look at, said without claiming the unregistered things match a record.
+    // Nothing else to look at, said without claiming the unregistered items match a record.
     expect(sectionNamed(shown(await show('home')).blocks, '需要关注').blocks).toEqual([{ kind: 'text', tone: 'neutral', text: '已登记条目均与记录一致。' }])
 
     const register = loose?.actions[0]?.call
@@ -465,9 +465,9 @@ describe('things nobody registered', () => {
     expect(shown(await show('ledger.status')).blocks).toMatchObject([{ kind: 'actions' }, { kind: 'empty' }])
 
     const left = await folderWithFiles(4)
-    const leave = (await left.asks())[0]?.actions[1]?.call
-    if (leave?.face !== 'owner') throw new Error('no owner call')
-    expect(await left.run(leave)).toMatchObject({ outcome: 'done', data: { left: 2 } })
+    const dismiss = (await left.asks())[0]?.actions[1]?.call
+    if (dismiss?.face !== 'owner') throw new Error('no owner call')
+    expect(await left.run(dismiss)).toMatchObject({ outcome: 'done', data: { left: 2 } })
     const closedOnly = ['notes/ 未登记：2 个文件。']
     expect((await left.asks()).map((a) => a.text)).toEqual(closedOnly)
     expect(sectionNamed(shown(await left.show('ledger.status')).blocks, '未登记').count).toBe(2)
@@ -522,7 +522,7 @@ describe('bundles in the ledger’s blocks', () => {
     mkdirSync(join(root, 'site'))
     writeFileSync(join(root, 'site/index.html'), '<h1>hi</h1>')
     await agentFace.put({ kind: 'register', path: 'site/index.html', origin: { kind: 'imported', source: null, by: null } }, codex())
-    // A directory holding a registered thing is open: registering it takes its loose files, unless its marker makes it one thing.
+    // A directory holding a registered item is open: registering it takes its loose files, unless its marker makes it one item.
     writeFileSync(join(root, 'site/.pneuma-item'), '')
     await agentFace.put({ kind: 'register', path: 'site', origin: { kind: 'generated', from: ['comparison.md'], outside: [] } }, codex())
     writeFileSync(join(root, 'site/later.css'), 'h1{}')

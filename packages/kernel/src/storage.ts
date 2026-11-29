@@ -2,7 +2,8 @@
 // library's folder or its record area: they ask storage, the program of the provider that answers the
 // library's address on this machine (providers.ts), which this module starts once per library and
 // process (`serve`) and speaks to one JSON line at a time. STORAGE.md is the contract; core/README.md
-// is the wire form, and PROVIDERS.md how a provider is run.
+// is the wire form, and PROVIDERS.md how a provider is run. Storage keeps its own words, here and in
+// the sdk's storage types: place, glance, overview, and noise for what the product calls ignore rules.
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { machineEnv, providerOf, type Runnable } from './providers.js'
 import {

@@ -1,15 +1,15 @@
-// One sync: pull the facts, so the other libraries' things are known; compare each key on the two
+// One sync: pull the facts, so the other libraries' items are known; compare each key on the two
 // sides and against the baseline; plan; execute; push the facts written here; save the baseline.
 import { regionOf, type Fingerprint, type LibraryPath, type PluginContext } from '@pneuma-base/kernel'
 import { emptyBaseline, readBaseline, writeBaseline, type BaseEntry, type Baseline } from './baseline.js'
 import { pullFacts, pushFacts, unpulledSyncFacts } from './carry.js'
 import { baselineAfter, execute, settledBy, unrun, type Execution, type Sides } from './execute.js'
 import { countsOf, envelope, parseFact, writeFacts, type Counts, type DeletedFact, type RunFact, type SyncFact, type TargetFact } from './facts.js'
-import { goneKeys, localMap, localOwn, localSide, localThings, type LocalMap } from './local.js'
+import { goneKeys, localMap, localOwn, localSide, localItems, type LocalMap } from './local.js'
 import { Change, COPIES, currentTarget, deletionFacts, fold, foldAll, lastRun } from './rows.js'
 import { conflictName, machineSlug, moment, plan, type Files, type Plan } from './rules.js'
 import { cacheDirsOf, ownOf, type Key } from './scope.js'
-import { targetMap, targetOwn, targetSide, targetThings, type TargetMap } from './target-side.js'
+import { targetMap, targetOwn, targetSide, targetItems, type TargetMap } from './target-side.js'
 import { isDirectory, TargetDir } from './target.js'
 
 export type Ready = {
@@ -58,8 +58,8 @@ export async function prepare(ctx: PluginContext, record: TargetFact | null, mod
   if (overlaps(ctx.library.root, path)) return { kind: 'target-overlaps', record }
   if (!isDirectory(path)) return { kind: 'target-missing', record }
   try {
-    const noise = await ctx.tools.storage.noise()
-    const target = new TargetDir(path, { names: new Set(noise.names), paths: noise.paths })
+    const ignoreRules = await ctx.tools.storage.noise()
+    const target = new TargetDir(path, { names: new Set(ignoreRules.names), paths: ignoreRules.paths })
     const me = ctx.library.config.id
     const records = ctx.tools.storage.records
     let id = target.id()
@@ -80,13 +80,13 @@ export async function prepare(ctx: PluginContext, record: TargetFact | null, mod
     const out = new Change(records)
     const local = localMap()
     const remote = targetMap()
-    await localThings(ctx, rows, base.files.keys(), out, local)
+    await localItems(ctx, rows, base.files.keys(), out, local)
     for (const place of new Set([...(await ctx.tools.storage.recordPlaces()), ...target.ownPlaces()])) {
       const caches = cacheDirsOf(ctx.library.plugins, place)
       await localOwn(ctx, place, caches, out, local)
       targetOwn(target, place, caches, base.files, remote)
     }
-    targetThings(target, [...local.expects.keys()].filter((k) => ownOf(k) === null), base.files, remote)
+    targetItems(target, [...local.expects.keys()].filter((k) => ownOf(k) === null), base.files, remote)
     await out.save()
 
     const skip = local.skip

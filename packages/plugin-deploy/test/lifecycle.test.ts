@@ -141,7 +141,7 @@ describe.skipIf(down !== null)('the lifecycle against PneumaSpace', () => {
       assert.equal(d.app.status, 'removed')
       assert.equal(d.releases.length, 3)
     }
-    // a name another library owns is refused, online or removed
+    // a name another library owns is refused, published or removed
     {
       const taken = `${prefix}-sites-shared`
       for (const [box, text] of [[other, 'theirs'], [sb, 'mine']] as const) {

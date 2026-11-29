@@ -5,14 +5,14 @@
 import { join } from 'node:path'
 import { isDescribed, isFailure, type Expect, type Fingerprint, type Place, type PlaceReader, type PluginContext, type Row, type StorageFailure, type Written } from '@pneuma-base/kernel'
 import type { SideIO } from './execute.js'
-import { ownTable, THINGS, type Change, type OwnRow, type ThingRow } from './rows.js'
+import { ownTable, ITEMS, type Change, type OwnRow, type ItemRow } from './rows.js'
 import { carried, inCache, ownKey, ownOf, type Key } from './scope.js'
 import type { Staged, TargetDir } from './target.js'
 
 /**
  * One side as the plan sees it: the fingerprint of each key it holds, the state each key was seen in
  * (a token, or `empty` for nothing there), which writes and removals expect, and the keys left out of
- * this run because storage could not say (held by a write under way, unreadable, noise).
+ * this run because storage could not say (held by a write under way, unreadable, ignored).
  */
 export type LocalMap = { files: Map<Key, Fingerprint>; expects: Map<Key, Expect>; skip: Set<Key>; tracked: Set<Key> }
 export const localMap = (): LocalMap => ({ files: new Map(), expects: new Map(), skip: new Set(), tracked: new Set() })
@@ -20,7 +20,7 @@ export const localMap = (): LocalMap => ({ files: new Map(), expects: new Map(),
 /** How many reads of content go to storage at once. */
 const AT_ONCE = 16
 const LOOK_PAGE = 100000
-/** How many places one look of things not compared yet names. */
+/** How many places one look of items not compared yet names. */
 const LOOK_AT_ONCE = 1000
 const LEVEL_PAGE = 1000
 const MANIFEST_PAGE = 10000
@@ -58,23 +58,23 @@ async function differences(store: PlaceReader, table: string, deep = false) {
 }
 
 /**
- * The registered things here, and the keys of the baseline that are no registered thing any more (moved
- * away, purged), into `map`. `rows` reads the things table, with the facts a status has not pulled
- * folded on top, whose things storage has not compared; `out` takes what was read, for the rows. A
- * directory thing is compared by the state of every file in it (its deep token, taken before its
+ * The registered items here, and the keys of the baseline that are no registered item any more (moved
+ * away, purged), into `map`. `rows` reads the items table, with the facts a status has not pulled
+ * folded on top, whose items storage has not compared; `out` takes what was read, for the rows. A
+ * directory item is compared by the state of every file in it (its deep token, taken before its
  * content is read), so a change deep inside it is read even when its own level is as it was.
  */
-export async function localThings(ctx: PluginContext, rows: Change, base: Iterable<Key>, out: Change, map: LocalMap): Promise<void> {
+export async function localItems(ctx: PluginContext, rows: Change, base: Iterable<Key>, out: Change, map: LocalMap): Promise<void> {
   const store = ctx.tools.storage
-  const overlaid = new Set(rows.written(THINGS).keys())
-  const known = new Map<Key, Row<ThingRow>>()
-  for await (const r of rows.all<ThingRow>(THINGS)) if (carried(r.key as Key)) known.set(r.key as Key, r)
+  const overlaid = new Set(rows.written(ITEMS).keys())
+  const known = new Map<Key, Row<ItemRow>>()
+  for await (const r of rows.all<ItemRow>(ITEMS)) if (carried(r.key as Key)) known.set(r.key as Key, r)
   for (const key of known.keys()) if (!overlaid.has(key)) map.tracked.add(key)
-  const d = await differences(store, THINGS, true)
+  const d = await differences(store, ITEMS, true)
   const absent = (key: Key) => {
     map.expects.set(key, 'empty')
     const row = known.get(key)
-    if (row !== undefined && map.tracked.has(key) && (row.fields?.token !== 'empty' || row.value.fp !== null)) out.set(THINGS, key, { fields: { token: 'empty' }, value: { fp: null } })
+    if (row !== undefined && map.tracked.has(key) && (row.fields?.token !== 'empty' || row.value.fp !== null)) out.set(ITEMS, key, { fields: { token: 'empty' }, value: { fp: null } })
   }
   const toRead: Key[] = []
   for (const key of new Set([...known.keys(), ...[...base].filter((k) => ownOf(k) === null)])) {
@@ -106,7 +106,7 @@ export async function localThings(ctx: PluginContext, rows: Change, base: Iterab
     map.files.set(key, c.fingerprint)
     map.expects.set(key, c.token)
     const deep = c.kind === 'dir' ? deepOf.get(key) : undefined
-    if (map.tracked.has(key)) out.set(THINGS, key, { fields: { token: deep ?? c.token }, value: { fp: c.fingerprint, ...(c.kind === 'dir' ? { level: c.token } : {}) } })
+    if (map.tracked.has(key)) out.set(ITEMS, key, { fields: { token: deep ?? c.token }, value: { fp: c.fingerprint, ...(c.kind === 'dir' ? { level: c.token } : {}) } })
   })
 }
 
@@ -182,9 +182,9 @@ export async function localOwn(ctx: PluginContext, place: string, caches: readon
 
 /**
  * The library as a side the plan's steps use. A staged copy goes to the target's temporary folder
- * (`read` with `to`, a directory thing file by file from its manifest) and is checked against the
+ * (`read` with `to`, a directory item file by file from its manifest) and is checked against the
  * fingerprint the plan saw; a write expects the state the plan saw, holds the place while it writes,
- * and makes a directory thing one again with the kernel's marker. What it wrote goes to `out`.
+ * and makes a directory item one again with the kernel's marker. What it wrote goes to `out`.
  */
 export function localSide(ctx: PluginContext, target: TargetDir, map: LocalMap, out: Change): SideIO {
   const storage = ctx.tools.storage
@@ -195,7 +195,7 @@ export function localSide(ctx: PluginContext, target: TargetDir, map: LocalMap, 
     write(from: string, expect: Expect, hold: string | undefined): Promise<Written | StorageFailure>
     remove(expect: string, hold: string | undefined): Promise<{ removed: true } | StorageFailure>
   }
-  // A thing is written as sync's own write in the content; a record place's own file is copied in through the carrier.
+  // An item is written as sync's own write in the content; a record place's own file is copied in through the carrier.
   const at = (key: Key): Where => {
     const own = ownOf(key)
     const opts = (hold: string | undefined) => (hold === undefined ? {} : { hold })
@@ -210,7 +210,7 @@ export function localSide(ctx: PluginContext, target: TargetDir, map: LocalMap, 
     map.expects.set(key, token ?? 'empty')
     if (own !== null) out.set(ownTable(own.place), own.own, fp === null || token === undefined ? null : { fields: { token }, value: { fp } })
     else if (fp !== null || map.tracked.has(key)) {
-      out.set(THINGS, key, { fields: token === undefined ? {} : { token }, value: { fp } })
+      out.set(ITEMS, key, { fields: token === undefined ? {} : { token }, value: { fp } })
       map.tracked.add(key)
     }
     return true
@@ -283,9 +283,9 @@ export function localSide(ctx: PluginContext, target: TargetDir, map: LocalMap, 
   }
 }
 
-/** The keys whose rows say something was there that storage now says is gone: things, and the own files of `places`. */
+/** The keys whose rows say something was there that storage now says is gone: items, and the own files of `places`. */
 export async function goneKeys(ctx: PluginContext, places: Iterable<string>): Promise<Set<Key>> {
-  const out = new Set<Key>((await differences(ctx.tools.storage, THINGS)).gone as Set<Key>)
+  const out = new Set<Key>((await differences(ctx.tools.storage, ITEMS)).gone as Set<Key>)
   for (const place of places) for (const own of (await differences(ctx.tools.storage.recordPlace(place).own, ownTable(place))).gone) out.add(ownKey(place, own))
   return out
 }

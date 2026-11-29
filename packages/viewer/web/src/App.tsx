@@ -1,5 +1,5 @@
 // The shell: the sidebar on the page's ground, the view in a rounded panel, the detail in a second
-// one with a tab for each thing open. It keeps no state of its own beyond what is open, which the
+// one with a tab for each item open. It keeps no state of its own beyond what is open, which the
 // address holds, and its widths; every view comes from the server, fetched again when the library
 // changed, after an action, and every `refresh` seconds when its answer asks for that.
 import type { Action, Block, Crumb, FilterOption, Link, ListedView, PluginProblem, SortKey, ViewDecl, ViewRequest, ViewResult } from '@pneuma-base/kernel'

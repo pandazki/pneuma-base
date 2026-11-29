@@ -1,5 +1,5 @@
 // The deploy plugin's page and its part of the item panel, called directly: the blocks name each
-// declared thing's state and address, and their actions are the owner's switch and deploy sync.
+// declared item's state and address, and their actions are the owner's switch and deploy sync.
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -57,13 +57,13 @@ const ownerCall = (action: Action | undefined) => (action?.call.face === 'owner'
 
 describe('the deploy plugin on a folder target', () => {
   it('the page: in the navigation with the board beside it, the folder it publishes to, each thing in the content with its address and switch, a thing to publish; the item panel: an online thing’s address and its switch in the menu, nothing for an archived thing switched off, 发布… for a directory thing nobody declared, nothing for no thing or a file inside a bundle', async () => {
-    // is in the navigation with the board beside it; shows the folder it publishes to, each thing in the content with its address and switch, and publishes a thing
+    // is in the navigation with the board beside it; shows the folder it publishes to, each item in the content with its address and switch, and publishes an item
     {
       expect(deploy.views).toEqual([expect.objectContaining({ id: 'deploy.sites', nav: true }), expect.objectContaining({ id: 'deploy.board', with: 'deploy.sites' })])
       const view = await deploy.onView?.({ view: 'deploy.sites', params: {} }, pctx)
-      const [where, things] = lists(view?.blocks ?? [])
+      const [where, items] = lists(view?.blocks ?? [])
       expect(where?.items[0]?.cell).toMatchObject({ text: expect.stringMatching(/\/www$/), icon: 'folder', local: true })
-      const byName = Object.fromEntries((things?.items ?? []).map((i) => [i.cell.text, i]))
+      const byName = Object.fromEntries((items?.items ?? []).map((i) => [i.cell.text, i]))
       // The archived one is offline, so it is not on the page.
       expect(Object.keys(byName)).toEqual(['s1', 's3'])
       expect(byName.s1).toMatchObject({ note: 'sites', aside: { text: expect.stringMatching(/^file:.*\/www\/sites-s1\/$/), copy: true }, toggle: { on: true } })
@@ -75,7 +75,7 @@ describe('the deploy plugin on a folder target', () => {
       const head = view?.blocks[0]
       expect(head?.kind === 'actions' && head.actions.map((a) => ownerCall(a))).toEqual([{ command: 'deploy publish', positional: ['{path}'] }])
     }
-    // for a declared thing online: its address, nothing said of its state, its switch in the menu
+    // for a declared item published: its address, nothing said of its state, its switch in the menu
     {
       const section = await deploy.onItemView?.('sites/s1' as LibraryPath, pctx)
       expect(section?.title).toBe('部署')
@@ -86,13 +86,13 @@ describe('the deploy plugin on a folder target', () => {
       expect(section?.blocks.some((b) => b.kind === 'actions')).toBe(false)
       expect(section?.actions?.map((a) => [a.label, a.as, ownerCall(a)])).toEqual([['取消发布', 'menu', { command: 'deploy unpublish', positional: ['sites/s1'] }]])
     }
-    // for an archived declared thing switched off, under its archive path: nothing to say, and no 发布
+    // for an archived declared item switched off, under its archive path: nothing to say, and no 发布
     {
       const section = await deploy.onItemView?.('_archive/sites/s2' as LibraryPath, pctx)
       expect(section?.blocks.filter((b) => b.kind === 'fields')).toEqual([])
       expect(section?.actions).toEqual([])
     }
-    // for a directory thing nobody declared: 发布… in its menu; for no thing, or a file inside a bundle, nothing
+    // for a directory item nobody declared: 发布… in its menu; for no item, or a file inside a bundle, nothing
     {
       const section = await deploy.onItemView?.('sites/other' as LibraryPath, pctx)
       expect(section?.blocks).toEqual([])

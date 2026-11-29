@@ -5,12 +5,12 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, relay, test } from './support.ts'
 
-const THING = 'payments/comparison.md'
+const ITEM = 'payments/comparison.md'
 
 test('the panel head’s icons name their keys and its menu goes by keyboard; a note is written in place; an archived row shows its actions on hover or focus', async ({ page, pb }) => {
   const lib = relay(pb)
   const { url } = await pb.view(lib)
-  await page.goto(`${url}#view=ledger.items&panel=item&panel.path=${encodeURIComponent(THING)}`)
+  await page.goto(`${url}#view=ledger.items&panel=item&panel.path=${encodeURIComponent(ITEM)}`)
   const panel = page.getByRole('complementary', { name: '详情' })
   await expect(panel.getByTestId('panel-title')).toHaveText('comparison.md')
 
@@ -50,13 +50,13 @@ test('the panel head’s icons name their keys and its menu goes by keyboard; a 
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(happened.getByRole('listitem').filter({ hasText: '欧洲的税由 Paddle 处理' })).toBeVisible()
   await expect(note).toHaveValue('')
-  expect(pb.run(['--library', lib, 'inspect', THING]).stdout).toContain('欧洲的税由 Paddle 处理')
-  expect(pb.run(['--library', lib, 'inspect', THING]).stdout).not.toContain('还没想好')
+  expect(pb.run(['--library', lib, 'inspect', ITEM]).stdout).toContain('欧洲的税由 Paddle 处理')
+  expect(pb.run(['--library', lib, 'inspect', ITEM]).stdout).not.toContain('还没想好')
 
-  // Its key works while the focus is in the panel: E archives the thing.
+  // Its key works while the focus is in the panel: E archives the item.
   await panel.getByTestId('panel-title').click()
   await page.keyboard.press('e')
-  await expect.poll(() => existsSync(join(lib, '_archive', THING))).toBe(true)
+  await expect.poll(() => existsSync(join(lib, '_archive', ITEM))).toBe(true)
 
   // In the archive, the row keeps its actions out of sight until it is hovered or has the focus.
   await page.goto(`${url}#view=archive&view.dir=_archive/payments`)
@@ -72,5 +72,5 @@ test('the panel head’s icons name their keys and its menu goes by keyboard; a 
   await restore.focus()
   await expect(actions).toHaveCSS('opacity', '1')
   await page.keyboard.press('Enter')
-  await expect.poll(() => existsSync(join(lib, THING))).toBe(true)
+  await expect.poll(() => existsSync(join(lib, ITEM))).toBe(true)
 })

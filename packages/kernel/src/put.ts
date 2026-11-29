@@ -1,4 +1,4 @@
-// put: placing content in the library, registering what is already there, moving a thing. ARCHITECTURE
+// put: placing content in the library, registering what is already there, moving an item. ARCHITECTURE
 // "放". Every change goes through storage with its expectation, under a hold from the write until every
 // plugin's records are in; a register reads no content: a glance for a file, the marker for a directory.
 import { createHash } from 'node:crypto'
@@ -9,7 +9,7 @@ import { hashOutside, outsideDir, outsideFile } from './outside.js'
 import { archivedPath, originalPath, parseLibraryPath, regionOf } from './paths.js'
 import { eachPlugin, notesOf } from './pipeline.js'
 import { storageOf, type Source, type Storage } from './storage.js'
-import { enclosingBundle, LEVEL, markBundle, nowOf, THING_FILES, THING_RULE, whatIs, whatIsOne, type At } from './things.js'
+import { enclosingBundle, LEVEL, markBundle, nowOf, ITEM_FILES, ITEM_RULE, whatIs, whatIsOne, type At } from './items.js'
 import {
   isFailure,
   type AcceptedPut,
@@ -25,12 +25,12 @@ import {
   type PutRequest,
   type PutResult,
   type StorageFailure,
-  type ThingKind,
+  type ItemKind,
   type ThingNow,
 } from '@pneuma-base/sdk'
 
 /**
- * What the target path holds, against the incoming thing: nothing; a thing of the same kind with the
+ * What the target path holds, against the incoming item: nothing; an item of the same kind with the
  * same or different content; a directory without the marker; or something of another kind.
  */
 type TargetState = 'missing' | 'same' | 'different' | 'folder' | 'other-kind'
@@ -38,9 +38,9 @@ type PutAction = 'accept' | 'copy' | 'move' | 'revise' | 'mark' | { refuse: PutR
 
 /**
  * ARCHITECTURE "放". The "outside the library or the grant" column is decided before the table by
- * `writableContent`, a path inside a bundle by `enclosingBundle`, a noise path by storage. A place's
- * incoming thing is a file for a file or standard input, a bundle for a directory. For `register` the
- * incoming thing is the target itself, so a thing there is always "same", and `different` cannot happen.
+ * `writableContent`, a path inside a bundle by `enclosingBundle`, an ignored path by storage. A place's
+ * incoming item is a file for a file or standard input, a bundle for a directory. For `register` the
+ * incoming item is the target itself, so an item there is always "same", and `different` cannot happen.
  */
 const PUT_TABLE = {
   register: { missing: { refuse: 'no-such-file' }, same: 'accept', different: 'accept', folder: 'mark', 'other-kind': { refuse: 'no-such-file' } },
@@ -64,11 +64,11 @@ type Refused = { refused: PutRefusal; subject: string; notes: Note[]; problems: 
 
 const refuse = (refused: PutRefusal, subject: string, problems: PluginProblem[] = [], notes: Note[] = []): Refused => ({ refused, subject, notes, problems })
 
-/** A storage refusal or failure as put's: storage's noise is ignored, a hold or a changed expectation is busy, a directory over the limit is too many. */
+/** A storage refusal or failure as put's: a path the ignore rules cover is ignored, a hold or a changed expectation is busy, a directory over the limit is too many. */
 function refusalOf(failure: StorageFailure, subject: string): Refused {
   if (failure.reason === 'noise') return refuse('ignored', subject)
   if (failure.reason === 'held' || failure.reason === 'refused' || failure.reason === 'busy') return refuse('busy', subject)
-  if (failure.reason === 'too_many') return refuse('too-many', `${subject}（至少 ${failure.at_least ?? THING_FILES} 个文件）`)
+  if (failure.reason === 'too_many') return refuse('too-many', `${subject}（至少 ${failure.at_least ?? ITEM_FILES} 个文件）`)
   if (failure.reason === 'no_such_place' || failure.reason === 'not_a_file' || failure.reason === 'not_a_dir') return refuse('no-such-file', subject)
   if (failure.reason === 'outside') return refuse('outside-library', subject)
   throw new Error(`存储未能完成添加（${failure.reason}${failure.detail ? `：${failure.detail}` : ''}）：${subject}`)
@@ -76,7 +76,7 @@ function refusalOf(failure: StorageFailure, subject: string): Refused {
 
 /**
  * A put. The places it changes are held from before the write until every plugin's `onPut` is done, so
- * whoever looks meanwhile sees them held, not as things nobody registered or things gone.
+ * whoever looks meanwhile sees them held, not as items nobody registered or items gone.
  */
 export async function put(req: PutRequest, ctx: Context): Promise<PutResult> {
   const store = storageOf(ctx.library.root)
@@ -133,11 +133,11 @@ async function writable(ctx: Context, store: Storage, input: string): Promise<{ 
   return bundle === null ? { path: target.path } : refuse('inside-bundle', bundle)
 }
 
-const stateOfAt = (at: At): Exclude<TargetState, 'same' | 'different'> | ThingKind =>
+const stateOfAt = (at: At): Exclude<TargetState, 'same' | 'different'> | ItemKind =>
   at.kind === 'none' ? 'missing' : at.kind === 'folder' ? 'folder' : at.kind === 'other' ? 'other-kind' : at.kind
 
 async function register(req: Extract<PutRequest, { kind: 'register' }>, ctx: Context, store: Storage, holds: string[]): Promise<Accepted | Refused> {
-  // What the owner's side saw is the owner's to record: an agent says where a thing came from.
+  // What the owner's side saw is the owner's to record: an agent says where an item came from.
   if (req.observed && ctx.actor.kind !== 'owner') return refuse('agent-session', req.path)
   const target = await writable(ctx, store, req.path)
   if ('refused' in target) return target
@@ -186,7 +186,7 @@ async function registerFiles(req: Extract<PutRequest, { kind: 'register' }>, sto
 }
 
 /** Where a place's content comes from, as storage takes it, with its fingerprint when it is a file read here or a place in the store. */
-type Incoming = { source: Source; kind: ThingKind; size: number | null; fingerprint: () => Promise<Fingerprint | null> }
+type Incoming = { source: Source; kind: ItemKind; size: number | null; fingerprint: () => Promise<Fingerprint | null> }
 
 /**
  * The incoming content. A file or directory outside the library is read by storage as it copies; a
@@ -277,7 +277,7 @@ async function place(req: Extract<PutRequest, { kind: 'place' }>, ctx: Context, 
     previous = { token, fingerprint: current }
   }
   const expect = action === 'copy' ? 'empty' : (at.entry?.token ?? 'empty')
-  const written = await store.write(target.path, incoming.source, expect, { hold, ...(incoming.kind === 'bundle' ? { rule: THING_RULE, limit: THING_FILES } : {}) })
+  const written = await store.write(target.path, incoming.source, expect, { hold, ...(incoming.kind === 'bundle' ? { rule: ITEM_RULE, limit: ITEM_FILES } : {}) })
   if (isFailure(written)) {
     if (written.side === 'from') return refusalOf({ ...written, reason: written.reason === 'noise' ? 'no_such_place' : written.reason }, req.from.kind === 'stdin' ? '-' : req.from.path)
     return refusalOf(written, req.to)
@@ -322,8 +322,8 @@ function overlapsLibrary(root: string, dir: string): boolean {
 const given = (text: string | null) => (text === null || text.trim() === '' ? null : text.trim())
 
 /**
- * A made origin names things of the library that are there, in the main area or archived. A path
- * inside a bundle names the bundle, which is the thing. Empty fields count as not given.
+ * A generated origin names items of the library that are there, in the main area or archived. A path
+ * inside a bundle names the bundle, which is the item. Empty fields count as not given.
  */
 async function parseOrigin(ctx: Context, store: Storage, origin: Origin<string>): Promise<Origin | Refused> {
   if (origin.kind === 'imported') return { kind: 'imported', source: given(origin.source), by: given(origin.by) }
@@ -332,15 +332,15 @@ async function parseOrigin(ctx: Context, store: Storage, origin: Origin<string>)
   for (const input of origin.from.flatMap((f) => given(f) ?? [])) {
     const path = parseLibraryPath(root, input)
     if (path === null || regionOf(path) === 'kernel') return refuse('outside-library', input)
-    const thing = await thingNamed(store, path)
-    if (thing === null) return refuse('no-such-file', input)
-    from.push(thing)
+    const item = await itemNamed(store, path)
+    if (item === null) return refuse('no-such-file', input)
+    from.push(item)
   }
   return { kind: 'generated', from, outside: origin.outside.flatMap((o) => given(o) ?? []) }
 }
 
-/** The thing at `path`, or the bundle it lies in, looked for in the main area and then archived; named as `path` is. */
-async function thingNamed(store: Storage, path: LibraryPath): Promise<LibraryPath | null> {
+/** The item at `path`, or the bundle it lies in, looked for in the main area and then archived; named as `path` is. */
+async function itemNamed(store: Storage, path: LibraryPath): Promise<LibraryPath | null> {
   for (const candidate of regionOf(path) === 'content' ? [path, archivedPath(path)] : [path]) {
     const bundle = await enclosingBundle(store, candidate)
     if (bundle !== null) return candidate === path ? bundle : (originalPath(bundle) ?? bundle)

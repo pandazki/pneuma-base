@@ -1,4 +1,4 @@
-// The detail panel: a grey tray with a tab for each thing open, and the front one on white paper
+// The detail panel: a grey tray with a tab for each item open, and the front one on white paper
 // below. ← → Home End move between tabs, Delete closes one; Escape closes the front one (App).
 import type { Action, ViewRequest, ViewResult } from '@pneuma-base/kernel'
 import { ArrowLeft, PanelRightClose, X } from 'lucide-react'

@@ -17,10 +17,10 @@ async function hashFile(path: string): Promise<Fingerprint> {
   return hash.digest('hex') as Fingerprint
 }
 
-/** Where an export to `to` lands: `to` itself, or the thing's name under it when it is a directory, as cp does; `taken` when something is there already. */
-export async function exportTarget(cwd: string, to: string, thingPath: string): Promise<{ target: string; taken: boolean }> {
+/** Where an export to `to` lands: `to` itself, or the item's name under it when it is a directory, as cp does; `taken` when something is there already. */
+export async function exportTarget(cwd: string, to: string, itemPath: string): Promise<{ target: string; taken: boolean }> {
   let target = resolve(cwd, to)
-  if ((await stat(target).catch(() => null))?.isDirectory()) target = join(target, posix.basename(thingPath))
+  if ((await stat(target).catch(() => null))?.isDirectory()) target = join(target, posix.basename(itemPath))
   return { target, taken: await exists(target) }
 }
 
@@ -31,7 +31,7 @@ async function copyOut(ctx: PluginContext, place: Place, fingerprint: Fingerprin
   if (isFailure(read) || (await hashFile(to)) !== fingerprint) throw new Error(`存储中的内容 ${fingerprint.slice(0, 8)} 已损坏`)
 }
 
-/** How many files one page of a tree's manifest lists; a thing has at most 5000. */
+/** How many files one page of a tree's manifest lists; an item has at most 5000. */
 const MANIFEST_PAGE = 10000
 
 /** Copies each file of a tree in the own place under `to`, a page of its manifest at a time. */
@@ -50,7 +50,7 @@ async function treeOut(ctx: PluginContext, v: Version, to: string): Promise<void
 
 /**
  * Writes a version's content to `target`, which must not exist: the file, or a directory of the
- * thing's files without the marker. Written under a temporary name beside it, then renamed into place.
+ * item's files without the marker. Written under a temporary name beside it, then renamed into place.
  */
 export async function writeOut(ctx: PluginContext, v: Version, target: string): Promise<void> {
   const tmp = join(dirname(target), `.tmp-${randomBytes(6).toString('hex')}`)

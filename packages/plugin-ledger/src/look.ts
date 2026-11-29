@@ -1,10 +1,10 @@
 // How the library stands, on the sparse rules (ARCHITECTURE.md「怎么看资料库」): what
-// changed is learned from storage's cursor, and only the registered things at or in those places and
+// changed is learned from storage's cursor, and only the registered items at or in those places and
 // those open directories are looked at; when storage cannot say, storage compares every registered
 // place and every open directory with what the rows expect there (`lookRows` over `tokens` and `seen`)
 // and answers what differs, never a walk. A token that differs is decided by content only where the
-// thing has a fingerprint to compare with; a directory nobody looked into stays one entry of the level
-// above; noise is never mentioned, since storage leaves it out.
+// item has a fingerprint to compare with; a directory nobody looked into stays one entry of the level
+// above; what the ignore rules cover is never mentioned, since storage leaves it out.
 import { randomUUID } from 'node:crypto'
 import { hostname } from 'node:os'
 import { isDescribed, isFailure, regionOf, type ContentAnswer, type Description, type Glanced, type LibraryPath, type Looked, type Place, type PluginContext } from '@pneuma-base/kernel'
@@ -17,7 +17,7 @@ import type { LastLook } from './views.js'
 
 /** How many entries of a directory one look lists. */
 const OVERVIEW = 200
-/** How many registered things one look asks storage about when it names them. */
+/** How many registered items one look asks storage about when it names them. */
 const LOOK_PAGE = 500
 /** More changed places than this are not worth following one by one: every registered place is compared. */
 const PLACES_MAX = 1000
@@ -253,7 +253,7 @@ async function inTx(ctx: PluginContext, work: (tx: Tx, settling: Settling, out: 
 
 type Store = PluginContext['tools']['storage']
 
-/** A thing's state, setting free the stray a move had taken. */
+/** An item's state, setting free the stray a move had taken. */
 function setState(tx: Tx, settling: Settling, item: ItemRow, state: ItemRow['state'], now: ItemRow['now'] = null, to: LibraryPath | null = null): void {
   if (item.state === 'moved' && item.to !== null && item.to !== to) {
     tx.set('taken', item.to, null)
@@ -270,7 +270,7 @@ async function levelOf(store: Store, path: LibraryPath): Promise<ItemRow['entrie
   return isFailure(page) ? [] : page.entries.map((e) => ({ name: nameOf(e.place), token: e.token ?? '' }))
 }
 
-/** Takes what storage says is at the thing's place as what was recorded there: its token, moment and size, and a directory-thing's first level. */
+/** Takes what storage says is at the item's place as what was recorded there: its token, moment and size, and a directory-thing's first level. */
 async function takeAsRecorded(store: Store, tx: Tx, settling: Settling, item: ItemRow, d: Description, read?: ContentAnswer): Promise<void> {
   Object.assign(item, { token: read?.token ?? d.token ?? item.token, modified: d.modified ?? item.modified })
   if (!item.bundle) item.size = read?.kind === 'file' ? read.size : (d.size ?? item.size)
@@ -281,14 +281,14 @@ async function takeAsRecorded(store: Store, tx: Tx, settling: Settling, item: It
   setState(tx, settling, item, 'consistent')
 }
 
-/** Whether a changed thing's content is worth reading: it has a fingerprint to compare with, or a made thing recorded one of it. */
+/** Whether a changed item's content is worth reading: it has a fingerprint to compare with, or a made item recorded one of it. */
 async function wantsContent(tx: Tx, item: ItemRow): Promise<boolean> {
   if (item.fingerprint !== null) return true
   for (const d of (await tx.getMany<ItemRow>('items', item.dependents)).values()) if (d.basis.items.some((r) => r.item === item.id && r.fingerprint !== null)) return true
   return false
 }
 
-/** A thing whose token differs: decided by content when there is a fingerprint to decide by, else changed. */
+/** An item whose token differs: decided by content when there is a fingerprint to decide by, else changed. */
 async function judge(store: Store, tx: Tx, settling: Settling, item: ItemRow, d: Description): Promise<void> {
   if (d.kind !== (item.bundle ? 'dir' : 'file')) return setState(tx, settling, item, 'changed', { token: d.token ?? null, fingerprint: null })
   if (!item.bundle && item.token === null && item.fingerprint === null) return takeAsRecorded(store, tx, settling, item, d)
@@ -304,8 +304,8 @@ async function judge(store: Store, tx: Tx, settling: Settling, item: ItemRow, d:
 }
 
 /**
- * What storage says of these things against their records, asked with the tokens on record (a
- * directory-thing's first level with it): a thing whose token is unknown is glanced at, and differs.
+ * What storage says of these items against their records, asked with the tokens on record (a
+ * directory item's first level with it): an item whose token is unknown is glanced at, and differs.
  */
 async function compareItems(store: Store, items: readonly ItemRow[]): Promise<Differences> {
   const looks: { place: Place; token: string }[] = []
@@ -329,10 +329,10 @@ async function compareItems(store: Store, items: readonly ItemRow[]): Promise<Di
 }
 
 /**
- * Looks at these registered things: what storage said differs among their places (asked here with their
- * records when not given), a directory-thing's first level with it. A thing named in none of the
- * differences is as recorded; a thing being written now is judged by its record. `within`: the
- * directory-things the change log named a place deep inside, judged as changed whatever their level says.
+ * Looks at these registered items: what storage said differs among their places (asked here with their
+ * records when not given), a directory item's first level with it. An item named in none of the
+ * differences is as recorded; an item being written now is judged by its record. `within`: the
+ * directory items the change log named a place deep inside, judged as changed whatever their level says.
  */
 async function lookItems(store: Store, tx: Tx, settling: Settling, items: readonly ItemRow[], given?: Differences, within: ReadonlySet<Place> = new Set()): Promise<void> {
   const diff = given ?? (await compareItems(store, items))
@@ -420,7 +420,7 @@ async function lookDirs(store: Store, tx: Tx, settling: Settling, dirs: readonly
   }
 }
 
-/** The registered things at these places, in them one level down when they are open directories, and above them (a directory-thing a change lies in). */
+/** The registered items at these places, in them one level down when they are open directories, and above them (a directory item a change lies in). */
 async function itemsAt(tx: Tx, places: readonly Place[], extra: Iterable<LibraryPath>): Promise<ItemRow[]> {
   const exact = new Set<string>(extra)
   for (const p of places) {
@@ -433,7 +433,7 @@ async function itemsAt(tx: Tx, places: readonly Place[], extra: Iterable<Library
   return [...(await tx.getMany<ItemRow>('items', ids)).values()].filter(live)
 }
 
-/** The look when storage named what changed: those places and the places the facts named, the open directories among them and their parents, and the directory-things a place lies deep inside (`within`). */
+/** The look when storage named what changed: those places and the places the facts named, the open directories among them and their parents, and the directory items a place lies deep inside (`within`). */
 async function lookSome(store: Store, tx: Tx, settling: Settling, places: readonly Place[], named: ReadonlySet<LibraryPath>, within: ReadonlySet<Place>): Promise<void> {
   const dirs = new Set<Place>()
   for (const p of places) {
@@ -464,8 +464,8 @@ async function differing(store: Store, table: 'tokens' | 'seen'): Promise<Differ
   }
 }
 
-/** The things whose places storage said differ, by the row of `tokens` that expected each; a row no thing expects any more is dropped. */
-async function thingsDiffering(tx: Tx, diff: Differences): Promise<ItemRow[]> {
+/** The items whose places storage said differ, by the row of `tokens` that expected each; a row no item expects any more is dropped. */
+async function itemsDiffering(tx: Tx, diff: Differences): Promise<ItemRow[]> {
   const places = [...new Set([...diff.changed.keys(), ...diff.gone, ...diff.failed])]
   const owners = await tx.getMany<ItemId>('tokens', places)
   const items = await tx.getMany<ItemRow>('items', new Set(owners.values()))
@@ -486,8 +486,8 @@ async function lookAll(ctx: PluginContext, mark: string): Promise<void> {
     async (tx, settling) => {
       const dirs = await differing(store, 'seen')
       await lookDirs(store, tx, settling, [...new Set([...dirs.changed.keys(), ...dirs.gone, ...dirs.failed])], dirs)
-      const things = await differing(store, 'tokens')
-      await lookItems(store, tx, settling, await thingsDiffering(tx, things), things)
+      const items = await differing(store, 'tokens')
+      await lookItems(store, tx, settling, await itemsDiffering(tx, items), items)
       tx.set('meta', LOOKED, { how: 'level', at: ctx.now } satisfies LastLook)
     },
     mark,
@@ -544,11 +544,11 @@ export async function rebase(ctx: PluginContext, paths: readonly LibraryPath[]):
   })
 }
 
-/** A moved thing's new place as the look saw it, which check records. */
+/** A moved item's new place as the look saw it, which check records. */
 type Moved = { item: ItemId; from: LibraryPath; to: LibraryPath; token: string | null; modified: string | null }
 
-/** The things the look found moved, every one of them, a page at a time. */
-export async function* movedThings(ctx: PluginContext): AsyncGenerator<Moved[]> {
+/** The items the look found moved, every one of them, a page at a time. */
+export async function* movedItems(ctx: PluginContext): AsyncGenerator<Moved[]> {
   const store = ctx.tools.storage
   for (const flag of ['-', 'a']) {
     for await (const page of wherePages<MarkRow>(store.records, 'marks', 'kind', `moved:${flag}`)) {
@@ -560,7 +560,7 @@ export async function* movedThings(ctx: PluginContext): AsyncGenerator<Moved[]> 
 
 // ---- the named whole pass ----
 
-/** What `check --deep` found: of how many registered things, how many it read before it ended or was stopped; which changed by content, which were only touched (taken as recorded), which it could not read. */
+/** What `check --deep` found: of how many registered items, how many it read before it ended or was stopped; which changed by content, which were only touched (taken as recorded), which it could not read. */
 export type Deep = { dir: LibraryPath | null; scope: number; done: number; stopped: boolean; changed: Listed; touched: Listed; failed: Listed }
 export type Listed = { count: number; first: LibraryPath[] }
 const LISTED = 20
@@ -572,7 +572,7 @@ const add = (l: Listed, path: LibraryPath) => {
   if (l.first.length < LISTED) l.first.push(path)
 }
 
-/** How many registered things lie at or under `dir`, all of them when null. */
+/** How many registered items lie at or under `dir`, all of them when null. */
 export async function scopeOf(ctx: PluginContext, dir: LibraryPath | null): Promise<number> {
   const records = ctx.tools.storage.records
   const counts = (await records.get<Record<string, number>>('meta', ['counts'])).rows[0]?.value ?? {}
@@ -582,9 +582,9 @@ export async function scopeOf(ctx: PluginContext, dir: LibraryPath | null): Prom
 }
 
 /**
- * The named whole pass: reads the content of every registered thing at or under `dir` (a file's bytes,
- * a directory-thing's by the content rule), a page at a time; only the registered things of an open
- * directory, never a directory nobody looked into, never noise. Says how much first (`progress` with
+ * The named whole pass: reads the content of every registered item at or under `dir` (a file's bytes,
+ * a directory item's by the content rule), a page at a time; only the registered items of an open
+ * directory, never a directory nobody looked into, never anything ignored. Says how much first (`progress` with
  * nothing done), how far it is after each page, and
  * stops after the page under way when `stop` says so, keeping what it found.
  */

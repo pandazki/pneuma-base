@@ -1,11 +1,11 @@
 // The index: one sqlite file in the plugin's cache directory outside the library. Rebuildable from
-// the registered things and the embedder; deleting it loses nothing.
+// the registered items and the embedding; deleting it loses nothing.
 //
-//   docs     every file of a thing the index has read, text or not; a directory thing's files with the
+//   docs     every file of an item the index has read, text or not; a directory item's files with the
 //            fingerprint its manifest gave, so an unchanged one is not read again
 //   chunks   the pieces of each text file, with the sha256 of the piece
 //   fts      FTS5 over each piece's terms, rowid = chunks.id
-//   vectors  one vector per piece content and embedder, so a moved or copied piece is not embedded again
+//   vectors  one vector per piece content and embedding, so a moved or copied piece is not embedded again
 import { createHash, randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
@@ -46,14 +46,14 @@ CREATE TABLE vectors (embedder TEXT NOT NULL, hash TEXT NOT NULL, v BLOB NOT NUL
 `
 
 /**
- * A file of a thing as read: `inner` its path inside a directory thing, '' for a file thing; the
- * fingerprint the manifest gave a directory thing's file, null for a file thing; whether it is text,
+ * A file of an item as read: `inner` its path inside a directory item, '' for a file item; the
+ * fingerprint the manifest gave a directory item's file, null for a file item; whether it is text,
  * whether only its first part was, and its pieces with their terms.
  */
 export type Doc = { inner: string; fingerprint: string | null; text: boolean; truncated: boolean; chunks: { body: string; terms: string }[] }
-/** What the registry tells the index when a thing moved or was forgotten, in the order it happened. */
+/** What the registry tells the index when an item moved or was forgotten, in the order it happened. */
 export type IndexOp = { op: 'move'; from: LibraryPath; to: LibraryPath } | { op: 'forget'; path: LibraryPath }
-/** A thing's best piece for a query, best first. */
+/** An item's best piece for a query, best first. */
 export type Ranked = { path: LibraryPath; chunk: number }
 export type ChunkRow = { id: number; path: LibraryPath; inner: string; body: string; truncated: boolean }
 type DocState = { inner: string; text: boolean; truncated: boolean; chunks: number; vectors: number }
@@ -188,7 +188,7 @@ export class SearchIndex {
     this.db.prepare(`DELETE FROM docs WHERE ${where}`).run(...args)
   }
 
-  /** Moves what it has of a thing to its new path, and forgets what it had there; forgets a thing. Running it twice leaves the same index. */
+  /** Moves what it has of an item to its new path, and forgets what it had there; forgets an item. Running it twice leaves the same index. */
   apply(ops: readonly IndexOp[]): void {
     if (ops.length === 0) return
     this.transaction(() => {
@@ -204,14 +204,14 @@ export class SearchIndex {
     })
   }
 
-  /** The fingerprint it has of each file of the thing at `path`, by its inner path. */
+  /** The fingerprint it has of each file of the item at `path`, by its inner path. */
   fingerprints(path: LibraryPath): Map<string, string | null> {
     const rows = this.db.prepare('SELECT inner, fingerprint FROM docs WHERE path = ?').all(path) as { inner: string; fingerprint: string | null }[]
     return new Map(rows.map((r) => [r.inner, r.fingerprint]))
   }
 
   /**
-   * What it has of the thing at `path` after a read: the files in `docs` replaced, and of the others
+   * What it has of the item at `path` after a read: the files in `docs` replaced, and of the others
    * only those in `keep` kept. Running it twice leaves the same index.
    */
   put(path: LibraryPath, docs: readonly Doc[], keep: ReadonlySet<string> = new Set()): void {
@@ -232,10 +232,10 @@ export class SearchIndex {
     })
   }
 
-  /** Each thing whose pieces hold any of the terms, by its best piece's bm25, best first. */
+  /** Each item whose pieces hold any of the terms, by its best piece's bm25, best first. */
   matchWords(terms: readonly string[], includeArchived: boolean): Ranked[] {
     if (terms.length === 0) return []
-    // bm25() cannot sit under an aggregate, so the pieces come best first and each thing keeps its first.
+    // bm25() cannot sit under an aggregate, so the pieces come best first and each item keeps its first.
     const rows = this.db
       .prepare('SELECT c.path AS path, c.id AS id FROM fts JOIN chunks c ON c.id = fts.rowid WHERE fts MATCH ? AND (? OR archived(c.path) = 0) ORDER BY bm25(fts), c.path, c.id')
       .all(anyOf(terms), includeArchived ? 1 : 0) as { path: LibraryPath; id: number }[]
@@ -243,37 +243,37 @@ export class SearchIndex {
     return rows.flatMap((r) => (seen.has(r.path) ? [] : (seen.add(r.path), [{ path: r.path, chunk: r.id }])))
   }
 
-  /** The pieces no vector of this embedder covers yet, one per content. */
-  unembedded(embedder: string): { hash: string; body: string }[] {
+  /** The pieces no vector of this embedding covers yet, one per content. */
+  unembedded(embedding: string): { hash: string; body: string }[] {
     return this.db
       .prepare('SELECT hash, body FROM chunks c WHERE NOT EXISTS (SELECT 1 FROM vectors v WHERE v.embedder = ? AND v.hash = c.hash) GROUP BY hash ORDER BY min(id)')
-      .all(embedder) as { hash: string; body: string }[]
+      .all(embedding) as { hash: string; body: string }[]
   }
 
-  addVectors(embedder: string, rows: readonly { hash: string; vector: Float32Array }[]): void {
+  addVectors(embedding: string, rows: readonly { hash: string; vector: Float32Array }[]): void {
     const add = this.db.prepare('INSERT OR IGNORE INTO vectors (embedder, hash, v) VALUES (?, ?, ?)')
     this.transaction(() => {
-      for (const { hash, vector } of rows) add.run(embedder, hash, new Uint8Array(vector.buffer, vector.byteOffset, vector.byteLength))
+      for (const { hash, vector } of rows) add.run(embedding, hash, new Uint8Array(vector.buffer, vector.byteOffset, vector.byteLength))
     })
   }
 
-  /** Keeps only the vectors of this embedder (none for null) and of pieces the index still has. */
-  keepVectorsOf(embedder: string | null): void {
+  /** Keeps only the vectors of this embedding (none for null) and of pieces the index still has. */
+  keepVectorsOf(embedding: string | null): void {
     this.transaction(() => {
-      this.db.prepare('DELETE FROM vectors WHERE ? IS NULL OR embedder <> ?').run(embedder, embedder)
+      this.db.prepare('DELETE FROM vectors WHERE ? IS NULL OR embedder <> ?').run(embedding, embedding)
       this.db.exec('DELETE FROM vectors WHERE hash NOT IN (SELECT hash FROM chunks)')
     })
   }
 
   /**
-   * The `limit` things nearest to the unit vector `query`, by the cosine of their best piece, nearest
-   * first. A thing less than half as near as the nearest is left out: next to it, it is noise.
+   * The `limit` items nearest to the unit vector `query`, by the cosine of their best piece, nearest
+   * first. An item less than half as near as the nearest is left out: next to it, it is noise.
    */
-  nearest(embedder: string, query: Float32Array, includeArchived: boolean, limit: number): Ranked[] {
+  nearest(embedding: string, query: Float32Array, includeArchived: boolean, limit: number): Ranked[] {
     const best = new Map<LibraryPath, { chunk: number; similarity: number }>()
     const rows = this.db
       .prepare('SELECT c.id AS id, c.path AS path, v.v AS v FROM chunks c JOIN vectors v ON v.hash = c.hash AND v.embedder = ? WHERE ? OR archived(c.path) = 0')
-      .iterate(embedder, includeArchived ? 1 : 0) as Iterable<{ id: number; path: LibraryPath; v: Uint8Array }>
+      .iterate(embedding, includeArchived ? 1 : 0) as Iterable<{ id: number; path: LibraryPath; v: Uint8Array }>
     for (const row of rows) {
       const v = vectorOf(row.v)
       if (v.length !== query.length) continue
@@ -300,8 +300,8 @@ export class SearchIndex {
     return out
   }
 
-  /** What the index has of each file of one thing: the file itself, or every file inside the bundle. */
-  docsAt(path: LibraryPath, embedder: string | null): DocState[] {
+  /** What the index has of each file of one item: the file itself, or every file inside the bundle. */
+  docsAt(path: LibraryPath, embedding: string | null): DocState[] {
     const rows = this.db
       .prepare(
         `SELECT d.inner AS inner, d.text AS text, d.truncated AS truncated,
@@ -310,17 +310,17 @@ export class SearchIndex {
               AND EXISTS (SELECT 1 FROM vectors v WHERE v.embedder = ? AND v.hash = c.hash)) AS vectors
          FROM docs d WHERE d.path = ? ORDER BY d.inner`,
       )
-      .all(embedder, path) as { inner: string; text: number; truncated: number; chunks: number; vectors: number }[]
+      .all(embedding, path) as { inner: string; text: number; truncated: number; chunks: number; vectors: number }[]
     return rows.map((r) => ({ inner: r.inner, text: r.text === 1, truncated: r.truncated === 1, chunks: r.chunks, vectors: r.vectors }))
   }
 
-  stats(embedder: string | null): IndexStats {
+  stats(embedding: string | null): IndexStats {
     const one = (sql: string, ...params: (string | null)[]) => (this.db.prepare(sql).get(...params) as { n: number }).n
     return {
       files: one('SELECT count(*) AS n FROM docs'),
       textFiles: one('SELECT count(*) AS n FROM docs WHERE text = 1'),
       chunks: one('SELECT count(*) AS n FROM chunks'),
-      vectors: one('SELECT count(*) AS n FROM chunks c WHERE EXISTS (SELECT 1 FROM vectors v WHERE v.embedder = ? AND v.hash = c.hash)', embedder),
+      vectors: one('SELECT count(*) AS n FROM chunks c WHERE EXISTS (SELECT 1 FROM vectors v WHERE v.embedder = ? AND v.hash = c.hash)', embedding),
       builtAt: (this.db.prepare(`SELECT value FROM meta WHERE key = 'builtAt'`).get() as { value: Instant }).value,
     }
   }

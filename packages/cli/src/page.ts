@@ -179,8 +179,8 @@ function treeLines(nodes: readonly TreeNode[], block: Extract<Block, { kind: 'tr
   ])
 }
 
-/** What a table says can be done with any of its things, once for all of them: `{path}` written as the path to give, `{in}` left to the person. */
-/** What the table offers for each of its things, as commands taking the thing's path; renaming in place is a move, which 移动 already says. */
+/** What a table says can be done with any of its items, once for all of them: `{path}` written as the path to give, `{in}` left to the person. */
+/** What the table offers for each of its items, as commands taking the item's path; renaming in place is a move, which 移动 already says. */
 function eachLines(each: Extract<Block, { kind: 'table' }>['each'], commands: readonly OwnerCommandInfo[], indent: string): string[] {
   if (each === undefined || each.actions.length === 0) return []
   const given = (a: Action): Action => ({ ...a, inputs: [...a.inputs, { name: 'path', label: '库内路径', placeholder: null, value: null, options: null }] })

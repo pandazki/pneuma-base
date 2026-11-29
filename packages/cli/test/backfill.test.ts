@@ -18,7 +18,7 @@ const owner = (lib: string, args: string[]) => {
   return r
 }
 
-/** A library with only the ledger, holding `files` registered notes, each with its own word, and a directory thing. */
+/** A library with only the ledger, holding `files` registered notes, each with its own word, and a directory item. */
 function library(files: number): string {
   const lib = join(tempDir(), 'lib')
   expect(sb.run(['init', lib]).code).toBe(0)

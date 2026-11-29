@@ -1,16 +1,16 @@
-// Reading registered things into the index, through storage and bounded: a file up to its first
-// TEXT_LIMIT bytes; a directory thing by the manifest its content rule gives, reading only the files
+// Reading registered items into the index, through storage and bounded: a file up to its first
+// TEXT_LIMIT bytes; a directory item by the manifest its content rule gives, reading only the files
 // whose fingerprint the index does not have; at most READS files per hook call, the rest left pending
-// for the next. After a thing is read, its places' tokens go into `tokens`, so storage can say when it
+// for the next. After an item is read, its places' tokens go into `tokens`, so storage can say when it
 // changes.
 import { isDescribed, isFailure, type LibraryPath, type Manifest, type Place, type PluginContext, type ReadAnswer, type StorageFailure } from '@pneuma-base/kernel'
-import { PENDING, pagesUnder, putToken, rowsOf, TOKENS, Writes, type Observed, type Outcome, type Thing } from './registry.js'
+import { PENDING, pagesUnder, putToken, rowsOf, TOKENS, Writes, type Observed, type Outcome, type Item } from './registry.js'
 import type { Doc, SearchIndex } from './store.js'
 import { chunksOf, decodeHead, indexTerms, TEXT_LIMIT, visibleText } from './text.js'
 
 /** How many files one hook call reads at most. */
 export const READS = 200
-/** How many files of a directory thing's manifest one page lists: more than one thing takes, so one page lists them all. */
+/** How many files of a directory item's manifest one page lists: more than one item takes, so one page lists them all. */
 const MANIFEST_PAGE = 10_000
 const PENDING_PAGE = 100
 const GLANCE_PAGE = 1000
@@ -27,10 +27,10 @@ function docOf(inner: string, name: string, read: ReadAnswer, fingerprint: strin
   return { inner, fingerprint, text: true, truncated: decoded.truncated, chunks }
 }
 
-/** A failure storage may not answer the same way a moment later: the thing stays pending. */
+/** A failure storage may not answer the same way a moment later: the item stays pending. */
 const passing = (f: StorageFailure) => f.reason === 'busy' || f.reason === 'held' || f.reason === 'cancelled'
 
-/** Every file the content rule counts in the directory thing at `path`, and the token of the version read. */
+/** Every file the content rule counts in the directory item at `path`, and the token of the version read. */
 async function manifestOf(store: Store, path: LibraryPath): Promise<{ token: string; entries: Manifest['entries'] } | StorageFailure> {
   const entries: Manifest['entries'] = []
   let token: string | null = null
@@ -54,7 +54,7 @@ async function tokensOf(store: Store, places: readonly Place[]): Promise<Map<Pla
   return out
 }
 
-/** Every directory inside a directory thing that holds a file it counts, relative to it. */
+/** Every directory inside a directory item that holds a file it counts, relative to it. */
 function dirsOf(entries: Manifest['entries']): string[] {
   const dirs = new Set<string>()
   for (const { path } of entries) for (let i = path.indexOf('/'); i > 0; i = path.indexOf('/', i + 1)) dirs.add(path.slice(0, i))
@@ -70,7 +70,7 @@ class Reader {
     readonly budget: Budget,
   ) {}
 
-  /** The rows of the places inside a directory thing: all of them are written again or dropped. */
+  /** The rows of the places inside a directory item: all of them are written again or dropped. */
   private async dropInside(path: LibraryPath, keep: ReadonlySet<Place>): Promise<void> {
     for await (const page of pagesUnder<Observed>(this.store.records, TOKENS, `${path}/`, MANIFEST_PAGE)) for (const r of page) if (!keep.has(r.key)) this.writes.set(TOKENS, r.key, null)
   }
@@ -80,11 +80,11 @@ class Reader {
     this.writes.set(PENDING, path, null)
   }
 
-  /** A thing storage would not give: forgotten by the index, with what is there now as what it read, so a change there brings it back. */
-  private async failed(path: LibraryPath, thing: Thing, failure: StorageFailure): Promise<void> {
+  /** An item storage would not give: forgotten by the index, with what is there now as what it read, so a change there brings it back. */
+  private async failed(path: LibraryPath, item: Item, failure: StorageFailure): Promise<void> {
     if (passing(failure)) return
     this.index.put(path, [])
-    if (thing.bundle) await this.dropInside(path, new Set())
+    if (item.bundle) await this.dropInside(path, new Set())
     if (failure.reason === 'no_such_place') return this.done(path, 'empty', { state: 'gone' })
     const token = (await tokensOf(this.store, [path])).get(path) ?? 'empty'
     this.done(path, token, failure.reason === 'too_many' ? { state: 'too_many', atLeast: failure.at_least ?? 0 } : { state: 'unreadable', reason: failure.reason })
@@ -98,7 +98,7 @@ class Reader {
     this.done(path, read.token, { state: 'read' })
   }
 
-  /** Reads the files of a directory thing the index does not have as they are; finished when it read them all. */
+  /** Reads the files of a directory item the index does not have as they are; finished when it read them all. */
   private async readBundle(path: LibraryPath): Promise<void> {
     const listed = await manifestOf(this.store, path)
     if (isFailure(listed)) return this.failed(path, { bundle: true }, listed)
@@ -124,31 +124,31 @@ class Reader {
     this.done(path, listed.token, { state: 'read' })
   }
 
-  async read(path: LibraryPath, thing: Thing): Promise<void> {
-    await (thing.bundle ? this.readBundle(path) : this.readFile(path))
+  async read(path: LibraryPath, item: Item): Promise<void> {
+    await (item.bundle ? this.readBundle(path) : this.readFile(path))
   }
 }
 
 /**
- * Reads pending things while the budget lasts: those of `only` when given (the things of a put), else
- * every pending thing a page at a time. What it read is saved in the rows after the index has it.
- * `afterPage` hears how many things it has read after each page, and stops it by answering true.
+ * Reads pending items while the budget lasts: those of `only` when given (the items of a put), else
+ * every pending item a page at a time. What it read is saved in the rows after the index has it.
+ * `afterPage` hears how many items it has read after each page, and stops it by answering true.
  */
-export async function readPending(ctx: PluginContext, index: SearchIndex, budget: Budget, only?: readonly LibraryPath[], afterPage?: (things: number) => boolean): Promise<void> {
+export async function readPending(ctx: PluginContext, index: SearchIndex, budget: Budget, only?: readonly LibraryPath[], afterPage?: (items: number) => boolean): Promise<void> {
   const store = ctx.tools.storage
   const pages = async function* () {
-    if (only !== undefined) yield [...(await rowsOf<Thing>(store.records, PENDING, only)).values()]
-    else yield* pagesUnder<Thing>(store.records, PENDING, '', PENDING_PAGE)
+    if (only !== undefined) yield [...(await rowsOf<Item>(store.records, PENDING, only)).values()]
+    else yield* pagesUnder<Item>(store.records, PENDING, '', PENDING_PAGE)
   }
-  let things = 0
+  let items = 0
   for await (const page of pages()) {
     const reader = new Reader(store, index, budget)
     for (const { key, value } of page) {
       if (budget.files <= 0) break
       await reader.read(key as LibraryPath, value)
-      things++
+      items++
     }
     if (reader.writes.size > 0) await store.records.put(reader.writes.rows())
-    if (budget.files <= 0 || afterPage?.(things) === true) return
+    if (budget.files <= 0 || afterPage?.(items) === true) return
   }
 }

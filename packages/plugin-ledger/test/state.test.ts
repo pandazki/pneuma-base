@@ -7,13 +7,13 @@ import { foldAll } from '../src/look.js'
 import { live } from '../src/model.js'
 import { basis, codex, enter, f, folded, fp, id, memoryRecords, p, recordsContext, rowsOf } from './support.js'
 
-const made = (rows: [string, string][]) => ({ kind: 'made' as const, basis: basis(rows) })
+const generated = (rows: [string, string][]) => ({ kind: 'made' as const, basis: basis(rows) })
 
 /** A history with every kind of fact that changes an item, in three scenes and two actors. */
 const HISTORY: Fact[] = [
   f(1, { kind: 'said', flavor: 'doing', text: '整理支付资料', about: null }),
   f(2, enter('i_s', 'notes/s.md', 's')),
-  f(3, enter('i_a', 'notes/deep/a.md', 'a', made([['i_s', 's']]))),
+  f(3, enter('i_a', 'notes/deep/a.md', 'a', generated([['i_s', 's']]))),
   f(4, enter('i_x', 'loose.md', 'x', { kind: 'adopted' })),
   f(5, { kind: 'item.revise', item: id('i_s'), base: fp('s'), fingerprint: fp('s2'), size: 2, held: null, claimed: true }),
   f(6, { kind: 'item.move', item: id('i_a'), from: p('notes/deep/a.md'), to: p('made/a.md'), archive: null }, { scene: 's2', actor: codex }),
@@ -22,7 +22,7 @@ const HISTORY: Fact[] = [
   f(8, { kind: 'item.basis', item: id('i_x2'), fingerprint: fp('x'), basis: basis([['i_s', 's2']]) }, { scene: 's2', actor: codex }),
   f(9, { kind: 'said', flavor: 'note', text: '这是对比表', about: id('i_a') }, { scene: 's2', actor: codex }),
   f(10, { kind: 'items.enter', items: [{ item: id('i_r1'), path: p('inbox/r1.md'), fingerprint: fp('r1'), size: 1 }, { item: id('i_r2'), path: p('inbox/r2.md'), fingerprint: fp('r2'), size: 1 }], origin: { kind: 'brought', source: null, by: 'owner' } }, { scene: 's3' }),
-  // A directory registered as one thing around files on record absorbs them.
+  // A directory registered as one item around files on record absorbs them.
   f(11, { ...enter('i_b', 'notes', 'b'), bundle: true }, { scene: 's3' }),
   f(12, { kind: 'item.remove', item: id('i_r2') }, { scene: 's3' }),
   f(13, { kind: 'item.move', item: id('i_r1'), from: p('inbox/r1.md'), to: p('_archive/inbox/r1.md'), archive: 'in' }, { scene: 's3' }),
@@ -41,7 +41,7 @@ describe('the rows however the facts arrive', () => {
   it('are the same whatever order the facts come in, 4 at a time or one at a time, with a batch seen twice, and derived again from the facts when their cursor no longer fits or their shape changed', async () => {
     const few = [
       f(1, enter('i_s', 's.md', 's')),
-      f(2, enter('i_a', 'a.md', 'a', made([['i_s', 's']]))),
+      f(2, enter('i_a', 'a.md', 'a', generated([['i_s', 's']]))),
       f(3, { kind: 'item.move', item: id('i_a'), from: p('a.md'), to: p('b.md'), archive: null }),
       f(4, { kind: 'item.revise', item: id('i_a'), base: fp('a'), fingerprint: fp('a2'), size: 2, held: null, claimed: false }),
       f(5, { kind: 'said', flavor: 'note', text: 'n', about: id('i_a') }),

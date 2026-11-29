@@ -13,7 +13,7 @@ import { sandbox, tempDir, type Run, type Sandbox } from './helpers.js'
 let sb: Sandbox
 let lib: string
 let outside: string
-/** The dir target the four sites went online to. */
+/** The folder target the four sites were published to. */
 let target: string
 
 const owner = (args: string[], env: Record<string, string> = {}) => sb.run(['--library', lib, ...args, '--json'], { cwd: outside, env })

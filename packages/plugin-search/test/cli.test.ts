@@ -1,7 +1,7 @@
 // C7 through the real command line. With the search plugin, find matches the content of registered
-// things, ranked by relevance, each hit with its context; the index is a cache whose deletion changes
-// no answer, read when a thing is put or when storage says it changed, within its limits; with an
-// embedder, a sentence finds things by meaning, and an embedder that fails costs only the hits by
+// items, ranked by relevance, each hit with its context; the index is a cache whose deletion changes
+// no answer, read when an item is put or when storage says it changed, within its limits; with an
+// embedding, a sentence finds items by meaning, and an embedding that fails costs only the hits by
 // meaning. What text.test.ts and embed.test.ts state as pure functions is not asked again here; ranking and
 // merging across plugins are packages/kernel/test/find.test.ts's.
 import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from 'node:child_process'
@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, unlinkSync, w
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { fakeEmbedder, libraryId, ok, sandbox, tempDir, type FakeEmbedder, type Run, type RunOptions, type Sandbox } from './cli-support.js'
+import { fakeEmbedding, libraryId, ok, sandbox, tempDir, type FakeEmbedding, type Run, type RunOptions, type Sandbox } from './cli-support.js'
 
 type Hit = { path: string | null; by: string; detail: string | null }
 
@@ -64,7 +64,7 @@ const COFFEE = '# 豆子与烘焙\n\n本店供应手冲咖啡豆，深烘和浅�
 const PETS = '# 宠物医院\n\n猫狗疫苗接种、绝育手术和日常体检，周末也开门，需要提前预约挂号。\n'
 const BOOKS = '# 旧书交换\n\n把看完的小说带来，换一本别人读过的书。每月第一个周六在社区图书角。\n'
 
-// One library the tests read in order; the last two change only the index and the embedder.
+// One library the tests read in order; the last two change only the index and the embedding.
 describe('find matches content (C7)', () => {
   let lib: Library
   const putErrors: string[] = []
@@ -303,14 +303,14 @@ describe('who tells find what changed', () => {
   })
 })
 
-// One library and one embedding server, in order: no embedder, the hash embedder, the http one, the http one down.
+// One library and one embedding server, in order: no embedding, the hash embedding, the http one, the http one down.
 describe('find by meaning (C7)', () => {
   let lib: Library
-  let server: FakeEmbedder
+  let server: FakeEmbedding
   let serverUp = false
 
   beforeAll(async () => {
-    server = await fakeEmbedder()
+    server = await fakeEmbedding()
     serverUp = true
     lib = await newLibrary()
     await lib.put('shops/coffee.md', COFFEE)
@@ -350,7 +350,7 @@ describe('find by meaning (C7)', () => {
     expect(ok(await lib.agent(['find', '想喝点提神的饮料', '--json'])).json().hits[0]).toMatchObject({ path: 'shops/coffee.md', by: 'search', detail: '语义：# 豆子与烘焙' })
     const sent = server.requests.slice(from)
     expect(sent.every((q) => q.authorization === 'Bearer test-key-123' && q.model === 'concepts-1')).toBe(true)
-    // The hash embedder's vectors are another embedder's: each of the three pieces goes to the server.
+    // The hash embedding's vectors are another embedder's: each of the three pieces goes to the server.
     expect(sent.flatMap((q) => q.input).filter((text) => text.startsWith('# '))).toHaveLength(3)
     const later = server.requests.length
     ok(await lib.agent(['find', '猫']))

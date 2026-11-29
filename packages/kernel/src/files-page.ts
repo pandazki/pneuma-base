@@ -7,13 +7,13 @@ import { keepsRecords, openDirectories, placeIn, probeWords } from './places.js'
 import type { Shown } from './plugin-views.js'
 import { shown } from './plugin-views.js'
 import { storageOf } from './storage.js'
-import { BUNDLE_MARKER, enclosingBundle, whatIsOne } from './things.js'
-import { asOneThing, elsewhereText, field, folderLink, IMAGE, itemLink, kernelAction, leaveAlone, modified, nameOf, placeActions, placeholderOf, sizeText } from './view-parts.js'
+import { BUNDLE_MARKER, enclosingBundle, whatIsOne } from './items.js'
+import { asOneItem, elsewhereText, field, folderLink, IMAGE, itemLink, kernelAction, ignoreAction, modified, nameOf, placeActions, placeholderOf, sizeText } from './view-parts.js'
 import type { ViewerCall } from './viewer.js'
 import { isDescribed, isFailure, pageAt, pageOfList, pagingOf, type Action, type Block, type Cell, type Context, type Crumb, type Description, type LibraryPath, type Link, type Paging, type RowPlace, type SortKey, type TableRow } from '@pneuma-base/sdk'
 
 /** An entry's name cell: a bundle with its own icon and how many entries its first level has, when storage said; an image or a file with theirs. */
-export function thingName(text: string, kind: 'file' | 'bundle', entries: number | null = null): Cell {
+export function itemName(text: string, kind: 'file' | 'bundle', entries: number | null = null): Cell {
   if (kind === 'bundle') return { text, mono: true, icon: 'package', ...(entries === null ? {} : { tag: { text: `${entries} 项`, tone: 'neutral' as const } }) }
   return { text, mono: true, icon: IMAGE.test(text) ? 'image' : 'file' }
 }
@@ -58,7 +58,7 @@ const ORDER: Record<SortKey, (a: Description, b: Description) => number> = {
 }
 
 /**
- * One page of one level of a directory, through storage: its entries by name, folders and things mixed,
+ * One page of one level of a directory, through storage: its entries by name, folders and items mixed,
  * a directory a bundle when its marker is there, and where the page stands among them. `hide` names
  * entries that are no content here; they are neither shown nor counted. Sorted by another key, the
  * page is cut from the first `SORT_WINDOW` entries, sorted.
@@ -117,11 +117,11 @@ function trailOf(root: string, dir: string | null, link: (dir: string) => Link, 
 
 /**
  * The answers to directories nobody looked into: what a plugin asks the owner about each, such as the
- * ledger's three; else the kernel's own two, as one thing or left alone.
+ * ledger's three; else the kernel's own two, as one item or ignored.
  */
 export async function closedAnswers(ctx: Context, dirs: readonly LibraryPath[]): Promise<Map<string, Action[]>> {
   const asked = dirs.length === 0 ? [] : (await asksOf(ctx, callableIn(ctx.library))).asks
-  return new Map(dirs.map((dir) => [dir, asked.find((a) => a.about === dir && a.actions.length > 0)?.actions ?? [asOneThing(dir), leaveAlone(dir)]]))
+  return new Map(dirs.map((dir) => [dir, asked.find((a) => a.about === dir && a.actions.length > 0)?.actions ?? [asOneItem(dir), ignoreAction(dir)]]))
 }
 
 /** Bringing a file of this machine into the library, as put of a file outside does; the page cannot hand over standard input. */
@@ -145,7 +145,7 @@ const FILE_COLUMNS = [
 ]
 
 /**
- * One page of one folder of the library's content: its folders and its things by name. A folder opens
+ * One page of one folder of the library's content: its folders and its items by name. A folder opens
  * on this page, a bundle and a file the item panel; a directory with nothing registered in it is one
  * row that says what a budgeted look into it found, with its answers. The kernel's files and the
  * archive are left out.
@@ -162,7 +162,7 @@ export async function filesPage(params: Record<string, string>, { ctx }: ViewerC
   if (level === null) return shown('文件', input, [{ kind: 'empty', title: '文件夹不存在', hint: input }])
   const store = storageOf(root)
   const folders = level.listed.filter((l) => l.kind === 'folder').map((l) => l.entry.place)
-  // Inside a thing every folder is part of it, and with no plugin keeping records a folder is only a folder; elsewhere one with nothing registered in it is closed.
+  // Inside an item every folder is part of it, and with no plugin keeping records a folder is only a folder; elsewhere one with nothing registered in it is closed.
   const plain = folders.length > 0 && (!keepsRecords(ctx.library) || (dir !== null && ((await whatIsOne(store, dir)).kind === 'bundle' || (await enclosingBundle(store, dir)) !== null)))
   const open = new Set(folders.length === 0 ? [] : plain ? folders : await openDirectories(ctx))
   const closed = folders.filter((place) => !open.has(place)) as LibraryPath[]
@@ -191,7 +191,7 @@ export async function filesPage(params: Record<string, string>, { ctx }: ViewerC
       tableRows.push({ key: path, cells: { name: { text: name, mono: true, muted: true }, size: { text: '链接或特殊文件，不属于资料库条目', muted: true }, modified: modified(entry.modified) }, link: null, actions: [] })
     } else {
       const placeholder = placeholderOf(entry)
-      const named = thingName(name, kind, kind === 'bundle' ? entriesOf(entry) : null)
+      const named = itemName(name, kind, kind === 'bundle' ? entriesOf(entry) : null)
       const cells = placeholder === null
         ? { name: named, size: { text: kind === 'file' ? sizeText(entry.size ?? 0) : '', muted: true }, modified: modified(entry.modified) }
         : { name: { ...named, tag: { text: '未下载', tone: 'warn' as const } }, size: { text: elsewhereText(placeholder), muted: true }, modified: modified(entry.modified) }
@@ -202,7 +202,7 @@ export async function filesPage(params: Record<string, string>, { ctx }: ViewerC
   return { ...shown('文件', dir, [{ kind: 'actions', head: true, actions: [{ ...placeAction(dir), as: 'icon', icon: 'plus', key: 'n' }] }, table]), trail: trailOf('文件', dir, folderLink) }
 }
 
-/** One page of one folder of `_archive/`, each thing with the path it came from; to take back one, or to purge them all. */
+/** One page of one folder of `_archive/`, each item with the path it came from; to take back one, or to purge them all. */
 export async function archivePage(params: Record<string, string>, { ctx }: ViewerCall, rows: number): Promise<Shown> {
   const { root } = ctx.library
   const input = params.dir ?? ''
@@ -211,7 +211,7 @@ export async function archivePage(params: Record<string, string>, { ctx }: Viewe
   const sorting = sortingOf(params.sort)
   let level = await levelPage(root, dir, params, rows, 'archive', new Set(), 'main', sorting)
   if (level === null && dir !== ARCHIVE_DIR) {
-    // A folder of the archive is gone once its last thing is taken back: the archive's root is shown instead.
+    // A folder of the archive is gone once its last item is taken back: the archive's root is shown instead.
     dir = ARCHIVE_DIR
     level = await levelPage(root, dir, {}, rows, 'archive', new Set(), 'main', sorting)
   }
@@ -229,7 +229,7 @@ export async function archivePage(params: Record<string, string>, { ctx }: Viewe
     tableRows.push({
       key: path,
       cells: {
-        name: thingName(originalPath(path) ?? path, kind, kind === 'bundle' ? entriesOf(entry) : null),
+        name: itemName(originalPath(path) ?? path, kind, kind === 'bundle' ? entriesOf(entry) : null),
         size: { text: kind === 'file' ? sizeText(entry.size ?? 0) : '', muted: true },
         modified: modified(entry.modified),
       },

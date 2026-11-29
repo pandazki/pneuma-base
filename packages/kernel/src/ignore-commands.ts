@@ -1,5 +1,5 @@
-// The `ignore` commands, the owner's side of storage's noise: the names and paths declared at the
-// library's root that storage never reports or enters (ARCHITECTURE.md「噪音」). Answering 「忽略」 to a
+// The `ignore` commands: the ignore rules, the names and paths declared at the library's root that
+// storage never reports or enters (ARCHITECTURE.md「噪音」). Answering 「忽略」 to a
 // directory nobody looked into adds it here.
 import { command, done, refused, type KernelCommand } from './kernel-command.js'
 import { parseLibraryPath, regionOf } from './paths.js'

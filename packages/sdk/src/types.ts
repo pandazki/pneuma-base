@@ -96,7 +96,7 @@ export interface PluginSecrets {
 }
 
 /**
- * A credential a plugin reads, so the configuration page can show whether it is set and offer to set
+ * A credential a plugin reads, so the settings page can show whether it is set and offer to set
  * it. `title`: the name the page shows for it, such as 「API 密钥」; without one the page shows `name`,
  * which is what `secret set` takes. `optional`: the plugin works without it, such as a token only some
  * servers ask for; the page, `secret list` and a deploy target's `target set` then do not ask for it as missing.
@@ -111,21 +111,21 @@ export type Resolved = { path: LibraryPath; region: Region; bundle: LibraryPath 
 export type ManifestEntry = { path: string; fingerprint: Fingerprint; size: number }
 
 /**
- * What a place holds as a thing, from one glance: a file, a bundle (a directory with the marker), a
+ * What a place holds as an item, from one glance: a file, a bundle (a directory with the marker), a
  * folder (a directory without it), something else (a link, a device), or nothing; with what storage
  * says the place is, null when nothing is there.
  */
-export type ThingAt = { path: LibraryPath; kind: ThingKind | 'folder' | 'other' | 'none'; entry: Description | null }
+export type ItemAt = { path: LibraryPath; kind: ItemKind | 'folder' | 'other' | 'none'; entry: Description | null }
 
 /**
- * A registered thing as the plugin that keeps the register has it: where it is (in the content or
- * the archive), a file or a directory thing, the state token on record (null while unknown), and
+ * A registered item as the plugin that keeps the register has it: where it is (in the content or
+ * the archive), a file or a directory item, the state token on record (null while unknown), and
  * whether its content's fingerprint is known.
  */
-export type RegisteredThing = { place: LibraryPath; kind: ThingKind; token: string | null; fingerprinted: boolean }
+export type RegisteredItem = { place: LibraryPath; kind: ItemKind; token: string | null; fingerprinted: boolean }
 
-/** A page of the register, by the bytes of the places, after the `after` asked; `total`: how many things are registered, when the keeper can say. */
-export type RegisteredPage = { things: RegisteredThing[]; more: { after: string } | null; total: number | null }
+/** A page of the register, by the bytes of the places, after the `after` asked; `total`: how many items are registered, when the keeper can say. */
+export type RegisteredPage = { things: RegisteredItem[]; more: { after: string } | null; total: number | null }
 
 /**
  * The kernel's helpers a plugin needs, bound to the operation's library so no call takes the root.
@@ -141,10 +141,10 @@ export interface PluginTools {
   archivedPath(path: LibraryPath): LibraryPath
   /** The content path of an archived one; null for the archive itself. */
   originalPath(path: LibraryPath): LibraryPath | null
-  /** What each path holds as a thing, from one glance at the paths and their markers. */
-  what(paths: readonly LibraryPath[]): Promise<ThingAt[]>
+  /** What each path holds as an item, from one glance at the paths and their markers. */
+  what(paths: readonly LibraryPath[]): Promise<ItemAt[]>
   /**
-   * Writes the marker into the directory at `dir`, making it one thing: the kernel's marker, so no plugin
+   * Writes the marker into the directory at `dir`, making it one item: the kernel's marker, so no plugin
    * keeps a copy of its text. Expects no marker there; refused, with what is there, when one is. `hold`:
    * the hold the caller took on `dir`.
    */
@@ -175,7 +175,7 @@ export type PluginProblem = { plugin: PluginName; message: string }
 export type PluginNote = Omit<Note, 'plugin'>
 export type PluginSection = Omit<Section, 'plugin'>
 export type PluginHit = Omit<Hit, 'by'>
-/** What `onFind` answers: its hits, or its hits and what it could not do, such as an embedder that did not answer (K8). */
+/** What `onFind` answers: its hits, or its hits and what it could not do, such as an embedding that did not answer (K8). */
 export type PluginFindAnswer = PluginHit[] | { hits: PluginHit[]; problems: string[] }
 /**
  * What `onPut` and `onArchive` answer: a note, or a note and what it could not do, such as an outside
@@ -187,13 +187,13 @@ export type PluginNoteAnswer = PluginNote | { note: PluginNote | null; problems:
 
 /**
  * `P` is `string` in a request (as the caller wrote it) and `LibraryPath` once the kernel parsed it.
- * `imported`: brought in from outside (`put --imported`); `generated`: made from other things (`put --generated`).
+ * `imported`: brought in from outside (`put --imported`); `generated`: made from other items (`put --generated`).
  */
 export type Origin<P = LibraryPath> =
   | { kind: 'imported'; source: string | null; by: string | null }
   | { kind: 'generated'; from: P[]; outside: string[] }
 
-/** `directory`: a directory outside the library, placed as one thing (a bundle). */
+/** `directory`: a directory outside the library, placed as one item (a bundle). */
 export type PlaceSource = { kind: 'file'; path: string } | { kind: 'directory'; path: string } | { kind: 'stdin'; content: Uint8Array }
 
 /**
@@ -212,7 +212,7 @@ export type PutRequest =
  * bundle. A put refused because no plugin held the replaced content carries, as `notes`, why each
  * plugin with `revise` declined. `agent-session`: an agent put with `observed`, which is the owner's.
  * `ignored`: the library's ignore rules name the path. `busy`: another write holds the place, or it changed
- * while this one went; nothing changed. `too-many`: a directory with more files than one thing takes
+ * while this one went; nothing changed. `too-many`: a directory with more files than one item takes
  * (5000); `subject` says how many at least.
  */
 export type PutRefusal = 'outside-library' | 'outside-grant' | 'no-such-file' | 'would-overwrite' | 'inside-bundle' | 'agent-session' | 'ignored' | 'busy' | 'too-many'
@@ -222,17 +222,17 @@ export type PutResult =
   | { outcome: 'refused'; reason: PutRefusal; subject: string; notes: Note[]; problems: PluginProblem[] }
 
 /**
- * What storage says a thing is now: its state token, which is its identity until its content is read,
+ * What storage says an item is now: its state token, which is its identity until its content is read,
  * and its moment. `size` and `files` are a bundle's bytes and files when its content passed through
  * the kernel (copied in), else null; a file's `size` is its bytes and `files` 1.
  */
-export type ThingNow = { token: string; kind: ThingKind; size: number | null; files: number | null; modifiedAt: Instant }
+export type ThingNow = { token: string; kind: ItemKind; size: number | null; files: number | null; modifiedAt: Instant }
 
 /**
  * What `onPut` receives after the kernel accepted a put. `note` is trimmed; blank or absent is null.
  * `fingerprint` is the content's when it passed through the kernel (a place copies it in and
  * fingerprints it in the same pass); a register or a move reads no content and gives null, and the
- * thing is known by `now.token` until something asks for its content.
+ * item is known by `now.token` until something asks for its content.
  */
 export type AcceptedPut =
   | { kind: 'register'; path: LibraryPath; fingerprint: Fingerprint | null; now: ThingNow; origin: Origin; note: string | null; observed?: true }
@@ -287,20 +287,20 @@ export type Hit = { path: LibraryPath | null; title: string; by: PluginName | 'k
 export type FindResult = { hits: Hit[]; problems: PluginProblem[] }
 
 /**
- * `content`: give the thing's content too, for a caller that cannot read files; `file` is one in a
+ * `content`: give the item's content too, for a caller that cannot read files; `file` is one in a
  * bundle, relative to it; `fetch`: a file whose content is elsewhere (a placeholder) is fetched first.
  */
 export type InspectRequest = { target: string; content?: { file: string | null; fetch?: boolean } }
-/** One thing of the library: a regular file, or a directory with the marker `.pneuma-item`. */
-export type ThingKind = 'file' | 'bundle'
+/** One item of the library: a regular file, or a directory with the marker `.pneuma-item`. */
+export type ItemKind = 'file' | 'bundle'
 /**
- * A thing as storage says it is now, read without its content: a file's size, a bundle's first level
+ * An item as storage says it is now, read without its content: a file's size, a bundle's first level
  * (`entries`, at most 200, and at least how many more), the token. `fingerprint` only when the request
  * asked for content.
  */
 export type FileFacts = {
   path: LibraryPath
-  kind: ThingKind
+  kind: ItemKind
   size: number | null
   modifiedAt: Instant
   token: string
@@ -311,7 +311,7 @@ export type FileFacts = {
 /** One level of a directory: its first entries by name, and at least how many follow. */
 export type Level = { entries: { name: string; kind: 'file' | 'dir' | 'other'; size: number | null }[]; more: number }
 /**
- * A directory that is no thing, as inspect sees it: `open` when something registered lies in it (its
+ * A directory that is no item, as inspect sees it: `open` when something registered lies in it (its
  * first level), `closed` otherwise (a probe within a budget: at least how many files, which project
  * markers at its top). `ignored`: a place the library's ignore rules name, and by which name or path.
  */
@@ -320,12 +320,12 @@ export type PlaceFacts =
   | { kind: 'closed'; path: LibraryPath; files: number; exceeded: boolean; markers: string[] }
   | { kind: 'ignored'; path: LibraryPath; by: { name: string } | { path: string } }
 /**
- * A thing's content, as inspect gives it when asked. `text`: a file of UTF-8 text within the kernel's
+ * An item's content, as inspect gives it when asked. `text`: a file of UTF-8 text within the kernel's
  * limit (256 KB). `other`: any other file, with its size and the media type its name says, null when
  * the name says none. `level`: one level of a bundle, or of a directory in it. `elsewhere`: only a
  * placeholder is on this machine; the content is with `provider` (the placeholder facet's, null when
  * not known), `size` bytes there, and is given when asked with `fetch`. `unavailable`: outside the
- * caller's grant, no such file in the bundle or nothing at the target, or a file asked of a thing that
+ * caller's grant, no such file in the bundle or nothing at the target, or a file asked of an item that
  * is no bundle.
  */
 export type Content =
@@ -335,7 +335,7 @@ export type Content =
   | { kind: 'elsewhere'; path: LibraryPath; size: number | null; provider: string | null }
   | { kind: 'unavailable'; path: LibraryPath | null; reason: 'outside-grant' | 'no-such-file' | 'not-a-bundle' }
 /**
- * `file`: the thing the target names. `place`: a directory that is no thing, or an ignored place, when that is
+ * `file`: the item the target names. `place`: a directory that is no item, or an ignored place, when that is
  * what the target names. `content` is there only when the request asked for it; `request`, when the
  * target is a request's id.
  */
@@ -352,7 +352,7 @@ export type SayAnswer =
   | { outcome: 'not-heard'; reason: 'refused'; note: string }
 
 /**
- * `deep`: the named whole pass, which reads the content of every registered thing (under `dir`, all of
+ * `deep`: the named whole pass, which reads the content of every registered item (under `dir`, all of
  * them when null) and says how much first; without it check compares state tokens and reads no content.
  * The plugin that does the pass gives what it found as its first section.
  */
@@ -522,7 +522,7 @@ export type CommandArgs = OwnerArgs & { readonly values: OwnerValues; readonly s
 /**
  * A command a plugin adds to the owner face. The kernel refuses a destructive one in an agent session
  * or without confirmation, and an `ownerOnly` one in an agent session, without asking: it changes no
- * data but decides for the owner, such as what goes online or where the library syncs.
+ * data but decides for the owner, such as what is published or where the library syncs.
  *
  * `params` declares its arguments; a command that takes none declares `{}`. The command line reads a
  * call by them, the kernel refuses one that does not fit them before `run`, help shows the usage made
@@ -539,7 +539,7 @@ export interface OwnerCommand {
   readonly readOnly?: boolean
   /** What it does, for its row in the audit; without it the row is the command itself. */
   readonly act?: OwnerAct
-  /** It configures plugins, targets or embedders without changing items; its event is news only after an agent's first visit. */
+  /** It configures plugins, targets or embeddings without changing items; its event is news only after an agent's first visit. */
   readonly setup?: boolean
   /**
    * An owner-only command that loses no data can be asked for: an agent asks with `ask`, and the
@@ -614,19 +614,19 @@ export interface Plugin {
   readonly onSay?: (req: SayRequest, ctx: PluginContext) => Promise<SayAnswer>
   readonly onCheck?: (req: CheckRequest, ctx: PluginContext) => Promise<PluginSection[]>
   /**
-   * What only the owner can settle now, such as a thing declared deployable that is not online yet.
+   * What only the owner can settle now, such as an item declared deployable that is not published yet.
    * Read-only: the home page asks on every look, and `check` gives the same to agents.
    */
   readonly onAsks?: (ctx: PluginContext) => Promise<PluginAsk[]>
   /**
    * A paragraph appended to its cognition section, from its own records, such as what the target it is
-   * set to asks of what goes online; null adds nothing. Asked whenever the kernel writes the
+   * set to asks of what is published; null adds nothing. Asked whenever the kernel writes the
    * description: on a configuration change, and after any of its `setup` commands answered done.
    */
   readonly onDescribe?: (ctx: PluginContext) => Promise<string | null>
   readonly onArchive?:(req: AcceptedArchive, ctx: PluginContext) => Promise<PluginNoteAnswer | null>
   readonly observe?: (event: Event, ctx: PluginContext) => Promise<void>
-  /** After `archive purge` deleted things, with their library paths as they were in the archive. */
+  /** After `archive purge` deleted items, with their library paths as they were in the archive. */
   readonly onPurged?: (paths: readonly LibraryPath[], ctx: PluginContext) => Promise<void>
   /** Once, after `plugin enable` installed it. A problem it answers, or a throw, is shown in the answer of `plugin enable`, which still succeeds. */
   readonly onAdd?: (ctx: PluginContext) => Promise<void | { problems: string[] }>
@@ -637,11 +637,11 @@ export interface Plugin {
   readonly onRemove?: (ctx: PluginContext) => Promise<void | { refuse: string }>
   /**
    * One page of what was registered before it was added, as `tools.registered` gives it: what it would
-   * have learned from the puts it did not hear. The kernel's catching up calls it page after page, on
-   * `plugin enable` of a library that has registered things and on `plugin backfill`; a page may come
+   * have learned from the puts it did not hear. The kernel's backfill calls it page after page, on
+   * `plugin enable` of a library that has registered items and on `plugin backfill`; a page may come
    * again after an interruption, so learning one twice must change nothing.
    */
-  readonly catchUp?: (things: readonly RegisteredThing[], ctx: PluginContext) => Promise<void>
+  readonly catchUp?: (items: readonly RegisteredItem[], ctx: PluginContext) => Promise<void>
 
   /**
    * The directories its records make open: each holds, at some depth, something registered. The kernel
@@ -650,7 +650,7 @@ export interface Plugin {
   readonly openDirs?: (ctx: PluginContext) => Promise<LibraryPath[]>
   /**
    * It keeps the register: a page of what is registered, by the bytes of the places after `after`, at
-   * most `limit` things. The kernel asks the first installed plugin that has it whenever a plugin calls
+   * most `limit` items. The kernel asks the first installed plugin that has it whenever a plugin calls
    * `tools.registered`.
    */
   readonly registered?: (req: { after: string | null; limit: number }, ctx: PluginContext) => Promise<RegisteredPage>
@@ -690,7 +690,7 @@ export type ActorMark = { kind: 'agent' | 'owner'; name: string; grant?: string 
  * before the text, such as `folder`, `file` or `package` for a bundle. `href`: an outside address the
  * cell opens in a new tab; only http and https are links. `copy`: a button that copies `href`, else
  * `text`. `actor`: the cell says who; the page draws the mark before `text`, which is the name.
- * `normal`: the value is the usual state, such as a thing being as recorded. The page leaves it out
+ * `normal`: the value is the usual state, such as an item being as recorded. The page leaves it out
  * (a table column whose every cell is normal steps aside, a field with a normal value is not shown),
  * so only a departure from it catches the eye; the text form still prints it. `reopen`: the cell names
  * a scene whose conversation is on this machine; in the Mac app the page offers to open it again
@@ -710,7 +710,7 @@ export type Reopen = { url: string | null; run: { command: string; cwd: string }
 
 /**
  * The place of the library a table row stands for, so the page can treat the row as a file: select
- * it, preview, open and drag it, draw it as a tile. `kind`: a file, a directory thing, a folder with
+ * it, preview, open and drag it, draw it as a tile. `kind`: a file, a directory item, a folder with
  * something registered in it (`open`), a folder with nothing registered in it (`closed`). `token`:
  * storage's state token, which the page keeps only as the key of what it made of the file, such as
  * a thumbnail. `elsewhere`: only a placeholder is on this machine.
@@ -800,10 +800,10 @@ export type Paging = { first: number; shown: number; total: number; atLeast?: tr
 export type TableColumn = { key: string; label: string; optional?: boolean }
 
 /**
- * The kind of act a feed row tells, which a page shows as an icon instead of a word: a thing put in by
- * the one who made it, a thing brought in from outside, new content, a move, archived, taken back from
+ * The kind of act a feed row tells, which a page shows as an icon instead of a word: an item put in by
+ * the one who made it, an item brought in from outside, new content, a move, archived, taken back from
  * the archive, a note or a decision written about something, what a session says it is doing, sources
- * added to a thing, a thing gone with the archive it was in, a command run, a request to the owner.
+ * added to an item, an item gone with the archive it was in, a command run, a request to the owner.
  */
 /** The kinds of act a feed row draws as an icon: an agent's on the content, and what an owner command did (`OwnerAct`). */
 export const FEED_ACTS = [
@@ -838,17 +838,17 @@ export const FEED_ACTS = [
 ] as const
 export type FeedAct = (typeof FEED_ACTS)[number]
 /**
- * One thing that happened, as a feed tells it: when, who, one sentence, a grey line of `meta`, and
+ * One item that happened, as a feed tells it: when, who, one sentence, a grey line of `meta`, and
  * `whose` act it was, where that says something: an agent's on its own, the owner's, one the owner
  * approved at an agent's request, or one the app only observed. It carries one quiet `action`, such
  * as the one that undoes it, or `settled`, a grey word saying how it ended, such as that it was taken
  * back; not both. A row with a `link` opens it.
  *
  * `act`, `path` and `note` say the same row in parts, so a page can say less: the kind of act, the
- * library path of the thing it is about (for an owner command, what it was done to, as given), and
+ * library path of the item it is about (for an owner command, what it was done to, as given), and
  * the words the actor wrote with it (a put's note, the text
  * of a note or a decision, what a session says it is doing). With `act`, the page draws the act as an
- * icon and the thing as its name, its folder grey beside it, and the note, when there is one, as the
+ * icon and the item as its name, its folder grey beside it, and the note, when there is one, as the
  * row's second line in place of `meta`; with no `path` the note is the row's line. `text` stays the
  * whole sentence: in the row's tooltip, in the text form and wherever the parts are not drawn.
  */
@@ -878,7 +878,7 @@ export type FeedGroup = { title: string; count: number | null; link?: Link; rows
  * off, drawn as a switch at its end; turning it runs `action`, which turns it the other way (asking its
  * `confirm` first), so `action` is the one for the state it is not in. The text form prints the state
  * and the action's command. `aside`: a second cell at the row's end, before its actions and switch, on
- * one line, cut in the middle when it does not fit, such as a thing's address.
+ * one line, cut in the middle when it does not fit, such as an item's address.
  */
 export type ListItem = { cell: Cell; note: string | null; actions: Action[]; about?: string; toggle?: { on: boolean; action: Action }; aside?: Cell }
 /** One figure: a label, a number or a short text, and a grey sentence about it. */
@@ -887,7 +887,7 @@ export type Stat = { label: string; value: string; note: string | null }
 export const CHART_SERIES_MAX = 4
 /** One series of a chart: its name, and one value for each of the chart's `x` labels. */
 export type ChartSeries = { label: string; values: number[] }
-/** A folder of a tree: the value its selection gives the view's parameter, and how many things it holds. */
+/** A folder of a tree: the value its selection gives the view's parameter, and how many items it holds. */
 export type TreeNode = { value: string; label: string; count: number | null; children: TreeNode[] }
 /**
  * Something only the owner can settle: who raises it, a plugin's name or an actor; one sentence, a
@@ -932,7 +932,7 @@ export type Step = { key: string; title: string; done: boolean; summary: string 
  * drawn under them with the total and the way to the pages before and after.
  * A table whose rows carry places: `sorted`, how it is sorted now; it sorts again by the view's
  * parameter `sort` (a `SortKey`, with a leading `-` for the reverse), and its columns named like a
- * `SortKey` sort by it. `each`: what can be done with any of its things (places of kind `file` or
+ * `SortKey` sort by it. `each`: what can be done with any of its items (places of kind `file` or
  * `bundle`), said once for all of them:
  * `actions`, in which `{path}` is the place and `{in}` its folder with a slash (empty at the root);
  * `rename`, an action whose one input `name` is written in place over the row's name.
@@ -957,7 +957,7 @@ export type Block =
   | { kind: 'drop'; to: string; command: string; action: Action }
   | { kind: 'chart'; form: 'bars' | 'stacked' | 'line'; text: string; unit: string; x: string[]; series: ChartSeries[] }
 
-/** `count`: how many things the view shows with this option, given by its answer. */
+/** `count`: how many items the view shows with this option, given by its answer. */
 export type FilterOption = { value: string; label: string; count?: number }
 /**
  * A filter of the page's head. The page shows its options as tabs, an option counted 0 left out

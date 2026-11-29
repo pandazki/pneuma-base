@@ -52,15 +52,15 @@ function conceptVector(text: string): number[] {
   return [...CONCEPTS.map((words) => words.filter((w) => text.includes(w)).length), 0.01]
 }
 
-export type FakeEmbedder = {
+export type FakeEmbedding = {
   url: string
   requests: { authorization: string | undefined; model: unknown; input: string[] }[]
   close(): Promise<void>
 }
 
 /** An OpenAI-compatible /v1/embeddings on 127.0.0.1 with deterministic vectors, answering in reverse index order. */
-export async function fakeEmbedder(): Promise<FakeEmbedder> {
-  const requests: FakeEmbedder['requests'] = []
+export async function fakeEmbedding(): Promise<FakeEmbedding> {
+  const requests: FakeEmbedding['requests'] = []
   const body = (req: IncomingMessage) =>
     new Promise<string>((resolve) => {
       let text = ''

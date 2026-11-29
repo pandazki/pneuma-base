@@ -7,8 +7,8 @@ import { isAct, type Fact, type FactActor, type SceneId } from './facts.js'
 import { archived, type SceneRow } from './model.js'
 import { counters, lookupOf } from './queries.js'
 import type { Records } from './rows.js'
-import { ACTIVITY_VIEW, actorMark, grantCell, itemLink, ME, SCENE_VIEW, SCENES_VIEW, sceneCell, sceneDoing, sceneLink, standingCounts, STANDING_VIEW, WHO_OPTIONS } from './ui.js'
-import { actorNames, factLine, shortScene, when, whereConversation, type Lookup, type StandingList } from './views.js'
+import { ACTIVITY_VIEW, actorMark, grantCell, itemLink, ME, SCENE_VIEW, SCENES_VIEW, sceneCell, sceneTask, sceneLink, statusCounts, STATUS_VIEW, WHO_OPTIONS } from './ui.js'
+import { actorNames, factLine, shortScene, when, whereConversation, type Lookup, type StatusList } from './views.js'
 import { actNow, commandNow, objectNow, saidKind } from './words.js'
 
 type Read = Pick<Records, 'get' | 'under' | 'where' | 'count'>
@@ -43,7 +43,7 @@ function grouped<T>(list: readonly T[], titleOf: (t: T) => string): { title: str
 export const whoseOf = (f: Fact): FeedRow['whose'] =>
   f.kind === 'owner.op' && f.request ? 'approved' : f.actor.kind === 'owner' ? 'owner' : f.how === 'observed' || f.actor.kind === 'plugin' ? 'observed' : 'agent'
 
-/** Where a fact opens: the thing it is about, while it is there; else its scene. */
+/** Where a fact opens: the item it is about, while it is there; else its scene. */
 function factLink(lookup: Lookup, f: Fact): FeedRow['link'] {
   const id = 'item' in f ? f.item : f.kind === 'said' ? f.about : null
   const item = id === null ? undefined : lookup.items.get(id)
@@ -62,7 +62,7 @@ const archiveAction = (kind: 'archive' | 'unarchive', path: string): Action => (
 
 /**
  * What can still be done about a fact: an archive taken back, a taking back archived again, while the
- * thing is still where that left it; when it was undone since, how. Anything else says nothing.
+ * item is still where that left it; when it was undone since, how. Anything else says nothing.
  */
 function endOf(lookup: Lookup, f: Fact): Pick<FeedRow, 'action' | 'settled'> {
   if (f.kind !== 'item.move' || f.archive === null) return {}
@@ -85,7 +85,7 @@ const where = (lookup: Lookup, id: Fact & { item: unknown }) => lookup.items.get
 
 /**
  * The fact in parts, for a page that says less than its sentence: the kind of act, the path of the
- * thing (where it is now; for an archive or a move, where the act left it or took it from), and the
+ * item (where it is now; for an archive or a move, where the act left it or took it from), and the
  * words its actor wrote with it. An owner command is what it did to what, as it declares; one an older
  * ledger recorded without that is the command by its name. A fact a sentence says better, such as a
  * request or a command refused, has no parts.
@@ -156,7 +156,7 @@ function sceneGroups(lookup: Lookup, acts: readonly Fact[], grants: readonly Gra
 /** What the scene was doing, or its short id: a group's heading. */
 const sceneTitle = (lookup: Lookup, id: SceneId) => {
   const scene = lookup.scenes.get(id)
-  return (scene ? sceneDoing(scene) : null) ?? `场景 ${shortScene(id)}`
+  return (scene ? sceneTask(scene) : null) ?? `场景 ${shortScene(id)}`
 }
 
 /** Checking, as the owner does it from the home page: since this look, nothing is news. */
@@ -165,11 +165,11 @@ const SEEN_ALL: Action = { label: '全部标为已读', tone: 'default', confirm
 /**
  * The ledger's part of the home page: what others did since `me` last looked, by scene, with 全部标为已读,
  * which is `me` checking; then what needs looking at, one line for each kind with how many, opening
- * the standing page on that kind. A scene of several acts is headed by what it said it was doing; a
+ * the status page on that kind. A scene of several acts is headed by what it said it was doing; a
  * scene of one act is that one row, naming its scene, and scenes of one act next to each other share
  * one list without a heading.
  */
-export async function homeAnswer(records: Read, lists: readonly StandingList[], news: { since: Instant | null; facts: readonly Fact[] }, agents: readonly FactActor[], grants: readonly Grant[], titles: ReadonlyMap<string, string>): Promise<ViewAnswer> {
+export async function homeAnswer(records: Read, lists: readonly StatusList[], news: { since: Instant | null; facts: readonly Fact[] }, agents: readonly FactActor[], grants: readonly Grant[], titles: ReadonlyMap<string, string>): Promise<ViewAnswer> {
   const { since } = news
   const facts = news.facts.filter(isAct)
   const lookup = await lookupOf(records, facts, { titles })
@@ -188,8 +188,8 @@ export async function homeAnswer(records: Read, lists: readonly StandingList[], 
     ],
     actions: done > 0 ? [SEEN_ALL] : [],
   }
-  // Things nobody registered are a question on the home page, the ledger's ask, not something to look at.
-  const kinds = standingCounts(lists).filter((k) => k.kind !== 'unowned' && k.kind !== 'closed')
+  // Items nobody registered are a question on the home page, the ledger's ask, not something to look at.
+  const kinds = statusCounts(lists).filter((k) => k.kind !== 'unowned' && k.kind !== 'closed')
   const attention: Block = {
     kind: 'section',
     title: '需要关注',
@@ -198,7 +198,7 @@ export async function homeAnswer(records: Read, lists: readonly StandingList[], 
     blocks:
       kinds.length === 0
         ? [{ kind: 'text', tone: 'neutral', text: '已登记条目均与记录一致。' }]
-        : [{ kind: 'list', items: kinds.map((k) => ({ cell: { text: `${k.title}：${k.atLeast ? '至少 ' : ''}${k.count} 个`, icon: 'triangle-alert' as const, link: { view: STANDING_VIEW, params: { kind: k.kind }, target: 'main' } }, note: k.note, actions: [] })) }],
+        : [{ kind: 'list', items: kinds.map((k) => ({ cell: { text: `${k.title}：${k.atLeast ? '至少 ' : ''}${k.count} 个`, icon: 'triangle-alert' as const, link: { view: STATUS_VIEW, params: { kind: k.kind }, target: 'main' } }, note: k.note, actions: [] })) }],
     actions: [],
     ...(kinds.length === 0 ? { normal: true as const } : {}),
   }
@@ -254,7 +254,7 @@ export async function activityAnswer(records: Read, params: Record<string, strin
 
 // ---- scenes ----
 
-/** Every session, newest first, by the day it began, a page at a time: who, what it said it was doing, how many things it put, where. */
+/** Every session, newest first, by the day it began, a page at a time: who, what it said it was doing, how many items it put, where. */
 export async function scenesAnswer(records: Read, params: Record<string, string>, grants: readonly Grant[], now: Instant, size = PAGE_ROWS): Promise<ViewAnswer> {
   const { after } = pageAt(params)
   const page = await records.under<{ id: SceneId }>('sceneOrder', '', { limit: size, ...(after === undefined ? {} : { after }) })
@@ -272,7 +272,7 @@ export async function scenesAnswer(records: Read, params: Record<string, string>
       { text: scene.puts > 0 ? `添加 ${scene.puts} 个条目` : touched > 0 ? `修改 ${touched} 个条目` : '无新增条目', muted: true },
       ...(others ? [{ text: `另有 ${others}`, muted: true }] : []),
     ]
-    return { key: scene.id, at: scene.first, actor: actorMark(lead, grants), text: sceneDoing(scene) ?? `场景 ${shortScene(scene.id)}`, meta, link: sceneLink(scene.id) }
+    return { key: scene.id, at: scene.first, actor: actorMark(lead, grants), text: sceneTask(scene) ?? `场景 ${shortScene(scene.id)}`, meta, link: sceneLink(scene.id) }
   }
   const groups = grouped(scenes, (s) => dayTitle(s.first, now)).map(({ title, members }) => ({ title, count: members.length, rows: members.map(row) }))
   const total = (await counters(records)).scenes ?? scenes.length
@@ -302,7 +302,7 @@ function conversationFields(c: Conversation | null, reopen: Reopen | null): { la
 }
 
 /**
- * One scene: its figures that are not nothing (how long, how many things put, how many sources they
+ * One scene: its figures that are not nothing (how long, how many items put, how many sources they
  * rest on, how many decisions), as figures when there are a few, else one line; its conversation; what
  * happened in it, newest first, a page at a time; then, folded, where it worked and its id.
  */
@@ -344,7 +344,7 @@ export async function sceneAnswer(records: Read, scene: SceneRow, conversation: 
       },
     ],
   }
-  return { title: sceneDoing(scene) ?? `场景 ${shortScene(scene.id)}`, subtitle: `${actorNames(scene.actors, ME)} · ${when(scene.first)}`, blocks: [...figures, ...(talk.length > 0 ? [{ kind: 'fields' as const, fields: talk }] : []), feed, record] }
+  return { title: sceneTask(scene) ?? `场景 ${shortScene(scene.id)}`, subtitle: `${actorNames(scene.actors, ME)} · ${when(scene.first)}`, blocks: [...figures, ...(talk.length > 0 ? [{ kind: 'fields' as const, fields: talk }] : []), feed, record] }
 }
 
 /** The answer when no single scene has the id or prefix asked for. */

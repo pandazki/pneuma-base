@@ -3,7 +3,7 @@
 import { shortDir, type Fingerprint, type Instant, type LibraryPath, type PluginSection } from '@pneuma-base/kernel'
 import { ADHOC_SCENE, type Fact, type FactActor, type How, type ItemId, type SceneId } from './facts.js'
 import type { Conversation } from './conversation.js'
-import { heldKey, type HistoryRow, type ItemRow, type ItemState, type MarkRow, type OriginLike, type OriginLine, type Ref, type SaidRow, type SceneRow } from './model.js'
+import { copyKey, type HistoryRow, type ItemRow, type ItemState, type MarkRow, type OriginLike, type OriginLine, type Ref, type SaidRow, type SceneRow } from './model.js'
 import { commandNow, lineNow, saidKind, spokenOrigin } from './words.js'
 
 export const when = (at: Instant) => `${at.slice(0, 10)} ${at.slice(11, 16)}Z`
@@ -25,8 +25,8 @@ export type Lookup = { items: ReadonlyMap<ItemId, ItemRow>; scenes: ReadonlyMap<
 
 /** Who was in a scene, when it began, what it was doing. */
 function sceneParts(scene: SceneRow): string[] {
-  const doing = [...new Set(scene.said.filter((s) => s.flavor === 'doing').map((s) => s.text))]
-  return [actorNames(scene.actors), when(scene.first), ...(doing.length ? [`任务：${doing.join('；')}`] : [])]
+  const task = [...new Set(scene.said.filter((s) => s.flavor === 'doing').map((s) => s.text))]
+  return [actorNames(scene.actors), when(scene.first), ...(task.length ? [`任务：${task.join('；')}`] : [])]
 }
 
 /** The heading find puts a scene's hits under. */
@@ -40,7 +40,7 @@ export function ambiguousText(prefix: string, scenes: SceneRow[], more: boolean)
 /** What an origin seen and not said carries wherever it is shown: the app registered it, and it may be wrong. */
 const OBSERVED = '自动登记'
 
-/** An origin as its word and what qualifies it: who gave a thing brought in, and that the app only saw it. */
+/** An origin as its word and what qualifies it: who gave an imported item, and that the app only saw it. */
 function originParts(origin: OriginLike, how: How): { word: string; notes: string[] } {
   const word = origin.kind === 'made' ? '生成' : origin.kind === 'adopted' ? '来源未知' : '导入'
   const notes = [...(origin.kind === 'brought' && origin.by === 'owner' ? ['所有者提供'] : []), ...(how === 'observed' ? [OBSERVED] : [])]
@@ -74,17 +74,17 @@ export const MARK_LABEL: Record<'stale' | 'source-gone', string> = { stale: '可
 const pathOf = (lookup: Lookup, id: ItemId) => lookup.items.get(id)?.path ?? id
 
 /** What the scene was doing when `at` came: its latest `doing` up to then, else its first. */
-export function doingAt(scene: SceneRow | undefined, at: Instant): string | null {
-  const doings = scene?.said.filter((s) => s.flavor === 'doing') ?? []
-  return (doings.filter((s) => s.at <= at).at(-1) ?? doings[0])?.text ?? null
+export function taskAt(scene: SceneRow | undefined, at: Instant): string | null {
+  const tasks = scene?.said.filter((s) => s.flavor === 'doing') ?? []
+  return (tasks.filter((s) => s.at <= at).at(-1) ?? tasks[0])?.text ?? null
 }
 
 // ---- inspect: an item ----
 
 export type BasisView = { item: ItemId; path: LibraryPath | ItemId; fingerprint: string | null; state: ItemState['kind']; mark: 'stale' | 'source-gone' | null }
 export type SaidView = { flavor: SaidRow['flavor']; text: string; at: Instant; scene: SceneId; actor: FactActor; about: LibraryPath | ItemId | null }
-/** The key of the content a held copy keeps, from where it lies: held/<item>/<key>/<name>. */
-export const heldKeyOf = (path: string) => path.split('/').at(-2) ?? ''
+/** The key of the content a copy keeps, from where it lies: held/<item>/<key>/<name>. */
+export const copyKeyOf = (path: string) => path.split('/').at(-2) ?? ''
 
 export type ItemView = {
   kind: 'item'
@@ -101,7 +101,7 @@ export type ItemView = {
   state: ItemState
   fingerprint: Fingerprint | null // the content's on record; null while it was never read
   versions: Version[]
-  held: string[] // where each held copy lies, relative to the library root
+  held: string[] // where each copy lies, relative to the library root
   archived: boolean
   absorbedInto: LibraryPath | null // the bundle it is part of now
   unknownOrigin: boolean // adopted, and nobody said where it came from since
@@ -110,7 +110,7 @@ export type ItemView = {
 }
 
 /**
- * How the last look saw directory-things: `log`, the change log named places at any depth in them;
+ * How the last look saw directory items: `log`, the change log named places at any depth in them;
  * `level`, storage could not say what changed and their own level and first level were compared.
  */
 export type LastLook = { how: 'log' | 'level'; at: Instant }
@@ -122,8 +122,8 @@ export const SAID_LABEL: Record<SaidRow['flavor'], string> = { doing: '任务', 
 /** An origin a later one replaced, in one line: what it was, who said or saw it, when, in which scene. */
 export const earlierText = (e: OriginLine, owner = OWNER) => `${originLabel(e.origin, e.how)} · ${who(e.actor, owner)} · ${when(e.at)} · 场景 ${shortScene(e.scene)}`
 
-/** Whether a held copy keeps this version's content. */
-export const keeps = (held: readonly string[], ver: Version) => held.some((path) => heldKeyOf(path) === heldKey(ver.fingerprint, ver.token))
+/** Whether a copy keeps this version's content. */
+export const keeps = (held: readonly string[], ver: Version) => held.some((path) => copyKeyOf(path) === copyKey(ver.fingerprint, ver.token))
 
 export function itemText(v: ItemView): string {
   const where = v.entered.where?.cwd ? ` · 位置 ${shortDir(v.entered.where.cwd)}` : ''
@@ -247,7 +247,7 @@ function commandText(f: Extract<Fact, { kind: 'owner.op' }>): string {
   return f.request ? `批准 ${f.request.by.name} 的请求：${line}` : line
 }
 
-/** One fact as one line of text, paths as they are now where they moved since; a thing entered says how it came by its act. */
+/** One fact as one line of text, paths as they are now where they moved since; an item entered says how it came by its act. */
 export function factLine(lookup: Lookup, f: Fact): string {
   const now = (id: ItemId, then: LibraryPath) => {
     const path = pathOf(lookup, id)
@@ -257,7 +257,7 @@ export function factLine(lookup: Lookup, f: Fact): string {
     case 'said':
       return `${SAID_LABEL[f.flavor]}：${f.text}${f.about !== null ? `（关于 ${pathOf(lookup, f.about)}）` : ''}`
     case 'item.enter': {
-      // The act is the origin's word: 导入, 生成, or 登记 of a thing whose origin nobody knew.
+      // The act is the origin's word: 导入, 生成, or 登记 of an item whose origin nobody knew.
       const { word, notes } = originParts(f.origin.kind === 'made' ? { kind: 'made' } : f.origin, f.how)
       const act = f.origin.kind === 'adopted' ? '登记' : word
       const more = f.origin.kind === 'adopted' ? [word, ...notes] : notes
@@ -309,11 +309,11 @@ export function sinceText(v: SinceView): string {
 // ---- check: how the library stands ----
 
 /** What needs looking at, by kind: the key the pages and commands use, and the kind of mark it is kept as. */
-export type StandingKind = 'stale' | 'gone' | 'upstream' | 'unowned' | 'closed' | 'changed' | 'missing' | 'moved'
-export const STANDING_ORDER: readonly StandingKind[] = ['stale', 'gone', 'upstream', 'unowned', 'closed', 'changed', 'missing', 'moved']
+export type StatusKind = 'stale' | 'gone' | 'upstream' | 'unowned' | 'closed' | 'changed' | 'missing' | 'moved'
+export const STATUS_ORDER: readonly StatusKind[] = ['stale', 'gone', 'upstream', 'unowned', 'closed', 'changed', 'missing', 'moved']
 
 /** One kind of what needs looking at: how many, at least when past what storage counts, and the first ones. */
-export type StandingList = { kind: StandingKind; count: number; atLeast: boolean; rows: MarkRow[] }
+export type StatusList = { kind: StatusKind; count: number; atLeast: boolean; rows: MarkRow[] }
 
 /** How many entries a list in check names; past that it says how many there are and where they all are. */
 export const LIST_LIMIT = 20
@@ -325,7 +325,7 @@ const refsText = (refs: readonly Ref[] | undefined) => {
 }
 
 /** One row of a kind as check's line says it. */
-function standingLine(kind: StandingKind, m: MarkRow): string {
+function statusLine(kind: StatusKind, m: MarkRow): string {
   switch (kind) {
     case 'stale':
       return `  ${m.path} ← 依据 ${refsText(m.sources)} 已修改`
@@ -345,14 +345,14 @@ function standingLine(kind: StandingKind, m: MarkRow): string {
   }
 }
 
-const TITLES: Record<StandingKind, string> = { stale: '可能已过期', gone: '来源缺失', upstream: '上游已标记', unowned: '未登记', closed: '未登记的目录', changed: '外部修改', missing: '已缺失', moved: '已移动' }
-const AFTER: Partial<Record<StandingKind, string>> = {
+const TITLES: Record<StatusKind, string> = { stale: '可能已过期', gone: '来源缺失', upstream: '上游已标记', unowned: '未登记', closed: '未登记的目录', changed: '外部修改', missing: '已缺失', moved: '已移动' }
+const AFTER: Partial<Record<StatusKind, string>> = {
   unowned: '这些文件未经 put 添加。需要保留的，已知来源时用 put <库内路径> --imported 或 --generated 补充来源；不需要的归档。',
   changed: 'Agent 自己的修改，用 say revised <库内路径> 确认；所有者说明是自己修改的，加 --by owner。',
 }
 
-/** The data a section of check carries for one row, by kind: the thing, and the sources, the upstream or the new place it names. */
-function rowData(kind: StandingKind, m: MarkRow) {
+/** The data a section of check carries for one row, by kind: the item, and the sources, the upstream or the new place it names. */
+function rowData(kind: StatusKind, m: MarkRow) {
   const ref = { item: m.item as ItemId, path: m.path }
   switch (kind) {
     case 'stale':
@@ -373,11 +373,11 @@ function rowData(kind: StandingKind, m: MarkRow) {
 }
 
 /**
- * check's sections, empty ones left out. Each names at most `limit` things, then how many there are and
+ * check's sections, empty ones left out. Each names at most `limit` items, then how many there are and
  * the page that lists them all; `data` carries the same first ones, the count, and that page's command
  * when it names fewer than all. `partial`: open directories with more entries than one look lists.
  */
-export function standingSections(lists: readonly StandingList[], partial: readonly { dir: string; atLeast: number }[], limit = LIST_LIMIT): PluginSection[] {
+export function statusSections(lists: readonly StatusList[], partial: readonly { dir: string; atLeast: number }[], limit = LIST_LIMIT): PluginSection[] {
   const more = partial.map((m) => `${m.dir === '' ? '资料库根目录的' : `${m.dir}/ 的`}条目过多，仅检查了前一部分，至少还有 ${m.atLeast} 个未检查。`)
   return lists
     .filter((l) => l.count > 0)
@@ -388,8 +388,8 @@ export function standingSections(lists: readonly StandingList[], partial: readon
       const rest = l.count > shown.length ? [`  ……共 ${total} 个，查看全部：${all}`] : []
       const after = [...(l.kind === 'unowned' ? more : []), ...(AFTER[l.kind] ? [AFTER[l.kind] as string] : [])]
       const data = { count: l.count, shown: shown.map((m) => rowData(l.kind, m)), ...(rest.length > 0 ? { more: all } : {}) }
-      return { title: TITLES[l.kind], body: [...shown.map((m) => standingLine(l.kind, m)), ...rest, ...after].join('\n'), data }
+      return { title: TITLES[l.kind], body: [...shown.map((m) => statusLine(l.kind, m)), ...rest, ...after].join('\n'), data }
     })
 }
 
-export const standingTitle = (kind: StandingKind) => TITLES[kind]
+export const statusTitle = (kind: StatusKind) => TITLES[kind]

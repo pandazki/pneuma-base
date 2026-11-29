@@ -1,9 +1,9 @@
-// Things nobody registered, asked about by place (ARCHITECTURE.md「问所有者」). The loose files
-// of an open directory: register them all as brought in by the owner, or leave them as they are and
-// stop asking. A closed directory: register it as one thing, register every file in it (a named act
+// Items nobody registered, asked about by place (ARCHITECTURE.md「问所有者」). The loose files
+// of an open directory: register them all as imported by the owner, or dismiss them: leave them as
+// they are and stop asking. A closed directory: register it as one item, register every file in it (a named act
 // over all of it, which says how much first, shows its progress and stops cleanly when interrupted), or
-// leave it alone, which adds it to the library's noise so nothing mentions it again. Registering reads
-// no content: each thing is entered with what one listing of its directory said of it.
+// ignore it, which adds it to the library's ignore rules so nothing mentions it again. Registering reads
+// no content: each item is entered with what one listing of its directory said of it.
 import {
   defineCommand,
   formOf,
@@ -23,26 +23,26 @@ import {
 import { fact, newItemId, writeFacts, type Entered } from './facts.js'
 import { refresh, stateOf } from './look.js'
 import { nameOf, type SeenRow } from './model.js'
-import { getAll, looseDirs, partialDirs, standingList } from './queries.js'
+import { getAll, looseDirs, partialDirs, statusList } from './queries.js'
 
 /** How many places one look at the home page or one check asks about. */
 const ASKS = 20
 /** How many entries of a directory one listing brings while registering. */
 const LISTING = 1000
-/** How many things one fact of a register-everything act enters, so an interrupted act keeps what it did. */
+/** How many items one fact of a register-everything act enters, so an interrupted act keeps what it did. */
 const BATCH = 500
 /** How many files the look before registering everything in a directory counts at most. */
-const INSIDE_BUDGET = 5000
+const RECURSIVE_BUDGET = 5000
 
 /** A directory inside a phrase: 资料库根目录 for the root, else its path with a space on either side of it, as Latin words stand in Chinese text. */
 const around = (before: string, dir: Place, after: string) => (dir === '' ? `${before}资料库根目录${after}` : `${before}${before === '' ? '' : ' '}${dir}/ ${after}`)
 
-/** The entries of one listing nobody registered (and, with `skipLeft`, the owner did not leave): its files, and its directories that are no thing. */
-async function strays(ctx: PluginContext, dir: Place, entries: readonly Description[], skipLeft: boolean): Promise<{ files: Description[]; dirs: Description[] }> {
+/** The entries of one listing nobody registered (and, with `skipDismissed`, the owner did not dismiss): its files, and its directories that are no item. */
+async function strays(ctx: PluginContext, dir: Place, entries: readonly Description[], skipDismissed: boolean): Promise<{ files: Description[]; dirs: Description[] }> {
   const records = ctx.tools.storage.records
   const own = entries.filter((e) => !e.held && !(dir === '' && KERNEL_ENTRIES.has(nameOf(e.place))))
   const places = own.map((e) => e.place)
-  const [held, left] = await Promise.all([getAll(records, 'paths', places), skipLeft ? getAll(records, 'left', places) : new Map()])
+  const [held, left] = await Promise.all([getAll(records, 'paths', places), skipDismissed ? getAll(records, 'left', places) : new Map()])
   const free = own.filter((e) => !held.has(e.place) && !left.has(e.place))
   return { files: free.filter((e) => e.kind === 'file'), dirs: free.filter((e) => e.kind === 'dir') }
 }
@@ -56,7 +56,7 @@ const entered = (e: Description): Entered => ({
   ...(e.modified === undefined ? {} : { modified: e.modified }),
 })
 
-/** Enters these files as brought in by the owner, BATCH to a fact. */
+/** Enters these files as imported by the owner, BATCH to a fact. */
 async function enter(ctx: PluginContext, files: readonly Description[]): Promise<number> {
   for (let i = 0; i < files.length; i += BATCH) {
     const items = files.slice(i, i + BATCH).map(entered)
@@ -84,7 +84,7 @@ async function eachLevel(ctx: PluginContext, dir: Place, act: (files: Descriptio
   return n
 }
 
-/** The open directories with loose files nobody registered or left, as the last looks saw them. */
+/** The open directories with loose files nobody registered or dismissed, as the last looks saw them. */
 async function looseDirsNow(ctx: PluginContext): Promise<Place[]> {
   await refresh(ctx)
   const out: Place[] = []
@@ -104,12 +104,12 @@ const NOTHING = '无未登记的文件。'
 
 /**
  * The named whole act: every file below `dir` nobody registered, one listing at a time, each listing
- * entered as one fact before the next is read. Storage leaves noise out; the kernel's own entries at
- * the root are not the library's things; nothing below a registered directory-thing is a file of its
+ * entered as one fact before the next is read. Storage leaves out what the ignore rules cover; the kernel's own entries at
+ * the root are not the library's items; nothing below a registered directory item is a file of its
  * own. Says how far it is after each listing, and stops after the one under way when interrupted.
  */
-async function registerInside(ctx: PluginContext, dir: Place, input: string): Promise<OwnerAnswer> {
-  const scope = await ctx.tools.storage.probe(dir, INSIDE_BUDGET)
+async function registerRecursive(ctx: PluginContext, dir: Place, input: string): Promise<OwnerAnswer> {
+  const scope = await ctx.tools.storage.probe(dir, RECURSIVE_BUDGET)
   if (isFailure(scope)) return { outcome: 'refused', reason: scope.reason, text: `无法读取目录（${scope.reason}）：${input}` }
   const total = scope.exceeded ? `至少 ${scope.files}` : `${scope.files}`
   // Past what the probe counted there is no total to give: the probe stopped at its budget.
@@ -159,7 +159,7 @@ export const REGISTER = defineCommand({
     if (dir === null) return { outcome: 'refused', reason: 'not-in-library', text: `不是资料库中的目录：${input}` }
     if (recursive) {
       if (input === null) return { outcome: 'refused', reason: 'usage', text: '--recursive 需指定目录，整个资料库写 .：ledger register <目录> --recursive' }
-      return registerInside(ctx, dir, input)
+      return registerRecursive(ctx, dir, input)
     }
     await stateOf(ctx)
     let n = 0
@@ -179,12 +179,12 @@ export const DISMISS = defineCommand({
     const dir = await placeOf(ctx, input)
     if (dir === null) return { outcome: 'refused', reason: 'not-in-library', text: `不是资料库中的目录：${input}` }
     await stateOf(ctx)
-    const leave = async (files: Description[]) => {
+    const dismiss = async (files: Description[]) => {
       if (files.length > 0) await writeFacts(ctx, [fact(ctx, 'tool', { kind: 'unowned.left', paths: files.map((f) => f.place as LibraryPath) })])
       return files.length
     }
     let n = 0
-    for (const at of input === null ? await looseDirsNow(ctx) : [dir]) n += await eachLevel(ctx, at, leave)
+    for (const at of input === null ? await looseDirsNow(ctx) : [dir]) n += await eachLevel(ctx, at, dismiss)
     if (n === 0) return done(NOTHING, { left: 0 })
     return done(`已忽略 ${n} 个未登记的文件，不再提示；状态页仍列出这些文件，可在该页补充来源。`, { left: n })
   },
@@ -200,10 +200,10 @@ const filesText = (p: Probe) => `${p.exceeded ? '至少 ' : ''}${p.files} 个`
  * says first what it will register, as far as a look into the directory found.
  */
 export function closedActions(path: LibraryPath, look: Probe | null = null): Action[] {
-  const inside = ownerAction('登记目录内的文件', REGISTER, { dir: path, recursive: true })
+  const recursive = ownerAction('登记目录内的文件', REGISTER, { dir: path, recursive: true })
   return [
     { label: '登记为条目', tone: 'default', confirm: null, inputs: [], call: { face: 'agent', verb: 'put', request: { kind: 'register', path, origin: { kind: 'imported', source: null, by: 'owner' }, note: null } } },
-    { ...inside, confirm: `将登记 ${path}/ 中所有层级的全部文件${look === null ? '' : `：${filesText(look)}`}，不含已忽略的。` },
+    { ...recursive, confirm: `将登记 ${path}/ 中所有层级的全部文件${look === null ? '' : `：${filesText(look)}`}，不含已忽略的。` },
     { label: '忽略', tone: 'default', confirm: null, inputs: [], call: { face: 'owner', command: 'ignore add', args: { positional: [path], flags: {} } } },
   ]
 }
@@ -218,10 +218,10 @@ export async function closedLooks(ctx: PluginContext, paths: readonly LibraryPat
 const closedText = (path: LibraryPath, look: Probe | null) => `${path}/ 未登记${look === null ? '' : `：${probeWords(look)}`}。`
 
 /**
- * One ask for each place with things nobody registered, at most ASKS of them: the loose files of an
- * open directory, while the owner has not left them; a closed directory. Past that many, one more says
+ * One ask for each place with items nobody registered, at most ASKS of them: the loose files of an
+ * open directory, while the owner has not dismissed them; a closed directory. Past that many, one more says
  * how many places are left and where they are all listed. Each place is asked about until it is
- * answered: registered, left, or made noise.
+ * answered: registered, dismissed, or ignored.
  */
 export async function unownedAsks(ctx: PluginContext): Promise<PluginAsk[]> {
   await refresh(ctx)
@@ -235,7 +235,7 @@ export async function unownedAsks(ctx: PluginContext): Promise<PluginAsk[]> {
     actions: [ownerAction('全部标记为我导入', REGISTER, { dir: dir === '' ? '.' : dir, recursive: false }), ownerAction('忽略且不再提示', DISMISS, { dir: dir === '' ? '.' : dir })],
     suggested: 0,
   }))
-  const closed = await standingList(records, 'closed', false, ASKS)
+  const closed = await statusList(records, 'closed', false, ASKS)
   const looks = await closedLooks(ctx, closed.rows.map((m) => m.path))
   for (const m of closed.rows) {
     const look = looks.get(m.path) ?? null

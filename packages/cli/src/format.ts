@@ -117,7 +117,7 @@ function levelText(dir: string, level: Level): string[] {
   return [`第一层，${count}：`, ...named, ...rest]
 }
 
-/** A directory that is no thing, or an ignored place. */
+/** A directory that is no item, or an ignored place. */
 function placeText(p: PlaceFacts): string[] {
   switch (p.kind) {
     case 'open':
@@ -248,7 +248,7 @@ function fitted<J>(parts: number, shape: (kept: number) => Shaped<J>): Shaped<J>
   return best
 }
 
-const STANDING_REST = '完整状态：show ledger.status；需所有者处理的事项：首页的「待处理」。'
+const STATUS_REST = '完整状态：show ledger.status；需所有者处理的事项：首页的「待处理」。'
 
 /** check's parts in the order its text prints them: each section, the caller's requests, each ask. */
 function checkParts(r: CheckResult): Part<unknown>[] {
@@ -273,7 +273,7 @@ export function checkAnswer(r: CheckResult, commands: readonly OwnerCommandInfo[
   const parts = checkParts(r)
   return fitted(parts.length, (n) => {
     const kept = keptCheck(r, parts.slice(0, n))
-    const cut = cutOf(parts.slice(n), STANDING_REST)
+    const cut = cutOf(parts.slice(n), STATUS_REST)
     const own = checkLines(kept, commands, root)
     const lines = [...(own.length === 0 && cut === null ? ['无可报告内容'] : own), ...tail([], r.problems), ...(cut === null ? [] : [cutLine(cut)])]
     return { json: { ...kept, ...(cut === null ? {} : { cut }) }, lines }
@@ -299,7 +299,7 @@ export function startAnswer(
   const heading = (title: string, lines: string[]) => (lines.length > 0 ? [title, ...lines] : [])
   const entries = entriesOf(find.hits)
   const parts: Part<unknown>[] = [...checkParts(check), ...entries.map((value) => ({ kind: 'hits' as const, value }))]
-  const where = `${STANDING_REST}全部可能相关的条目：find ${quote(sentence)}`
+  const where = `${STATUS_REST}全部可能相关的条目：find ${quote(sentence)}`
   return fitted(parts.length, (n) => {
     const kept = parts.slice(0, n)
     const c = keptCheck(check, kept)

@@ -155,7 +155,7 @@ test('a plugin’s pages appear when installed, draw each kind of block, and go 
     await submit.click()
     await expect(page.getByRole('status')).toContainText('前缀是 shop1')
 
-    // Switched off on the config page: the pages are gone.
+    // Switched off on the settings page: the pages are gone.
     await nav.getByRole('button', { name: '设置' }).click()
     await page.getByRole('region', { name: '插件' }).getByRole('switch', { name: 'pager' }).click()
     await expect(nav.getByRole('button', { name: '块的样例' })).toHaveCount(0)

@@ -1,8 +1,8 @@
-// Find, asked of the rows (ARCHITECTURE.md「找和看」): the registered things and the
+// Find, asked of the rows (ARCHITECTURE.md「找和看」): the registered items and the
 // scenes, matched by what the records hold (the path, what was said, the notes of the puts, where a
-// thing came from); no file is read and nothing unregistered is among the hits. The `find` table is
-// read a page at a time and only the rows that match are kept. A scene that matches brings the things
-// entered in it. For start, the caller's own things match by their path only and come bare: the ledger
+// item came from); no file is read and nothing unregistered is among the hits. The `find` table is
+// read a page at a time and only the rows that match are kept. A scene that matches brings the items
+// entered in it. For start, the caller's own items match by their path only and come bare: the ledger
 // gives a session nothing about itself.
 import { shortDir, type FindRequest, type LibraryPath, type PluginContext, type PluginHit } from '@pneuma-base/kernel'
 import { posix } from 'node:path'
@@ -19,7 +19,7 @@ type Found = { item: ItemFind } | { scene: SceneId }
 
 /** How many matching rows one find keeps to rank; past that it ranks the ones it found first. */
 const KEPT = 2000
-/** How many things of one matching scene come with it. */
+/** How many items of one matching scene come with it. */
 const PER_SCENE = 20
 
 const isItem = (row: FindRow): row is ItemFind => 'item' in row
@@ -40,7 +40,7 @@ const bareHit = (path: LibraryPath): PluginHit => ({ path, title: posix.basename
 /** The origin a find's filter names, as the rows keep it: undefined without the filter, null for a word that names none. */
 const originFilter = (req: FindRequest) => (req.filters.origin === undefined ? undefined : storedOrigin(req.filters.origin))
 
-/** The rows a find with these filters reads: by the scene or the origin it names, else every thing (and every scene), page by page. */
+/** The rows a find with these filters reads: by the scene or the origin it names, else every item (and every scene), page by page. */
 async function* rowsOf(ctx: PluginContext, req: FindRequest): AsyncGenerator<FindRow[]> {
   const records = ctx.tools.storage.records
   const { scene } = req.filters
@@ -58,7 +58,7 @@ async function* rowsOf(ctx: PluginContext, req: FindRequest): AsyncGenerator<Fin
   for (const prefix of ['l|', ...(req.includeArchived ? ['a|'] : []), 's|']) for await (const page of pagesOf<FindRow>(records, 'find', prefix)) yield page.map((r) => r.value)
 }
 
-/** The things and scenes that match the words of the request, best first; for start, then the things of the scenes that matched. */
+/** The items and scenes that match the words of the request, best first; for start, then the items of the scenes that matched. */
 export async function findHits(req: FindRequest, ctx: PluginContext): Promise<PluginHit[]> {
   const records = ctx.tools.storage.records
   const terms = ctx.tools.searchTerms(req.text, req.match)
@@ -80,7 +80,7 @@ export async function findHits(req: FindRequest, ctx: PluginContext): Promise<Pl
   const name = (c: { hit: Found }) => ('item' in c.hit ? c.hit.item.path : c.hit.scene)
   candidates.sort((a, b) => (name(a) < name(b) ? -1 : name(a) > name(b) ? 1 : 0))
   const ranked = ctx.tools.rankHits(candidates, terms, req.match)
-  // A scene that matches brings the things entered in it: the things of what was being done then.
+  // A scene that matches brings the items entered in it: the items of what was being done then.
   const theirs: ItemFind[] = []
   const hit = new Set(ranked.flatMap((f) => ('item' in f ? [f.item.item] : [])))
   for (const f of ranked) {
@@ -96,7 +96,7 @@ export async function findHits(req: FindRequest, ctx: PluginContext): Promise<Pl
   })
 }
 
-/** The scene and origin of each found path that is a thing this find would give: start's own session left out. A file nobody registered gets nothing. */
+/** The scene and origin of each found path that is an item this find would give: start's own session left out. A file nobody registered gets nothing. */
 export async function foundHits(paths: readonly LibraryPath[], req: FindRequest, ctx: PluginContext): Promise<PluginHit[]> {
   const records = ctx.tools.storage.records
   const skip = req.skipOwnSession ? sceneOf(ctx) : null

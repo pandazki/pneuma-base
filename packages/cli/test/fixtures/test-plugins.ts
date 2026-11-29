@@ -87,8 +87,8 @@ const LONG_URL = 'http://127.0.0.1:18080/apps/a-rather-long-application-name-for
 const bump: Action = { label: '加一', tone: 'default', confirm: '把计数加一？', inputs: [], call: owner('pager bump') }
 const counter = (data: unknown, entry = 'counter.html'): Block => ({ kind: 'custom', entry, height: 140, text: `计数：${JSON.stringify(data)}`, data, actions: { bump } })
 
-/** The view with each thing the first tier added, and the second tier's own page. */
-async function newThings(ctx: PluginContext): Promise<Block[]> {
+/** The view with each item the first tier added, and the second tier's own page. */
+async function newItems(ctx: PluginContext): Promise<Block[]> {
   const toFile = { view: 'item', params: { path: 'pager.md' }, target: 'panel' as const }
   const site = (key: string, url: string, link: typeof toFile | null = null) => ({ key, cells: { name: { text: key }, address: { text: url, mono: true, href: url, copy: true as const } }, link, actions: [] })
   return [
@@ -164,7 +164,7 @@ function marks(): Block[] {
   ]
 }
 
-/** Declares one view that uses every kind of block, and one kind no page knows; one with each newer thing; and two for how often a view is asked. */
+/** Declares one view that uses every kind of block, and one kind no page knows; one with each newer item; and two for how often a view is asked. */
 export const pager: Plugin = {
   contract: 2,
   name: pluginName('pager'),
@@ -199,7 +199,7 @@ export const pager: Plugin = {
   ],
   onItemView: async (path) => ({ title: '插件 pager 画的', blocks: [counter({ count: 0, note: `面板里的 ${path}` })] }),
   onView: async (req, ctx) => {
-    if (req.view === 'pager.new') return { title: '新的块', subtitle: '链接、外部页面、带动作的时间线、带校验的输入、插件自己画的页', blocks: await newThings(ctx) }
+    if (req.view === 'pager.new') return { title: '新的块', subtitle: '链接、外部页面、带动作的时间线、带校验的输入、插件自己画的页', blocks: await newItems(ctx) }
     if (req.view === 'pager.still') return { title: '不自己更新的页', subtitle: null, blocks: [{ kind: 'text', text: '只在库变了或做了操作之后才重取。', tone: 'neutral' }] }
     if (req.view === 'pager.marks') return { title: '标记和第二格', subtitle: null, blocks: marks() }
     if (req.view === 'pager.ticking') return { title: '自己更新的页', subtitle: null, blocks: [{ kind: 'text', text: '每 5 秒重取一次。', tone: 'neutral' }], refresh: 5 }

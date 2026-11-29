@@ -199,7 +199,7 @@ export async function shoot(page: Page, name: string, dir = join(tmpdir(), 'pneu
 
 // ---- the relay of packages/cli/test/relay.test.ts, as a library to look at ----
 
-const DOING = '给电子书小店选支付服务'
+const TASK = '给电子书小店选支付服务'
 const DECIDED = '主人决定用 Paddle，因为它替他处理欧洲的税'
 const SOURCES = {
   'payments/sources/stripe-pricing.html': 'https://stripe.com/pricing',
@@ -207,7 +207,7 @@ const SOURCES = {
   'payments/sources/lemonsqueezy-pricing.html': 'https://www.lemonsqueezy.com/pricing',
 }
 
-/** Session A (claude-code) brings four sources and makes two things; session B (codex) makes one from A's output. */
+/** Session A (claude-code) brings four sources and makes two items; session B (codex) makes one from A's output. */
 export function relay(pb: Cli): string {
   const lib = join(tempDir(), 'lib')
   const dirA = tempDir('pb-e2e-a-')
@@ -223,7 +223,7 @@ export function relay(pb: Cli): string {
   writeFileSync(join(dirB, 'integration.md'), '# 接入 Paddle\n')
   const A = (args: string[], input?: string) => pb.run(['@claude', ...args, '--session', 'sess-a'], { cwd: dirA, ...(input === undefined ? {} : { input }) })
   const B = (args: string[]) => pb.run(['@codex', ...args], { cwd: dirB, env: { PNEUMA_BASE_SESSION: 'sess-b' } })
-  A(['start', DOING])
+  A(['start', TASK])
   A(['put', 'stripe.html', '--to', 'payments/sources/stripe-pricing.html', '--imported', '--source', SOURCES['payments/sources/stripe-pricing.html']])
   A(['put', 'paddle.html', '--to', 'payments/sources/paddle-pricing.html', '--imported', '--source', SOURCES['payments/sources/paddle-pricing.html']])
   A(['put', '-', '--to', 'payments/sources/lemonsqueezy-pricing.html', '--imported', '--source', SOURCES['payments/sources/lemonsqueezy-pricing.html']], '<html>Lemon Squeezy: 5% + 50c</html>')

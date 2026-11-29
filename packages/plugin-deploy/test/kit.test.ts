@@ -2,7 +2,7 @@
 // state × operation table for each operation (the sdk's kit-model test walks every cell), a target
 // that reports what it serves (a site removed behind the plugin's back, a publish that crashed
 // halfway, a target that cannot be read), a target's own content id and site names, its additions to
-// the page, and removing the plugin while sites are online.
+// the page, and removing the plugin while sites are published.
 import { createHash } from 'node:crypto'
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -139,7 +139,7 @@ async function library(plugin: Plugin, noTarget = false) {
     move: (from: string, to: string) => agentFace.put({ kind: 'move', from, to }, as(claude)),
     archive: (path: string, kind: 'archive' | 'unarchive' = 'archive') => agentFace.archive({ kind, path }, as(claude)),
     check: () => agentFace.check({ since: null, includeArchived: false }, as(claude)),
-    /** What `<name> list` says of each declared thing. */
+    /** What `<name> list` says of each declared item. */
     list: async () => ((await cmd(`${plugin.name} list`)) as { data: { path: string; status: string; site: string | null; url: string | null }[] }).data,
     /** The fingerprint storage gives of the content at a path. */
     fingerprint: async (path: string) => {
@@ -217,9 +217,9 @@ describe('the state × operation table, one cell per operation, through the plug
       const cell = `${state}, ${op}`
       const done = await at(state)
       await OPS[op]?.(done.l)
-      const [thing] = await done.l.list()
-      expect(thing?.status, cell).toBe(ok)
-      expect(holds(done.fake), cell).toEqual(ok === 'published' ? new Map([[siteName(thing?.path as LibraryPath), await done.l.fingerprint(thing?.path as string)]]) : new Map())
+      const [item] = await done.l.list()
+      expect(item?.status, cell).toBe(ok)
+      expect(holds(done.fake), cell).toEqual(ok === 'published' ? new Map([[siteName(item?.path as LibraryPath), await done.l.fingerprint(item?.path as string)]]) : new Map())
 
       const stuck = await at(state)
       const before = holds(stuck.fake)
@@ -481,11 +481,11 @@ describe('the plugin the kit makes', () => {
     await l.cmd('fake publish', ['sites/one'])
     const page = await plugin.onView?.({ view: 'fake.sites', params: {} }, l.pctx())
     expect(page?.subtitle).toBe('2 个已发布')
-    const [head, where, things, own] = page?.blocks ?? []
+    const [head, where, list, own] = page?.blocks ?? []
     expect(head).toMatchObject({ kind: 'actions', head: true, actions: [{ label: '发布条目', icon: 'plus', as: 'primary', call: { command: 'fake publish' } }] })
     expect(where).toMatchObject({ kind: 'list', items: [{ cell: { text: '假的 w' }, actions: [{ label: '更换部署目标…', as: 'menu' }, { label: '断开连接', as: 'menu', confirm: expect.stringContaining('假的 w') }] }] })
     const shop = url(siteName('sites/shop' as LibraryPath))
-    const items = things?.kind === 'list' ? things.items : []
+    const items = list?.kind === 'list' ? list.items : []
     expect(items.map((i) => [i.cell.text, i.note, i.cell.tag?.text ?? null, i.aside ?? null, i.toggle?.on, i.toggle?.action.label])).toEqual([
       ['one', 'sites', '只有一个文件', expect.objectContaining({ text: url(siteName('sites/one' as LibraryPath)) }), true, '取消发布'],
       ['shop', 'sites', null, { text: shop, mono: true, href: shop, copy: true }, true, '取消发布'],
@@ -503,7 +503,7 @@ describe('the plugin the kit makes', () => {
       { kind: 'text', tone: 'info', text: '假的目标的说明' },
     ])
 
-    // A thing not as it should be, and an empty page.
+    // An item not as it should be, and an empty page.
     {
       const { fake, adapter } = fakeTarget()
       const plugin = deployPlugin('fake', adapter)
@@ -515,12 +515,12 @@ describe('the plugin the kit makes', () => {
       await l.cmd('fake publish', [P])
       fake.fail = true
       await l.put(P, 'v2')
-      const [head, , things] = await page()
+      const [head, , list] = await page()
       expect(head?.kind === 'actions' && head.actions.map((a) => [a.label, a.as])).toEqual([
         ['发布条目', 'primary'],
         ['重试', 'icon'],
       ])
-      expect(things?.kind === 'list' && things.items[0]?.cell.tag).toEqual({ text: '待发布', tone: 'warn', tip: '开关已开启，部署目标上不是当前内容' })
+      expect(list?.kind === 'list' && list.items[0]?.cell.tag).toEqual({ text: '待发布', tone: 'warn', tip: '开关已开启，部署目标上不是当前内容' })
       // The panel says the mark, its reason and the address in one line.
       const panel = await plugin.onItemView?.(P, l.pctx())
       expect(panel?.blocks[0]).toEqual({
@@ -871,7 +871,7 @@ function notingTarget(opts: { view?: (env: { plugin: string }) => TargetView<Not
   return { adapter, asks, served }
 }
 
-/** The rows of the things on the kit's page: its last list. */
+/** The rows of the items on the kit's page: its last list. */
 const itemsOf = (blocks: Block[]) => blocks.filter((b): b is Extract<Block, { kind: 'list' }> => b.kind === 'list').at(-1)?.items ?? []
 
 describe('what a target shows', () => {

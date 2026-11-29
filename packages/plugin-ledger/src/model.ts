@@ -13,10 +13,10 @@ export const ROWS_VERSION = 4
 export type OriginLike = Exclude<LedgerOrigin, { kind: 'made' }> | { kind: 'made' }
 export const lean = (origin: LedgerOrigin): OriginLike => (origin.kind === 'made' ? { kind: 'made' } : origin)
 
-/** How it became known where a thing came from: who said or saw which origin, when, in which scene. */
+/** How it became known where an item came from: who said or saw which origin, when, in which scene. */
 export type OriginLine = { origin: OriginLike; how: How; at: Instant; scene: SceneId; actor: FactActor; where: Envelope['where'] | null }
 
-/** What a look found a thing to be against its record. */
+/** What a look found an item to be against its record. */
 export type LookState = 'consistent' | 'changed' | 'missing' | 'moved'
 
 export type ItemState =
@@ -27,13 +27,13 @@ export type ItemState =
   | { kind: 'removed' }
   | { kind: 'absorbed'; into: ItemId; now: Fingerprint | 'unknown' | null } // its file is part of a bundle now; `now` is its recorded content while the bundle is as recorded, unknown once the bundle changed, null when the bundle is gone
 
-/** What needs looking at in the things not archived, as recorded, and whether it is archived: one thing's part of the statistics' 「库收拾得怎么样」. */
+/** What needs looking at in the items not archived, as recorded, and whether it is archived: one item's part of the statistics' 「库收拾得怎么样」. */
 export type OpenFlags = { stale: boolean; changed: boolean; unknown: boolean; archived: boolean }
 
-/** A made thing's part of 「以前的东西被接着用了吗」, as last counted into the hour it was made in. */
+/** A made item's part of 「以前的东西被接着用了吗」, as last counted into the hour it was made in. */
 export type Reuse = { hour: string; actor: string; fromLibrary: boolean; otherSession: boolean; otherAgent: boolean; uses: ItemId[] }
 
-/** A thing as the rows keep it. */
+/** An item as the rows keep it. */
 export type ItemRow = {
   id: ItemId
   path: LibraryPath
@@ -48,7 +48,7 @@ export type ItemRow = {
   fingerprint: Fingerprint | null
   size: number
   modified: string | null
-  entries: { name: string; token: string }[] | null // a directory-thing's first level as last taken as recorded
+  entries: { name: string; token: string }[] | null // a directory item's first level as last taken as recorded
   origin: OriginLike
   basis: Basis
   entered: OriginLine
@@ -63,14 +63,14 @@ export type ItemRow = {
   // Its rows in `marks`, and whether a source of its own carries a mark.
   marks: string[]
   marked: boolean
-  open: OpenFlags | null // as last counted; null for a thing removed or absorbed
+  open: OpenFlags | null // as last counted; null for an item removed or absorbed
   reuse: Reuse | null
   find: string | null // its key in `find`
   cls: ItemClass | null // what the library page counts it as, as last counted
   time: string | null // its key in `bytime`
 }
 
-/** What the library page shows a thing under: how it came, or archived. */
+/** What the library page shows an item under: how it came, or archived. */
 export type ItemClass = 'brought' | 'made' | 'adopted' | 'archived'
 export const classOf = (item: ItemRow): ItemClass | null => (!live(item) ? null : archived(item) ? 'archived' : item.origin.kind)
 
@@ -90,7 +90,7 @@ export type SceneRow = {
   put: ItemId[] // the first ones entered here
   puts: number
   brought: number
-  sources: ItemId[] // what the things entered here were made from, each once
+  sources: ItemId[] // what the items entered here were made from, each once
   outside: string[]
   decided: number
   lastDecided: string | null
@@ -112,7 +112,7 @@ export const unlisted = (): SeenRow => ({ token: '', entries: [], more: 0, stray
 
 export type MarkKind = 'stale' | 'gone' | 'upstream' | 'unowned' | 'closed' | 'changed' | 'missing' | 'moved'
 export type Ref = { item: ItemId; path: LibraryPath | ItemId }
-/** One row of what needs looking at: a thing with a mark or a state, or a stray of an open directory. */
+/** One row of what needs looking at: an item with a mark or a state, or a stray of an open directory. */
 export type MarkRow = { kind: MarkKind; item: ItemId | null; path: LibraryPath; sources?: Ref[]; to?: LibraryPath; adopted?: true; token?: string | null; size?: number | null; modified?: string | null }
 
 export type HistoryRow =
@@ -132,16 +132,16 @@ export type HistoryRow =
     }
   | { kind: 'said'; id: string; flavor: 'doing' | 'decided' | 'note'; text: string; at: Instant; scene: SceneId; actor: FactActor; about: ItemId | null }
 
-/** A held copy: content a new version replaced, kept in the ledger's own place under `held/`. */
-export type HeldRow = { item: ItemId; key: string; place: Place; path: string; fingerprint: Fingerprint | null; at: Instant }
+/** A copy: content a new version replaced, kept in the ledger's own place under `held/`. */
+export type CopyRow = { item: ItemId; key: string; place: Place; path: string; fingerprint: Fingerprint | null; at: Instant }
 
 export type FindRow = { item: ItemId; path: LibraryPath; shown: string; texts: string; scene: SceneId; origin: OriginLike; how: How; bundle: boolean } | { scene: SceneId; texts: string }
 
-/** The directory a held copy of a version lies in: the version's fingerprint, else the first 16 hex of the sha256 of its token. */
-export const heldKey = (fingerprint: Fingerprint | null, token: string | null): string => fingerprint ?? createHash('sha256').update(token ?? '').digest('hex').slice(0, 16)
+/** The directory a copy of a version lies in: the version's fingerprint, else the first 16 hex of the sha256 of its token. */
+export const copyKey = (fingerprint: Fingerprint | null, token: string | null): string => fingerprint ?? createHash('sha256').update(token ?? '').digest('hex').slice(0, 16)
 
 export const archived = (item: { path: LibraryPath }) => regionOf(item.path) === 'archive'
-/** A thing that counts as registered now: not removed, not part of a bundle. */
+/** An item that counts as registered now: not removed, not part of a bundle. */
 export const live = (item: ItemRow) => !item.removed && item.absorbedInto === null
 export const parentOf = (path: LibraryPath | Place): Place => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '')
 export const nameOf = (place: Place) => place.slice(place.lastIndexOf('/') + 1)
@@ -184,14 +184,14 @@ export function versionNow(item: ItemRow | undefined, bundle?: ItemRow): { token
   return { token: item.token, fingerprint: item.fingerprint }
 }
 
-/** What a thing as recorded counts toward 「库收拾得怎么样」; null for a thing removed or part of a bundle. */
+/** What an item as recorded counts toward 「库收拾得怎么样」; null for an item removed or part of a bundle. */
 export function openOf(item: ItemRow, stale: boolean): OpenFlags | null {
   if (!live(item)) return null
   if (archived(item)) return { stale: false, changed: false, unknown: false, archived: true }
   return { stale, changed: item.last.claimed && item.last.how === 'observed', unknown: item.unknownOrigin, archived: false }
 }
 
-/** Whether a source, as recorded, holds other content than a made thing's basis row recorded of it, or is gone. */
+/** Whether a source, as recorded, holds other content than a made item's basis row recorded of it, or is gone. */
 export function staleAsRecorded(row: Basis['items'][number], source: ItemRow | undefined): boolean {
   if (!source || source.removed) return true
   if (row.fingerprint && source.fingerprint) return row.fingerprint !== source.fingerprint
@@ -200,12 +200,12 @@ export function staleAsRecorded(row: Basis['items'][number], source: ItemRow | u
 }
 
 /**
- * What the look expects at a thing's places when it asks storage to compare every registered place
+ * What the look expects at an item's places when it asks storage to compare every registered place
  * (`lookRows` over table `tokens`): as recorded while it is consistent, what the last look found while
  * it is changed, nothing there while it is missing. No expectation, so storage always answers it, while
- * its token or a directory-thing's first level is unknown, and while it is moved: each look finds it
- * missing and finds where it went again. A directory-thing expects each entry of its first level as
- * recorded. A thing not registered at its path expects nothing anywhere.
+ * its token or a directory item's first level is unknown, and while it is moved: each look finds it
+ * missing and finds where it went again. A directory item expects each entry of its first level as
+ * recorded. An item not registered at its path expects nothing anywhere.
  */
 export function expectations(item: ItemRow): [Place, string | null][] {
   if (!live(item) || !item.holds) return []
@@ -216,7 +216,7 @@ export function expectations(item: ItemRow): [Place, string | null][] {
 
 // ---- writing the tables, each with the fields it is asked by ----
 
-/** A thing's row, and what the look expects at its places: a row of `tokens` each, the place its key and the thing its value. A row no thing expects any more goes when storage answers it. */
+/** An item's row, and what the look expects at its places: a row of `tokens` each, the place its key and the item its value. A row no item expects any more goes when storage answers it. */
 export function putItem(tx: Tx, item: ItemRow): void {
   tx.set('items', item.id, item)
   for (const [place, token] of expectations(item)) tx.set('tokens', place, item.id, token === null ? undefined : { token })

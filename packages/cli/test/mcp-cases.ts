@@ -71,7 +71,7 @@ export const PARITY_CASES: [string, Record<string, unknown>, string[], string?][
   ['find', { text: 'notes', 'include-archived': true }, ['find', 'notes', '--include-archived']],
   ['find', { text: '乙', origin: 'generated' }, ['find', '乙', '--origin', 'generated']],
   ['inspect', { target: 'notes/b.md' }, ['inspect', 'notes/b.md']],
-  // An agent that cannot read files reads a thing through inspect: the tool gains it from the verbs table.
+  // An agent that cannot read files reads an item through inspect: the tool gains it from the verbs table.
   ['inspect', { target: 'notes/a.md', content: true }, ['inspect', 'notes/a.md', '--content']],
   ['put', { text: '# 甲\n下单流程\n', to: 'notes/a.md', imported: true }, ['put', '-', '--to', 'notes/a.md', '--imported'], '# 甲\n下单流程\n'],
   ['put', { what: 'notes/b.md', to: 'notes/a.md' }, ['put', 'notes/b.md', '--to', 'notes/a.md']],

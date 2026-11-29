@@ -60,7 +60,7 @@ test('in the app: the drop area, what the app tells the page, and the menu bar p
   const decide = panel.getByRole('region', { name: '待处理' })
   await expect(decide.locator('.asks-row')).toHaveCount(3)
   await expect(decide.getByRole('link', { name: /1/ })).toBeVisible()
-  // What happened: one line each, the thing by its name; that a deployable site was declared is not a row.
+  // What happened: one line each, the item by its name; that a deployable site was declared is not a row.
   const latest = panel.getByRole('region', { name: '最近动态' })
   await expect(latest.getByRole('listitem')).toHaveCount(6)
   await expect(latest.getByRole('listitem').first().locator('.feed-name')).toHaveText('b.md')

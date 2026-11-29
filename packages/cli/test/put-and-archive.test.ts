@@ -98,8 +98,8 @@ describe('a directory thing and the archive through the command line, no plugin 
 
 describe('@grant', () => {
   it('binds the library and the agent from any directory and refuses writes outside its area; the same grant issued again keeps its id; an unknown, a revoked and a clashing grant are refused with exit 2', () => {
-    const issued = sb.run(['grant', 'create', 'claude', '--library', lib, '--agent', 'claude-code', '--area', 'work', '--json'])
-    expect(issued.code, issued.stderr).toBe(0)
+    const created = sb.run(['grant', 'create', 'claude', '--library', lib, '--agent', 'claude-code', '--area', 'work', '--json'])
+    expect(created.code, created.stderr).toBe(0)
     const localCopy = join(sb.home, '.pneuma-base', 'grants', 'claude.json')
     const file = JSON.parse(readFileSync(localCopy, 'utf8'))
     expect(file).toMatchObject({ name: 'claude', library: lib })

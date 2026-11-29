@@ -1,4 +1,4 @@
-// What the ledger shows in the management UI: the library page, the standing page, the held copies,
+// What the ledger shows in the management UI: the library page, the status page, the copies,
 // its section of the kernel's item panel, and the pieces its feeds share (feeds.ts). Each page is
 // built from the rows it shows, read by query a page at a time.
 import {
@@ -31,23 +31,23 @@ import {
 } from '@pneuma-base/kernel'
 import { reopenFor } from './conversation.js'
 import type { FactActor, How, SceneId } from './facts.js'
-import { HELD_DROP, HELD_RESTORE, type heldCopies } from './held.js'
+import { COPIES_DROP, COPIES_RESTORE, type copiesPage } from './copies.js'
 import { archived, stateOfRow, type ItemRow, type MarkRow, type OriginLike, type SceneRow } from './model.js'
 import { DEFAULT_PERIOD, PERIODS } from './stats.js'
 import { closedActions } from './unowned.js'
-import { earlierText, heldKeyOf, keeps, LIST_LIMIT, MARK_LABEL, originLabel, SAID_LABEL, shortScene, STANDING_ORDER, standingTitle, STATE_LABEL, when, who, type ItemView, type Lookup, type StandingKind, type StandingList } from './views.js'
+import { earlierText, copyKeyOf, keeps, LIST_LIMIT, MARK_LABEL, originLabel, SAID_LABEL, shortScene, STATUS_ORDER, statusTitle, STATE_LABEL, when, who, type ItemView, type Lookup, type StatusKind, type StatusList } from './views.js'
 import { commandNow } from './words.js'
 
 export const HOME_VIEW = 'ledger.home'
 export const ITEMS_VIEW = 'ledger.items'
 export const SCENES_VIEW = 'ledger.scenes'
 export const SCENE_VIEW = 'ledger.scene'
-export const STANDING_VIEW = 'ledger.status'
+export const STATUS_VIEW = 'ledger.status'
 export const ACTIVITY_VIEW = 'ledger.activity'
-export const HELD_VIEW = 'ledger.copies'
+export const COPIES_VIEW = 'ledger.copies'
 export const STATS_VIEW = 'ledger.stats'
 
-/** What the library page shows: the things not archived, those brought in or made of them, or the archived ones. */
+/** What the library page shows: the items not archived, those brought in or made of them, or the archived ones. */
 const SHOWS: { value: string; label: string }[] = [
   { value: '', label: '全部' },
   { value: 'imported', label: '导入' },
@@ -61,7 +61,7 @@ export const WHO_OPTIONS: { value: string; label: string }[] = [
   { value: 'owner', label: '我' },
 ]
 
-// The library page takes `dir` from its folder tree and the standing page `kind` from the home
+// The library page takes `dir` from its folder tree and the status page `kind` from the home
 // page's links; neither is a filter of the page's head, so neither is declared. `after` continues a
 // long page where its last part ended.
 export const LEDGER_VIEWS: readonly ViewDecl[] = [
@@ -78,8 +78,8 @@ export const LEDGER_VIEWS: readonly ViewDecl[] = [
   },
   { id: STATS_VIEW, title: '统计', icon: 'chart-column', nav: true, filters: [{ name: 'period', label: '时间', options: [...PERIODS], default: DEFAULT_PERIOD }], with: ACTIVITY_VIEW },
   { id: SCENES_VIEW, title: '场景', icon: 'history', nav: true, filters: [], with: ACTIVITY_VIEW },
-  { id: STANDING_VIEW, title: '状态', icon: 'gauge', nav: true, filters: [], with: ITEMS_VIEW },
-  { id: HELD_VIEW, title: '历史副本', icon: 'box', nav: true, filters: [], with: ITEMS_VIEW },
+  { id: STATUS_VIEW, title: '状态', icon: 'gauge', nav: true, filters: [], with: ITEMS_VIEW },
+  { id: COPIES_VIEW, title: '历史副本', icon: 'box', nav: true, filters: [], with: ITEMS_VIEW },
   { id: SCENE_VIEW, title: '场景', icon: 'history', nav: false, filters: [] },
   { id: HOME_VIEW, title: '最近动态', icon: 'house', nav: false, filters: [], home: true },
 ]
@@ -128,9 +128,9 @@ export function grantCell(a: FactActor, grants: readonly Grant[]): Cell | null {
 }
 
 /** What a scene was doing: what it said it was doing, else the owner operations done in it; null when neither. */
-export function sceneDoing(scene: SceneRow): string | null {
-  const doing = [...new Set(scene.said.filter((s) => s.flavor === 'doing').map((s) => s.text))]
-  if (doing.length > 0) return doing.join('；')
+export function sceneTask(scene: SceneRow): string | null {
+  const task = [...new Set(scene.said.filter((s) => s.flavor === 'doing').map((s) => s.text))]
+  if (task.length > 0) return task.join('；')
   const commands = [...new Set(scene.ops.map((op) => commandNow(op.command)))]
   const prefix = scene.ops.every((op) => op.actor.kind === 'owner') ? '所有者操作' : '执行命令'
   return commands.length > 0 ? `${prefix}：${commands.join('、')}` : null
@@ -139,9 +139,9 @@ export function sceneDoing(scene: SceneRow): string | null {
 /** A scene as a link: what it was doing, else its short id; with how to open its conversation again while that is on this machine. */
 export function sceneCell(lookup: Lookup, id: SceneId): Cell {
   const scene = lookup.scenes.get(id)
-  const doing = scene ? sceneDoing(scene) : null
+  const task = scene ? sceneTask(scene) : null
   const reopen = scene ? reopenFor(scene) : null
-  return { text: doing ?? `场景 ${shortScene(id)}`, link: sceneLink(id), ...(reopen === null ? {} : { reopen }) }
+  return { text: task ?? `场景 ${shortScene(id)}`, link: sceneLink(id), ...(reopen === null ? {} : { reopen }) }
 }
 
 // ---- the owner's operations: each a call to one of the two faces ----
@@ -155,7 +155,7 @@ const input = (name: string, label: string, opts: Partial<Omit<ActionInput, 'nam
   ...(opts.multiple ? { multiple: true } : {}),
 })
 
-/** Giving a thing nobody registered its provenance: put register, brought in or made. Empty fields count as not given. */
+/** Giving an item nobody registered its provenance: put register, imported or generated. Empty fields count as not given. */
 function provenanceActions(path: string): Action[] {
   return [
     {
@@ -191,14 +191,14 @@ const acceptAction = (path: string): Action => ({
   call: { face: 'agent', verb: 'say', request: { kind: 'revised', about: path, text: null, args: {} } },
 })
 
-/** Taking a held copy back to a new path: ledger copies restore. The suggested path is the item's with the old version's key in its name. */
+/** Taking a copy back to a new path: ledger copies restore. The suggested path is the item's with the old version's key in its name. */
 function restoreAction(item: string, path: LibraryPath, isArchived: boolean, key: string): Action {
   const base = isArchived ? (originalPath(path) ?? path) : path
-  const form = formOf(HELD_RESTORE, { fixed: { item, fingerprint: key }, values: { to: withSuffix(base, key.slice(0, 8)) } })
+  const form = formOf(COPIES_RESTORE, { fixed: { item, fingerprint: key }, values: { to: withSuffix(base, key.slice(0, 8)) } })
   return { label: '恢复到新路径', tone: 'default', confirm: null, as: 'icon', icon: 'archive-restore', ...form }
 }
 
-/** Saying something about a thing in one sentence: a note, written where its history is; a decision, from the menu. */
+/** Saying something about an item in one sentence: a note, written where its history is; a decision, from the menu. */
 const sayAction = (path: string, kind: 'decision' | 'note', label: string, placeholder: string): Action => ({
   label,
   tone: 'default',
@@ -209,7 +209,7 @@ const sayAction = (path: string, kind: 'decision' | 'note', label: string, place
   icon: kind === 'note' ? 'message-square-plus' : 'scale',
 })
 
-/** Adding to what a thing was made from, an icon button: say basis, with paths in the library and sentences about what is outside. */
+/** Adding to what an item was made from, an icon button: say basis, with paths in the library and sentences about what is outside. */
 const basisAction = (path: string): Action => ({
   label: '补充依据',
   tone: 'default',
@@ -229,10 +229,10 @@ type StateKind = keyof typeof STATE_LABEL
 const STATE_TONE: Record<StateKind, Tag['tone']> = { consistent: 'neutral', changed: 'warn', moved: 'info', missing: 'bad', removed: 'neutral', absorbed: 'neutral' }
 const MARK_TONE: Record<keyof typeof MARK_LABEL, Tag['tone']> = { stale: 'warn', 'source-gone': 'bad' }
 
-// Where a thing came from is a kind, not a state: grey words, except that nobody knowing is worth a look.
+// Where an item came from is a kind, not a state: grey words, except that nobody knowing is worth a look.
 const originCell = (origin: OriginLike, how: How): Cell =>
   origin.kind === 'adopted' ? { text: '', tag: { text: originLabel(origin, how), tone: 'warn' } } : { text: originLabel(origin, how), muted: true }
-// In the library's table, made is what most things are and goes unsaid; brought in is said, and who brought it is in the next column.
+// In the library's table, generated is what most items are and goes unsaid; imported is said, and who imported it is in the next column.
 const originColumnCell = (origin: OriginLike, how: How): Cell =>
   origin.kind === 'made' && how !== 'observed' ? { text: originLabel(origin, how), muted: true, normal: true } : origin.kind === 'brought' && how !== 'observed' ? { text: '导入', muted: true } : originCell(origin, how)
 const stateText = (state: ItemView['state']) => (state.kind === 'moved' ? `已移动到 ${state.to}` : STATE_LABEL[state.kind])
@@ -269,7 +269,7 @@ const folderIn = (path: string, dir: string): string => {
 
 // ---- the library page ----
 
-/** The open directories as a tree: each with how many registered things lie under it, folders before their children, by name. */
+/** The open directories as a tree: each with how many registered items lie under it, folders before their children, by name. */
 function folderTree(dirs: readonly { path: string; count: number }[], strip = ''): TreeNode[] {
   type Folder = { count: number; children: Map<string, Folder> }
   const root: Folder = { count: 0, children: new Map() }
@@ -314,7 +314,7 @@ export type ItemsPage = {
   closed: { rows: { path: LibraryPath; look: Probe | null }[]; count: number }
 }
 
-/** The library page: the things `show` keeps in the folder `dir`, a page of them, with a tree of the open folders and how many each holds. */
+/** The library page: the items `show` keeps in the folder `dir`, a page of them, with a tree of the open folders and how many each holds. */
 export function itemsAnswer(page: ItemsPage, grants: readonly Grant[]): ViewAnswer {
   const { show, dir, items } = page
   // Rows stand under the folder they are in, said once: the name is all a row says of its path.
@@ -342,12 +342,12 @@ export function itemsAnswer(page: ItemsPage, grants: readonly Grant[]): ViewAnsw
       : '暂无已登记条目。资料库中原有的文件列在「状态」页，可在该页登记为条目。'
   const shown = page.counts[show] ?? 0
   const tree: Block = { kind: 'tree', param: 'dir', selected: dir, nodes: [{ value: '', label: '全部', count: null, children: folderTree(page.tree, show === 'archived' ? '_archive/' : '') }] }
-  // A folder's count is of everything in it, so only the whole of it has an exact total; a kind of thing in a folder counts as far as the page goes.
+  // A folder's count is of everything in it, so only the whole of it has an exact total; a kind of item in a folder counts as far as the page goes.
   const inFolder = page.tree.find((t) => t.path === (show === 'archived' ? `_archive/${dir}` : dir))?.count
   const exact = dir === '' ? shown : show === '' ? inFolder : undefined
   const at = { view: ITEMS_VIEW, params: page.params, rows: page.size, shown: rows.length, next: page.after }
   const paging = pagingOf(exact === undefined ? { ...at, total: rows.length + (page.after === null ? 0 : 1), atLeast: page.after !== null } : { ...at, total: exact })
-  // Archived things are taken back one by one, from their own panel.
+  // Archived items are taken back one by one, from their own panel.
   const table: Block = { kind: 'table', columns: COLUMNS, rows, empty, page: paging, ...(show === 'archived' ? {} : { each: placeActions() }) }
   // How many: the tabs say it for the library, the tree for each folder.
   return { title: '资料库', subtitle: null, blocks: [tree, table, ...closedBlocks(page.closed)], filters: [{ name: 'show', options: SHOWS.map((o) => ({ ...o, count: page.counts[o.value] ?? 0 })) }] }
@@ -361,7 +361,7 @@ function closedBlocks(closed: ItemsPage['closed']): Block[] {
     note: look === null ? null : probeWords(look),
     actions: closedActions(path, look),
   }))
-  const all: Block[] = closed.count > closed.rows.length ? [{ kind: 'list', items: [{ cell: { text: `查看全部 ${closed.count} 个`, icon: 'list', link: { view: STANDING_VIEW, params: { kind: 'closed' }, target: 'main' } }, note: null, actions: [] }] }] : []
+  const all: Block[] = closed.count > closed.rows.length ? [{ kind: 'list', items: [{ cell: { text: `查看全部 ${closed.count} 个`, icon: 'list', link: { view: STATUS_VIEW, params: { kind: 'closed' }, target: 'main' } }, note: null, actions: [] }] }] : []
   return [{ kind: 'section', title: '未登记的目录', note: null, count: closed.count, blocks: [{ kind: 'list', items }, ...all], actions: [] }]
 }
 
@@ -372,7 +372,7 @@ const claimWords = (ver: ItemView['versions'][number]) => (ver.how === 'observed
 
 const counted = (title: string, count: number | null, blocks: Block[]): Extract<Block, { kind: 'section' }> => ({ kind: 'section', title, note: null, count, blocks, actions: [] })
 
-/** A thing's state as words: as recorded, changed outside the library, moved, gone, removed, or part of a bundle now. */
+/** An item's state as words: as recorded, changed outside the library, moved, gone, removed, or part of a bundle now. */
 function stateWords(v: ItemView): Cell {
   const { state } = v
   switch (state.kind) {
@@ -391,7 +391,7 @@ function stateWords(v: ItemView): Cell {
   }
 }
 
-/** Reading a thing's content now: the named whole pass over this one thing. */
+/** Reading an item's content now: the named whole pass over this one item. */
 const readAction = (path: LibraryPath): Action => ({ label: '读取内容', tone: 'default', confirm: null, inputs: [], call: { face: 'agent', verb: 'check', request: { since: null, includeArchived: false, deep: { dir: path } } } })
 
 /** Where the panel's lists stand and how many rows a page of each holds. */
@@ -407,14 +407,14 @@ function panelPage<T>(all: readonly T[], panel: PanelPage, path: LibraryPath, na
  * The ledger's part of the item panel, in the panel's order: who brought or made it, when, in which
  * scene, said as one line; its state only when it departs from the record; how it came, from where or
  * from what, each source with its state; what happened to it, each change and what was said, with the
- * line where one more note is written; what was made from it; its held copies; and, folded, the record
+ * line where one more note is written; what was made from it; its copies; and, folded, the record
  * behind the line: whether its content was read, where the agent worked, by which grant. Each long list
  * a page at a time. Its other actions go to the panel's head.
  */
 export function itemSection(v: ItemView, lookup: Lookup, grants: readonly Grant[], panel: PanelPage = { params: {}, size: LIST_LIMIT }): ItemSection {
   const { entered } = v
   const live = !v.archived && v.state.kind !== 'removed' && v.state.kind !== 'missing' && v.state.kind !== 'absorbed'
-  // Reading is worth it where a fingerprint decides something: things rest on one never read, or only its state says a thing read before changed.
+  // Reading is worth it where a fingerprint decides something: items rest on one never read, or only its state says an item read before changed.
   const worthReading = live && ((v.state.kind === 'consistent' && v.fingerprint === null && v.dependents.length > 0) || (v.state.kind === 'changed' && v.state.now === null && v.fingerprint !== null))
   const blocks: Block[] = [
     { kind: 'fields', line: true, fields: [{ label: '执行者', value: actorCell(entered.actor, grants) }, { label: '来源', value: originCell(v.origin, v.entered.how) }, { label: '时间', value: moment(entered.at) }] },
@@ -476,13 +476,13 @@ export function itemSection(v: ItemView, lookup: Lookup, grants: readonly Grant[
   if (v.held.length > 0) {
     const { rows, page } = panelPage(v.held, panel, v.path, 'held.')
     const items = rows.map((path) => {
-      const key = heldKeyOf(path)
+      const key = copyKeyOf(path)
       // Whose content it was, as the changes above show it; where it lies is the plugin's business.
       const ver = v.versions.find((x) => keeps([path], x))
       const note = !ver ? null : ver.by === 'owner' ? `所有者直接修改的内容，${who(ver.actor, ME)} 代为记录` : `${who(ver.actor, ME)} 添加的内容`
       return { cell: { text: `历史副本 ${key.slice(0, 8)}`, mono: true }, note, actions: [restoreAction(v.item, v.path, v.archived, key)] }
     })
-    blocks.push({ ...counted('历史副本', v.held.length, [{ kind: 'list', items, page }]), about: HELD_ABOUT })
+    blocks.push({ ...counted('历史副本', v.held.length, [{ kind: 'list', items, page }]), about: COPIES_ABOUT })
   }
 
   // The record behind the line above, folded: whether the content was read, where the agent worked, by which grant.
@@ -497,7 +497,7 @@ export function itemSection(v: ItemView, lookup: Lookup, grants: readonly Grant[
   }
   blocks.push({ kind: 'section', title: '记录', note: null, count: null, blocks: [record], actions: [], collapse: 'closed' })
 
-  // An archived thing is changed and added to only once taken back. What its state asks for comes first, as the panel's one main action.
+  // An archived item is changed and added to only once taken back. What its state asks for comes first, as the panel's one main action.
   const actions: Action[] = v.archived
     ? []
     : [
@@ -510,12 +510,12 @@ export function itemSection(v: ItemView, lookup: Lookup, grants: readonly Grant[
   return { title: '溯源', blocks, actions }
 }
 
-/** What held copies are, for someone new to them. */
-const HELD_ABOUT = '条目内容被替换时保存的旧内容。恢复时复制到新路径，当前内容不变。'
+/** What copies are, for someone new to them. */
+const COPIES_ABOUT = '条目内容被替换时保存的旧内容。恢复时复制到新路径，当前内容不变。'
 
-/** Every held copy, a page of them: whose content it was, where its thing is now, with the way back to a new path; and dropping them all, which asks first. */
-export function heldAnswer(held: Awaited<ReturnType<typeof heldCopies>>, sizes: ReadonlyMap<string, { size: number | null; bundle: boolean }>, params: Record<string, string>, size: number): ViewAnswer {
-  const rows: TableRow[] = held.copies.map((c) => {
+/** Every copy, a page of them: whose content it was, where its item is now, with the way back to a new path; and dropping them all, which asks first. */
+export function copiesAnswer(listed: Awaited<ReturnType<typeof copiesPage>>, sizes: ReadonlyMap<string, { size: number | null; bundle: boolean }>, params: Record<string, string>, size: number): ViewAnswer {
+  const rows: TableRow[] = listed.copies.map((c) => {
     const item = c.current
     const size = sizes.get(c.place)
     return {
@@ -529,23 +529,23 @@ export function heldAnswer(held: Awaited<ReturnType<typeof heldCopies>>, sizes: 
       actions: item === undefined ? [] : [restoreAction(item.id, item.path, archived(item), c.key)],
     }
   })
-  const drop: Action = { label: '清除全部历史副本', tone: 'danger', icon: 'trash-2', confirm: `将删除 ${held.total} 个历史副本，此操作不可撤销。`, ...formOf(HELD_DROP) }
+  const drop: Action = { label: '清除全部历史副本', tone: 'danger', icon: 'trash-2', confirm: `将删除 ${listed.total} 个历史副本，此操作不可撤销。`, ...formOf(COPIES_DROP) }
   const section: Block = {
     kind: 'section',
     title: '历史副本',
     note: null,
-    about: HELD_ABOUT,
-    count: held.total,
+    about: COPIES_ABOUT,
+    count: listed.total,
     blocks: [
       {
         kind: 'table',
         columns: [{ key: 'path', label: '条目' }, { key: 'held', label: '历史副本' }, { key: 'size', label: '大小' }],
         rows,
         empty: '暂无历史副本。条目内容被替换时，旧内容保存在此处。',
-        page: pagingOf({ view: HELD_VIEW, params, rows: size, shown: rows.length, next: held.next, total: held.total }),
+        page: pagingOf({ view: COPIES_VIEW, params, rows: size, shown: rows.length, next: listed.next, total: listed.total }),
       },
     ],
-    actions: held.total > 0 ? [drop] : [],
+    actions: listed.total > 0 ? [drop] : [],
   }
   return { title: '历史副本', subtitle: null, blocks: [section] }
 }
@@ -564,12 +564,12 @@ export function partOfSection(bundle: LibraryPath): ItemSection {
   }
 }
 
-// ---- standing ----
+// ---- status ----
 
 type Entry = Extract<Block, { kind: 'list' }>['items'][number]
 
 /** What each kind of what needs looking at means. */
-const STANDING_NOTES: Record<StandingKind, string> = {
+const STATUS_NOTES: Record<StatusKind, string> = {
   stale: '依据的条目已修改，可能需要重新生成，可交由 Agent 检查。',
   gone: '依据的条目已缺失。',
   upstream: '上游依据可能已过期或已缺失。',
@@ -580,8 +580,8 @@ const STANDING_NOTES: Record<StandingKind, string> = {
   moved: '条目已移动到新位置，Agent 下次检查时记录新位置。',
 }
 
-/** One row of a kind, opening the thing's panel, with the actions that settle it; a closed directory with what a look into it found. */
-function standingEntry(kind: StandingKind, m: MarkRow, looks: ReadonlyMap<string, Probe | null>): Entry {
+/** One row of a kind, opening the item's panel, with the actions that settle it; a closed directory with what a look into it found. */
+function statusEntry(kind: StatusKind, m: MarkRow, looks: ReadonlyMap<string, Probe | null>): Entry {
   const names = (refs: readonly { path: string }[] | undefined) => (refs ?? []).map((r) => r.path).join('、')
   // The path opens the item panel; a note only where it says more than the section's title.
   const entry = (path: string, note: string | null, open: string, actions: Action[] = []): Entry => ({ cell: { text: path, mono: true, link: itemLink(open) }, note, actions })
@@ -608,21 +608,21 @@ function standingEntry(kind: StandingKind, m: MarkRow, looks: ReadonlyMap<string
 }
 
 /** How many of each kind need looking at, empty kinds left out. */
-export const standingCounts = (lists: readonly StandingList[]) =>
-  lists.filter((l) => l.count > 0).map((l) => ({ kind: l.kind, title: standingTitle(l.kind), note: STANDING_NOTES[l.kind], count: l.count, atLeast: l.atLeast }))
+export const statusCounts = (lists: readonly StatusList[]) =>
+  lists.filter((l) => l.count > 0).map((l) => ({ kind: l.kind, title: statusTitle(l.kind), note: STATUS_NOTES[l.kind], count: l.count, atLeast: l.atLeast }))
 
-/** What needs looking at, one section for each kind with its first rows and how many, or one kind a page at a time; each row opens the thing's panel. */
-export function standingAnswer(
-  lists: readonly (StandingList & { after: string | null })[],
-  only: StandingKind | null,
+/** What needs looking at, one section for each kind with its first rows and how many, or one kind a page at a time; each row opens the item's panel. */
+export function statusAnswer(
+  lists: readonly (StatusList & { after: string | null })[],
+  only: StatusKind | null,
   params: Record<string, string> = {},
   size = LIST_LIMIT,
   looks: ReadonlyMap<string, Probe | null> = new Map(),
   deep: number | null = null,
 ): ViewAnswer {
   const shown = lists.filter((l) => l.count > 0 && (only === null || l.kind === only))
-  const title = only ? `状态 · ${standingTitle(only)}` : '状态'
-  // Reading every registered thing's content tells a real change from a touch: a named whole pass, which says first how much it reads.
+  const title = only ? `状态 · ${statusTitle(only)}` : '状态'
+  // Reading every registered item's content tells a real change from a touch: a named whole pass, which says first how much it reads.
   const read: Block[] = deep === null || deep === 0 ? [] : [{ kind: 'actions', head: true, actions: [deepAction(deep)] }]
   if (shown.length === 0) {
     const hint = '可能已过期、未登记、外部修改的条目列在此处，每项附带对应的操作。'
@@ -630,20 +630,20 @@ export function standingAnswer(
   }
   const total = shown.reduce((n, l) => n + l.count, 0)
   const blocks: Block[] = shown.map((l) => {
-    const items = l.rows.map((m) => standingEntry(l.kind, m, looks))
+    const items = l.rows.map((m) => statusEntry(l.kind, m, looks))
     // One kind alone pages through all of it; on the page of every kind each shows its first rows and the way to all of it.
     const list: Block =
       only === null
         ? { kind: 'list', items }
-        : { kind: 'list', items, page: pagingOf({ view: STANDING_VIEW, params: { ...params, kind: l.kind }, rows: size, shown: items.length, next: l.after, total: l.count, atLeast: l.atLeast }) }
-    const all: Block[] = only === null && l.after !== null ? [{ kind: 'list', items: [{ cell: { text: `查看全部 ${l.atLeast ? '至少 ' : ''}${l.count} 个`, icon: 'list', link: { view: STANDING_VIEW, params: { kind: l.kind }, target: 'main' } }, note: null, actions: [] }] }] : []
-    return { kind: 'section', title: standingTitle(l.kind), note: null, ...(STANDING_NOTES[l.kind] === '' ? {} : { about: STANDING_NOTES[l.kind] }), count: l.count, blocks: [list, ...all], actions: [] }
+        : { kind: 'list', items, page: pagingOf({ view: STATUS_VIEW, params: { ...params, kind: l.kind }, rows: size, shown: items.length, next: l.after, total: l.count, atLeast: l.atLeast }) }
+    const all: Block[] = only === null && l.after !== null ? [{ kind: 'list', items: [{ cell: { text: `查看全部 ${l.atLeast ? '至少 ' : ''}${l.count} 个`, icon: 'list', link: { view: STATUS_VIEW, params: { kind: l.kind }, target: 'main' } }, note: null, actions: [] }] }] : []
+    return { kind: 'section', title: statusTitle(l.kind), note: null, ...(STATUS_NOTES[l.kind] === '' ? {} : { about: STATUS_NOTES[l.kind] }), count: l.count, blocks: [list, ...all], actions: [] }
   })
   // Each section counts its own; the head says the sum only when there is more than one.
   return { title, subtitle: shown.length > 1 ? `${shown.some((l) => l.atLeast) ? '至少 ' : ''}${total} 个待处理` : null, blocks: [...read, ...blocks] }
 }
 
-/** The named whole pass over the library: `check --deep`, reading the content of each of `scope` registered things. */
+/** The named whole pass over the library: `check --deep`, reading the content of each of `scope` registered items. */
 const deepAction = (scope: number): Action => ({
   label: '深度检查',
   tone: 'default',
@@ -654,4 +654,4 @@ const deepAction = (scope: number): Action => ({
   call: { face: 'agent', verb: 'check', request: { since: null, includeArchived: false, deep: { dir: null } } },
 })
 
-export const isStandingKind = (k: string | undefined): k is StandingKind => STANDING_ORDER.includes(k as StandingKind)
+export const isStatusKind = (k: string | undefined): k is StatusKind => STATUS_ORDER.includes(k as StatusKind)

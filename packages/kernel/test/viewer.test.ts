@@ -160,7 +160,7 @@ describe('the kernel’s pages', () => {
     const now = Date.now() / 1000
     for (const [path, ago] of [['a.png', 3], ['b.md', 1], ['c.txt', 2]] as const) utimesSync(join(f.root, path), now - ago * day, now - ago * day)
     const order = async (sort?: string) => tableOf(await show(f, 'files', sort === undefined ? {} : { sort })).rows.map((r) => r.key)
-    // By name, as storage lists a level: folders and things mixed.
+    // By name, as storage lists a level: folders and items mixed.
     expect(await order()).toEqual(['a.png', 'b.md', 'c.txt', 'z'])
     expect(await order('-name')).toEqual(['z', 'c.txt', 'b.md', 'a.png'])
     expect(await order('-modified')).toEqual(['z', 'b.md', 'c.txt', 'a.png'])
@@ -219,7 +219,7 @@ describe('the kernel’s pages', () => {
     expect(r.blocks[0]).toMatchObject({ actions: [{ as: 'icon', call: { command: 'plugin install' } }] })
 
     // Where the library is kept: one row, its folder on this machine and the provider in use; the other
-    // providers and installing another behind its 「···」; the noise folded inside, as a list.
+    // providers and installing another behind its 「···」; the ignore rules folded inside, as a list.
     const storage = r.blocks[1]
     if (storage?.kind !== 'section') throw new Error('no storage section')
     expect(itemsOf(storage)).toMatchObject([{ cell: { text: f.root, local: true, icon: 'folder' }, note: '本机文件夹', actions: [{ call: { command: 'storage install' } }] }])

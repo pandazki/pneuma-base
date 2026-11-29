@@ -1,5 +1,5 @@
 // The plugin's page and its section of the item panel, called directly: blocks of the kernel's
-// kinds that say what the index holds, which embedder is set, and owner commands as actions.
+// kinds that say what the index holds, which embedding is set, and owner commands as actions.
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'

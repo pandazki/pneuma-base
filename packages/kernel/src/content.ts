@@ -1,10 +1,10 @@
-// A thing's content, which inspect gives when asked, for an agent that cannot read files itself (an
+// An item's content, which inspect gives when asked, for an agent that cannot read files itself (an
 // MCP client). ARCHITECTURE "找、看、说、查、归档". Read through storage, only because asked.
 import { extname, posix } from 'node:path'
 import { mayRead } from './access.js'
 import { parseLibraryPath, regionOf } from './paths.js'
 import { storageOf, type Storage } from './storage.js'
-import { BUNDLE_MARKER, levelOf, whatIsOne } from './things.js'
+import { BUNDLE_MARKER, levelOf, whatIsOne } from './items.js'
 import { isDescribed, isFailure, type Content, type Context, type FileFacts, type LibraryPath } from '@pneuma-base/sdk'
 
 /** The most text inspect gives: a long document or a page of a site fits; a dump or a data file does not. */
@@ -35,7 +35,7 @@ const TYPES: Readonly<Record<string, string>> = {
 }
 
 /**
- * The content of the thing `file` names: a file's, or for a bundle one level of it (its first, or the
+ * The content of the item `file` names: a file's, or for a bundle one level of it (its first, or the
  * directory at `inner`), or the file at `inner` in it. Nothing outside the caller's grant; nothing that
  * climbs out of the bundle or is its marker. A file whose content is elsewhere is fetched only with `fetch`.
  */

@@ -1,6 +1,6 @@
 // 溯源: the ledger plugin, on storage (plugin contract 2). Facts are appended through
 // `tools.storage.records`; every answer is read from the rows derived from them, a page at a time; a
-// thing is known by its state token, and its content is read only where a fingerprint decides
+// item is known by its state token, and its content is read only where a fingerprint decides
 // something or the owner names a whole pass. ARCHITECTURE.md「溯源与核对」.
 import {
   commandLine,
@@ -28,28 +28,28 @@ import { conversationOf } from './conversation.js'
 import { fact, factActor, LEDGER_ACTOR, newItemId, sceneOf, writeFacts, type Basis, type Entered, type Fact, type FactActor, type FactBody, type ItemId, type LedgerOrigin } from './facts.js'
 import { activityAnswer, homeAnswer, noSuchScene, sceneAnswer, scenesAnswer } from './feeds.js'
 import { findHits, foundHits } from './find.js'
-import { heldCommands, heldCopies, heldPath, keep, keyOf } from './held.js'
-import { deepPass, foldAll, movedThings, rebase, refresh, scopeOf, stateOf, type Deep, type Listed } from './look.js'
+import { copiesCommands, copiesPage, copyPath, keep, keyOf } from './copies.js'
+import { deepPass, foldAll, movedItems, rebase, refresh, scopeOf, stateOf, type Deep, type Listed } from './look.js'
 import { archived, type ActorRow, type HistoryRow, type ItemRow, type SceneRow } from './model.js'
-import { agentsOf, counters, getAll, itemAtPath, itemNamed, itemViewOf, lookupOf, newsSince, scenesNamed, standingList, standingLists, partialDirs } from './queries.js'
+import { agentsOf, counters, getAll, itemAtPath, itemNamed, itemViewOf, lookupOf, newsSince, scenesNamed, statusList, statusLists, partialDirs } from './queries.js'
 import { pagesOf } from './rows.js'
 import { DEFAULT_PERIOD, isPeriod, statsFrom } from './stats.js'
 import { statsAnswer } from './stats-page.js'
-import { ACTIVITY_VIEW, heldAnswer, HELD_VIEW, HOME_VIEW, isStandingKind, itemSection, itemsAnswer, ITEMS_VIEW, LEDGER_VIEWS, partOfSection, SCENE_VIEW, SCENES_VIEW, STANDING_VIEW, standingAnswer, STATS_VIEW, unownedSection, type ItemsPage } from './ui.js'
+import { ACTIVITY_VIEW, copiesAnswer, COPIES_VIEW, HOME_VIEW, isStatusKind, itemSection, itemsAnswer, ITEMS_VIEW, LEDGER_VIEWS, partOfSection, SCENE_VIEW, SCENES_VIEW, STATUS_VIEW, statusAnswer, STATS_VIEW, unownedSection, type ItemsPage } from './ui.js'
 import { closedLooks, DISMISS, REGISTER, unownedAsks } from './unowned.js'
-import { ambiguousText, itemText, originLabel, sceneText, sceneView, sinceText, sinceViewOf, spokenItem, spokenScene, standingSections, when, type ItemView } from './views.js'
+import { ambiguousText, itemText, originLabel, sceneText, sceneView, sinceText, sinceViewOf, spokenItem, spokenScene, statusSections, when, type ItemView } from './views.js'
 import { flavorOf, storedOrigin } from './words.js'
 
 /** Each enabled plugin's name and the title a page shows for it, so a feed names a plugin as people read it. */
 const titlesOf = (ctx: PluginContext): ReadonlyMap<string, string> => new Map(ctx.library.plugins.map((p) => [p.name, p.title ?? p.cognition?.title ?? p.name]))
 
-/** A hook's writes: the facts it will append as one write, and the things it adopted on the way. */
+/** A hook's writes: the facts it will append as one write, and the items it adopted on the way. */
 type Writing = { ctx: PluginContext; facts: Fact[]; adopted: Map<LibraryPath, ItemId> }
 
 const writing = (ctx: PluginContext): Writing => ({ ctx, facts: [], adopted: new Map() })
 const records = (ctx: PluginContext) => ctx.tools.storage.records
 
-/** What storage says of a thing now, as a fact keeps it. */
+/** What storage says of an item now, as a fact keeps it. */
 type Seen = { token: string | null; size: number; modified: string | null; bundle: boolean }
 const seenOf = (now: ThingNow): Seen => ({ token: now.token, size: now.size ?? 0, modified: now.modifiedAt, bundle: now.kind === 'bundle' })
 const seenFields = (s: Seen) => ({ ...(s.token === null ? {} : { token: s.token }), ...(s.modified === null ? {} : { modified: s.modified }), ...(s.bundle ? { bundle: true as const } : {}) })
@@ -60,7 +60,7 @@ async function rowAt(ctx: PluginContext, path: LibraryPath): Promise<ItemRow | u
   return id === undefined ? undefined : (await getAll<ItemRow>(records(ctx), 'items', [id])).get(id)
 }
 
-/** Enters a thing nobody registered, origin unknown, with what storage says of it. */
+/** Enters an item nobody registered, origin unknown, with what storage says of it. */
 function adopt(w: Writing, path: LibraryPath, seen: Seen, fingerprint: ItemRow['fingerprint'] = null): ItemId {
   const item = newItemId()
   w.facts.push(fact(w.ctx, 'tool', { kind: 'item.enter', item, path, fingerprint, size: seen.size, ...seenFields(seen), origin: { kind: 'adopted' } }))
@@ -68,23 +68,23 @@ function adopt(w: Writing, path: LibraryPath, seen: Seen, fingerprint: ItemRow['
   return item
 }
 
-/** A thing as a basis names it: its item, its state token now, and its fingerprint when the token is the one on record. */
+/** An item as a basis names it: its item, its state token now, and its fingerprint when the token is the one on record. */
 type Target = { id: ItemId; token: string | null; fingerprint: ItemRow['fingerprint'] }
 
 /**
- * The item a library path names, with the version it has now: the thing at the path, else its archived
- * copy. A thing nobody registered is adopted first. Null when there is no such thing or item. No
+ * The item a library path names, with the version it has now: the item at the path, else its archived
+ * copy. An item nobody registered is adopted first. Null when there is no such item or item. No
  * content is read: the version is the token storage gives.
  */
 async function itemAt(w: Writing, path: LibraryPath): Promise<Target | null> {
   const { ctx } = w
   for (const candidate of ctx.tools.regionOf(path) === 'content' ? [path, ctx.tools.archivedPath(path)] : [path]) {
-    const [thing] = await ctx.tools.what([candidate])
-    if (!thing || (thing.kind !== 'file' && thing.kind !== 'bundle') || thing.entry === null) continue
-    const token = thing.entry.token ?? null
+    const [found] = await ctx.tools.what([candidate])
+    if (!found || (found.kind !== 'file' && found.kind !== 'bundle') || found.entry === null) continue
+    const token = found.entry.token ?? null
     const item = await rowAt(ctx, candidate)
     if (item) return { id: item.id, token, fingerprint: item.token === token ? item.fingerprint : null }
-    const seen = { token, size: thing.entry.size ?? 0, modified: thing.entry.modified ?? null, bundle: thing.kind === 'bundle' }
+    const seen = { token, size: found.entry.size ?? 0, modified: found.entry.modified ?? null, bundle: found.kind === 'bundle' }
     return { id: w.adopted.get(candidate) ?? adopt(w, candidate, seen), token, fingerprint: null }
   }
   const known = await rowAt(ctx, path)
@@ -124,7 +124,7 @@ async function originOf(w: Writing, origin: Extract<AcceptedPut, { origin: unkno
   return { kind: 'made', basis: { ...basis, items: basis.items.filter((row) => row.item !== self) } }
 }
 
-/** Whether the thing at a path holds the version on record: by token, else by content where the record has a fingerprint (one read). */
+/** Whether the item at a path holds the version on record: by token, else by content where the record has a fingerprint (one read). */
 async function sameAsRecorded(ctx: PluginContext, item: ItemRow, token: string, fingerprint: ItemRow['fingerprint']): Promise<{ same: boolean; fingerprint: ItemRow['fingerprint'] }> {
   if (item.token === token) return { same: true, fingerprint: fingerprint ?? item.fingerprint }
   if (item.fingerprint === null) return { same: false, fingerprint }
@@ -166,15 +166,15 @@ async function recordPut(w: Writing, req: AcceptedPut): Promise<{ note: PluginNo
   const item = await rowAt(ctx, req.path)
   const origin = await originOf(w, req.origin, item?.id)
   const noted = req.note === null ? {} : { note: req.note }
-  const made = origin.kind === 'made' ? basisNote(origin.basis) : ''
+  const generated = origin.kind === 'made' ? basisNote(origin.basis) : ''
   // An origin the owner's side saw, not one somebody said: a later one said replaces it.
   const how = req.kind === 'register' && req.observed ? 'observed' : 'tool'
   const size = req.kind === 'place' && seen.bundle ? (req.now.size ?? 0) : seen.size
   if (!item) {
     const id = newItemId()
     w.facts.push(fact(ctx, how, { kind: 'item.enter', item: id, path: req.path, fingerprint: req.fingerprint, size, ...seenFields(seen), origin, ...noted }))
-    // A directory-thing's record is its token and its first level, taken now.
-    return { note: { text: `已记录：${originLabel(origin.kind === 'made' ? { kind: 'made' } : origin, how)}${made} · 条目 ${id}`, data: { item: id } }, rebase: seen.bundle ? [req.path] : [] }
+    // A directory item's record is its token and its first level, taken now.
+    return { note: { text: `已记录：${originLabel(origin.kind === 'made' ? { kind: 'made' } : origin, how)}${generated} · 条目 ${id}`, data: { item: id } }, rebase: seen.bundle ? [req.path] : [] }
   }
   const { same, fingerprint } = await sameAsRecorded(ctx, item, req.now.token, req.fingerprint)
   if (same) {
@@ -183,22 +183,22 @@ async function recordPut(w: Writing, req: AcceptedPut): Promise<{ note: PluginNo
     const seenOnly = item.entered.how === 'observed'
     if (!item.unknownOrigin && !(seenOnly && how !== 'observed')) {
       if (req.note === null) return { note: { text: `已登记：条目 ${item.id}，内容与记录一致，无新增记录`, data: { item: item.id } }, rebase: rebased }
-      // No fact is written for this put, so its sentence is a note about the thing.
+      // No fact is written for this put, so its sentence is a note about the item.
       w.facts.push(fact(ctx, 'reported', { kind: 'said', flavor: 'note', text: req.note, about: item.id }))
       return { note: { text: `已登记：条目 ${item.id}，内容与记录一致，已添加备注：${req.note}`, data: { item: item.id } }, rebase: rebased }
     }
     // An enter at a path an item holds is an alias of it; it gives the item the origin it lacked, or replaces one only seen.
     w.facts.push(fact(ctx, how, { kind: 'item.enter', item: newItemId(), path: req.path, fingerprint: fingerprint ?? item.fingerprint, size, ...seenFields(seen), origin, ...noted }))
-    const label = `${originLabel(origin.kind === 'made' ? { kind: 'made' } : origin, how)}${made}`
+    const label = `${originLabel(origin.kind === 'made' ? { kind: 'made' } : origin, how)}${generated}`
     const text = item.unknownOrigin ? `已补充来源：${label}` : `已更正来源：${label}；之前为自动登记：${originLabel(item.origin, 'observed')}`
     return { note: { text: `${text} · 条目 ${item.id}`, data: { item: item.id } }, rebase: rebased }
   }
-  const held = req.kind === 'place' && req.previous !== null ? heldPath(ctx, item.id, keyOf(item, req.previous.token, req.previous.fingerprint), req.path) : null
+  const copy = req.kind === 'place' && req.previous !== null ? copyPath(ctx, item.id, keyOf(item, req.previous.token, req.previous.fingerprint), req.path) : null
   const claimed = req.kind === 'register'
   const basis = origin.kind === 'made' ? { basis: origin.basis } : {}
   const seenNow = { ...(seen.token === null ? {} : { token: seen.token }), ...(seen.modified === null ? {} : { modified: seen.modified }) }
-  w.facts.push(fact(ctx, how === 'observed' ? how : claimed ? 'reported' : 'tool', { kind: 'item.revise', item: item.id, base: item.fingerprint, fingerprint, size, ...seenNow, ...basis, held, claimed, ...noted }))
-  const text = held ? '已记录内容更新，旧内容已存入历史副本，所有者可恢复' : how === 'observed' ? '已记录外部修改（自动登记）' : claimed ? '已确认外部修改' : '已记录内容更新'
+  w.facts.push(fact(ctx, how === 'observed' ? how : claimed ? 'reported' : 'tool', { kind: 'item.revise', item: item.id, base: item.fingerprint, fingerprint, size, ...seenNow, ...basis, held: copy, claimed, ...noted }))
+  const text = copy ? '已记录内容更新，旧内容已存入历史副本，所有者可恢复' : how === 'observed' ? '已记录外部修改（自动登记）' : claimed ? '已确认外部修改' : '已记录内容更新'
   return { note: { text: `${text} · 条目 ${item.id}`, data: { item: item.id } }, rebase: [] }
 }
 
@@ -246,9 +246,9 @@ async function recordSay(w: Writing, req: SayRequest): Promise<{ answer: SayAnsw
     const path = resolved === null || resolved.region === 'kernel' ? null : (resolved.bundle ?? resolved.path)
     const item = path === null ? undefined : await rowAt(ctx, path)
     if (!item || path === null) return just(refused(`文件未登记：${input ?? '（未指定）'}。补充来源请用 put <库内路径> --imported 或 --generated。`))
-    const [thing] = await ctx.tools.what([path])
-    if (!thing || thing.entry === null || (thing.kind !== 'file' && thing.kind !== 'bundle')) return just(refused(`文件不存在：${input}`))
-    const token = thing.entry.token ?? ''
+    const [found] = await ctx.tools.what([path])
+    if (!found || found.entry === null || (found.kind !== 'file' && found.kind !== 'bundle')) return just(refused(`文件不存在：${input}`))
+    const token = found.entry.token ?? ''
     const { same, fingerprint } = await sameAsRecorded(ctx, item, token, null)
     // A change only seen is replaced by the claim somebody makes for the same content.
     const seen = item.last.how === 'observed' && item.last.claimed
@@ -257,8 +257,8 @@ async function recordSay(w: Writing, req: SayRequest): Promise<{ answer: SayAnsw
     // The envelope's actor is who the library recognised; what the caller says goes in the body.
     const forOwner = by === 'owner' && ctx.actor.kind !== 'owner'
     const base = same ? ((await versionsOf(ctx, item.id)).at(-2)?.fingerprint ?? null) : item.fingerprint
-    const size = thing.kind === 'file' ? (thing.entry.size ?? item.size) : item.size
-    const modified = thing.entry.modified === undefined ? {} : { modified: thing.entry.modified }
+    const size = found.kind === 'file' ? (found.entry.size ?? item.size) : item.size
+    const modified = found.entry.modified === undefined ? {} : { modified: found.entry.modified }
     w.facts.push(fact(ctx, observed ? 'observed' : 'reported', { kind: 'item.revise', item: item.id, base, fingerprint: same ? (fingerprint ?? item.fingerprint) : fingerprint, size, token, ...modified, held: null, claimed: true, ...(forOwner ? { by: 'owner' as const } : {}) }))
     const replaced = same ? '，已替换自动登记的记录' : ''
     if (observed) return { answer: heard(`已记录 ${input} 的外部修改（自动登记，执行者未知）`), rebase: rebased }
@@ -332,7 +332,7 @@ const ownerSummary = (text: string) =>
 
 /**
  * An agent by the grant it acts with, as `inspect @<grant>` names it: when it was last here, in how
- * many sessions, how many things it put in. Nothing for a name no grant of this library has.
+ * many sessions, how many items it put in. Nothing for a name no grant of this library has.
  */
 async function agentSections(ctx: PluginContext, name: string, grants: readonly Grant[]): Promise<PluginSection[]> {
   const grant = grants.find((g) => g.name === name)
@@ -345,7 +345,7 @@ async function agentSections(ctx: PluginContext, name: string, grants: readonly 
   return [{ title: '访问过', body, data: { kind: 'agent', grant: name, last, scenes, put } }]
 }
 
-/** The item panel's view of the thing at `path`: the one recorded there, or the one the look found moved there. */
+/** The item panel's view of the item at `path`: the one recorded there, or the one the look found moved there. */
 async function panelItem(ctx: PluginContext, path: LibraryPath): Promise<ItemRow | undefined> {
   const named = await itemAtPath(records(ctx), ctx, path)
   if (named) return named
@@ -353,8 +353,8 @@ async function panelItem(ctx: PluginContext, path: LibraryPath): Promise<ItemRow
   return taken ? (await getAll<ItemRow>(records(ctx), 'items', [taken.id])).get(taken.id) : undefined
 }
 
-/** Whether a thing is at a content or archive path, or at its archived copy. */
-async function thingAt(ctx: PluginContext, path: LibraryPath): Promise<boolean> {
+/** Whether an item is at a content or archive path, or at its archived copy. */
+async function holdsItem(ctx: PluginContext, path: LibraryPath): Promise<boolean> {
   if (ctx.tools.regionOf(path) === 'kernel') return false
   const paths = ctx.tools.regionOf(path) === 'content' ? [path, ctx.tools.archivedPath(path)] : [path]
   return (await ctx.tools.what(paths)).some((t) => t.kind === 'file' || t.kind === 'bundle')
@@ -408,7 +408,7 @@ const CLOSED_SHOWN = 20
 
 /** The closed directories right inside `dir`, as the last looks marked them, the first of them with what a look into each found. */
 async function closedIn(ctx: PluginContext, dir: string): Promise<ItemsPage['closed']> {
-  const all = (await standingList(records(ctx), 'closed', false, 1000)).rows.filter((m) => (m.path.includes('/') ? m.path.slice(0, m.path.lastIndexOf('/')) : '') === dir)
+  const all = (await statusList(records(ctx), 'closed', false, 1000)).rows.filter((m) => (m.path.includes('/') ? m.path.slice(0, m.path.lastIndexOf('/')) : '') === dir)
   const first = all.slice(0, CLOSED_SHOWN).map((m) => m.path)
   const looks = await closedLooks(ctx, first)
   return { rows: first.map((path) => ({ path, look: looks.get(path) ?? null })), count: all.length }
@@ -451,7 +451,7 @@ export const ledger: Plugin = {
     { dir: 'held', kind: 'body' },
   ],
   statements: ['task', 'decision', 'note', 'basis', 'revised'],
-  ownerCommands: [...heldCommands, REGISTER, DISMISS, LEDGER_STATS, LEDGER_EXPORT],
+  ownerCommands: [...copiesCommands, REGISTER, DISMISS, LEDGER_STATS, LEDGER_EXPORT],
   views: LEDGER_VIEWS,
 
   async onPut(req, ctx) {
@@ -463,15 +463,15 @@ export const ledger: Plugin = {
     return note
   },
 
-  /** Keeps what is at the path in held/ before the kernel writes the new version; a thing nobody registered is adopted first. */
+  /** Keeps what is at the path in held/ before the kernel writes the new version; an item nobody registered is adopted first. */
   async revise(req, ctx) {
     await stateOf(ctx)
     const w = writing(ctx)
     const item = await rowAt(ctx, req.path)
     let id = item?.id
     if (id === undefined) {
-      const [thing] = await ctx.tools.what([req.path])
-      id = adopt(w, req.path, { token: req.token, size: thing?.entry?.size ?? 0, modified: thing?.entry?.modified ?? null, bundle: thing?.kind === 'bundle' }, req.current)
+      const [found] = await ctx.tools.what([req.path])
+      id = adopt(w, req.path, { token: req.token, size: found?.entry?.size ?? 0, modified: found?.entry?.modified ?? null, bundle: found?.kind === 'bundle' }, req.current)
     }
     const fingerprint = req.current ?? (item?.token === req.token ? item.fingerprint : null)
     if ((await keep(ctx, id, req.path, keyOf(item, req.token, req.current), fingerprint)) === null) return { outcome: 'declined', reason: `${req.path} 正在被修改，无法将旧内容存入历史副本；请稍后重试。` }
@@ -525,7 +525,7 @@ export const ledger: Plugin = {
         const body = `该文件属于 ${bundle}：${bundle} 是一个条目（带标记的目录），来源见 inspect ${bundle}。`
         return [{ title: '溯源', body, data: { kind: 'part-of', path: resolved.path, bundle } }]
       }
-      if (await thingAt(ctx, resolved.path)) {
+      if (await holdsItem(ctx, resolved.path)) {
         const body = '文件未登记，来源未知。已知来源时，用 put <库内路径> --imported 或 --generated 补充。'
         return [{ title: '溯源', body, data: { kind: 'unowned', path: resolved.path } }]
       }
@@ -543,9 +543,9 @@ export const ledger: Plugin = {
     const me = factActor(ctx.actor)
     const news = await newsSince(recs, me, sceneOf(ctx), req.since)
     // What moved is told as found, before its new path is recorded.
-    const moved = await standingList(recs, 'moved', req.includeArchived)
-    // A moved thing is taken back: its new path is recorded, as seen by the ledger itself, a page at a time.
-    for await (const page of movedThings(ctx)) {
+    const moved = await statusList(recs, 'moved', req.includeArchived)
+    // A moved item is taken back: its new path is recorded, as seen by the ledger itself, a page at a time.
+    for await (const page of movedItems(ctx)) {
       const moves = page.map((m) => fact(ctx, 'observed', { kind: 'item.move', item: m.item, from: m.from, to: m.to, archive: archiveSide(m.from, m.to), ...(m.token === null ? {} : { token: m.token }), ...(m.modified === null ? {} : { modified: m.modified }) }, LEDGER_ACTOR))
       await writeFacts(ctx, moves)
     }
@@ -553,11 +553,11 @@ export const ledger: Plugin = {
     await writeFacts(ctx, [fact(ctx, 'tool', { kind: 'checked' })])
     await foldAll(ctx)
     const since = sinceViewOf(await lookupOf(recs, news.facts), news)
-    const lists = (await standingLists(recs, req.includeArchived)).map((l) => (l.kind === 'moved' ? moved : l))
+    const lists = (await statusLists(recs, req.includeArchived)).map((l) => (l.kind === 'moved' ? moved : l))
     return [
       ...(deep ? [deepSection(deep)] : []),
       ...(since.scenes.length > 0 ? [{ title: '最近动态', body: sinceText(since), data: since }] : []),
-      ...standingSections(lists, await partialDirs(recs)),
+      ...statusSections(lists, await partialDirs(recs)),
     ]
   },
 
@@ -569,21 +569,21 @@ export const ledger: Plugin = {
     return out
   },
 
-  /** The register: each thing on record by its path, in the content and the archive, a page of the rows at a time. */
+  /** The register: each item on record by its path, in the content and the archive, a page of the rows at a time. */
   async registered(req, ctx) {
     await stateOf(ctx)
     const recs = records(ctx)
     const page = await recs.under<{ id: ItemId }>('paths', '', { limit: req.limit, ...(req.after === null ? {} : { after: req.after }) })
     const items = await getAll<ItemRow>(recs, 'items', page.rows.map((r) => r.value.id))
-    const things = page.rows.flatMap(({ key, value }) => {
+    const registered = page.rows.flatMap(({ key, value }) => {
       const item = items.get(value.id)
       if (item === undefined || item.removed || item.absorbedInto !== null || item.path !== key) return []
       return [{ place: item.path, kind: item.bundle ? ('bundle' as const) : ('file' as const), token: item.token, fingerprinted: item.fingerprint !== null }]
     })
-    return { things, more: page.more, total: await scopeOf(ctx, null) }
+    return { things: registered, more: page.more, total: await scopeOf(ctx, null) }
   },
 
-  /** Things nobody registered, one ask for each place, until they are registered or the owner leaves them so. */
+  /** Items nobody registered, one ask for each place, until they are registered or the owner leaves them so. */
   onAsks: unownedAsks,
 
   async onArchive(req, ctx) {
@@ -591,10 +591,10 @@ export const ledger: Plugin = {
     await stateOf(ctx)
     const w = writing(ctx)
     const known = await rowAt(ctx, req.from)
-    const [thing] = await ctx.tools.what([req.to])
-    const entry = thing?.entry ?? null
-    const seen = { token: entry?.token ?? null, size: entry?.size ?? 0, modified: entry?.modified ?? null, bundle: thing?.kind === 'bundle' }
-    const id = known?.id ?? (entry !== null && (thing?.kind === 'file' || thing?.kind === 'bundle') ? adopt(w, req.from, seen) : undefined)
+    const [item] = await ctx.tools.what([req.to])
+    const entry = item?.entry ?? null
+    const seen = { token: entry?.token ?? null, size: entry?.size ?? 0, modified: entry?.modified ?? null, bundle: item?.kind === 'bundle' }
+    const id = known?.id ?? (entry !== null && (item?.kind === 'file' || item?.kind === 'bundle') ? adopt(w, req.from, seen) : undefined)
     if (id === undefined) return null
     w.facts.push(fact(ctx, 'tool', { kind: 'item.move', item: id, from: req.from, to: req.to, archive: req.kind === 'archive' ? 'in' : 'out', ...(seen.token === null ? {} : { token: seen.token }), ...(seen.modified === null ? {} : { modified: seen.modified }) }))
     await writeFacts(ctx, w.facts)
@@ -610,18 +610,18 @@ export const ledger: Plugin = {
       case HOME_VIEW: {
         await refresh(ctx)
         const news = await newsSince(recs, factActor(ctx.actor), sceneOf(ctx), 'last')
-        return homeAnswer(recs, await standingLists(recs, false, 1), news, await agentsOf(recs), grants, titlesOf(ctx))
+        return homeAnswer(recs, await statusLists(recs, false, 1), news, await agentsOf(recs), grants, titlesOf(ctx))
       }
       case ITEMS_VIEW:
         await refresh(ctx)
         return itemsAnswer(await itemsPage(ctx, req.params, rowsOf(req)), grants)
-      case STANDING_VIEW: {
+      case STATUS_VIEW: {
         await refresh(ctx)
-        const only = isStandingKind(req.params.kind) ? req.params.kind : null
-        const lists = only === null ? await standingLists(recs, false) : [await standingList(recs, only, false, rowsOf(req), pageAt(req.params).after)]
+        const only = isStatusKind(req.params.kind) ? req.params.kind : null
+        const lists = only === null ? await statusLists(recs, false) : [await statusList(recs, only, false, rowsOf(req), pageAt(req.params).after)]
         const looks = await closedLooks(ctx, lists.flatMap((l) => (l.kind === 'closed' ? l.rows.map((m) => m.path) : [])))
         const deep = only === null || only === 'changed' ? await scopeOf(ctx, null) : null
-        return standingAnswer(lists, only, req.params, rowsOf(req), looks, deep)
+        return statusAnswer(lists, only, req.params, rowsOf(req), looks, deep)
       }
       case SCENES_VIEW:
         await stateOf(ctx)
@@ -642,12 +642,12 @@ export const ledger: Plugin = {
         const period = req.params.period
         return statsAnswer(await statsFrom(recs, isPeriod(period) ? period : DEFAULT_PERIOD, ctx.now))
       }
-      case HELD_VIEW: {
+      case COPIES_VIEW: {
         await stateOf(ctx)
-        const held = await heldCopies(ctx, rowsOf(req), pageAt(req.params).after)
-        const glanced = await ctx.tools.storage.own.glance(held.copies.map((c) => c.place))
+        const listed = await copiesPage(ctx, rowsOf(req), pageAt(req.params).after)
+        const glanced = await ctx.tools.storage.own.glance(listed.copies.map((c) => c.place))
         const sizes = new Map(glanced.map((g) => [g.place, 'kind' in g ? { size: g.kind === 'file' ? (g.size ?? null) : null, bundle: g.kind === 'dir' } : { size: null, bundle: false }]))
-        return heldAnswer(held, sizes, req.params, rowsOf(req))
+        return copiesAnswer(listed, sizes, req.params, rowsOf(req))
       }
       default:
         throw new Error(`the ledger has no view ${req.view}`)
@@ -663,7 +663,7 @@ export const ledger: Plugin = {
       // A file inside a bundle that was never an item of its own has the bundle's provenance.
       const bundle = (await ctx.tools.resolve(path))?.bundle ?? null
       if (bundle !== null) return partOfSection(bundle)
-      return (await thingAt(ctx, path)) ? unownedSection(path) : null
+      return (await holdsItem(ctx, path)) ? unownedSection(path) : null
     }
     const view: ItemView = await itemViewOf(recs, item)
     return itemSection(view, await lookupOf(recs, [], { scenes: [item.entered.scene] }), ctx.library.config.grants, panel)
