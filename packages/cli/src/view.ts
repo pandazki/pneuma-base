@@ -1,6 +1,6 @@
 import { ensureLauncher, sentenceFor, type PluginTable } from '@pneuma-base/kernel'
 import { startServer } from '@pneuma-base/viewer'
-import type { Io } from './main.js'
+import type { Io } from './io.js'
 import { mcpOverHttp } from './mcp/http.js'
 
 /**

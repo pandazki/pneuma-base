@@ -4,8 +4,8 @@
 // the window; renamed in place with F2. In the Mac app the system previews, opens, draws the menu and
 // the thumbnails and carries the drag (shell.ts); in a browser the page previews images and text
 // itself, and copies a path.
-import type { Action, Block, Reopen, RowPlace, TableRow } from '@pneuma-base/kernel'
-import { Cloud, File, FileArchive, FileAudio, FileCode, FileImage, FileSpreadsheet, FileText, FileVideo, Folder, MessageSquareShare, Package, X } from 'lucide-react'
+import type { Action, Block, RowPlace, TableRow } from '@pneuma-base/kernel'
+import { Cloud, File, FileArchive, FileAudio, FileCode, FileImage, FileSpreadsheet, FileText, FileVideo, Folder, Package, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from './api'
@@ -133,27 +133,6 @@ function TileArt({ place }: { place: RowPlace }) {
     <span ref={ref} className="tile-art" data-kind={place.kind}>
       {shown ? <img src={shown} alt="" draggable={false} decoding="async" /> : <TypeIcon place={place} />}
     </span>
-  )
-}
-
-// ---- opening a conversation again ----
-
-/** 打开对话: in the Mac app, the scene's conversation opened again, the first way that works here. */
-export function ReopenButton({ reopen }: { reopen: Reopen }) {
-  if (!IN_SHELL) return null
-  return (
-    <button
-      type="button"
-      className="icon-btn reopen"
-      aria-label="打开对话"
-      data-tip="打开对话"
-      onClick={(e) => {
-        e.stopPropagation()
-        tellShell({ type: 'reopen', url: reopen.url, run: reopen.run, reveal: reopen.reveal })
-      }}
-    >
-      <MessageSquareShare strokeWidth={2} aria-hidden />
-    </button>
   )
 }
 

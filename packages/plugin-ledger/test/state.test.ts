@@ -3,8 +3,8 @@
 // derived incrementally from the facts, saved with the cursor they were derived up to.
 import { describe, expect, it } from 'vitest'
 import { mayBeNews, newsKey, type Fact } from '../src/facts.js'
-import { foldAll } from '../src/look.js'
 import { live } from '../src/model.js'
+import { foldAll } from '../src/state.js'
 import { basis, codex, enter, f, folded, fp, id, memoryRecords, p, recordsContext, rowsOf } from './support.js'
 
 const generated = (rows: [string, string][]) => ({ kind: 'made' as const, basis: basis(rows) })

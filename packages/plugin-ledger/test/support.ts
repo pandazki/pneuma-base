@@ -2,8 +2,8 @@
 // as storage's (STORAGE.md section 5), to fold them into rows without a library.
 import type { Fingerprint, Instant, LibraryPath, PluginContext, RecordPlace, Row } from '@pneuma-base/kernel'
 import type { Basis, Fact, FactActor, FactBody, ItemId, SceneId } from '../src/facts.js'
-import { foldAll } from '../src/look.js'
 import type { HistoryRow, ItemRow, SceneRow } from '../src/model.js'
+import { foldAll } from '../src/state.js'
 
 export const claude: FactActor = { kind: 'agent', name: 'claude-code', grant: null }
 export const codex: FactActor = { kind: 'agent', name: 'codex', grant: null }

@@ -5,9 +5,9 @@
 import type { Action } from '@pneuma-base/kernel'
 import { ArrowUp, Ellipsis } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
-import { ViewIcon } from './chrome'
 import { Menu, type MenuEntry } from './controls'
 import { useEnv } from './env'
+import { ViewIcon } from './icons'
 
 /** Where each action of a region stands. */
 type Placed = { main: Action | null; quiet: boolean; icons: Action[]; menu: Action[]; inline: Action[] }

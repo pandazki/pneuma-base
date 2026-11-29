@@ -15,10 +15,10 @@ import {
   type PluginContext,
 } from '@pneuma-base/kernel'
 import { fact, newItemId, writeFacts, type ItemId } from './facts.js'
-import { stateOf } from './look.js'
 import { copyKey, type CopyRow, type ItemRow } from './model.js'
 import { counters, getAll, copiesOf, itemNamed } from './queries.js'
 import { pagesOf } from './rows.js'
+import { stateOf } from './state.js'
 
 const COPIES_DIR = 'held'
 

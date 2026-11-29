@@ -370,7 +370,7 @@ interface AgentFace {
 
 所有者命令都是数据：名字、一句说明、参数表 `params`、是否破坏性（`destructive`）、是否只给所有者（`ownerOnly`）、是否只读（`readOnly`，可选：只看，资料库里资料库外什么都不改，也不往外拿）、是否配置（`setup`，可选）、能不能被请（`askable: false`，可选）、做了什么（`act`，可选：动作的种类，和哪个参数是它针对的对象（或几个参数里第一个给了的），或一个固定的名字，比如「归档」）、`run`。插件的 `OwnerCommand` 和内核自己的同形，只是内核的命令另有 `scope`（要一个资料库的 `library`，只动这台机器的 `machine`），`run` 收到整个所有者调用（上下文、插件表、环境、是否带授权、怎么问当面确认、怎么读所有者另给的值），并可交回重开的资料库。动词的参数也是数据，和所有者命令的参数表同形，在 `packages/cli/src/verbs.ts` 的一张表里。这两样合起来是**命令表**；第 4 层的每个面都由它生成（第 9 节）。
 
-**内核自己的三十一条**在 `owner-commands.ts`、`agent-commands.ts`、`launcher.ts`、`request-commands.ts`、`pair-commands.ts`、`ignore-commands.ts` 和 `storage-commands.ts`：
+**内核自己的三十一条**在 `owner-commands.ts`、`plugin-commands.ts`、`secret-commands.ts`、`agent-commands.ts`、`launcher.ts`、`request-commands.ts`、`pair-commands.ts`、`ignore-commands.ts` 和 `storage-commands.ts`：
 
 - 十七条要一个资料库：`grant create`、`grant revoke`、`plugin enable`、`plugin disable`、`plugin backfill`、`skill install`、`archive purge`、`agent connect`、`request list`、`request approve`、`request decline`、`pair list`、`pair allow`、`pair decline`、`ignore list`、`ignore add`、`ignore remove`。`skill install` 的资料库由它的授权名经本机的授权副本定出。
 - 十四条只动这台机器，有没有资料库都能跑：`plugin install`、`plugin uninstall`、`plugin list`、`secret set`、`secret list`、`secret remove`、`agent detect`、`agent list`、`agent disconnect`、`launcher install`、`storage list`、`storage install`、`storage remove`、`storage update`。没有资料库时上下文的 `library` 是 null，没有插件可告诉，不发事件；带着资料库（比如从界面）时照常发事件。
@@ -402,7 +402,7 @@ interface AgentFace {
 
 **名字只归一个插件。** 插件认领的名字是三样：「说」的种类、所有者命令名、页的编号。`plugin enable` 遇到一个名字已被已启用的插件认领，以 `name-taken` 拒绝，说出每个名字归谁、要换用它先停用哪个；`init` 一次启用几个插件时同样核对。配置被手改或同步过来、已经有这样的撞名时，资料库照样打开：按配置次序，后面那个插件撞上的名字不生效，每个记成它的问题，在每个答复里列出（K8）。实现在 `claims.ts`。插件名也是它记录处的名字和命令的头一个词，所以内核的记录处 `kernel`、`requests`，存储自己占的 `tmp`、`trash`、`holds`、`cache`，和命令行与内核命令的头一个词都不能做插件名（sdk 的 `RESERVED_PLUGIN_NAMES`）。
 
-**有名字的全量动作。** 读或写整个资料库、整个目录的一趟（`check --deep`、`ledger register <目录> --recursive`、补录）是有名字的：先说要做多少，边做边报，能停下，停下时留下做过的，答复说做了多少。插件经可选的 `ctx.pass` 说：`report({ done, total, atLeast?, text })`，`total` 不知道时是 `null`；每步之间看 `stopped()`。谁在看着谁给：命令行把每次报告印在标准错误上，第一次后面写「（按 Ctrl-C 停止）」，第一个 Ctrl-C 让 `stopped()` 为真（`main.ts` 的 `terminalPass`）；界面的服务把它流给网页（第 9 节）；没人看着时没有 `ctx.pass`，照做。
+**有名字的全量动作。** 读或写整个资料库、整个目录的一趟（`check --deep`、`ledger register <目录> --recursive`、补录）是有名字的：先说要做多少，边做边报，能停下，停下时留下做过的，答复说做了多少。插件经可选的 `ctx.pass` 说：`report({ done, total, atLeast?, text })`，`total` 不知道时是 `null`；每步之间看 `stopped()`。谁在看着谁给：命令行把每次报告印在标准错误上，第一次后面写「（按 Ctrl-C 停止）」，第一个 Ctrl-C 让 `stopped()` 为真（`io.ts` 的 `terminalPass`）；界面的服务把它流给网页（第 9 节）；没人看着时没有 `ctx.pass`，照做。
 
 ### 上下文里的工具
 
@@ -527,7 +527,7 @@ interface AgentFace {
 
 `packages/plugin-ledger`。它记下每个条目是哪次会话、哪个 agent 为了什么添加的，依据了什么，之后谁改过、移动过、说过什么；再拿记录和存储比，说出哪些条目和记录对不上。场景、线索、来源、可能过期都由它推出。它是登记的保管者（`registered`），也给出展开的目录（`openDirs`），所以补录（第 5 节「补录」）和内核分辨三种目录都靠它。
 
-它听的「说」是 `task`、`decision`、`note`、`basis`、`revised`。`keeps` 是 `every`：任何条目被换掉时它都留住旧内容。资料库外只碰 agent 的对话记录（只看在不在，`conversation.ts`）和所有者导出的文件（`export-file.ts`）。事实种类在 `facts.ts`，归并在 `fold.ts`，看资料库在 `look.ts`，标记在 `settle.ts`，查询在 `queries.ts`，历史副本在 `copies.ts`，没人登记的东西在 `unowned.ts`。
+它听的「说」是 `task`、`decision`、`note`、`basis`、`revised`。`keeps` 是 `every`：任何条目被换掉时它都留住旧内容。资料库外只碰 agent 的对话记录（只看在不在，`conversation.ts`）和所有者导出的文件（`export-file.ts`）。事实种类在 `facts.ts`，归并在 `fold.ts`，行跟上事实和从头推在 `state.ts`，put、说和所有者操作记成事实在 `writing.ts`，看资料库在 `look.ts`，标记在 `settle.ts`，查询在 `queries.ts`，历史副本在 `copies.ts`，没人登记的东西在 `unowned.ts`。
 
 #### 记什么
 
@@ -567,7 +567,7 @@ interface AgentFace {
 
 行在存储的缓存区 `.pneuma-base/cache/rows/ledger.sqlite`，答复都从行里查，一次一页。行从事实一步步推出：读游标之后的事实，一页 2000 条，只取这页点到的行和由它们够得着的几行，把改了的行和新游标在一次提交里存下（`rows.ts` 的 `Tx`）。两个进程同时折时后存的重读再来（`rows.put` 的 `expect`）。`meta` 里的形状（`ROWS_VERSION` 4）和代码不同，或游标对不上了，行全部丢掉从头推。
 
-从头推（`look.ts` 的 `rebuild`）在没有行时发生。推的进程先存下 `meta/build` 认领，每 2 秒更新；另一个进程等它，它不在了或 60 秒没更新就丢掉半成品重推。行都在内存里，超过一百万行先存；只写不读的表（`log`、`acts`、`find`、`bytime`、`sceneOrder`、`hrev`）每 25000 行一存。事实文件有 5000 个以上时，在标准错误上先说至少几条，每秒报「已处理 n / N」，推完说几条、几秒。
+从头推（`state.ts` 的 `rebuild`）在没有行时发生。推的进程先存下 `meta/build` 认领，每 2 秒更新；另一个进程等它，它不在了或 60 秒没更新就丢掉半成品重推。行都在内存里，超过一百万行先存；只写不读的表（`log`、`acts`、`find`、`bytime`、`sceneOrder`、`hrev`）每 25000 行一存。事实文件有 5000 个以上时，在标准错误上先说至少几条，每秒报「已处理 n / N」，推完说几条、几秒。
 
 | 表 | 一行是 | 可查的字段 |
 | --- | --- | --- |

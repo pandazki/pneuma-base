@@ -4,7 +4,7 @@ import type { Action, ViewRequest, ViewResult } from '@pneuma-base/kernel'
 import { ArrowLeft, PanelRightClose, X } from 'lucide-react'
 import { useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { ActionBar, useActionKeys } from './actions'
-import { ViewIcon } from './chrome'
+import { ViewIcon } from './icons'
 import { topOf, type Tab } from './route'
 import { localMoments } from './time'
 

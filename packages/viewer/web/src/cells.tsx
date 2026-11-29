@@ -1,12 +1,11 @@
 // The small pieces every block draws with: a moment, a tag, a cell, an action's button.
-import type { Cell, Tag, Tone } from '@pneuma-base/kernel'
-import { Check, Copy, FolderSearch } from 'lucide-react'
+import type { Cell, Reopen, Tag, Tone } from '@pneuma-base/kernel'
+import { Check, Copy, FolderSearch, MessageSquareShare } from 'lucide-react'
 import { useEffect, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { outsideUrl } from './api'
 import { ActorBadge } from './pieces/actor'
-import { ViewIcon } from './chrome'
 import { useEnv } from './env'
-import { ReopenButton } from './files'
+import { ViewIcon } from './icons'
 import { cellFont, fitMiddle } from './measure'
 import { IN_SHELL, tellShell } from './shell'
 import { fullTime, shortTime, useNow } from './time'
@@ -77,6 +76,25 @@ function RevealButton({ path }: { path: string }) {
       }}
     >
       <FolderSearch strokeWidth={2} aria-hidden />
+    </button>
+  )
+}
+
+/** 打开对话: in the Mac app, the scene's conversation opened again, the first way that works here. */
+export function ReopenButton({ reopen }: { reopen: Reopen }) {
+  if (!IN_SHELL) return null
+  return (
+    <button
+      type="button"
+      className="icon-btn reopen"
+      aria-label="打开对话"
+      data-tip="打开对话"
+      onClick={(e) => {
+        e.stopPropagation()
+        tellShell({ type: 'reopen', url: reopen.url, run: reopen.run, reveal: reopen.reveal })
+      }}
+    >
+      <MessageSquareShare strokeWidth={2} aria-hidden />
     </button>
   )
 }

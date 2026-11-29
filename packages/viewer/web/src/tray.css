@@ -1,0 +1,154 @@
+/*
+ * The menu bar panel's rules, apart from shell.css: the panel is a page of its own and uses none of
+ * the main window's frame. Not part of the frame kit.
+ */
+
+/*
+ * The menu bar panel (tray.tsx): the home page's content in the app's small window, which rounds it
+ * and gives it a hairline and a shadow. One surface, the panel's ground, with nothing of another
+ * ground inside: rows and buttons are quiet until the pointer is on them. The head stays; the body
+ * under it scrolls once the content is taller than the room the app gives the panel.
+ */
+html[data-panel='tray'],
+html[data-panel='tray'] body,
+html[data-panel='tray'] #root {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--panel);
+}
+.tray {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  container-type: inline-size;
+}
+.tray-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 46px;
+  padding: 8px 8px 4px 10px;
+}
+.tray-library {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: var(--radius-control);
+  color: var(--ink-strong);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  transition: background-color 140ms ease;
+}
+.tray-library:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.tray-library:hover {
+  background: var(--wash);
+}
+.tray-waiting {
+  display: grid;
+  flex: none;
+  min-width: 18px;
+  height: 18px;
+  place-items: center;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+}
+.tray-tools {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  margin-left: auto;
+}
+.tray-body {
+  flex: 1;
+  min-height: 0;
+  padding: 2px 6px 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.tray-content {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tray-note {
+  padding: 0 8px;
+  color: var(--bad);
+  font-size: 12px;
+  line-height: 18px;
+}
+.tray-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: var(--radius-item);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  line-height: 18px;
+  cursor: default;
+  transition: background-color 120ms ease;
+}
+.tray-row:hover {
+  background: var(--wash);
+  color: var(--ink);
+}
+.tray-row > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--ink-3);
+}
+.tray-row > .tray-row-chev {
+  margin-left: auto;
+  color: var(--ink-4);
+}
+.tray-part + .tray-part {
+  padding-top: 8px;
+  box-shadow: inset 0 0.5px 0 var(--line);
+}
+.tray .asks[data-compact] .asks-row {
+  gap: 2px;
+  padding: 8px 8px 10px;
+}
+.tray .asks[data-compact] .asks-row[data-folded] {
+  padding-block: 6px;
+}
+.tray .asks-text {
+  font-weight: 400;
+}
+.tray .asks-answers {
+  gap: 6px;
+  margin-top: 6px;
+}
+/* An answer is a quiet wash on the panel; the suggested one a little stronger, not a dark block. */
+.tray .asks-answers .btn {
+  background: var(--chip);
+  box-shadow: none;
+}
+.tray .asks-answers .btn:hover:not(:disabled) {
+  background: var(--select);
+}
+.tray .asks-answers .btn-primary {
+  background: var(--select);
+  color: var(--ink-strong);
+  font-weight: 600;
+}
+.tray .feed-empty {
+  padding: 6px 8px;
+  font-size: 12.5px;
+}

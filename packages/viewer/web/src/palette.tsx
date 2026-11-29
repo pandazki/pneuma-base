@@ -5,8 +5,9 @@ import type { Action, Block, Call, FindResult, Hit, LibraryPath, Link, ListedVie
 import { File, LoaderCircle, Play, Search } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { api } from './api'
-import { Layer, ViewIcon } from './chrome'
+import { Layer } from './chrome'
 import { Kbd } from './controls'
+import { ViewIcon } from './icons'
 import { localMoments } from './time'
 
 /** A found item: its path or title, the kernel's marks (目录, 已归档), what plugins said of it. */

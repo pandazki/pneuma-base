@@ -21,9 +21,10 @@ import {
   type Probe,
 } from '@pneuma-base/kernel'
 import { fact, newItemId, writeFacts, type Entered } from './facts.js'
-import { refresh, stateOf } from './look.js'
+import { refresh } from './look.js'
 import { nameOf, type SeenRow } from './model.js'
 import { getAll, looseDirs, partialDirs, statusList } from './queries.js'
+import { stateOf } from './state.js'
 
 /** How many places one look at the home page or one check asks about. */
 const ASKS = 20

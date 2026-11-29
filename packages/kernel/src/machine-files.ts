@@ -3,7 +3,8 @@
 // configuration, a skill). A library's folder and record area are storage's (storage.ts), never these.
 import { randomUUID } from 'node:crypto'
 import { link, mkdir, rename, rm, stat, unlink, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { homedir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import type { Instant } from '@pneuma-base/sdk'
 
@@ -106,3 +107,6 @@ export async function writeOnce(target: string, text: string): Promise<boolean> 
     await unlink(tmp)
   }
 }
+
+/** A directory as the person typed it: `~` is the home directory, a relative one is taken from the caller's working directory. */
+export const typedDir = (dir: string, cwd: string) => resolve(cwd, dir === '~' || dir.startsWith('~/') ? join(homedir(), dir.slice(1)) : dir)

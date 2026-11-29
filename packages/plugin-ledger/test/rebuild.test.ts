@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { hostname } from 'node:os'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Fact, SceneId } from '../src/facts.js'
-import { foldAll } from '../src/look.js'
+import { foldAll } from '../src/state.js'
 import { claude, enter, folded, memoryRecords, recordsContext, rowsOf } from './support.js'
 
 /** `n` facts, each appended alone as one file: a said line every second, and every tenth an item entered. */

@@ -719,6 +719,25 @@ tr:is(:hover, :focus-within, [aria-selected='true']) .row-actions,
   color: var(--good);
 }
 
+/* ---- opening a conversation again: an icon after what names the scene ---- */
+
+.reopen.icon-btn {
+  width: 22px;
+  height: 22px;
+  margin: -3px 0 -3px 2px;
+  vertical-align: middle;
+}
+.reopen.icon-btn > svg {
+  width: 14px;
+  height: 14px;
+}
+.feed-row .reopen {
+  opacity: 0;
+}
+.feed-row:is(:hover, :focus-within) .reopen {
+  opacity: 1;
+}
+
 /*
  * The steps of getting started: a mark and a title per step, no box around them; a thin line joins
  * the marks. The current step's mark is a dark ring, a step to come a light one, a done step a grey
