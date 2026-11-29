@@ -6,6 +6,7 @@
 import { randomUUID } from 'node:crypto'
 import { MANAGER } from './name.js'
 import { MANIFEST, type Digest, type Package } from './package.js'
+import { tr } from './tr.js'
 
 const TIMEOUT_MS = 120_000
 
@@ -35,15 +36,15 @@ export const str = (v: unknown) => (typeof v === 'string' ? v : null)
 
 /** What the owner is told for the refusals they can act on, by the control API's error code. */
 const WORDS: Record<string, string> = {
-  login_failed: '账户或密钥错误',
-  login_limit: '本机十分钟内登录超过 40 次，PneumaSpace 暂时禁止登录；请几分钟后重试',
-  app_quota: '此空间的应用数或存储已达上限：已取消发布的应用仍占用配额，需在 PneumaSpace 上清除不再使用的应用',
-  app_exists: '该名称已被此 PneumaSpace 上其他空间的应用占用',
-  artifact_quota: '此应用的上传配额已用完：每个应用最多上传 200 次，包的合计大小不能超过分配的存储；只有在 PneumaSpace 上清除此应用才能重置，发布历史会一并清除',
-  upload_limit: '未完成的上传过多，请十分钟后重试',
-  purging: '此应用正在清除',
-  managed: '此应用由其他管理方管理',
-  unauthorized: '登录已失效',
+  login_failed: tr`账户或密钥错误`,
+  login_limit: tr`本机十分钟内登录超过 40 次，PneumaSpace 暂时禁止登录；请几分钟后重试`,
+  app_quota: tr`此空间的应用数或存储已达上限：已取消发布的应用仍占用配额，需在 PneumaSpace 上清除不再使用的应用`,
+  app_exists: tr`该名称已被此 PneumaSpace 上其他空间的应用占用`,
+  artifact_quota: tr`此应用的上传配额已用完：每个应用最多上传 200 次，包的合计大小不能超过分配的存储；只有在 PneumaSpace 上清除此应用才能重置，发布历史会一并清除`,
+  upload_limit: tr`未完成的上传过多，请十分钟后重试`,
+  purging: tr`此应用正在清除`,
+  managed: tr`此应用由其他管理方管理`,
+  unauthorized: tr`登录已失效`,
 }
 
 const manager = (v: unknown): Manager | null => {
@@ -90,7 +91,7 @@ export class Control {
       response = await fetch(`${this.origin}/api/v1${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), redirect: 'error', signal: AbortSignal.timeout(TIMEOUT_MS) })
     } catch (error) {
       const cause = error instanceof Error ? (error.cause instanceof Error ? error.cause.message : error.message) : String(error)
-      throw new ControlError(`无法连接 Cloudflare 上的 PneumaSpace ${this.origin}（${what}）：${cause}`)
+      throw new ControlError(tr`无法连接 Cloudflare 上的 PneumaSpace ${this.origin}（${what}）：${cause}`)
     }
     const text = await response.text()
     let data: unknown
@@ -103,22 +104,22 @@ export class Control {
       const error = obj(obj(data).error)
       const code = str(error.code)
       const words = code === null ? null : WORDS[code]
-      throw new ControlError(`Cloudflare 上的 PneumaSpace 拒绝${what}：${words ?? `${response.status} ${code ?? ''} ${str(error.message) ?? ''}`.trim()}`, code)
+      throw new ControlError(tr`Cloudflare 上的 PneumaSpace 拒绝请求（${what}）：${words ?? `${response.status} ${code ?? ''} ${str(error.message) ?? ''}`.trim()}`, code)
     }
     return { response, data }
   }
 
   async #signIn(): Promise<Session> {
     const key = await this.#key()
-    const { response, data } = await this.#fetch(`账户 ${this.#account} 登录`, 'POST', '/auth/login', { account: this.#account, key }, null)
+    const { response, data } = await this.#fetch(tr`账户 ${this.#account} 登录`, 'POST', '/auth/login', { account: this.#account, key }, null)
     const cookie = response.headers.get('set-cookie')?.split(';')[0] ?? ''
     const me = obj(data)
     const csrf = str(me.csrf)
     const user = str(obj(me.user).id)
     const tenants = (Array.isArray(me.tenants) ? me.tenants : []).map((t) => str(obj(t).id)).filter((t) => t !== null)
     const tenant = this.#tenant !== null && tenants.includes(this.#tenant) ? this.#tenant : tenants[0]
-    if (!cookie.includes('=') || csrf === null || user === null) throw new ControlError(`Cloudflare 上的 PneumaSpace ${this.origin} 登录未返回会话`)
-    if (tenant === undefined) throw new ControlError(`账户 ${this.#account} 在 Cloudflare 上的 PneumaSpace ${this.origin} 中没有空间`)
+    if (!cookie.includes('=') || csrf === null || user === null) throw new ControlError(tr`Cloudflare 上的 PneumaSpace ${this.origin} 登录未返回会话`)
+    if (tenant === undefined) throw new ControlError(tr`账户 ${this.#account} 在 Cloudflare 上的 PneumaSpace ${this.origin} 中没有空间`)
     return { cookie, csrf, user, tenant }
   }
 
@@ -138,13 +139,13 @@ export class Control {
 
   async apps(): Promise<Map<string, AppSummary>> {
     const { tenant } = await this.#signedIn()
-    const items = obj(await this.#call('列出应用', 'GET', `/tenants/${tenant}/apps`)).items
+    const items = obj(await this.#call(tr`列出应用`, 'GET', `/tenants/${tenant}/apps`)).items
     const rows = (Array.isArray(items) ? items : []).map((a) => summary(obj(a)))
     return new Map(rows.map((r) => [r.name, r]))
   }
 
   async app(id: string, name: string): Promise<AppDetail> {
-    return this.#detail(await this.#call(`读取应用 ${name}`, 'GET', `/apps/${id}`))
+    return this.#detail(await this.#call(tr`读取应用 ${name}`, 'GET', `/apps/${id}`))
   }
 
   #detail(data: unknown): AppDetail {
@@ -164,32 +165,32 @@ export class Control {
   /** A durable app named `name`, managed by `pneuma-base` with the library's address. */
   async create(name: string, by: Manager): Promise<AppSummary> {
     const { tenant } = await this.#signedIn()
-    return summary(obj(await this.#call(`创建应用 ${name}`, 'POST', `/tenants/${tenant}/apps`, { name, manager: by })))
+    return summary(obj(await this.#call(tr`创建应用 ${name}`, 'POST', `/tenants/${tenant}/apps`, { name, manager: by })))
   }
 
   async act(app: AppSummary, action: Action): Promise<AppDetail> {
-    const what = action.type === 'remove' ? `取消发布 ${app.name}` : action.type === 'resume' ? `恢复 ${app.name}` : `将 ${app.name} 恢复到版本 ${action.release}`
+    const what = action.type === 'remove' ? tr`取消发布 ${app.name}` : action.type === 'resume' ? tr`恢复 ${app.name}` : tr`将 ${app.name} 恢复到版本 ${action.release}`
     return this.#detail(await this.#call(what, 'POST', `/apps/${app.id}/actions`, action))
   }
 
   /** Uploads the package and makes it the app's new release: an upload ticket, the bytes PUT where it says, then the release. */
   async upload(app: AppSummary, pkg: Package): Promise<void> {
-    const ticket = obj(await this.#call(`为 ${app.name} 申请上传票据`, 'POST', `/apps/${app.id}/uploads`, { manifest: MANIFEST, digest: pkg.digest, bytes: pkg.bytes.length }))
+    const ticket = obj(await this.#call(tr`为 ${app.name} 申请上传票据`, 'POST', `/apps/${app.id}/uploads`, { manifest: MANIFEST, digest: pkg.digest, bytes: pkg.bytes.length }))
     const url = str(ticket.url)
     const uploadId = str(ticket.uploadId)
-    if (url === null || uploadId === null) throw new ControlError(`Cloudflare 上的 PneumaSpace 返回的 ${app.name} 上传票据不完整`)
+    if (url === null || uploadId === null) throw new ControlError(tr`Cloudflare 上的 PneumaSpace 返回的 ${app.name} 上传票据不完整`)
     let put: Response
     try {
       put = await fetch(url, { method: 'PUT', headers: Object.fromEntries(Object.entries(obj(ticket.headers)).filter((e): e is [string, string] => typeof e[1] === 'string')), body: new Uint8Array(pkg.bytes), redirect: 'error', signal: AbortSignal.timeout(TIMEOUT_MS) })
     } catch (error) {
-      throw new ControlError(`${app.name} 的包上传未完成：${error instanceof Error ? error.message : String(error)}；部署目标上未变更`)
+      throw new ControlError(tr`${app.name} 的包上传未完成：${error instanceof Error ? error.message : String(error)}；部署目标上未变更`)
     }
-    if (!put.ok) throw new ControlError(`${app.name} 的包上传被拒绝：${put.status}；部署目标上未变更`)
-    await this.#call(`发布 ${app.name}`, 'POST', `/apps/${app.id}/releases`, { uploadId })
+    if (!put.ok) throw new ControlError(tr`${app.name} 的包上传被拒绝：${put.status}；部署目标上未变更`)
+    await this.#call(tr`发布 ${app.name}`, 'POST', `/apps/${app.id}/releases`, { uploadId })
   }
 
   async uploads(app: AppSummary): Promise<Uploads | null> {
-    const a = obj(obj(await this.#call(`读取 ${app.name} 的用量`, 'GET', `/apps/${app.id}/state`)).artifacts)
+    const a = obj(obj(await this.#call(tr`读取 ${app.name} 的用量`, 'GET', `/apps/${app.id}/state`)).artifacts)
     const [used, max, reserved, limit] = [num(a.uploads), num(a.maxUploads), num(a.reservedBytes), num(a.limitBytes)]
     // The control API reports three times each: a ticket reserves its size for staging, code and static files.
     return used === null || max === null || reserved === null || limit === null ? null : { used, max, bytes: reserved / 3, limit: limit / 3 }
@@ -200,6 +201,6 @@ export class Control {
     const pending = this.#session
     this.#session = null
     const session = await pending?.catch(() => null)
-    if (session) await this.#fetch('退出登录', 'POST', '/auth/logout', {}, session)
+    if (session) await this.#fetch(tr`退出登录`, 'POST', '/auth/logout', {}, session)
   }
 }

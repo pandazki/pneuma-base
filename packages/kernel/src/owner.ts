@@ -13,6 +13,7 @@ import { askLine } from './requests.js'
 import { agentSign, ownerOnlyRefusal, type Env } from './session.js'
 import { bindProvider, storageOf } from './storage.js'
 import { usageOf, type Actor, type Context, type Instant, type OwnerAct, type OwnerArgs, type OwnerParams, type OwnerResult, type OwnerValues, type Plugin, type PluginName, type PluginTable, type Requested, type Session } from '@pneuma-base/sdk'
+import { tr } from './tr.js'
 
 /** Who acts, in which session, on this machine, with no library at hand: the context of a command that needs none. */
 export type MachineContext = Omit<Context, 'library'> & { library: null }
@@ -69,7 +70,7 @@ function secretOf(params: OwnerParams, call: OwnerCall): () => Promise<string | 
   const { secret } = params
   let read: Promise<string | null> | undefined
   return () => {
-    read ??= secret === undefined || call.readSecret === undefined ? Promise.resolve(null) : call.readSecret(`${secret.hint}（输入时不显示）：`).then((v) => (v ?? '').replace(/\r?\n$/, '') || null)
+    read ??= secret === undefined || call.readSecret === undefined ? Promise.resolve(null) : call.readSecret(tr`${secret.hint}（输入时不显示）：`).then((v) => (v ?? '').replace(/\r?\n$/, '') || null)
     return read
   }
 }
@@ -88,13 +89,13 @@ async function gated(call: OwnerCall, name: string, gate: Gate, args: OwnerArgs,
     const sign = gate.destructive || gate.ownerOnly ? agentSign(call.env, call.viaGrant, call.ctx.actor) : null
     if (sign !== null) {
       const ask = isAskable(gate) && call.ctx.actor.kind === 'agent' ? askLine(call.ctx, name, args) : null
-      const text = ownerOnlyRefusal(name, gate.destructive ? '将丢失数据' : null, sign, ask)
+      const text = ownerOnlyRefusal(name, gate.destructive, sign, ask)
       return refused('agent-session', text)
     }
     const checked = checkArgs(name, params, args)
     if ('usage' in checked) return refused('usage', checked.usage)
-    if (gate.destructive && !(await call.confirm(`「${name}」将丢失数据，且无法撤销。确认执行？`))) {
-      return refused('not-confirmed', '未获当面确认，未执行任何操作。')
+    if (gate.destructive && !(await call.confirm(tr`「${name}」将丢失数据，且无法撤销。确认执行？`))) {
+      return refused('not-confirmed', tr`未获当面确认，未执行任何操作。`)
     }
     return body(checked.values)
   }
@@ -119,19 +120,19 @@ export async function initLibrary(
 ): Promise<OwnerResult> {
   const refuse = (reason: string, text: string): OwnerResult => ({ outcome: 'refused', reason, text, problems: [] })
   const sign = agentSign(opts.env ?? {}, false, opts.actor)
-  if (sign !== null) return refuse('agent-session', ownerOnlyRefusal('init', null, sign))
+  if (sign !== null) return refuse('agent-session', ownerOnlyRefusal('init', false, sign))
   const provider = chooseProvider(opts.home, addressForm(address), opts.provider ?? null)
   if ('reason' in provider) return refuse(provider.reason, provider.text)
-  if (await isLibrary(address, provider)) return refuse('already-a-library', `${address} 已是资料库`)
+  if (await isLibrary(address, provider)) return refuse('already-a-library', tr`${address} 已是资料库`)
   const unknown = opts.plugins.filter((name) => !opts.table.has(name))
-  if (unknown.length > 0) return refuse('unknown-plugin', `插件不存在：${unknown.join('、')}`)
+  if (unknown.length > 0) return refuse('unknown-plugin', tr`插件不存在：${unknown.join(tr`、`)}`)
   // As `plugin enable` would refuse each plugin after the first that claims a name an earlier one holds.
   const chosen = [...new Set(opts.plugins)].map((name) => opts.table.get(name) as Plugin)
   const clashes = chosen.flatMap((p, i) => takenBy(p, chosen.slice(0, i)).map((t) => ({ plugin: p.name, ...t })))
   if (clashes.length > 0) {
-    const what = clashes.map((c) => `插件 ${c.plugin} 的${said(c.claim)}已属于插件 ${c.holder}`).join('；')
-    const pairs = [...new Set(clashes.map((c) => `${c.holder} 和 ${c.plugin}`))].join('、')
-    return refuse('name-taken', `未创建资料库：${what}。一个名称只能属于一个插件，${pairs} 只能选择其一。`)
+    const what = clashes.map((c) => tr`插件 ${c.plugin} 的${said(c.claim)}已属于插件 ${c.holder}`).join(tr`；`)
+    const pairs = [...new Set(clashes.map((c) => tr`${c.holder} 和 ${c.plugin}`))].join(tr`、`)
+    return refuse('name-taken', tr`未创建资料库：${what}。一个名称只能属于一个插件，${pairs} 只能选择其一。`)
   }
   const root = await makeAddress(address)
   bindProvider(root, provider)
@@ -144,9 +145,17 @@ export async function initLibrary(
   const flags = { ...(opts.plugins.length === 0 ? { bare: true as const } : {}), ...(opts.provider ? { provider: [opts.provider] } : {}) }
   const args: OwnerArgs = { positional: [library.root], flags }
   return performOwner(ctx, 'init', args, { destructive: false, readOnly: false, act: { kind: 'created', object: basename(library.root) } }, async () => ({
-    answer: { outcome: 'done', text: `已将 ${library.root} 初始化为资料库，存储提供者为${officialProviders().find((p) => p.name === provider.name)?.summary ?? ` ${provider.name} `}。资料库说明位于 PNEUMA-BASE.md。`, data: { root: library.root, provider: provider.name } },
+    answer: { outcome: 'done', text: initText(library.root, provider.name), data: { root: library.root, provider: provider.name } },
     problems,
   }))
+}
+
+/** What init answers: the provider by what the official list calls it, else by its name. */
+function initText(root: string, provider: string): string {
+  const summary = officialProviders().find((p) => p.name === provider)?.summary
+  return summary === undefined
+    ? tr`已将 ${root} 初始化为资料库，存储提供者为 ${provider}。资料库说明位于 PNEUMA-BASE.md。`
+    : tr`已将 ${root} 初始化为资料库，存储提供者为${summary}。资料库说明位于 PNEUMA-BASE.md。`
 }
 
 /** Whether an address holds a library's declaration, readable or not, asked of the provider init would use: init never writes over one. */
@@ -156,8 +165,6 @@ async function isLibrary(address: string, provider: Runnable): Promise<boolean> 
   bindProvider(root, provider)
   return (await storageOf(root).declaration.read()).token !== null
 }
-
-const NEEDS_LIBRARY = '需用 @<授权名称> 或 --library <资料库目录> 指定资料库。'
 
 export const ownerFace = {
   /** The owner commands with these plugins enabled: the kernel's, then each plugin's in order. A name already taken is not listed again. */
@@ -204,7 +211,11 @@ export const ownerFace = {
     const kernel = KERNEL_COMMANDS.find((c) => c.name === name)
     const ctx = call.ctx
     if (kernel?.scope === 'machine') return gated(call, name, kernel, args, kernel.params, (values) => kernel.run(values, call))
-    if (ctx.library === null) return kernel ? refuse('no-library', `「${name}」${NEEDS_LIBRARY}`) : refuse('unknown-command', `所有者命令 ${name} 不存在。插件命令${NEEDS_LIBRARY}`)
+    if (ctx.library === null) {
+      return kernel
+        ? refuse('no-library', tr`「${name}」需用 @<授权名称> 或 --library <资料库目录> 指定资料库。`)
+        : refuse('unknown-command', tr`所有者命令 ${name} 不存在。插件命令需用 @<授权名称> 或 --library <资料库目录> 指定资料库。`)
+    }
     const bound: LibraryCall = { ...call, ctx }
     if (kernel) return gated(bound, name, kernel, args, kernel.params, (values) => kernel.run(values, bound))
     for (const plugin of ctx.library.plugins) {
@@ -219,6 +230,6 @@ export const ownerFace = {
         return { answer: behind === undefined ? answer : { ...answer, text: `${answer.text}\n${backfillingLine(behind)}` }, problems }
       })
     }
-    return refuse('unknown-command', `所有者命令 ${name} 不存在`)
+    return refuse('unknown-command', tr`所有者命令 ${name} 不存在`)
   },
 }

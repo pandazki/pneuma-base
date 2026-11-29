@@ -37,6 +37,7 @@ import { closedLooks, DISMISS, REGISTER, unownedAsks } from './unowned.js'
 import { ambiguousText, itemText, sceneText, sceneView, sinceText, sinceViewOf, spokenItem, spokenScene, statusSections, when, type ItemView } from './views.js'
 import { flavorOf } from './words.js'
 import { adopt, archiveSide, purged, recordOf, recordPut, records, recordSay, rowAt, withDeclined, writing } from './writing.js'
+import { tr } from './tr.js'
 
 /**
  * An agent by the grant it acts with, as `inspect @<grant>` names it: when it was last here, in how
@@ -49,8 +50,8 @@ async function agentSections(ctx: PluginContext, name: string, grants: readonly 
   const last = rows.reduce<string | null>((at, r) => (at === null || r.last.at > at ? r.last.at : at), null)
   const scenes = rows.reduce((n, r) => n + r.scenes, 0)
   const put = rows.reduce((n, r) => n + r.put, 0)
-  const body = last === null ? '暂无活动' : `最近访问：${when(last as never)}；${scenes} 次会话，添加 ${put} 个条目`
-  return [{ title: '访问过', body, data: { kind: 'agent', grant: name, last, scenes, put } }]
+  const body = last === null ? tr`暂无活动` : tr`最近访问：${when(last as never)}；${scenes} 次会话，添加 ${put} 个条目`
+  return [{ title: tr`访问过`, body, data: { kind: 'agent', grant: name, last, scenes, put } }]
 }
 
 /** The item panel's view of the item at `path`: the one recorded there, or the one the look found moved there. */
@@ -70,23 +71,29 @@ async function holdsItem(ctx: PluginContext, path: LibraryPath): Promise<boolean
 
 /** The text of the named whole pass, its lists at most 20 long. */
 function deepSection(d: Deep): PluginSection {
-  const where = d.dir === null ? '整个资料库' : `${d.dir} `
-  const list = (title: string, l: Listed, after: string) => (l.count === 0 ? [] : [`${title}（${l.count} 个）：`, ...l.first.map((p) => `  ${p}`), ...(l.count > l.first.length ? [`  ……共 ${l.count} 个`] : []), ...(after ? [after] : [])])
-  const head = d.stopped ? `已停止：${where}已检查 ${d.done} / ${d.scope} 个已登记条目。` : `深度检查完成：${where}共 ${d.done} 个已登记条目。`
+  const list = (title: string, l: Listed, after: string) => (l.count === 0 ? [] : [tr`${title}（${l.count} 个）：`, ...l.first.map((p) => `  ${p}`), ...(l.count > l.first.length ? [tr`  ……共 ${l.count} 个`] : []), ...(after ? [after] : [])])
+  const head =
+    d.dir === null
+      ? d.stopped
+        ? tr`已停止：整个资料库已检查 ${d.done} / ${d.scope} 个已登记条目。`
+        : tr`深度检查完成：整个资料库共 ${d.done} 个已登记条目。`
+      : d.stopped
+        ? tr`已停止：${d.dir} 已检查 ${d.done} / ${d.scope} 个已登记条目。`
+        : tr`深度检查完成：${d.dir} 共 ${d.done} 个已登记条目。`
   const body = [
     head,
-    ...list('内容已变更', d.changed, 'Agent 自己的修改，用 say revised <库内路径> 确认。'),
-    ...list('仅元数据变化，内容未变，已按当前状态记录', d.touched, ''),
-    ...list('无法读取', d.failed, ''),
-    ...(d.changed.count + d.touched.count + d.failed.count === 0 ? ['内容均与记录一致。'] : []),
+    ...list(tr`内容已变更`, d.changed, tr`Agent 自己的修改，用 say revised <库内路径> 确认。`),
+    ...list(tr`仅元数据变化，内容未变，已按当前状态记录`, d.touched, ''),
+    ...list(tr`无法读取`, d.failed, ''),
+    ...(d.changed.count + d.touched.count + d.failed.count === 0 ? [tr`内容均与记录一致。`] : []),
   ]
-  return { title: '深度检查', body: body.join('\n'), data: d }
+  return { title: tr`深度检查`, body: body.join('\n'), data: d }
 }
 
 /** The named whole pass of `check --deep`: how much it reads first, then how far, on the operation's pass; it stops after the page under way when asked. */
 async function deepCheck(ctx: PluginContext, dir: LibraryPath | null): Promise<Deep> {
-  const where = dir === null ? '整个资料库' : ` ${dir} `
-  const progress = (done: number, scope: number) => ctx.pass?.report({ done, total: scope, text: done === 0 ? `将读取${where}的内容：${scope} 个已登记条目。` : `已检查 ${done} / ${scope} 个` })
+  const first = (scope: number) => (dir === null ? tr`将读取整个资料库的内容：${scope} 个已登记条目。` : tr`将读取 ${dir} 的内容：${scope} 个已登记条目。`)
+  const progress = (done: number, scope: number) => ctx.pass?.report({ done, total: scope, text: done === 0 ? first(scope) : tr`已检查 ${done} / ${scope} 个` })
   return deepPass(ctx, dir, progress, () => ctx.pass?.stopped() ?? false)
 }
 
@@ -95,10 +102,10 @@ export const ledger: Plugin = {
   contract: CONTRACT,
   name: pluginName('ledger'),
   version: PNEUMA_BASE_VERSION,
-  title: '溯源',
-  summary: '记录每个条目的来源与经手者',
-  about: '记录每个条目由哪次会话、哪个 Agent、为什么任务添加，依据了哪些条目，以及读取和修改过它的执行者。',
-  cognition: { title: '溯源', text: COGNITION },
+  title: tr`溯源`,
+  summary: tr`记录每个条目的来源与经手者`,
+  about: tr`记录每个条目由哪次会话、哪个 Agent、为什么任务添加，依据了哪些条目，以及读取和修改过它的执行者。`,
+  cognition: { title: tr`溯源`, text: COGNITION },
   keeps: 'every',
   storage: [
     { dir: 'facts', kind: 'body' },
@@ -128,7 +135,7 @@ export const ledger: Plugin = {
       id = adopt(w, req.path, { token: req.token, size: found?.entry?.size ?? 0, modified: found?.entry?.modified ?? null, bundle: found?.kind === 'bundle' }, req.current)
     }
     const fingerprint = req.current ?? (item?.token === req.token ? item.fingerprint : null)
-    if ((await keep(ctx, id, req.path, keyOf(item, req.token, req.current), fingerprint)) === null) return { outcome: 'declined', reason: `${req.path} 正在被修改，无法将旧内容存入历史副本；请稍后重试。` }
+    if ((await keep(ctx, id, req.path, keyOf(item, req.token, req.current), fingerprint)) === null) return { outcome: 'declined', reason: tr`${req.path} 正在被修改，无法将旧内容存入历史副本；请稍后重试。` }
     await writeFacts(ctx, w.facts)
     return { outcome: 'held', note: null }
   },
@@ -163,31 +170,31 @@ export const ledger: Plugin = {
     const card = async (scene: SceneRow) => {
       const lookup = await lookupOf(recs, [], { items: scene.items })
       const view = sceneView(lookup, scene, conversationOf(scene, ctx.session.machine))
-      return [{ title: '场景', body: sceneText(view), data: spokenScene(view) }]
+      return [{ title: tr`场景`, body: sceneText(view), data: spokenScene(view) }]
     }
     const scene = (await getAll<SceneRow>(recs, 'scenes', [req.target])).get(req.target)
     if (scene) return card(scene)
     const item = await itemNamed(ctx, req.target)
     if (item) {
       const view = await itemViewOf(recs, item)
-      return [{ title: '溯源', body: itemText(view), data: spokenItem(view) }]
+      return [{ title: tr`溯源`, body: itemText(view), data: spokenItem(view) }]
     }
     const resolved = await ctx.tools.resolve(req.target)
     if (resolved !== null && resolved.region !== 'kernel') {
       const bundle = resolved.bundle ?? (resolved.region === 'content' ? ((await ctx.tools.resolve(ctx.tools.archivedPath(resolved.path)))?.bundle ?? null) : null)
       if (bundle !== null) {
-        const body = `该文件属于 ${bundle}：${bundle} 是一个条目（带标记的目录），来源见 inspect ${bundle}。`
-        return [{ title: '溯源', body, data: { kind: 'part-of', path: resolved.path, bundle } }]
+        const body = tr`该文件属于 ${bundle}：${bundle} 是一个条目（带标记的目录），来源见 inspect ${bundle}。`
+        return [{ title: tr`溯源`, body, data: { kind: 'part-of', path: resolved.path, bundle } }]
       }
       if (await holdsItem(ctx, resolved.path)) {
-        const body = '文件未登记，来源未知。已知来源时，用 put <库内路径> --imported 或 --generated 补充。'
-        return [{ title: '溯源', body, data: { kind: 'unowned', path: resolved.path } }]
+        const body = tr`文件未登记，来源未知。已知来源时，用 put <库内路径> --imported 或 --generated 补充。`
+        return [{ title: tr`溯源`, body, data: { kind: 'unowned', path: resolved.path } }]
       }
     }
     const { scenes, more } = await scenesNamed(recs, req.target)
     if (scenes.length === 1 && !more) return card(scenes[0] as SceneRow)
     if (scenes.length === 0) return []
-    return [{ title: '场景', body: ambiguousText(req.target, scenes, more), data: { kind: 'ambiguous', prefix: req.target, scenes: scenes.map((s) => s.id) } }]
+    return [{ title: tr`场景`, body: ambiguousText(req.target, scenes, more), data: { kind: 'ambiguous', prefix: req.target, scenes: scenes.map((s) => s.id) } }]
   },
 
   async onCheck(req, ctx) {
@@ -210,7 +217,7 @@ export const ledger: Plugin = {
     const lists = (await statusLists(recs, req.includeArchived)).map((l) => (l.kind === 'moved' ? moved : l))
     return [
       ...(deep ? [deepSection(deep)] : []),
-      ...(since.scenes.length > 0 ? [{ title: '最近动态', body: sinceText(since), data: since }] : []),
+      ...(since.scenes.length > 0 ? [{ title: tr`最近动态`, body: sinceText(since), data: since }] : []),
       ...statusSections(lists, await partialDirs(recs)),
     ]
   },
@@ -252,8 +259,8 @@ export const ledger: Plugin = {
     if (id === undefined) return null
     w.facts.push(fact(ctx, 'tool', { kind: 'item.move', item: id, from: req.from, to: req.to, archive: req.kind === 'archive' ? 'in' : 'out', ...(seen.token === null ? {} : { token: seen.token }), ...(seen.modified === null ? {} : { modified: seen.modified }) }))
     await writeFacts(ctx, w.facts)
-    const what = req.kind === 'archive' ? '已记录归档' : '已记录取消归档'
-    return { text: `${what}${known ? '' : '；此文件之前未登记，已登记为来源未知'} · 条目 ${id}`, data: { item: id } }
+    const what = req.kind === 'archive' ? tr`已记录归档` : tr`已记录取消归档`
+    return { text: tr`${what}${known ? '' : tr`；此文件之前未登记，已登记为来源未知`} · 条目 ${id}`, data: { item: id } }
   },
 
   /** The ledger's pages, each from the rows it shows. Writes no fact: a move a look sees stays for check to record. */

@@ -10,6 +10,9 @@ export const IN_SHELL = new URLSearchParams(window.location.search).get('shell')
 export const IN_TRAY = IN_SHELL && new URLSearchParams(window.location.search).get('panel') === 'tray'
 
 /** An entry of the page's own in the system's context menu: what comes back as `{ menu: id }` when chosen. */
+
+/** The app's language: the system's, or one the owner chose. */
+export type LanguageChoice = 'system' | 'zh' | 'ja' | 'en'
 export type MenuItem = { id: string; label: string; danger?: true }
 
 /**
@@ -39,6 +42,7 @@ type ShellMessage =
   | { type: 'panel-menu'; x: number; y: number }
   | { type: 'machine' }
   | { type: 'machine-set'; key: 'appearance'; value: SchemeChoice }
+  | { type: 'machine-set'; key: 'language'; value: LanguageChoice }
   | { type: 'machine-set'; key: 'ownerFiles' | 'login' | 'pathLink'; value: boolean }
   | { type: 'settings' }
   | { type: 'preview'; paths: string[]; at: number }

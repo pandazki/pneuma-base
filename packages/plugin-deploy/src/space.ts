@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises'
 import type { SiteFile } from '@pneuma-base/sdk/kit'
 import { num, obj, str } from './control.js'
 import { MANAGER } from './name.js'
+import { tr } from './tr.js'
 
 const MANAGER_HEADER = 'x-pneuma-space-manager'
 const MANIFEST = { contract: 1, capabilities: { static: { dir: 'site' } } }
@@ -48,7 +49,7 @@ export class Space {
       response = await fetch(this.admin + path, { method, headers, body: payload, signal: AbortSignal.timeout(TIMEOUT_MS) })
     } catch (error) {
       const cause = error instanceof Error ? (error.cause instanceof Error ? error.cause.message : error.message) : String(error)
-      throw new SpaceError(`无法连接 PneumaSpace ${this.admin}：${cause}`)
+      throw new SpaceError(tr`无法连接 PneumaSpace ${this.admin}：${cause}`)
     }
     const text = await response.text()
     let data: unknown
@@ -57,7 +58,7 @@ export class Space {
     } catch {
       data = { error: text }
     }
-    if (!response.ok && response.status !== 404) throw new SpaceError(`PneumaSpace 拒绝 ${method} ${path}：${response.status} ${str(obj(data).error) ?? text}`)
+    if (!response.ok && response.status !== 404) throw new SpaceError(tr`PneumaSpace 拒绝 ${method} ${path}：${response.status} ${str(obj(data).error) ?? text}`)
     return { status: response.status, data }
   }
 
@@ -67,7 +68,7 @@ export class Space {
     const detail = obj(answer.data)
     const app = obj(detail.app)
     const status = APP_STATUS.find((s) => s === app.status)
-    if (status === undefined) throw new SpaceError(`PneumaSpace 返回的 ${name} 状态无法识别：${JSON.stringify(app.status)}`)
+    if (status === undefined) throw new SpaceError(tr`PneumaSpace 返回的 ${name} 状态无法识别：${JSON.stringify(app.status)}`)
     const releases = (Array.isArray(detail.releases) ? detail.releases.map(obj) : []).flatMap((r): Release[] => {
       const number = num(r.number)
       const bundle = str(r.bundle)
@@ -108,10 +109,10 @@ export class Space {
   /** Uploads the bundle, then makes it the app's release: a new release when the content changed, the current one again when not. */
   async publish(name: string, tar: Buffer, bundle: BundleId, owner: string): Promise<number> {
     const uploaded = str(obj((await this.#call('POST', '/api/bundles', { tar })).data).bundle)
-    if (uploaded !== bundle) throw new SpaceError(`PneumaSpace 返回的内容编号 ${String(uploaded)} 与本地计算的 ${bundle} 不一致`)
+    if (uploaded !== bundle) throw new SpaceError(tr`PneumaSpace 返回的内容编号 ${String(uploaded)} 与本地计算的 ${bundle} 不一致`)
     const { status, data } = await this.#call('PUT', `/api/apps/${name}/release`, { json: { image: null, manifest: MANIFEST, bundle, owner, manager: { name: MANAGER } } })
     const number = num(obj(data).number)
-    if (status === 404 || number === null) throw new SpaceError(`PneumaSpace 未返回 ${name} 的发布：${JSON.stringify(data)}`)
+    if (status === 404 || number === null) throw new SpaceError(tr`PneumaSpace 未返回 ${name} 的发布：${JSON.stringify(data)}`)
     return number
   }
 
@@ -123,14 +124,14 @@ export class Space {
   /** Whether the admin address answers as PneumaSpace does: one request, refused in one sentence when it does not. */
   async health(): Promise<void> {
     const { status } = await this.#call('GET', '/api/health')
-    if (status === 404) throw new SpaceError(`${this.admin} 不是 PneumaSpace 的管理地址`)
+    if (status === 404) throw new SpaceError(tr`${this.admin} 不是 PneumaSpace 的管理地址`)
   }
 
   /** The origin of the ingress in path mode: the admin's host on the port `/api/health` names. */
   async ingress(): Promise<string> {
     this.#health ??= this.#call('GET', '/api/health').then(({ data }) => {
       const port = num(obj(data).ingressPort)
-      if (port === null) throw new SpaceError('PneumaSpace 的 /api/health 未返回 ingressPort')
+      if (port === null) throw new SpaceError(tr`PneumaSpace 的 /api/health 未返回 ingressPort`)
       return port
     })
     const admin = new URL(this.admin)
@@ -160,7 +161,7 @@ function splitPath(path: string): [prefix: string, name: string] {
     const name = path.slice(i + 1)
     if (Buffer.byteLength(prefix) <= 155 && Buffer.byteLength(name) <= 100) return [prefix, name]
   }
-  throw new SpaceError(`文件路径过长，无法写入 PneumaSpace 的包：${path}`)
+  throw new SpaceError(tr`文件路径过长，无法写入 PneumaSpace 的包：${path}`)
 }
 
 function header(path: string, size: number): Buffer {

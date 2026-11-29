@@ -1,5 +1,4 @@
-import { readFileSync } from 'node:fs'
-import { CONTRACT, PNEUMA_BASE_VERSION, pluginName, type AcceptedArchive, type AcceptedPut, type LibraryPath, type Plugin, type PluginContext } from '@pneuma-base/kernel'
+import { CONTRACT, PNEUMA_BASE_VERSION, localizedText, pluginName, type AcceptedArchive, type AcceptedPut, type LibraryPath, type Plugin, type PluginContext } from '@pneuma-base/kernel'
 import { searchCommands } from './commands.js'
 import { KEY_SECRET } from './embed.js'
 import { READS, readPending } from './reader.js'
@@ -7,6 +6,7 @@ import { append, factOfPut, fold, rowsOf, ITEMS, type Fact } from './registry.js
 import { findHits } from './search.js'
 import { SearchIndex } from './store.js'
 import { itemSection, STATUS_VIEW, statusView } from './views.js'
+import { tr } from './tr.js'
 
 /** Records `facts` and brings the rows and the index up to them; then reads the items `read` names, at most `files` files (as many as one hook call may). */
 async function heard(ctx: PluginContext, facts: (index: SearchIndex) => Promise<Fact[]>, read: (facts: Fact[]) => LibraryPath[] = () => [], files = READS): Promise<null> {
@@ -58,17 +58,17 @@ export const search: Plugin = {
   contract: CONTRACT,
   name: pluginName('search'),
   version: PNEUMA_BASE_VERSION,
-  title: '搜索',
-  summary: '全文检索，可启用语义检索',
-  about: '在已登记的文本文件中进行全文检索，按相关度排序；配置 embedding 后可进行语义检索。',
-  cognition: { title: '搜索', text: readFileSync(new URL('../cognition/search-section.md', import.meta.url), 'utf8') },
+  title: tr`搜索`,
+  summary: tr`全文检索，可启用语义检索`,
+  about: tr`在已登记的文本文件中进行全文检索，按相关度排序；配置 embedding 后可进行语义检索。`,
+  cognition: { title: tr`搜索`, text: localizedText(new URL('../cognition/', import.meta.url), 'search-section.md') },
   storage: [
     { dir: 'facts', kind: 'body' },
     { dir: 'embedder', kind: 'body' },
   ],
   statements: [],
   ownerCommands: searchCommands,
-  secrets: [{ name: KEY_SECRET, title: 'API 密钥', description: 'HTTP embedding 服务的密钥，作为 Bearer token 发送；服务无需密钥时不必设置' }],
+  secrets: [{ name: KEY_SECRET, title: tr`API 密钥`, description: tr`HTTP embedding 服务的密钥，作为 Bearer token 发送；服务无需密钥时不必设置` }],
   views: [STATUS_VIEW],
 
   onPut,
@@ -93,7 +93,7 @@ export const search: Plugin = {
   },
 
   async onView(req, ctx) {
-    if (req.view !== STATUS_VIEW.id) throw new Error(`搜索插件不存在此视图：${req.view}`)
+    if (req.view !== STATUS_VIEW.id) throw new Error(tr`搜索插件不存在此视图：${req.view}`)
     return statusView(ctx)
   },
 

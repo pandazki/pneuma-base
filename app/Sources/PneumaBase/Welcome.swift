@@ -8,7 +8,7 @@ struct StorageChoice: Equatable {
   let forms: [String]
   let install: String?
   var answersFolders: Bool { forms.contains("path") }
-  var title: String { "\(summary)\(install == nil ? "" : " · 未安装")" }
+  var title: String { "\(summary)\(install == nil ? "" : L(" · 未安装"))" }
 }
 
 /// The first launch, with no library yet: one small window that offers where to keep the library:
@@ -70,11 +70,11 @@ final class WelcomeWindow: NSObject, NSWindowDelegate {
 
   @objc private func picked() {
     guard let choice = selected else {
-      choose.title = "选择文件夹…"
+      choose.title = L("选择文件夹…")
       return
     }
     choose.isEnabled = choice.answersFolders
-    choose.title = !choice.answersFolders ? "\(choice.summary) 的地址不是文件夹" : choice.install == nil ? "选择文件夹…" : "安装并选择文件夹…"
+    choose.title = !choice.answersFolders ? L("{0} 的地址不是文件夹", choice.summary) : choice.install == nil ? L("选择文件夹…") : L("安装并选择文件夹…")
   }
 
   private func make() -> NSWindow {
@@ -105,21 +105,21 @@ final class WelcomeWindow: NSObject, NSWindowDelegate {
       field.widthAnchor.constraint(equalToConstant: 360).isActive = true
       return field
     }
-    let what = sentence(NSTextField(wrappingLabelWithString: ""), "人与 Agent 共用的资料库：导入的资料和生成的内容集中保存，每个条目都记录来源。", .labelColor)
-    let how = sentence(NSTextField(wrappingLabelWithString: ""), "选择一个文件夹作为资料库，空文件夹或已有资料的文件夹均可。之后 Pneuma Base 在菜单栏中运行。", .secondaryLabelColor)
+    let what = sentence(NSTextField(wrappingLabelWithString: ""), L("人与 Agent 共用的资料库：导入的资料和生成的内容集中保存，每个条目都记录来源。"), .labelColor)
+    let how = sentence(NSTextField(wrappingLabelWithString: ""), L("选择一个文件夹作为资料库，空文件夹或已有资料的文件夹均可。之后 Pneuma Base 在菜单栏中运行。"), .secondaryLabelColor)
     _ = sentence(status, "", .secondaryLabelColor, size: 12)
     status.isHidden = true
 
     picker.target = self
     picker.action = #selector(picked)
     picker.isHidden = true
-    choose.title = "选择文件夹…"
+    choose.title = L("选择文件夹…")
     choose.target = self
     choose.action = #selector(chose)
     choose.bezelStyle = .push
     choose.controlSize = .large
     choose.keyEquivalent = "\r"
-    other.title = "安装其他存储…"
+    other.title = L("安装其他存储…")
     other.target = self
     other.action = #selector(installOther)
     other.isBordered = false

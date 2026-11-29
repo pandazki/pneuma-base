@@ -5,6 +5,7 @@ import { describeLibrary } from './cognition.js'
 import { DESCRIPTION_FILE } from './paths.js'
 import { storageOf, type Storage } from './storage.js'
 import { isDescribed, isFailure, PLUGIN_NAME, type Context, type Grant, type GrantId, type LibraryConfig, type Library, type LibraryPath, type Plugin, type PluginName, type PluginProblem, type PluginTable } from '@pneuma-base/sdk'
+import { tr } from './tr.js'
 
 /** Where storage keeps the declaration, for messages: the file other programs (the app) look for. */
 const CONFIG_FILE = '.pneuma-base/config.json'
@@ -53,7 +54,7 @@ export async function saveConfig(root: string, config: LibraryConfig, table: Plu
     const { declaration, token } = await store.declaration.read()
     const written = await store.declaration.write({ ...(declaration ?? {}), ...config }, token ?? 'empty')
     if ('token' in written) break
-    if (tries > 5) throw new Error(`资料库声明持续被其他进程改写，写入失败：${root}`)
+    if (tries > 5) throw new Error(tr`资料库声明持续被其他进程改写，写入失败：${root}`)
   }
   const library = libraryOf(root, config, table)
   return { library, problems: await writeDescription({ ...at, library }) }
@@ -73,7 +74,7 @@ export async function writeDescription(ctx: Context): Promise<PluginProblem[]> {
     const expect = isFailure(there) ? await tokenThere(store) : there.token
     const written = await store.write(DESCRIPTION_FILE, { data: text }, expect)
     if (!isFailure(written)) return problems
-    if (written.reason !== 'refused' || tries > 5) throw new Error(`写入资料库说明 ${DESCRIPTION_FILE} 失败（${written.reason}）`)
+    if (written.reason !== 'refused' || tries > 5) throw new Error(tr`写入资料库说明 ${DESCRIPTION_FILE} 失败（${written.reason}）`)
   }
 }
 

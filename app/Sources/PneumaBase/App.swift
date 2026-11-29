@@ -46,6 +46,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     Log.line("app: launched, home \(config.home.path), process age \(String(format: "%.0f", processAge() * 1000)) ms")
     prefs = Prefs.load(config)
     NSApp.appearance = (prefs.appearance ?? .system).appearance
+    Speech.speak((prefs.language ?? .system).spoken)
+    Speech.tell(config)
     makeSettings()
     if let dir = Config.argument("--library") { remember(URL(fileURLWithPath: (dir as NSString).expandingTildeInPath, isDirectory: true)) }
     NSApp.mainMenu = mainMenu()
@@ -56,7 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
       let why = error.map { " (\($0.localizedDescription))" } ?? ""
       DispatchQueue.main.async { MainActor.assumeIsolated { Log.line("app: notifications \(granted ? "allowed" : "not allowed")\(why)") } }
     }
-    window.onFiles = { [weak self] urls in self?.bring(urls, into: self?.window.currentFolder, from: "窗口") }
+    window.onFiles = { [weak self] urls in self?.bring(urls, into: self?.window.currentFolder, from: "window") }
     window.quickLook = files.quickLook
     window.onPageMessage = { [weak self] body in
       guard let self, !self.files.handle(body) else { return }
@@ -69,7 +71,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     countTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.countWaiting() } }
     revTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.askRev() } }
     if Config.hooksName != nil { listenForTestCommands() }
-    guard config.complete else { return alert("Pneuma Base 不完整", detail: "应用缺少内置的 Node 或命令行工具，无法运行。请重新下载，或运行 app/build.sh 重新构建。") }
+    guard config.complete else { return alert(L("Pneuma Base 不完整"), detail: L("应用缺少内置的 Node 或命令行工具，无法运行。请重新下载，或运行 app/build.sh 重新构建。")) }
     if Config.translocated { warnTranslocated() }
     Task { await installLauncher() }
     Task {
@@ -92,16 +94,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     Log.line("app: translocated, at \(Bundle.main.bundlePath)")
     NSApp.activate()
     let alert = NSAlert()
-    alert.messageText = "请将 Pneuma Base 移动到「应用程序」文件夹后再打开"
-    alert.informativeText = "应用当前从解压位置直接打开，macOS 在临时位置运行它。已连接的 Agent 按固定路径调用应用；应用退出后临时位置失效，Agent 将无法调用。"
-    alert.addButton(withTitle: "退出")
-    alert.addButton(withTitle: "暂不移动")
+    alert.messageText = L("请将 Pneuma Base 移动到「应用程序」文件夹后再打开")
+    alert.informativeText = L("应用当前从解压位置直接打开，macOS 在临时位置运行它。已连接的 Agent 按固定路径调用应用；应用退出后临时位置失效，Agent 将无法调用。")
+    alert.addButton(withTitle: L("退出"))
+    alert.addButton(withTitle: L("暂不移动"))
     if alert.runModal() == .alertFirstButtonReturn { NSApp.terminate(nil) }
   }
 
   private func makeSettings() {
-    let model = MachineSettings(launcher: config.launcher, appearance: prefs.appearance ?? .system, ownerFiles: prefs.watchesOwnerFiles, link: prefs.pathLink)
+    let model = MachineSettings(launcher: config.launcher, appearance: prefs.appearance ?? .system, language: prefs.language ?? .system, ownerFiles: prefs.watchesOwnerFiles, link: prefs.pathLink)
     model.onAppearance = { [weak self] choice in self?.setAppearance(choice) }
+    model.onLanguage = { [weak self] choice in self?.setLanguage(choice) }
     model.onOwnerFiles = { [weak self] on in
       guard let self else { return }
       self.prefs.ownerFiles = on
@@ -137,11 +140,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     Log.line("app: appearance \(choice.rawValue)")
   }
 
+  /// The owner chose a language: the app, the command lines it and the connected agents run, and the
+  /// pages speak it at once. The page server is started again in it, so the window and the panel load
+  /// its pages anew; the choice is kept.
+  private func setLanguage(_ choice: Language) {
+    prefs.language = choice == .system ? nil : choice
+    prefs.save(config)
+    if settings?.model.language != choice { settings?.model.language = choice }
+    let spoken = choice.spoken
+    Log.line("app: language \(choice.rawValue), speaking \(spoken.rawValue)")
+    guard spoken != Speech.spoken else { return }
+    Speech.speak(spoken)
+    Speech.tell(config)
+    NSApp.mainMenu = mainMenu()
+    settings?.retitle()
+    window.retitle()
+    server?.stop()
+    server = nil
+    Task { await switchTo(current) }
+  }
+
   /// This machine's settings as the configuration page's rows draw them.
   private func machineState() -> [String: Any] {
     guard let model = settings?.model else { return [:] }
     return [
       "appearance": model.appearance.rawValue,
+      "language": model.language.rawValue,
       "ownerFiles": model.ownerFiles,
       "login": model.login == .enabled || model.login == .requiresApproval,
       "loginNote": model.loginNote ?? NSNull(),
@@ -158,6 +182,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     guard let model = settings?.model else { return }
     switch key {
     case "appearance": if let word = value as? String, let choice = Appearance(rawValue: word) { model.appearance = choice }
+    case "language": if let word = value as? String, let choice = Language(rawValue: word) { model.language = choice }
     case "ownerFiles": if let on = value as? Bool { model.ownerFiles = on }
     case "login": if let on = value as? Bool { model.setLogin(on) }
     case "pathLink":
@@ -171,7 +196,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   // MARK: Appearance and the panel's menu
 
   private func appearanceItem() -> NSMenuItem {
-    let item = NSMenuItem(title: "外观", action: nil, keyEquivalent: "")
+    let item = NSMenuItem(title: L("外观"), action: nil, keyEquivalent: "")
     let menu = NSMenu()
     let chosen = prefs.appearance ?? .system
     for choice in Appearance.allCases {
@@ -190,8 +215,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     setAppearance(choice)
   }
 
+  private func languageItem() -> NSMenuItem {
+    let item = NSMenuItem(title: L("语言"), action: nil, keyEquivalent: "")
+    let menu = NSMenu()
+    let chosen = prefs.language ?? .system
+    for choice in Language.allCases {
+      let entry = NSMenuItem(title: choice.word, action: #selector(pickLanguage(_:)), keyEquivalent: "")
+      entry.target = self
+      entry.representedObject = choice.rawValue
+      entry.state = choice == chosen ? .on : .off
+      menu.addItem(entry)
+    }
+    item.submenu = menu
+    return item
+  }
+
+  @objc private func pickLanguage(_ item: NSMenuItem) {
+    guard let word = item.representedObject as? String, let choice = Language(rawValue: word) else { return }
+    setLanguage(choice)
+  }
+
   private func librariesItem() -> NSMenuItem {
-    let item = NSMenuItem(title: "资料库", action: nil, keyEquivalent: "")
+    let item = NSMenuItem(title: L("资料库"), action: nil, keyEquivalent: "")
     let menu = NSMenu()
     for path in prefs.libraries {
       let entry = NSMenuItem(title: (path as NSString).lastPathComponent, action: #selector(selectLibrary(_:)), keyEquivalent: "")
@@ -202,7 +247,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
       menu.addItem(entry)
     }
     if !prefs.libraries.isEmpty { menu.addItem(.separator()) }
-    menu.addItem(withTitle: "新建或打开资料库…", action: #selector(chooseLibrary), keyEquivalent: "").target = self
+    menu.addItem(withTitle: L("新建或打开资料库…"), action: #selector(chooseLibrary), keyEquivalent: "").target = self
     item.submenu = menu
     return item
   }
@@ -212,9 +257,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     let menu = NSMenu()
     menu.addItem(appearanceItem())
     menu.addItem(librariesItem())
-    menu.addItem(withTitle: "设置…", action: #selector(openSettings), keyEquivalent: ",").target = self
+    menu.addItem(withTitle: L("设置…"), action: #selector(openSettings), keyEquivalent: ",").target = self
     menu.addItem(.separator())
-    menu.addItem(withTitle: "退出 Pneuma Base", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+    menu.addItem(withTitle: L("退出 Pneuma Base"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     if Config.hooksName != nil {
       keptPanelMenu = menu
       let titles = menu.items.flatMap { [$0] + ($0.submenu?.items ?? []) }.map(\.title).filter { !$0.isEmpty }
@@ -350,10 +395,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   private func chooseFolder(in choice: StorageChoice?) {
     Task {
       if let repository = choice?.install {
-        welcome.say("正在安装 \(repository)…")
+        welcome.say(L("正在安装 {0}…", repository))
         let r = await runCli(["storage", "install", repository, "--json"], in: config.home, config: config)
         welcome.say("")
-        guard r.json?["outcome"] as? String == "done" else { return alert("无法安装 \(repository)", detail: (r.json?["text"] as? String) ?? r.err) }
+        guard r.json?["outcome"] as? String == "done" else { return alert(L("无法安装 {0}", repository), detail: (r.json?["text"] as? String) ?? r.err) }
         await refreshChoices()
       }
       NSApp.activate()
@@ -361,8 +406,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
       panel.canChooseDirectories = true
       panel.canChooseFiles = false
       panel.canCreateDirectories = true
-      panel.prompt = "使用此文件夹"
-      panel.message = "选择资料库，或选择要初始化为资料库的文件夹。"
+      panel.prompt = L("使用此文件夹")
+      panel.message = L("选择资料库，或选择要初始化为资料库的文件夹。")
       guard panel.runModal() == .OK, let dir = panel.url else { return }
       await open(dir, provider: choice?.name)
     }
@@ -374,7 +419,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     let data = r.json?["data"] as? [String: Any]
     let installed = (data?["providers"] as? [[String: Any]] ?? []).compactMap { p -> StorageChoice? in
       guard let name = p["name"] as? String else { return nil }
-      let summary = (p["origin"] as? [String: Any])?["kind"] as? String == "built-in" ? "本机文件夹" : name
+      let summary = (p["origin"] as? [String: Any])?["kind"] as? String == "built-in" ? L("本机文件夹") : name
       return StorageChoice(name: name, summary: summary, forms: p["addresses"] as? [String] ?? [], install: nil)
     }
     let official = (data?["official"] as? [[String: Any]] ?? []).compactMap { o -> StorageChoice? in
@@ -382,7 +427,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
       return StorageChoice(name: name, summary: o["summary"] as? String ?? name, forms: o["addresses"] as? [String] ?? [], install: repository)
     }
     let choices = installed + official
-    welcome.offer(choices.isEmpty ? [StorageChoice(name: "local-folder", summary: "本机文件夹", forms: ["path"], install: nil)] : choices)
+    welcome.offer(choices.isEmpty ? [StorageChoice(name: "local-folder", summary: L("本机文件夹"), forms: ["path"], install: nil)] : choices)
   }
 
   private func showWelcome() async {
@@ -395,13 +440,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   private func installOther() {
     NSApp.activate()
     let ask = NSAlert()
-    ask.messageText = "安装其他存储"
-    ask.informativeText = "输入 GitHub 仓库：owner/repo 或 owner/repo@版本。"
+    ask.messageText = L("安装其他存储")
+    ask.informativeText = L("输入 GitHub 仓库：owner/repo 或 owner/repo@版本。")
     let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
     field.placeholderString = "owner/repo"
     ask.accessoryView = field
-    ask.addButton(withTitle: "继续")
-    ask.addButton(withTitle: "取消")
+    ask.addButton(withTitle: L("继续"))
+    ask.addButton(withTitle: L("取消"))
     ask.window.initialFirstResponder = field
     guard ask.runModal() == .alertFirstButtonReturn else { return }
     let repository = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -411,7 +456,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
   /// Runs an install; a refusal that carries an offer (the trust statement, and the call that accepts it) is asked of the owner, and the offer run when accepted.
   private func install(_ args: [String], naming repository: String) async {
-    welcome.say("正在安装 \(repository)…")
+    welcome.say(L("正在安装 {0}…", repository))
     let r = await runCli(args, in: config.home, config: config)
     welcome.say("")
     let text = (r.json?["text"] as? String) ?? r.err
@@ -421,14 +466,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
       return
     }
     guard let offer = r.json?["offer"] as? [String: Any], let call = offer["call"] as? [String: Any], let command = call["command"] as? String else {
-      return alert("无法安装 \(repository)", detail: text)
+      return alert(L("无法安装 {0}", repository), detail: text)
     }
     NSApp.activate()
     let confirm = NSAlert()
-    confirm.messageText = "安装 \(repository)？"
+    confirm.messageText = L("安装 {0}？", repository)
     confirm.informativeText = offer["confirm"] as? String ?? text
-    confirm.addButton(withTitle: offer["label"] as? String ?? "安装")
-    confirm.addButton(withTitle: "取消")
+    confirm.addButton(withTitle: offer["label"] as? String ?? L("安装"))
+    confirm.addButton(withTitle: L("取消"))
     guard confirm.runModal() == .alertFirstButtonReturn else { return }
     let callArgs = call["args"] as? [String: Any]
     var words = command.split(separator: " ").map(String.init) + (callArgs?["positional"] as? [String] ?? [])
@@ -443,7 +488,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   private func open(_ dir: URL, provider: String? = nil) async {
     if !(await isLibrary(dir, config: config)) {
       let r = await runCli(["init", dir.path, "--json"] + (provider.map { ["--provider", $0] } ?? []), in: dir.deletingLastPathComponent(), config: config)
-      guard r.json?["outcome"] as? String == "done" else { return alert("无法初始化资料库", detail: (r.json?["text"] as? String) ?? r.err) }
+      guard r.json?["outcome"] as? String == "done" else { return alert(L("无法初始化资料库"), detail: (r.json?["text"] as? String) ?? r.err) }
       Log.line("app: made \(dir.lastPathComponent) a library with \((r.json?["data"] as? [String: Any])?["provider"] as? String ?? "?")")
     }
     if window.isOpen, current != dir { window.close() }
@@ -476,7 +521,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
       }
       Log.line("drop (\(place)): placed \(placed)")
       guard !placed.isEmpty else { return }
-      let text = placed.count == 1 ? "已添加 \(placed[0])，标记为我导入" : "已添加到 \(folder)/：\(placed.count) 个条目，标记为我导入"
+      let text = placed.count == 1 ? L("已添加 {0}，标记为我导入", placed[0]) : L("已添加到 {0}/：{1} 个条目，标记为我导入", folder, placed.count)
       if window.isOpen { window.notice(tone: "good", text: text) } else { notify(text) }
       countWaiting()
     }
@@ -485,7 +530,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   private func bringArgs(_ url: URL, to path: String, in library: URL) -> [String] {
     let source = downloadAddress(of: url) ?? url.deletingLastPathComponent().lastPathComponent
     return ["--library", library.path, "--session", config.session, "put", url.path, "--to", path,
-            "--imported", "--by", "owner", "--source", source, "--note", "拖入的文件", "--json"]
+            "--imported", "--by", "owner", "--source", source, "--note", L("拖入的文件"), "--json"]
   }
 
   /// `<folder>/<name>`, or `<folder>/<name> 2.<ext>` and so on when that is taken, as Finder names copies:
@@ -530,10 +575,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     panel.canChooseFiles = true
     panel.canChooseDirectories = true
     panel.allowsMultipleSelection = true
-    panel.prompt = "添加到资料库"
-    panel.message = "所选文件和文件夹将添加到 \(folder)/，标记为我导入。"
+    panel.prompt = L("添加到资料库")
+    panel.message = L("所选文件和文件夹将添加到 {0}/，标记为我导入。", folder)
     guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
-    bring(panel.urls, into: folder, from: "选择")
+    bring(panel.urls, into: folder, from: "chooser")
   }
 
   // MARK: The page's messages
@@ -592,14 +637,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
       menu.addItem(item)
     }
     if !prefs.libraries.isEmpty { menu.addItem(.separator()) }
-    menu.addItem(withTitle: "新建或打开资料库…", action: #selector(chooseLibrary), keyEquivalent: "").target = self
-    menu.addItem(withTitle: "打开主窗口", action: #selector(openWindow), keyEquivalent: "").target = self
+    menu.addItem(withTitle: L("新建或打开资料库…"), action: #selector(chooseLibrary), keyEquivalent: "").target = self
+    menu.addItem(withTitle: L("打开主窗口"), action: #selector(openWindow), keyEquivalent: "").target = self
     menu.addItem(.separator())
     menu.addItem(appearanceItem())
+    menu.addItem(languageItem())
     menu.addItem(ownerFilesItem())
-    menu.addItem(withTitle: "设置…", action: #selector(openSettings), keyEquivalent: "").target = self
+    menu.addItem(withTitle: L("设置…"), action: #selector(openSettings), keyEquivalent: "").target = self
     menu.addItem(.separator())
-    menu.addItem(withTitle: "退出 Pneuma Base", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+    menu.addItem(withTitle: L("退出 Pneuma Base"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     // Shown the way a status item shows its own menu, so the system places it.
     statusItem?.menu = menu
     button.performClick(nil)
@@ -609,7 +655,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   /// The icon, with a dot when something waits for the owner. A template, so it follows the menu bar.
   private static func icon(dot: Bool) -> NSImage? {
     let image = NSImage(named: dot ? "TrayWaiting" : "Tray")
-    image?.accessibilityDescription = dot ? "Pneuma Base：有待处理事项" : "Pneuma Base"
+    image?.accessibilityDescription = dot ? L("Pneuma Base：有待处理事项") : "Pneuma Base"
     return image
   }
 
@@ -617,7 +663,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     guard count != waiting else { return }
     waiting = count
     statusItem?.button?.image = Self.icon(dot: count > 0)
-    statusItem?.button?.toolTip = count > 0 ? "\(count) 项待处理" : nil
+    statusItem?.button?.toolTip = count > 0 ? L("{0} 项待处理", count) : nil
     Log.line("dot: \(count) waiting")
   }
 
@@ -658,7 +704,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     statusItem?.button?.highlight(false)
     let urls = droppedFiles(info)
     guard !urls.isEmpty else { return false }
-    bring(urls, into: window.currentFolder, from: "菜单栏")
+    bring(urls, into: window.currentFolder, from: "menu bar")
     return true
   }
 
@@ -669,9 +715,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   // MARK: Machine settings
 
   private func ownerFilesItem() -> NSMenuItem {
-    let item = NSMenuItem(title: "直接拷入的文件记为我添加", action: #selector(toggleOwnerFiles), keyEquivalent: "")
+    let item = NSMenuItem(title: L("直接拷入的文件记为我导入"), action: #selector(toggleOwnerFiles), keyEquivalent: "")
     item.target = self
-    item.toolTip = "启用后，在访达中拷入资料库或直接修改的文件，记为我导入或我修改（检测到）。"
+    item.toolTip = L("启用后，在访达中拷入资料库或直接修改的文件，记为我导入或我修改（检测到）。")
     return item
   }
 
@@ -693,10 +739,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   /// What the watcher recorded of the owner's own doing: said in the window if it is open, else as a notification.
   private func recorded(_ registered: [String], _ seen: [String]) {
     var parts: [String] = []
-    if !registered.isEmpty { parts.append("已登记 \(registered.count) 个直接拷入的文件，标记为我导入") }
-    if !seen.isEmpty { parts.append("已记录 \(seen.count) 处直接修改，标记为我修改") }
+    if !registered.isEmpty { parts.append(L("已登记 {0} 个直接拷入的文件，标记为我导入。", registered.count)) }
+    if !seen.isEmpty { parts.append(L("已记录 {0} 处直接修改，标记为我修改。", seen.count)) }
     guard !parts.isEmpty else { return }
-    if window.isOpen { window.notice(tone: "good", text: parts.joined(separator: "；")) } else { notify(parts.joined(separator: "；")) }
+    if window.isOpen { window.notice(tone: "good", text: sentences(parts)) } else { notify(sentences(parts)) }
   }
 
   private func notify(_ body: String) {
@@ -743,16 +789,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
       return i
     }
     submenu("Pneuma Base", [
-      item("关于 Pneuma Base", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+      item(L("关于 Pneuma Base"), #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
       .separator(),
-      item("设置…", #selector(openSettings), ",", target: self),
+      item(L("设置…"), #selector(openSettings), ",", target: self),
       ownerFilesItem(),
       .separator(),
-      item("隐藏 Pneuma Base", #selector(NSApplication.hide(_:)), "h"),
-      item("隐藏其他", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
-      item("全部显示", #selector(NSApplication.unhideAllApplications(_:))),
+      item(L("隐藏 Pneuma Base"), #selector(NSApplication.hide(_:)), "h"),
+      item(L("隐藏其他"), #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
+      item(L("全部显示"), #selector(NSApplication.unhideAllApplications(_:))),
       .separator(),
-      item("退出 Pneuma Base", #selector(NSApplication.terminate(_:)), "q"),
+      item(L("退出 Pneuma Base"), #selector(NSApplication.terminate(_:)), "q"),
     ])
     // A command for the page, named by the item's identifier.
     func command(_ title: String, _ name: String, _ action: Selector, _ key: String = "", _ mods: NSEvent.ModifierFlags = .command) -> NSMenuItem {
@@ -761,49 +807,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
       return i
     }
     let up = String(Character(UnicodeScalar(NSUpArrowFunctionKey)!))
-    submenu("文件", [
-      item("新建或打开资料库…", #selector(chooseLibrary), "o", [.command, .shift], target: self),
+    submenu(L("文件"), [
+      item(L("新建或打开资料库…"), #selector(chooseLibrary), "o", [.command, .shift], target: self),
       .separator(),
-      command("打开", "open", #selector(selectionCommand(_:)), "o"),
-      command("快速查看", "preview", #selector(selectionCommand(_:)), "y"),
-      command("在访达中显示", "reveal", #selector(selectionCommand(_:)), "r"),
-      command("复制路径", "copy-path", #selector(selectionCommand(_:)), "c", [.command, .option]),
-      command("重命名", "rename", #selector(selectionCommand(_:))),
+      command(L("打开"), "open", #selector(selectionCommand(_:)), "o"),
+      command(L("快速查看"), "preview", #selector(selectionCommand(_:)), "y"),
+      command(L("在访达中显示"), "reveal", #selector(selectionCommand(_:)), "r"),
+      command(L("复制路径"), "copy-path", #selector(selectionCommand(_:)), "c", [.command, .option]),
+      command(L("重命名"), "rename", #selector(selectionCommand(_:))),
       .separator(),
-      item("关闭窗口", #selector(NSWindow.performClose(_:)), "w"),
+      item(L("关闭窗口"), #selector(NSWindow.performClose(_:)), "w"),
     ])
-    submenu("编辑", [
-      item("撤销", Selector(("undo:")), "z"),
-      item("重做", Selector(("redo:")), "z", [.command, .shift]),
+    submenu(L("编辑"), [
+      item(L("撤销"), Selector(("undo:")), "z"),
+      item(L("重做"), Selector(("redo:")), "z", [.command, .shift]),
       .separator(),
-      item("剪切", #selector(NSText.cut(_:)), "x"),
-      item("拷贝", #selector(NSText.copy(_:)), "c"),
-      item("粘贴", #selector(NSText.paste(_:)), "v"),
-      item("全选", #selector(NSText.selectAll(_:)), "a"),
+      item(L("剪切"), #selector(NSText.cut(_:)), "x"),
+      item(L("拷贝"), #selector(NSText.copy(_:)), "c"),
+      item(L("粘贴"), #selector(NSText.paste(_:)), "v"),
+      item(L("全选"), #selector(NSText.selectAll(_:)), "a"),
       .separator(),
-      item("查找…", #selector(showFind), "f", target: self),
-      item("查找下一个", #selector(findNext), "g", target: self),
-      item("查找上一个", #selector(findPrevious), "g", [.command, .shift], target: self),
+      item(L("查找…"), #selector(showFind), "f", target: self),
+      item(L("查找下一个"), #selector(findNext), "g", target: self),
+      item(L("查找上一个"), #selector(findPrevious), "g", [.command, .shift], target: self),
     ])
-    submenu("显示", [
-      command("列表", "list", #selector(viewCommand(_:)), "1"),
-      command("图标", "icons", #selector(viewCommand(_:)), "2"),
+    submenu(L("显示"), [
+      command(L("列表"), "list", #selector(viewCommand(_:)), "1"),
+      command(L("图标"), "icons", #selector(viewCommand(_:)), "2"),
       .separator(),
-      item("后退", #selector(goBack), "[", target: self),
-      item("前进", #selector(goForward), "]", target: self),
-      command("上一级", "up", #selector(viewCommand(_:)), up),
+      item(L("后退"), #selector(goBack), "[", target: self),
+      item(L("前进"), #selector(goForward), "]", target: self),
+      command(L("上一级"), "up", #selector(viewCommand(_:)), up),
       .separator(),
-      item("重新载入", #selector(reloadPage), "r", [.command, .option], target: self),
+      item(L("重新载入"), #selector(reloadPage), "r", [.command, .option], target: self),
       .separator(),
-      item("进入全屏幕", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
+      item(L("进入全屏幕"), #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
     ])
     let windowMenu = [
-      item("最小化", #selector(NSWindow.performMiniaturize(_:)), "m"),
-      item("缩放", #selector(NSWindow.performZoom(_:))),
+      item(L("最小化"), #selector(NSWindow.performMiniaturize(_:)), "m"),
+      item(L("缩放"), #selector(NSWindow.performZoom(_:))),
       .separator(),
-      item("前置全部窗口", #selector(NSApplication.arrangeInFront(_:))),
+      item(L("前置全部窗口"), #selector(NSApplication.arrangeInFront(_:))),
     ]
-    submenu("窗口", windowMenu)
+    submenu(L("窗口"), windowMenu)
     NSApp.windowsMenu = bar.items.last?.submenu
     return bar
   }
@@ -841,7 +887,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   /// `menu-pick:<title>` (with hooks the context menu is not popped up, being modal: its entries are
   /// logged and kept, and this performs the one with that title, a page entry by its label),
   /// `fake-placeholder:<library path>` (from now on the app's glance answers for that place carry a
-  /// `placeholder` facet), `owner-files:on` and `owner-files:off` (as the 直接拷入的文件记为我添加 item does).
+  /// `placeholder` facet), `owner-files:on` and `owner-files:off` (as the 直接拷入的文件记为我导入 item does).
   /// With hooks, acts that reach outside the app (opening, revealing, the pasteboard, a terminal) are
   /// only logged, as `opener: …`.
   private func listenForTestCommands() {
@@ -857,7 +903,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         case "close": self.window.close()
         case "quit": NSApp.terminate(nil)
         case "library": Task { await self.open(URL(fileURLWithPath: rest, isDirectory: true)) }
-        case "drop": self.bring([file], into: self.window.currentFolder, from: "菜单栏")
+        case "drop": self.bring([file], into: self.window.currentFolder, from: "menu bar")
         case "drop-window": self.window.onFiles?([file])
         case "route": self.window.routeForTest(rest)
         case "tray": self.statusClicked()

@@ -71,7 +71,8 @@ describe('a plugin on this machine', () => {
     const machine = sb.run(['plugin', 'list'])
     expect(machine.code, machine.stderr).toBe(0)
     expect(machine.stdout).toContain('pager 0.1.0  契约 2 · 已安装\n    一页字\n')
-    expect(machine.stdout).toMatch(/ledger 0\.9\.0 {2}契约 2 · 内置\n {4}溯源：[^\n]+\n {4}记录每个条目由哪次会话/)
+    expect(machine.stdout).toContain(`ledger ${PNEUMA_BASE_VERSION}  契约 2 · 内置\n    溯源：`)
+    expect(machine.stdout).toMatch(/溯源：[^\n]+\n {4}记录每个条目由哪次会话/)
     expect(machine.stdout).not.toContain('此资料库已启用')
     expect(sb.run(['plugin', 'enable', 'pager', '--library', lib]).code).toBe(0)
     const listed = sb.run(['plugin', 'list', '--library', lib, '--json']).json().data.plugins

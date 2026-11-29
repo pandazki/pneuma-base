@@ -65,6 +65,9 @@ shots="${PNEUMA_BASE_SHOTS:-}"
 launcher="$pb_home/bin/pneuma-base"
 mkdir -p "$pb_home/app" "$work/Downloads" "$work/bin"
 : > "$log"
+# The language the app and every command line speak: the checks read Chinese; the pictures take PNEUMA_BASE_LANG.
+lang="${PNEUMA_BASE_LANG:-zh}"
+echo "$lang" > "$pb_home/language"
 
 # The command line as the owner, with no agent-session variables, or as an agent with --as: the app's own Node and command line.
 pb() { env -i HOME="$fake_home" PATH=/usr/bin:/bin PNEUMA_BASE_HOME="$pb_home" "$app/Contents/MacOS/node" "$app/Contents/Resources/cli/dist/bin.js" "$@"; }
@@ -74,7 +77,7 @@ hook() { osascript -l JavaScript -e "ObjC.import('Foundation'); \$.NSDistributed
 app_pid() { pgrep -f "Pneuma Base.app/Contents/MacOS/Pneuma Base --hooks $tag" || true; }
 # Starts the app at $1 (default the built one); its PATH has $work/bin, a folder the owner can write.
 start() {
-  open -n -a "${1:-$app}" --env HOME="$fake_home" --env PNEUMA_BASE_HOME="$pb_home" --env PATH="$work/bin:/usr/bin:/bin" --args --hooks "$tag"
+  open -n -a "${1:-$app}" --env HOME="$fake_home" --env PNEUMA_BASE_HOME="$pb_home" --env PNEUMA_BASE_LANG="$lang" --env PATH="$work/bin:/usr/bin:/bin" --args --hooks "$tag"
   i=0; while [ -z "$(app_pid)" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
 }
 stop() {
@@ -191,7 +194,7 @@ page_shows home-0.txt "连接 Agent" 10 && page_text home-0.txt | grep -qx "0 / 
 
 echo "dropped" > "$work/Downloads/dropped.txt"
 hook "drop-window:$work/Downloads/dropped.txt"
-wait_for "drop (窗口): placed" 10 && ok "drop on the window: placed" || fail "drop on the window: placed"
+wait_for "drop (window): placed" 10 && ok "drop on the window: placed" || fail "drop on the window: placed"
 pb --library "$lib" inspect inbox/dropped.txt | grep -q "导入（所有者提供） · 所有者" && ok "drop: inbox/dropped.txt, brought by the owner" || fail "drop: brought by the owner: $(pb --library "$lib" inspect inbox/dropped.txt | head -3)"
 pb --library "$lib" inspect inbox/dropped.txt | grep -q "原始来源：Downloads" && ok "drop: its source is the folder it came from" || fail "drop: source"
 page_shows home-1.txt "资料库根目录中有 1 个条目" 10 && ok "the second step folds: 资料库根目录中有 1 个条目" || fail "the second step folds"
@@ -199,14 +202,14 @@ hook "route:view=ledger.items&view.dir=docs"
 sleep 1
 echo "into the folder shown" > "$work/Downloads/shown.txt"
 hook "drop-window:$work/Downloads/shown.txt"
-wait_for 'drop (窗口): placed \["docs/shown.txt"\]' 10 && ok "with the library page on docs/, a drop goes into docs/" || fail "a drop goes into the folder shown: $(grep 'drop (窗口)' "$log" | tail -1)"
+wait_for 'drop (window): placed \["docs/shown.txt"\]' 10 && ok "with the library page on docs/, a drop goes into docs/" || fail "a drop goes into the folder shown: $(grep 'drop (window)' "$log" | tail -1)"
 hook "drop-window:$work/Downloads/shown.txt"
-wait_for 'drop (窗口): placed \["docs/shown 2.txt"\]' 10 && ok "the name taken there: the drop is named as Finder names a copy, storage saying what is free" || fail "a drop onto a taken name: $(grep 'drop (窗口)' "$log" | tail -1)"
+wait_for 'drop (window): placed \["docs/shown 2.txt"\]' 10 && ok "the name taken there: the drop is named as Finder names a copy, storage saying what is free" || fail "a drop onto a taken name: $(grep 'drop (window)' "$log" | tail -1)"
 hook "route:"
 sleep 1
 echo "dropped on the icon" > "$work/Downloads/on-icon.txt"
 hook "drop:$work/Downloads/on-icon.txt"
-wait_for 'drop (菜单栏): placed \["inbox/on-icon.txt"\]' 10 && ok "a drop on the menu bar icon goes into inbox/" || fail "a drop on the menu bar icon: $(grep 'drop (菜单栏)' "$log" | tail -1)"
+wait_for 'drop (menu bar): placed \["inbox/on-icon.txt"\]' 10 && ok "a drop on the menu bar icon goes into inbox/" || fail "a drop on the menu bar icon: $(grep 'drop (menu bar)' "$log" | tail -1)"
 
 echo "written in place" > "$lib/direct.txt"
 echo "%PDF downloaded" > "$work/Downloads/report.pdf"
@@ -284,7 +287,7 @@ logged "reopen: run echo resumed in $work" && command_file=$(since_mark | sed -n
   && ok "reopen: no handler for the URL, so a .command file that cds into the directory and execs the command (not opened)" || fail "reopen by command: $(since_mark | tail -4)"
 mark; shell_post "{ type: \"reopen\", url: null, run: null, reveal: \"$lib/report.pdf\" }"
 logged "reopen: reveal $lib/report.pdf" && logged "opener: reveal $lib/report.pdf" && ok "reopen: with neither, the transcript is revealed (stubbed)" || fail "reopen by reveal: $(since_mark | grep 'reopen:\|opener:')"
-hook owner-files:off; wait_for "app: owner files off" 5 && hook owner-files:on && wait_for "app: owner files on" 5 && ok "owner-files:off and :on switch 直接拷入的文件记为我添加" || fail "owner-files hooks: $(grep 'owner files' "$log")"
+hook owner-files:off; wait_for "app: owner files off" 5 && hook owner-files:on && wait_for "app: owner files on" 5 && ok "owner-files:off and :on switch 直接拷入的文件记为我导入" || fail "owner-files hooks: $(grep 'owner files' "$log")"
 
 # A small plain folder written in is registered as one thing; a project folder of 80,000 files is the ledger's question.
 mkdir -p "$lib/photos" && for i in 1 2 3; do echo "photo $i" > "$lib/photos/p$i.jpg"; done

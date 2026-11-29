@@ -6,8 +6,10 @@ import type { Instant, Plugin, PluginName } from './types.js'
 export * from './types.js'
 export * from './storage.js'
 export { ICON_NAMES, type IconName } from './icons.js'
-export { defineCommand, formOf, usageOf, type FixedValue } from './params.js'
+export { defineCommand, formOf, placeholder, usageOf, type FixedValue } from './params.js'
 export { PAGE_ROWS, TEXT_ROWS, pageAt, pageOfList, pagingOf, rowsOf, type PageAt, type PageOf } from './paging.js'
+export { LOCALES, fill, keyOf, localeOf, sentencesIn, translator, type Catalog, type Locale, type Translate } from './i18n.js'
+export { LANGUAGE_FILE, LOCALE, localizedText, processLocale, sentences } from './locale.js'
 
 /**
  * The version of the plugin contract this package describes, the only one the kernel runs. A plugin
@@ -19,7 +21,7 @@ export const CONTRACT = 2
  * The version of Pneuma Base this package belongs to. The command line, this package and the built-in
  * plugins carry it; `pnpm pack:dist` stamps it on both package files. A plugin of your own has its own version.
  */
-export const PNEUMA_BASE_VERSION = '0.9.0'
+export const PNEUMA_BASE_VERSION = '0.10.0'
 
 /** Returns its argument, typed, so a plugin's hooks are checked against the contract where it is written. */
 export function definePlugin(plugin: Plugin): Plugin {

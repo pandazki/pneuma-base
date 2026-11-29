@@ -13,6 +13,7 @@ import { KERNEL_ENTRIES } from './places.js'
 import { storageOf } from './storage.js'
 import { kernelAction } from './view-parts.js'
 import type { ViewerCall } from './viewer.js'
+import { tr } from './tr.js'
 
 /** Where the app puts what the owner drops on it, and where the step tells the owner to put items. */
 const INBOX = 'inbox'
@@ -21,7 +22,7 @@ const shellWord = (v: string) => (/^[\w@%+=:,./~-]+$/u.test(v) ? v : `'${v.repla
 
 /** 连接 in one click: the product fixed, nothing asked; the agents page offers the same with a form for the area and read-only. */
 function connectAction(product: string): Action {
-  return { ...kernelAction('agent connect', '连接', { fixed: { product, name: false, area: false, 'read-only': false, via: false } }), as: 'icon', icon: 'plug' }
+  return { ...kernelAction('agent connect', tr`连接`, { fixed: { product, name: false, area: false, 'read-only': false, via: false } }), as: 'icon', icon: 'plug' }
 }
 
 /**
@@ -38,20 +39,20 @@ async function connectStep({ ctx, table, env }: ViewerCall): Promise<Step> {
     return {
       // Where 连接 writes is the agents page's to say; here, only whether it is done.
       cell: { text: p.title, actor: { kind: 'agent' as const, name: p.name } },
-      note: connected ? `已连接 · ${WAY_WORD[way]} · 授权 ${mine.map((c) => c.grant).join('、')}` : null,
+      note: connected ? tr`已连接 · ${WAY_WORD[way]} · 授权 ${mine.map((c) => c.grant).join(tr`、`)}` : null,
       actions: connected ? [] : [connectAction(p.name)],
     }
   })
   const missing = CONNECTABLE.filter((p) => !shown.some((x) => x.p === p))
   const blocks: Block[] =
     items.length === 0
-      ? [{ kind: 'text', tone: 'neutral', text: `本机未检测到可连接的 Agent（已检查 ${missing.map((p) => `${p.title}：${lookedFor(p)}`).join('；')}）。安装并至少打开一次后，可在此连接。` }]
+      ? [{ kind: 'text', tone: 'neutral', text: tr`本机未检测到可连接的 Agent（已检查 ${missing.map((p) => tr`${p.title}：${lookedFor(p)}`).join(tr`；`)}）。安装并至少打开一次后，可在此连接。` }]
       : [{ kind: 'list', items }]
   const endpoint = await endpointOf(ctx.home, ctx.library.root)
-  if (endpoint !== null) blocks.push(sentenceBlock(endpoint.url, '首页的「待处理」中'))
+  if (endpoint !== null) blocks.push(sentenceBlock(endpoint.url, tr`首页的「待处理」中`))
   const byHand = ctx.library.config.grants.filter((g) => !connections.some((c) => c.grant === g.name)).map((g) => g.agent)
   const titles = [...new Set([...connections.map((c) => c.title), ...byHand])]
-  return { key: 'connect', title: '连接 Agent', done: titles.length > 0, summary: titles.length > 0 ? `已连接 ${titles.join('、')}` : null, blocks }
+  return { key: 'connect', title: tr`连接 Agent`, done: titles.length > 0, summary: titles.length > 0 ? tr`已连接 ${titles.join(tr`、`)}` : null, blocks }
 }
 
 /** How many entries of the root the step looks at: it only asks whether anything is there. */
@@ -66,14 +67,14 @@ async function firstItemStep({ ctx }: ViewerCall): Promise<Step> {
   const { root } = ctx.library
   const page = await storageOf(root).overview('', { limit: FIRST_LOOK })
   const items = isFailure(page) ? [] : page.entries.filter((e) => !KERNEL_ENTRIES.has(e.place) && !e.place.startsWith('.'))
-  const atLeast = !isFailure(page) && page.more !== null ? '至少 ' : ' '
-  const command = `pneuma-base put <文件或文件夹> --to ${INBOX}/<名称> --imported --by owner --library ${shellWord(root)}`
+  const more = !isFailure(page) && page.more !== null
+  const command = tr`pneuma-base put <文件或文件夹> --to ${INBOX}/<名称> --imported --by owner --library ${shellWord(root)}`
   return {
     key: 'first',
-    title: '添加第一个条目',
+    title: tr`添加第一个条目`,
     done: items.length > 0,
-    summary: items.length > 0 ? `资料库根目录中有${atLeast}${items.length} 个条目` : null,
-    blocks: [{ kind: 'drop', to: INBOX, command, action: { ...placeAction(INBOX), label: '从本机添加…', as: 'primary' } }],
+    summary: items.length === 0 ? null : more ? tr`资料库根目录中有至少 ${items.length} 个条目` : tr`资料库根目录中有 ${items.length} 个条目`,
+    blocks: [{ kind: 'drop', to: INBOX, command, action: { ...placeAction(INBOX), label: tr`从本机添加…`, as: 'primary' } }],
   }
 }
 
@@ -93,5 +94,5 @@ export function startPart(own: readonly Step[], parts: readonly Block[]): { star
   const left = steps.filter((s) => !s.done).length
   if (left === 0) return { start: null, rest }
   const note = `${steps.length - left} / ${steps.length}`
-  return { start: { kind: 'section', title: '快速开始', note, count: null, blocks: [{ kind: 'steps', steps }], actions: [] }, rest }
+  return { start: { kind: 'section', title: tr`快速开始`, note, count: null, blocks: [{ kind: 'steps', steps }], actions: [] }, rest }
 }

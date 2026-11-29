@@ -5,6 +5,7 @@ import type { KernelCommandName } from './claims.js'
 import { KERNEL_COMMANDS } from './owner-commands.js'
 import { when } from './requests.js'
 import { formOf, type Action, type ActionInput, type Cell, type Description, type FixedValue, type Instant, type LibraryPath, type Link } from '@pneuma-base/sdk'
+import { tr } from './tr.js'
 
 // A moment in words is requests.ts's: that module cannot import this one, which reaches it.
 export { when }
@@ -42,7 +43,7 @@ export function kernelAction(name: KernelCommandName, label: string, opts: FormO
 
 /** Registering a directory nobody looked into as one item the owner imported: put of what is already there. */
 export const asOneItem = (path: LibraryPath): Action => ({
-  label: '登记为条目',
+  label: tr`登记为条目`,
   tone: 'default',
   confirm: null,
   inputs: [],
@@ -50,7 +51,7 @@ export const asOneItem = (path: LibraryPath): Action => ({
 })
 
 /** Ignoring a directory: it joins the library's ignore rules, so nothing mentions it again. */
-export const ignoreAction = (path: LibraryPath): Action => kernelAction('ignore add', '忽略', { fixed: { path, name: false } })
+export const ignoreAction = (path: LibraryPath): Action => kernelAction('ignore add', tr`忽略`, { fixed: { path, name: false } })
 
 const PROVIDERS: Record<string, string> = { icloud: 'iCloud', dropbox: 'Dropbox', googledrive: 'Google Drive', onedrive: 'OneDrive', box: 'Box' }
 
@@ -67,7 +68,7 @@ export const elsewhereText = (facet: Record<string, unknown>): string =>
 /** Where content that is not on this machine is, by the sync service's name, and how big it is there. */
 export function elsewhereWords(provider: string | null, size: number | null): string {
   const where = provider === null ? null : (PROVIDERS[provider] ?? provider)
-  return [where === null ? '内容未下载' : `内容位于 ${where}`, size === null ? null : sizeText(size)].filter((s) => s !== null).join('，')
+  return [where === null ? tr`内容未下载` : tr`内容位于 ${where}`, size === null ? null : sizeText(size)].filter((s) => s !== null).join(tr`，`)
 }
 
 /**
@@ -76,8 +77,8 @@ export function elsewhereWords(provider: string | null, size: number | null): st
  */
 export const placeActions = (): { actions: Action[]; rename: Action } => ({
   actions: [
-    { label: '归档', tone: 'default', confirm: null, inputs: [], call: { face: 'agent', verb: 'archive', request: { kind: 'archive', path: '{path}' } }, as: 'icon', icon: 'archive', key: 'e' },
-    { label: '移动', tone: 'default', confirm: null, inputs: [field('to', '新路径', { value: '{path}' })], call: { face: 'agent', verb: 'put', request: { kind: 'move', from: '{path}', to: '{to}' } }, as: 'icon', icon: 'folder-input', key: 'm' },
+    { label: tr`归档`, tone: 'default', confirm: null, inputs: [], call: { face: 'agent', verb: 'archive', request: { kind: 'archive', path: '{path}' } }, as: 'icon', icon: 'archive', key: 'e' },
+    { label: tr`移动`, tone: 'default', confirm: null, inputs: [field('to', tr`新路径`, { value: '{path}' })], call: { face: 'agent', verb: 'put', request: { kind: 'move', from: '{path}', to: '{to}' } }, as: 'icon', icon: 'folder-input', key: 'm' },
   ],
-  rename: { label: '重命名', tone: 'default', confirm: null, inputs: [field('name', '新名称')], call: { face: 'agent', verb: 'put', request: { kind: 'move', from: '{path}', to: '{in}{name}' } }, as: 'icon', icon: 'pencil' },
+  rename: { label: tr`重命名`, tone: 'default', confirm: null, inputs: [field('name', tr`新名称`)], call: { face: 'agent', verb: 'put', request: { kind: 'move', from: '{path}', to: '{in}{name}' } }, as: 'icon', icon: 'pencil' },
 })

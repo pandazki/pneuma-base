@@ -20,6 +20,7 @@ import { confirmInShell, IN_SHELL, type ShellCommand } from './shell'
 import { entryOf, firstPage, navOrder, POLL_MS, Sidebar } from './sidebar'
 import { localMoments } from './time'
 import { Toaster, useToasts } from './toasts'
+import { placed, SLOT, tr } from './tr'
 
 type Load<T> = { data: T | null; failed: boolean }
 
@@ -109,9 +110,7 @@ function Problems({ problems }: { problems: PluginProblem[] }) {
   return (
     <div className="problems" role="alert">
       {problems.map((p, i) => (
-        <p key={i}>
-          插件 <span className="font-mono">{p.plugin}</span> 出错：{p.message}
-        </p>
+        <p key={i}>{placed(tr`插件 ${SLOT} 出错：${p.message}`, <span className="font-mono">{p.plugin}</span>)}</p>
       ))}
     </div>
   )
@@ -130,8 +129,8 @@ function Loading() {
 
 /** A view's answer. Keyed by its page where it is used: what a block keeps (a section folded, an answer) belongs to that page, not to the place. */
 function Shown({ result, failed }: { result: ViewResult | null; failed: boolean }) {
-  if (result === null) return failed ? <p className="note" data-tone="bad">页面加载失败。</p> : <Loading />
-  if (result.outcome === 'no-such-view') return <p className="note">页面不存在。</p>
+  if (result === null) return failed ? <p className="note" data-tone="bad">{tr`页面加载失败。`}</p> : <Loading />
+  if (result.outcome === 'no-such-view') return <p className="note">{tr`页面不存在。`}</p>
   if (result.outcome === 'refused') return <p className="note" data-tone="bad">{result.text}</p>
   return (
     <>
@@ -148,10 +147,10 @@ function Unreachable() {
         <span className="empty-icon">
           <Unplug strokeWidth={1.75} aria-hidden />
         </span>
-        <p className="empty-title">无法连接服务</p>
+        <p className="empty-title">{tr`无法连接服务`}</p>
         <p className="empty-hint flex items-center justify-center gap-1.5">
           <LoaderCircle className="spinner" strokeWidth={2} aria-hidden />
-          {IN_SHELL ? '正在重新连接。' : '正在重试。服务由 pneuma-base view 启动；服务已停止时，请重新运行该命令。'}
+          {IN_SHELL ? tr`正在重新连接。` : tr`正在重试。服务由 pneuma-base view 启动；服务已停止时，请重新运行该命令。`}
         </p>
       </div>
     </div>
@@ -162,8 +161,8 @@ function Denied() {
   return (
     <div className="screen" role="alert">
       <div className="empty max-w-[480px]">
-        <p className="empty-title">URL 无效</p>
-        <p className="empty-hint">{IN_SHELL ? '服务的 token 已更换。按 ⌘R 重新载入。' : 'URL 中缺少 token，或服务的 token 已更换。请使用 pneuma-base view 输出的 URL 打开。'}</p>
+        <p className="empty-title">{tr`URL 无效`}</p>
+        <p className="empty-hint">{IN_SHELL ? tr`服务的 token 已更换。按 ⌘R 重新载入。` : tr`URL 中缺少 token，或服务的 token 已更换。请使用 pneuma-base view 输出的 URL 打开。`}</p>
       </div>
     </div>
   )
@@ -175,12 +174,12 @@ function InitScreen({ state, onInit }: { state: State; onInit(plugins: string[])
   return (
     <div className="screen">
       <div className="card init">
-        <h1>此目录不是资料库</h1>
+        <h1>{tr`此目录不是资料库`}</h1>
         <p className="init-dir">{state.dir}</p>
-        <p className="init-about">初始化后，根目录新增资料库说明 PNEUMA-BASE.md 和 .pneuma-base/ 目录，现有内容保持不变。</p>
+        <p className="init-about">{tr`初始化后，根目录新增资料库说明 PNEUMA-BASE.md 和 .pneuma-base/ 目录，现有内容保持不变。`}</p>
         {state.available.length > 0 ? (
           <fieldset>
-            <legend>启用插件</legend>
+            <legend>{tr`启用插件`}</legend>
             {state.available.map((p) => (
               <label key={p.name}>
                 <input
@@ -210,7 +209,7 @@ function InitScreen({ state, onInit }: { state: State; onInit(plugins: string[])
             setBusy(false)
           }}
         >
-          初始化资料库
+          {tr`初始化资料库`}
         </button>
       </div>
     </div>
@@ -485,14 +484,14 @@ export function App() {
           onToggle={toggleSide}
         />
         {rail ? null : (
-          <Resizer label="侧边栏宽度" className="resizer-side" value={prefs.side} min={SIDE.min} max={SIDE.max} initial={SIDE.initial} grows="right" onChange={(side) => setPrefs({ side })} onDrag={setResizing} />
+          <Resizer label={tr`侧边栏宽度`} className="resizer-side" value={prefs.side} min={SIDE.min} max={SIDE.max} initial={SIDE.initial} grows="right" onChange={(side) => setPrefs({ side })} onDrag={setResizing} />
         )}
         <div className="work">
           <main className="main" data-scrolled={scrolled || undefined} onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 0)}>
             {down ? (
               <div className="down" role="alert">
                 <Unplug strokeWidth={2} aria-hidden />
-                无法连接服务，正在重试。以下为最后一次加载的内容。
+                {tr`无法连接服务，正在重试。以下为最后一次加载的内容。`}
               </div>
             ) : null}
             <header className="page-head" data-drag>
@@ -519,7 +518,7 @@ export function App() {
           </main>
           {hasTabs ? (
             <div className="detail-col">
-              <Resizer label="详情面板宽度" className="resizer-panel" value={panelWidth} min={PANEL.min} max={PANEL.max} initial={PANEL.initial} grows="left" onChange={(panel) => setPrefs({ panel })} onDrag={setResizing} />
+              <Resizer label={tr`详情面板宽度`} className="resizer-panel" value={panelWidth} min={PANEL.min} max={PANEL.max} initial={PANEL.initial} grows="left" onChange={(panel) => setPrefs({ panel })} onDrag={setResizing} />
               <DetailPanel
                 tabs={route.tabs}
                 active={route.active}

@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs'
 import {
   CONTRACT,
+  localizedText,
   pageOfList,
   pagingOf,
   PNEUMA_BASE_VERSION,
@@ -20,6 +20,7 @@ import { itemPages, itemsAt } from './rows.js'
 import { timelineData, timelineText } from './text.js'
 import { ITEMS_VIEW, itemSection, itemsPage, undeclaredSection } from './views.js'
 import { adopt, apply, commit, declaredAt, declaredExactly, differing, diskState, load, record, itemPath, writing, type DiskState, type Held, type Writing } from './versions.js'
+import { tr } from './tr.js'
 
 /** How many versions inspect shows; version list shows all. */
 const INSPECT_VERSIONS = 10
@@ -28,7 +29,7 @@ const AT_ONCE = 8
 
 const heard = (note: string): SayAnswer => ({ outcome: 'heard', note })
 const refused = (note: string): SayAnswer => ({ outcome: 'not-heard', reason: 'refused', note })
-const busy = (path: string) => refused(`${path} 正在被修改，无法记录当前内容；请稍后重试。`)
+const busy = (path: string) => refused(tr`${path} 正在被修改，无法记录当前内容；请稍后重试。`)
 
 async function eachAtMost<T>(list: readonly T[], f: (t: T) => Promise<void>): Promise<void> {
   let next = 0
@@ -41,54 +42,61 @@ async function eachAtMost<T>(list: readonly T[], f: (t: T) => Promise<void>): Pr
 /** Writes the note on the content now at the item's path, recording that content as a version first if it is not one. */
 async function describe(w: Writing, item: Item, text: string): Promise<SayAnswer> {
   const r = await record(w, item, 'outside')
-  if (r === null) return refused(`${item.path} 当前不存在，无法为当前版本添加说明。`)
+  if (r === null) return refused(tr`${item.path} 当前不存在，无法为当前版本添加说明。`)
   if (r === 'moved') return busy(item.path)
   apply(w, { kind: 'note', thing: item.id, version: r.version.id, text })
   await commit(w)
-  const first = r.added ? `${item.path} 已被外部修改，已先记录为版本 ${r.version.n}；` : ''
-  return heard(`${first}已为 ${item.path} 的版本 ${r.version.n} 添加说明：${text}`)
+  if (r.added) return heard(tr`${item.path} 已被外部修改，已先记录为版本 ${r.version.n}；已为 ${item.path} 的版本 ${r.version.n} 添加说明：${text}`)
+  return heard(tr`已为 ${item.path} 的版本 ${r.version.n} 添加说明：${text}`)
 }
 
 /** `say versioned <path> [说明]`: declares the item and records its current content as version 1. */
 async function declare(w: Writing, input: string, text: string | null): Promise<SayAnswer> {
   const { tools } = w.ctx
   const path = await itemPath(w.ctx, input)
-  if (path === null) return refused(`${input} 不在资料库中。`)
+  if (path === null) return refused(tr`${input} 不在资料库中。`)
   const known = await declaredAt(w.ctx, path)
-  if (known) return text ? describe(w, adopt(w, known), text) : heard(`${known.path} 已启用版本管理，当前共 ${known.versions.length} 个版本。`)
+  if (known) return text ? describe(w, adopt(w, known), text) : heard(tr`${known.path} 已启用版本管理，当前共 ${known.versions.length} 个版本。`)
   const candidates = tools.regionOf(path) === 'content' ? [path, tools.archivedPath(path)] : [path]
   const at = (await tools.what(candidates)).find((t) => t.kind === 'file' || t.kind === 'bundle')?.path
-  if (at === undefined) return refused(`条目不存在：${input}。请先用 put 添加，再启用版本管理。`)
+  if (at === undefined) return refused(tr`条目不存在：${input}。请先用 put 添加，再启用版本管理。`)
   const item = w.things.get(apply(w, { kind: 'declare', thing: newItemId(), path: at }).thing) as Item
   const r = await record(w, item, 'declare')
-  if (r === null) return refused(`${at} 已缺失，未启用版本管理。`)
+  if (r === null) return refused(tr`${at} 已缺失，未启用版本管理。`)
   if (r === 'moved') return busy(at)
   if (text) apply(w, { kind: 'note', thing: item.id, version: r.version.id, text })
   await commit(w)
-  return heard(`已为 ${at} 启用版本管理，当前内容记录为版本 1。之后每次用 put 添加不同的内容即新增一个版本；inspect ${at} 查看所有版本。`)
+  return heard(tr`已为 ${at} 启用版本管理，当前内容记录为版本 1。之后每次用 put 添加不同的内容即新增一个版本；inspect ${at} 查看所有版本。`)
 }
 
 async function hear(w: Writing, req: SayRequest): Promise<SayAnswer> {
   if (req.kind === 'versioned') {
     const input = req.about ?? req.text
-    if (input === null) return refused('缺少条目：say versioned <库内路径> ["<说明>"]')
+    if (input === null) return refused(tr`缺少条目：say versioned <库内路径> ["<说明>"]`)
     return declare(w, input, req.about === null ? null : req.text)
   }
-  if (req.about === null || !req.text) return refused('缺少条目或说明：say version <库内路径> "<说明>"')
+  if (req.about === null || !req.text) return refused(tr`缺少条目或说明：say version <库内路径> "<说明>"`)
   const path = await itemPath(w.ctx, req.about)
   const named = path === null ? undefined : await declaredAt(w.ctx, path)
-  if (!named) return refused(`${req.about} 未启用版本管理，请先执行 say versioned ${req.about}。`)
+  if (!named) return refused(tr`${req.about} 未启用版本管理，请先执行 say versioned ${req.about}。`)
   return describe(w, adopt(w, named), req.text)
 }
 
+/** What each way an item leaves its path says of the versions that went with it. */
+const FOLLOWED = {
+  move: (n: number, to: LibraryPath) => tr`${n} 个版本已随条目移动到 ${to}`,
+  archive: (n: number, to: LibraryPath) => tr`${n} 个版本已随条目归档到 ${to}`,
+  unarchive: (n: number, to: LibraryPath) => tr`${n} 个版本已随条目取消归档到 ${to}`,
+}
+
 /** Follows a declared item to its new path. */
-async function follow(ctx: PluginContext, from: LibraryPath, to: LibraryPath, what: string) {
+async function follow(ctx: PluginContext, from: LibraryPath, to: LibraryPath, how: keyof typeof FOLLOWED) {
   const w = await writing(ctx)
   const item = await declaredExactly(w, from)
   if (!item) return null
   apply(w, { kind: 'move', thing: item.id, from, to })
   await commit(w)
-  return { text: `${item.versions.length} 个版本已随条目${what}到 ${to}`, data: { thing: item.id } }
+  return { text: FOLLOWED[how](item.versions.length, to), data: { thing: item.id } }
 }
 
 /** A put over a declared item, which the kernel holds: a version when its content is not the latest; the put's note on that version. */
@@ -100,8 +108,8 @@ async function putOver(w: Writing, path: LibraryPath, held: Held, note: string |
   if (note !== null) apply(w, { kind: 'note', thing: item.id, version: r.version.id, text: note })
   await commit(w)
   const data = { thing: item.id, version: r.version.n }
-  if (r.added) return { text: `已记录为 ${item.path} 的版本 ${r.version.n}${note ? `：「${note}」` : ''}`, data }
-  return note === null ? null : { text: `已为 ${item.path} 的版本 ${r.version.n} 添加说明：${note}`, data }
+  if (r.added) return { text: note ? tr`已记录为 ${item.path} 的版本 ${r.version.n}：「${note}」` : tr`已记录为 ${item.path} 的版本 ${r.version.n}`, data }
+  return note === null ? null : { text: tr`已为 ${item.path} 的版本 ${r.version.n} 添加说明：${note}`, data }
 }
 
 /** What `check --deep` reads: each declared item in the library, not archived, at or under `dir` (all of them when null), from the rows a page at a time. */
@@ -121,8 +129,8 @@ const DEEP_PAGE = 100
  */
 async function deepRead(ctx: PluginContext, w: Writing, dir: LibraryPath | null, looked: ReadonlySet<string>, check: (item: Item) => Promise<void>): Promise<{ scope: number; done: number; stopped: boolean }> {
   const scope = (await inScope(ctx, dir)).filter((t) => !looked.has(t.id)).map((t) => adopt(w, t))
-  const where = dir === null ? '整个资料库中' : ` ${dir} 下`
-  ctx.pass?.report({ done: 0, total: scope.length, text: `将读取${where}受版本管理的条目：${scope.length} 个。` })
+  const start = dir === null ? tr`将读取整个资料库中受版本管理的条目：${scope.length} 个。` : tr`将读取 ${dir} 下受版本管理的条目：${scope.length} 个。`
+  ctx.pass?.report({ done: 0, total: scope.length, text: start })
   let done = 0
   for (let i = 0; i < scope.length; i += DEEP_PAGE) {
     if (ctx.pass?.stopped()) return { scope: scope.length, done, stopped: true }
@@ -130,7 +138,7 @@ async function deepRead(ctx: PluginContext, w: Writing, dir: LibraryPath | null,
     await eachAtMost(page, check)
     await commit(w)
     done += page.length
-    ctx.pass?.report({ done, total: scope.length, text: `受版本管理的条目已检查 ${done} / ${scope.length} 个` })
+    ctx.pass?.report({ done, total: scope.length, text: tr`受版本管理的条目已检查 ${done} / ${scope.length} 个` })
   }
   return { scope: scope.length, done, stopped: false }
 }
@@ -140,10 +148,10 @@ export const version: Plugin = {
   contract: CONTRACT,
   name: pluginName('version'),
   version: PNEUMA_BASE_VERSION,
-  title: '版本管理',
-  summary: '保留条目的每个版本',
-  about: '启用版本管理的条目保留每个版本的内容，可列出、导出和恢复。',
-  cognition: { title: '版本管理', text: readFileSync(new URL('../cognition/version-section.md', import.meta.url), 'utf8') },
+  title: tr`版本管理`,
+  summary: tr`保留条目的每个版本`,
+  about: tr`启用版本管理的条目保留每个版本的内容，可列出、导出和恢复。`,
+  cognition: { title: tr`版本管理`, text: localizedText(new URL('../cognition/', import.meta.url), 'version-section.md') },
   keeps: 'some',
   storage: [
     { dir: 'objects', kind: 'body' },
@@ -161,7 +169,7 @@ export const version: Plugin = {
 
   /** A put over a declared item: a new version when the content differs from the latest; a move follows it. */
   async onPut(req, ctx) {
-    if (req.kind === 'move') return follow(ctx, req.from, req.path, '移动')
+    if (req.kind === 'move') return follow(ctx, req.from, req.path, 'move')
     const w = await writing(ctx)
     if (req.kind !== 'register-files') return putOver(w, req.path, { token: req.now.token, fingerprint: req.fingerprint }, req.note)
     const notes: string[] = []
@@ -169,22 +177,22 @@ export const version: Plugin = {
       const answer = await putOver(w, f.path, { token: f.now.token, fingerprint: null }, req.note)
       if (answer) notes.push(answer.text)
     }
-    return notes.length === 0 ? null : { text: notes.join('；') }
+    return notes.length === 0 ? null : { text: notes.join(tr`；`) }
   },
 
   /** Holds only a declared item, and only once its current content is a recorded version. */
   async revise(req, ctx) {
     const w = await writing(ctx)
     const item = await declaredExactly(w, req.path)
-    if (!item) return { outcome: 'declined', reason: `${req.path} 未启用版本管理。如需修改并保留旧版本，请先执行 say versioned ${req.path}，再添加。` }
+    if (!item) return { outcome: 'declined', reason: tr`${req.path} 未启用版本管理。如需修改并保留旧版本，请先执行 say versioned ${req.path}，再添加。` }
     const r = await record(w, item, 'outside', { token: req.token, fingerprint: req.current })
-    if (r === null || r === 'moved') return { outcome: 'declined', reason: `${req.path} 正在被修改，无法保留当前内容` }
+    if (r === null || r === 'moved') return { outcome: 'declined', reason: tr`${req.path} 正在被修改，无法保留当前内容` }
     await commit(w)
-    return { outcome: 'held', note: r.added ? `当前内容为外部修改，已先记录为版本 ${r.version.n}` : null }
+    return { outcome: 'held', note: r.added ? tr`当前内容为外部修改，已先记录为版本 ${r.version.n}` : null }
   },
 
   async onArchive(req, ctx) {
-    return req.moved ? follow(ctx, req.from, req.to, req.kind === 'archive' ? '归档' : '取消归档') : null
+    return req.moved ? follow(ctx, req.from, req.to, req.kind) : null
   },
 
   /**
@@ -210,17 +218,17 @@ export const version: Plugin = {
     const deep = req.deep ? await deepRead(ctx, w, req.deep.dir, new Set(looked.map((t) => t.id)), check('content')) : null
     if (recorded.length === 0 && missing.length === 0 && !deep?.stopped) return []
     // Each list names its first TEXT_ROWS, then how many and the page that lists every versioned item.
-    const rest = (n: number, shown: number) => (n > shown ? [`  ……共 ${n} 个，查看全部：show ${ITEMS_VIEW.id}`] : [])
+    const rest = (n: number, shown: number) => (n > shown ? [tr`  ……共 ${n} 个，查看全部：show ${ITEMS_VIEW.id}`] : [])
     const lines = [
-      ...(deep?.stopped ? [`已停止：受版本管理的条目已检查 ${deep.done} / ${deep.scope} 个。`] : []),
-      ...recorded.slice(0, TEXT_ROWS).map((r) => `${r.path} 已被外部修改，已记录为版本 ${r.version}`),
+      ...(deep?.stopped ? [tr`已停止：受版本管理的条目已检查 ${deep.done} / ${deep.scope} 个。`] : []),
+      ...recorded.slice(0, TEXT_ROWS).map((r) => tr`${r.path} 已被外部修改，已记录为版本 ${r.version}`),
       ...rest(recorded.length, TEXT_ROWS),
-      ...missing.slice(0, TEXT_ROWS).map((path) => `${path} 已缺失；所有版本仍保留，可用 version restore ${path} --version <n> 恢复`),
+      ...missing.slice(0, TEXT_ROWS).map((path) => tr`${path} 已缺失；所有版本仍保留，可用 version restore ${path} --version <n> 恢复`),
       ...rest(missing.length, TEXT_ROWS),
     ]
     const more = recorded.length > TEXT_ROWS || missing.length > TEXT_ROWS ? { more: `show ${ITEMS_VIEW.id}` } : {}
     const data = { recorded: recorded.slice(0, TEXT_ROWS), missing: missing.slice(0, TEXT_ROWS), count: { recorded: recorded.length, missing: missing.length }, ...more, ...(deep ? { deep } : {}) }
-    return [{ title: '受版本管理的条目', body: lines.join('\n'), data }]
+    return [{ title: tr`受版本管理的条目`, body: lines.join('\n'), data }]
   },
 
   async onInspect(req, ctx) {
@@ -229,7 +237,7 @@ export const version: Plugin = {
     const item = path === null ? undefined : await declaredAt(ctx, path)
     if (!item) return []
     const state = await diskState(ctx, item)
-    return [{ title: '版本', body: timelineText(item, state, INSPECT_VERSIONS), data: timelineData(item, state) }]
+    return [{ title: tr`版本`, body: timelineText(item, state, INSPECT_VERSIONS), data: timelineData(item, state) }]
   },
 
   /** The owner deleted items from the archive: they are gone from the library; their versions stay. */

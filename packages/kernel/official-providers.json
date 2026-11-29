@@ -3,7 +3,6 @@
   "providers": [
     {
       "name": "local-folder",
-      "summary": "本机文件夹",
       "addresses": ["path"],
       "repository": "pandazki/pneuma-base",
       "version": null,

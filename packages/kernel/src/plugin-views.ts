@@ -6,6 +6,7 @@ import { messageOf, pluginContext } from './pipeline.js'
 import { kernelAction } from './view-parts.js'
 import type { ViewerCall } from './viewer.js'
 import type { Block, Context, IconName, Library, Plugin, PluginProblem, ViewAnswer, ViewDecl, ViewRequest } from '@pneuma-base/sdk'
+import { tr } from './tr.js'
 
 export type Shown = ViewAnswer & { problems: PluginProblem[]; icon?: IconName }
 /** A page of the kernel's own; `rows`, how many rows a page of a long list holds. */
@@ -43,7 +44,7 @@ export async function pluginPage(plugin: Plugin, decl: ViewDecl, req: ViewReques
     const blocks: Block[] =
       behind === undefined
         ? checked.blocks
-        : [{ kind: 'section', title: '启用前已登记的条目', note: backfillingCount(behind), count: null, blocks: [], actions: [kernelAction('plugin backfill', '继续', { fixed: { plugin: plugin.name } })] }, ...checked.blocks]
+        : [{ kind: 'section', title: tr`启用前已登记的条目`, note: backfillingCount(behind), count: null, blocks: [], actions: [kernelAction('plugin backfill', tr`继续`, { fixed: { plugin: plugin.name } })] }, ...checked.blocks]
     const { refresh, problems: refreshProblems } = checkRefresh((answer as ViewAnswer).refresh, plugin)
     const { filters, problems: filterProblems } = checkFilters((answer as ViewAnswer).filters, decl, plugin)
     const { open, problems: openProblems } = checkOpen((answer as ViewAnswer).open, plugin)
@@ -57,6 +58,6 @@ export async function pluginPage(plugin: Plugin, decl: ViewDecl, req: ViewReques
     }
   } catch (error) {
     const message = messageOf(error)
-    return shown(decl.title, null, [{ kind: 'empty', title: `插件 ${pluginTitle(plugin)} 出错，无法显示此页`, hint: message }], [{ plugin: plugin.name, message }])
+    return shown(decl.title, null, [{ kind: 'empty', title: tr`插件 ${pluginTitle(plugin)} 出错，无法显示此页`, hint: message }], [{ plugin: plugin.name, message }])
   }
 }

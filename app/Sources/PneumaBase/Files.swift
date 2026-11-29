@@ -242,12 +242,12 @@ final class FileActions {
     let menu = NSMenu()
     menu.autoenablesItems = false
     if !urls.isEmpty {
-      menu.addItem(Self.entry("打开") { [weak self] in self?.command("open") })
+      menu.addItem(Self.entry(L("打开")) { [weak self] in self?.command("open") })
       menu.addItem(openWith(urls))
       menu.addItem(.separator())
-      menu.addItem(Self.entry("快速查看") { [weak self] in self?.command("preview") })
-      menu.addItem(Self.entry("在访达中显示") { [weak self] in self?.opener.reveal(urls) })
-      menu.addItem(Self.entry("复制路径") { [weak self] in self?.opener.copy(urls.map(\.path).joined(separator: "\n")) })
+      menu.addItem(Self.entry(L("快速查看")) { [weak self] in self?.command("preview") })
+      menu.addItem(Self.entry(L("在访达中显示")) { [weak self] in self?.opener.reveal(urls) })
+      menu.addItem(Self.entry(L("复制路径")) { [weak self] in self?.opener.copy(urls.map(\.path).joined(separator: "\n")) })
     }
     for (i, item) in items.enumerated() {
       let firstDanger = item.danger && !items[..<i].contains { $0.danger }
@@ -262,7 +262,7 @@ final class FileActions {
   /// 打开方式: the applications the system offers for the first file, the default one first, then
   /// the others by name, one entry per application however many copies of it this machine has.
   private func openWith(_ urls: [URL]) -> NSMenuItem {
-    let holder = NSMenuItem(title: "打开方式", action: nil, keyEquivalent: "")
+    let holder = NSMenuItem(title: L("打开方式"), action: nil, keyEquivalent: "")
     let submenu = NSMenu()
     submenu.autoenablesItems = false
     let preferred = NSWorkspace.shared.urlForApplication(toOpen: urls[0])
@@ -273,7 +273,7 @@ final class FileActions {
     let others = apps.dropFirst(preferred == nil ? 0 : 1).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     for (i, app) in (apps.prefix(preferred == nil ? 0 : 1) + others).enumerated() {
       if i == 1, preferred != nil { submenu.addItem(.separator()) }
-      let item = Self.entry(i == 0 && preferred != nil ? "\(app.name)（默认）" : app.name) { [weak self] in self?.opener.open(urls, with: app.url) }
+      let item = Self.entry(i == 0 && preferred != nil ? L("{0}（默认）", app.name) : app.name) { [weak self] in self?.opener.open(urls, with: app.url) }
       if let icon = NSWorkspace.shared.icon(forFile: app.url.path).copy() as? NSImage {
         icon.size = NSSize(width: 16, height: 16)
         item.image = icon
@@ -281,7 +281,7 @@ final class FileActions {
       submenu.addItem(item)
     }
     holder.submenu = submenu
-    Log.line("menu: 打开方式 \(submenu.items.map { $0.isSeparatorItem ? "—" : $0.title }.joined(separator: " | "))")
+    Log.line("menu: open with \(submenu.items.map { $0.isSeparatorItem ? "—" : $0.title }.joined(separator: " | "))")
     return holder
   }
 

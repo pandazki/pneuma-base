@@ -12,6 +12,7 @@
 //   meta     `index`: the index the rows describe; `mark`: storage's change mark, kept from its last answer
 import { type AcceptedPut, type LibraryPath, type Looked, type Place, type PluginContext, type RecordPlace, type Row } from '@pneuma-base/kernel'
 import type { IndexOp, SearchIndex } from './store.js'
+import { tr } from './tr.js'
 
 export type Fact =
   | { kind: 'seen'; things: { path: LibraryPath; bundle: boolean }[] }
@@ -181,7 +182,7 @@ export async function fold(ctx: PluginContext, index: SearchIndex): Promise<void
     const put = await records.put(writes.rows(), { cursor: page.cursor, expect: cursor })
     if (put.written) {
       if (!page.more) return
-    } else if (tries > 20) throw new Error('搜索索引持续被其他进程改写，无法读取一致的状态')
+    } else if (tries > 20) throw new Error(tr`搜索索引持续被其他进程改写，无法读取一致的状态`)
   }
 }
 

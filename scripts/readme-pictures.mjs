@@ -1,6 +1,6 @@
-// Takes the README's pictures of the Mac app, light and dark, into docs/assets/. Build the app first
-// (app/build.sh), then:
-//   node scripts/readme-pictures.mjs [--keep]
+// Takes the README's pictures of the Mac app, light and dark: the Chinese README's into docs/assets/,
+// the English README's into docs/assets/en/. Build the app first (app/build.sh), then:
+//   node scripts/readme-pictures.mjs [--lang zh|en] [--keep] [--library-only]
 // It builds a demonstration library from nothing: an independent developer's working library for a
 // small product (Mossnote), with Claude Code, Codex, Cursor and an agent named voice-notes at work over
 // the last week. Everything in it is made up: the text files its things start from are in
@@ -8,8 +8,11 @@
 // the library sits in a temporary HOME that the pages show as ~. Each command runs with the clock moved
 // to its moment in the story, so the feed has days. Then it starts the built app through its verify
 // script's picture mode, on that library with that HOME, while a local stand-in for PneumaSpace answers.
-// --keep leaves the temporary folder, with the library and the pictures as captured; --library-only
-// builds the library, says where, and stops.
+// --lang tells the story in Chinese (zh, the default) or English (en): the names of its files and what
+// is said in it come from TOLD_IN, each text file comes from scripts/readme-pictures/<lang>/ where that
+// folder has a copy of it, and the app and every command speak that language. --keep leaves the
+// temporary folder, with the library and the pictures as captured; --library-only builds the library,
+// says where, and stops.
 /* global Buffer */
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -25,8 +28,62 @@ const texts = join(repo, 'scripts/readme-pictures')
 const app = join(repo, 'app/dist/Pneuma Base.app')
 const node = join(app, 'Contents/MacOS/node')
 const bin = join(app, 'Contents/Resources/cli/dist/bin.js')
-const assets = join(repo, 'docs/assets')
 const keep = process.argv.includes('--keep')
+const langAt = process.argv.indexOf('--lang')
+const lang = langAt === -1 ? 'zh' : process.argv[langAt + 1]
+const assets = join(repo, 'docs/assets', lang === 'zh' ? '' : lang)
+
+/** The story as told in each language, in the order it happens: the library paths of the files named in it, and what the agents and the owner say. */
+const TOLD_IN = {
+  zh: {
+    pricingNotes: 'research/定价备忘.md',
+    pricingTask: '比较 Stripe 与 Paddle 的定价',
+    pricingBasis: '所有者在对话中说明：付费用户约 60% 在欧洲',
+    pricingNote: '按 11 月的公开价目计算，不含大客户折扣',
+    decision: '选用 Paddle：代缴欧洲的税',
+    landingTask: 'Landing page 第二版',
+    smallStudio: 'interviews/访谈-小型工作室.md',
+    interviewsTask: '整理 11 月的用户访谈',
+    interviewNotes: 'interviews/访谈纪要.md',
+    interviewsNote: '受访者都想要按年付费',
+    docsTask: '给 docs 站点加搜索',
+    docsBasis: '所有者要求：中文和英文都能搜到',
+    docsNote: '加上搜索，中英文都可以',
+    voiceTask: '转写新的访谈录音',
+    transcripts: '转写',
+    indieDesigner: 'interviews/访谈-独立设计师.md',
+    recording: '访谈录音（独立设计师）.m4a',
+    revisedNote: '加入独立设计师的访谈',
+    ask: '访谈录音体积大，需要同步到对象存储备份',
+    edit: '- 年付改为 $76 之后，定价页一起改。\n',
+    pairing: '为 docs 站点写搜索的提示文字，需要读取 sites/docs/',
+  },
+  en: {
+    pricingNotes: 'research/pricing-notes.md',
+    pricingTask: 'Compare Stripe and Paddle pricing',
+    pricingBasis: 'The owner said in the conversation: about 60% of paying users are in Europe',
+    pricingNote: "Calculated from November's public rates, without volume discounts",
+    decision: 'Use Paddle: it collects and remits EU tax',
+    landingTask: 'Landing page v2',
+    smallStudio: 'interviews/interview-small-studio.md',
+    interviewsTask: "Write up November's user interviews",
+    interviewNotes: 'interviews/interview-notes.md',
+    interviewsNote: 'Every interviewee wants to pay yearly',
+    docsTask: 'Add search to the docs site',
+    docsBasis: 'The owner asked that search find a page by its synonyms too',
+    docsNote: 'Added search that matches synonyms',
+    voiceTask: 'Transcribe the new interview recording',
+    transcripts: 'transcripts',
+    indieDesigner: 'interviews/interview-indie-designer.md',
+    recording: 'Interview recording (indie designer).m4a',
+    revisedNote: "Added the indie designer's interview",
+    ask: 'The interview recordings are large and need a backup in object storage',
+    edit: '- When the yearly price changes to $76, change the pricing page too.\n',
+    pairing: 'Writing the search hints for the docs site; needs to read sites/docs/',
+  },
+}
+if (!Object.hasOwn(TOLD_IN, lang)) throw new Error(`No story in ${lang}: --lang takes ${Object.keys(TOLD_IN).join(' or ')}.`)
+const told = TOLD_IN[lang]
 
 if (!existsSync(node)) throw new Error(`No app at ${app}: build it with app/build.sh first.`)
 const work = realpathSync(mkdtempSync(join(tmpdir(), 'pneuma-pictures-')))
@@ -207,11 +264,17 @@ const guidelines = pdf(842, 595, [
 
 // ---- the files the story puts, outside the library where their owner keeps them ----
 
-/** Copies scripts/readme-pictures/<from> (a file or folder) into `into`, under the name of <to> or its own; returns where it went. */
+/**
+ * Copies scripts/readme-pictures/<from> (a file or folder) into `into`, under the name of <to> or its
+ * own, with the story's language's copy from scripts/readme-pictures/<lang>/<from> over it, file by
+ * file; either may be missing, not both. Returns where it went.
+ */
 function stage(from, into, to = basename(from)) {
   const at = join(into, to)
+  const sources = [join(texts, from), join(texts, lang, from)].filter((source) => existsSync(source))
+  if (sources.length === 0) throw new Error(`No ${from} in ${texts} or ${join(texts, lang)}`)
   mkdirSync(dirname(at), { recursive: true })
-  cpSync(join(texts, from), at, { recursive: true })
+  for (const source of sources) cpSync(source, at, { recursive: true })
   return at
 }
 /** Writes bytes as a file at `into`/`name`; returns where it went. */
@@ -227,11 +290,15 @@ const site = join(home, 'code/mossnote-site')
 
 // ---- a stand-in for PneumaSpace on Cloudflare, whose shown host is space.example.com ----
 
-/** The control API calls the deploy plugin makes, answered from memory; sites are at https://space.example.com/apps/<name>/. While `refuse` is set, uploads are refused as PneumaSpace refuses too many at once. */
+/**
+ * The control API calls the deploy plugin makes, answered from memory; sites are at
+ * https://space.example.com/apps/<name>/. While `refuse` is set, uploads are refused as PneumaSpace
+ * refuses too many at once, and `refused` turns true at the first one refused.
+ */
 function standIn() {
   const apps = new Map()
   const tickets = new Map()
-  const space = { refuse: false, port: 0, close: () => server.close() }
+  const space = { refuse: false, refused: false, port: 0, close: () => server.close() }
   const requests = { 'studio-sites-landing-v2': 1284, 'studio-sites-docs': 412, 'studio-sites-blog': 97 }
   const summary = (a) => ({ id: a.id, name: a.name, url: `https://space.example.com/apps/${a.name}/`, status: a.status, ownerId: 'u-studio', manager: a.manager, observedAt: Date.now() })
   const detail = (a) => ({ ...summary(a), current: a.releases.find((r) => r.number === a.current) ?? null, releases: a.releases, usage: { requests: requests[a.name] ?? 0, errors: 0 }, lastAccessAt: Date.now() - 600_000 })
@@ -271,7 +338,10 @@ function standIn() {
           return send(200, detail(app))
         }
         case 'POST /api/v1/apps/:id/uploads': {
-          if (space.refuse) return send(429, { error: { code: 'upload_limit', message: 'too many pending uploads' } })
+          if (space.refuse) {
+            space.refused = true
+            return send(429, { error: { code: 'upload_limit', message: 'too many pending uploads' } })
+          }
           const uploadId = `u-${tickets.size + 1}`
           tickets.set(uploadId, { app, digest: json().digest })
           return send(200, { url: `http://127.0.0.1:${space.port}/upload/${uploadId}`, uploadId, headers: {} })
@@ -303,7 +373,7 @@ const scene = (cwd) => ({ id: randomUUID(), cwd })
 
 /** Runs a command and resolves with what it printed; `as` an agent runs it by the agent's grant, in its scene's directory and session. */
 function cli(args, { as = null, at = null, in: sc = null } = {}) {
-  const env = { HOME: home, PATH: '/usr/bin:/bin', PNEUMA_BASE_HOME: pbHome, LANG: 'zh_CN.UTF-8' }
+  const env = { HOME: home, PATH: '/usr/bin:/bin', PNEUMA_BASE_HOME: pbHome, PNEUMA_BASE_LANG: lang }
   if (at) env.PICTURES_AT = at.toISOString()
   if (sc) env.PNEUMA_BASE_SESSION = sc.id
   const argv = ['--import', pathToFileURL(clock).href, bin, ...(as ? [`@${as}`] : ['--library', library]), ...args]
@@ -342,10 +412,10 @@ const story = [
   imported(stage('sites/blog', downloads), 'sites/blog', day(-6, '09:13')),
   imported(stage('research/stripe-pricing.html', downloads), 'research/stripe-pricing.html', day(-6, '09:20')),
   imported(stage('research/paddle-pricing.html', downloads), 'research/paddle-pricing.html', day(-6, '09:21')),
-  imported(stage('research/定价备忘.md', downloads), 'research/定价备忘.md', day(-6, '09:24')),
-  { at: day(-6, '09:40'), as: 'claude-code', in: pricing, args: ['start', '比较 Stripe 与 Paddle 的定价'] },
-  { at: day(-6, '10:25'), as: 'claude-code', in: pricing, args: ['put', stage('research/pricing-comparison.md', code), '--to', 'research/pricing-comparison.md', '--generated', '--from', 'research/stripe-pricing.html', 'research/paddle-pricing.html', '--from-external', '所有者在对话中说明：付费用户约 60% 在欧洲'] },
-  { at: day(-6, '10:27'), as: 'claude-code', in: pricing, args: ['say', 'note', 'research/pricing-comparison.md', '按 11 月的公开价目计算，不含大客户折扣'] },
+  imported(stage(told.pricingNotes, downloads), told.pricingNotes, day(-6, '09:24')),
+  { at: day(-6, '09:40'), as: 'claude-code', in: pricing, args: ['start', told.pricingTask] },
+  { at: day(-6, '10:25'), as: 'claude-code', in: pricing, args: ['put', stage('research/pricing-comparison.md', code), '--to', 'research/pricing-comparison.md', '--generated', '--from', 'research/stripe-pricing.html', 'research/paddle-pricing.html', '--from-external', told.pricingBasis] },
+  { at: day(-6, '10:27'), as: 'claude-code', in: pricing, args: ['say', 'note', 'research/pricing-comparison.md', told.pricingNote] },
   imported(drop(downloads, 'Brand Guidelines.pdf', guidelines), 'brand/Brand Guidelines.pdf', day(-5, '09:50')),
   imported(drop(downloads, 'logo.png', logo), 'brand/logo.png', day(-5, '09:51')),
   imported(drop(downloads, 'hero.png', hero), 'brand/hero.png', day(-5, '09:51')),
@@ -356,29 +426,29 @@ const story = [
   imported(drop(downloads, 'mockup-notebook.png', screen('#6fae7f', [520, 460, 500, 380])), 'brand/mockup-notebook.png', day(-5, '09:52')),
   imported(drop(downloads, 'social/og-cover.png', cover), 'brand/social/og-cover.png', day(-5, '09:52')),
   imported(drop(downloads, 'social/avatar.png', avatar), 'brand/social/avatar.png', day(-5, '09:53')),
-  { at: day(-5, '10:02'), args: ['say', 'decision', 'research/pricing-comparison.md', '选用 Paddle：代缴欧洲的税'] },
-  { at: day(-5, '14:10'), as: 'cursor', in: landing, args: ['start', 'Landing page 第二版'] },
+  { at: day(-5, '10:02'), args: ['say', 'decision', 'research/pricing-comparison.md', told.decision] },
+  { at: day(-5, '14:10'), as: 'cursor', in: landing, args: ['start', told.landingTask] },
   { at: day(-5, '15:34'), as: 'cursor', in: landing, args: ['put', stage('sites/landing-v2', site), '--to', 'sites/landing-v2', '--generated', '--from', 'brand/Brand Guidelines.pdf', 'brand/hero.png', 'research/pricing-comparison.md'] },
   { at: day(-5, '15:35'), as: 'cursor', in: landing, args: ['say', 'deployable', 'sites/landing-v2'] },
   { at: day(-4, '09:15'), args: ['deploy', 'target', 'set', '--kind', 'cloudflare', '--host', 'space.example.com'] },
   { at: day(-4, '09:16'), args: ['deploy', 'publish', 'sites/landing-v2'] },
   { at: day(-4, '09:17'), args: ['deploy', 'publish', 'sites/docs'] },
   { at: day(-4, '09:17'), args: ['deploy', 'publish', 'sites/blog'] },
-  imported(stage('interviews/访谈-小型工作室.md', downloads), 'interviews/访谈-小型工作室.md', day(-3, '15:40')),
-  { at: day(-3, '16:05'), as: 'codex', in: interviews, args: ['start', '整理 11 月的用户访谈'] },
-  { at: day(-3, '16:48'), as: 'codex', in: interviews, args: ['put', stage('interviews/访谈纪要.md', code), '--to', 'interviews/访谈纪要.md', '--generated', '--from', 'interviews/访谈-小型工作室.md'] },
-  { at: day(-3, '16:50'), as: 'codex', in: interviews, args: ['say', 'note', 'interviews/访谈纪要.md', '受访者都想要按年付费'] },
+  imported(stage(told.smallStudio, downloads), told.smallStudio, day(-3, '15:40')),
+  { at: day(-3, '16:05'), as: 'codex', in: interviews, args: ['start', told.interviewsTask] },
+  { at: day(-3, '16:48'), as: 'codex', in: interviews, args: ['put', stage(told.interviewNotes, code), '--to', told.interviewNotes, '--generated', '--from', told.smallStudio] },
+  { at: day(-3, '16:50'), as: 'codex', in: interviews, args: ['say', 'note', told.interviewNotes, told.interviewsNote] },
   { at: day(-2, '10:30'), args: ['agent', 'connect', 'voice-notes'] },
-  { at: day(-1, '14:02'), as: 'claude-code', in: docs, args: ['start', '给 docs 站点加搜索'] },
-  { at: day(-1, '15:20'), as: 'claude-code', in: docs, args: ['put', stage('revised/sites/docs', code, 'sites/docs'), '--to', 'sites/docs', '--generated', '--from', 'interviews/访谈纪要.md', '--from-external', '所有者要求：中文和英文都能搜到', '--note', '加上搜索，中英文都可以'] },
-  { at: ago(205), as: 'voice-notes', in: voice, args: ['start', '转写新的访谈录音'] },
-  { at: ago(198), as: 'voice-notes', in: voice, args: ['put', stage('interviews/访谈-独立设计师.md', home, '转写/访谈-独立设计师.md'), '--to', 'interviews/访谈-独立设计师.md', '--imported', '--source', '访谈录音（独立设计师）.m4a'] },
-  { at: ago(110), as: 'codex', in: interviews, args: ['put', stage('revised/interviews/访谈纪要.md', code, 'revised/访谈纪要.md'), '--to', 'interviews/访谈纪要.md', '--generated', '--from', 'interviews/访谈-小型工作室.md', 'interviews/访谈-独立设计师.md', '--note', '加入独立设计师的访谈'] },
-  { at: ago(150), as: 'cursor', in: landing, args: ['put', stage('sites/pricing', site), '--to', 'sites/pricing', '--generated', '--from', 'research/pricing-comparison.md', 'interviews/访谈纪要.md'] },
+  { at: day(-1, '14:02'), as: 'claude-code', in: docs, args: ['start', told.docsTask] },
+  { at: day(-1, '15:20'), as: 'claude-code', in: docs, args: ['put', stage('revised/sites/docs', code, 'sites/docs'), '--to', 'sites/docs', '--generated', '--from', told.interviewNotes, '--from-external', told.docsBasis, '--note', told.docsNote] },
+  { at: ago(205), as: 'voice-notes', in: voice, args: ['start', told.voiceTask] },
+  { at: ago(198), as: 'voice-notes', in: voice, args: ['put', stage(told.indieDesigner, home, `${told.transcripts}/${basename(told.indieDesigner)}`), '--to', told.indieDesigner, '--imported', '--source', told.recording] },
+  { at: ago(110), as: 'codex', in: interviews, args: ['put', stage(`revised/${told.interviewNotes}`, code, `revised/${basename(told.interviewNotes)}`), '--to', told.interviewNotes, '--generated', '--from', told.smallStudio, told.indieDesigner, '--note', told.revisedNote] },
+  { at: ago(150), as: 'cursor', in: landing, args: ['put', stage('sites/pricing', site), '--to', 'sites/pricing', '--generated', '--from', 'research/pricing-comparison.md', told.interviewNotes] },
   { at: ago(149), as: 'cursor', in: landing, args: ['say', 'deployable', 'sites/pricing'] },
   { at: ago(130), refuse: true, args: ['deploy', 'publish', 'sites/pricing'] },
-  { at: ago(40), as: 'codex', in: interviews, args: ['ask', '访谈录音体积大，需要同步到对象存储备份', 'plugin', 'enable', 'sync'] },
-  { write: 'research/定价备忘.md', text: '- 年付改为 $76 之后，定价页一起改。\n' },
+  { at: ago(40), as: 'codex', in: interviews, args: ['ask', told.ask, 'plugin', 'enable', 'sync'] },
+  { write: told.pricingNotes, text: told.edit },
 ]
 
 await cli(['init', library])
@@ -387,15 +457,18 @@ for (const act of story) {
     appendFileSync(join(library, act.write), act.text)
     continue
   }
-  space.refuse = act.refuse === true
-  const out = await cli(act.args, act).catch((error) => (act.refuse ? error.message : Promise.reject(error)))
-  if (act.refuse && !/upload_limit|未完成的上传过多/.test(out)) throw new Error(`the refused publish answered:\n${out}`)
+  Object.assign(space, { refuse: act.refuse === true, refused: false })
+  // A publish meant to be refused has to fail, and fail on the stand-in's refusal of its upload.
+  await cli(act.args, act).then(
+    (out) => (act.refuse ? Promise.reject(new Error(`the publish meant to be refused went through:\n${out}`)) : out),
+    (error) => (act.refuse && space.refused ? error.message : Promise.reject(error)),
+  )
 }
 space.refuse = false
 // A folder of exported screens copied straight in, not registered: the library shows it and asks about it.
 for (const [name, accent, lines] of [['screen-notebook.png', '#6fae7f', [520, 460, 500]], ['screen-search.png', '#d98e5f', [380, 540]], ['screen-export.png', '#3f7d5a', [480, 300, 420, 360]]]) drop(join(library, 'brand/exports'), name, screen(accent, lines))
 // An agent that asks to connect, from the sentence on home: it waits ten minutes, so it is the last.
-await cli(['pair', 'request', 'gemini-cli', '为 docs 站点写搜索的提示文字，需要读取 sites/docs/'])
+await cli(['pair', 'request', 'gemini-cli', told.pairing])
 
 if (process.argv.includes('--library-only')) {
   space.close()
@@ -408,13 +481,15 @@ if (process.argv.includes('--library-only')) {
 /**
  * One picture: its name; the window's size in points, 1180 wide as the app opens, so the sidebar stays
  * beside a panel, and as tall as what it shows; the page's address fragment (- for home, tray for the
- * panel); JavaScript run before, the one polled until true, and after; - for none.
+ * panel); JavaScript run before, the one polled until true, and after; - for none. What is polled
+ * looks for the pages' classes and the story's own paths and names, never words of the app, so it
+ * holds in every language.
  */
 const icons = 'window.dispatchEvent(new CustomEvent("pneuma-shell", { detail: { command: "icons" } })), "icons"'
 const tiles = '[...document.querySelectorAll(".tile[data-key]")]'
 const shots = [
-  ['home', '1180,850', '-', '-', 'document.body.innerText.includes("待处理") && document.body.innerText.includes("最近动态")', '-'],
-  ['library', '1180,765', 'view=ledger.items&view.dir=research&panel=item&panel.path=research/pricing-comparison.md', '-', 'document.querySelector("[aria-label=详情]")?.innerText.includes("溯源") === true', '-'],
+  ['home', '1180,850', '-', '-', 'document.querySelector(".asks-row") !== null && document.querySelector(".feed-row") !== null', '-'],
+  ['library', '1180,765', 'view=ledger.items&view.dir=research&panel=item&panel.path=research/pricing-comparison.md', '-', 'document.querySelector(".detail")?.innerText.includes("paddle-pricing.html") === true', '-'],
   ['files', '1180,540', 'view=files&view.dir=brand', icons, `${tiles}.length > 5 && ${tiles}.every((t) => t.querySelector("img"))`, `${tiles}.find((t) => t.dataset.key.endsWith("hero.png"))?.dispatchEvent(new MouseEvent("click", { bubbles: true, metaKey: true })), "selected"`],
   ['deploy', '1180,520', 'view=deploy.sites', '-', 'document.body.innerText.includes("space.example.com")', '-'],
   ['agents', '1180,770', 'view=agents', '-', 'document.body.innerText.includes("voice-notes")', '-'],
@@ -423,7 +498,7 @@ const shots = [
 const list = join(work, 'shots.tsv')
 writeFileSync(list, shots.map((s) => s.join('\t')).join('\n') + '\n')
 await new Promise((resolve, reject) => {
-  const child = spawn('sh', [join(repo, 'app/verify.sh'), 'pictures', library, raw, list], { env: { ...process.env, PICTURES_HOME: home }, stdio: ['ignore', 'inherit', 'inherit'] })
+  const child = spawn('sh', [join(repo, 'app/verify.sh'), 'pictures', library, raw, list], { env: { ...process.env, PICTURES_HOME: home, PNEUMA_BASE_LANG: lang }, stdio: ['ignore', 'inherit', 'inherit'] })
   child.on('close', (status) => (status === 0 ? resolve() : reject(new Error(`app/verify.sh pictures exited ${status}`))))
 })
 space.close()
@@ -486,8 +561,13 @@ function repack(file) {
   return Buffer.concat([PNG_SIGNATURE, chunk('IHDR', header), ...kept, chunk('IDAT', deflateSync(out, { level: 9, memLevel: 9 })), chunk('IEND', Buffer.alloc(0))])
 }
 
+// A locked or sleeping screen draws none of the app's windows: every capture is the same empty window,
+// the dark one byte for byte the light one. Nothing is written then.
+const pictures = readdirSync(raw).filter((f) => f.endsWith('.png')).sort()
+const blank = pictures.filter((f) => f.endsWith('-dark.png') && readFileSync(join(raw, f)).equals(readFileSync(join(raw, f.replace(/-dark\.png$/, '-light.png')))))
+if (blank.length > 0) throw new Error(`${blank.join(', ')}: the dark picture is the light one; the screen was locked or asleep, so nothing was drawn. Unlock it and run again.`)
 mkdirSync(assets, { recursive: true })
-for (const file of readdirSync(raw).filter((f) => f.endsWith('.png')).sort()) {
+for (const file of pictures) {
   const bytes = repack(join(raw, file))
   writeFileSync(join(assets, file), bytes)
   console.log(`${file}  ${Math.round(statSync(join(raw, file)).size / 1024)} KB captured, ${Math.round(bytes.length / 1024)} KB kept`)

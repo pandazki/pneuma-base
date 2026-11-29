@@ -2,6 +2,7 @@
 // and a form. The kernel checks a call by the same declaration, so the command line, help and the
 // form in the UI cannot disagree.
 import type { ActionInput, Call, CommandArgs, FlagParam, OwnerAnswer, OwnerCommand, OwnerParams, ParamOption, ParamValues, PluginContext, PositionalParam } from './types.js'
+import { tr } from './tr.js'
 
 /**
  * An owner command whose `run` gets the values typed by its `params`: each by name, a required one a
@@ -19,14 +20,20 @@ export function defineCommand<const P extends OwnerParams>(
   return { ...rest, run: (args, ctx) => run(args.values as ParamValues<P>, ctx, args.secret) }
 }
 
+/**
+ * A hint as a placeholder in a usage line: `<grant name>`. A hint is also a form's label, so English
+ * capitalizes it; in a line it starts lowercase, as hand-written text writes it (an acronym stays).
+ */
+export const placeholder = (hint: string): string => `<${/^[A-Z][a-z]/.test(hint) ? hint[0]!.toLowerCase() + hint.slice(1) : hint}>`
+
 const slot = (a: PositionalParam) => {
-  const one = `<${a.hint}>${a.many ? '…' : ''}`
+  const one = `${placeholder(a.hint)}${a.many ? '…' : ''}`
   return a.required ? one : `[${one}]`
 }
 
 const flagSlot = (f: FlagParam) => {
   if (f.kind === 'boolean') return `[--${f.name}]`
-  const value = f.options ? f.options.map((o) => o.value).join('|') : `<${f.hint}>${f.kind === 'list' ? '…' : ''}`
+  const value = f.options ? f.options.map((o) => o.value).join('|') : `${placeholder(f.hint)}${f.kind === 'list' ? '…' : ''}`
   return f.required ? `--${f.name} ${value}` : `[--${f.name} ${value}]`
 }
 
@@ -75,7 +82,7 @@ export function formOf(
   for (const f of params.flags ?? []) {
     const v = fixed[f.name]
     if (v === undefined) {
-      const options = f.kind === 'boolean' ? [{ value: 'no', label: '否' }, { value: 'yes', label: '是' }] : f.options ? f.options.map((o) => ({ ...o })) : null
+      const options = f.kind === 'boolean' ? [{ value: 'no', label: tr`否` }, { value: 'yes', label: tr`是` }] : f.options ? f.options.map((o) => ({ ...o })) : null
       flags[f.name] = [ask(f, f.kind === 'list', options)]
     } else if (v === true) flags[f.name] = true
     else if (v !== false) flags[f.name] = text(v)

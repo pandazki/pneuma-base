@@ -8,6 +8,7 @@ import { changesSince } from './changes.js'
 import { storageOf, type Storage } from './storage.js'
 import { DESCRIPTION_FILE, KERNEL_DIR, ARCHIVE_DIR } from './paths.js'
 import { isDescribed, type Context, type Library, type LibraryPath, type Place, type PluginProblem, type Probe } from '@pneuma-base/sdk'
+import { tr } from './tr.js'
 
 type DirKind = 'open' | 'thing' | 'closed'
 
@@ -39,8 +40,8 @@ export function dirKind(dir: Place, registered: Registered): DirKind {
  * look stopped at its budget, and whether it looks like a project, by the well-known names at its top.
  */
 export function probeWords(p: Probe): string {
-  const files = p.exceeded ? (p.files > 0 ? `至少 ${p.files} 个文件` : `至少 ${p.dirs} 个目录`) : p.files > 0 ? `${p.files} 个文件` : p.dirs > 0 ? `无文件，${p.dirs} 个目录` : '空'
-  return p.markers.length === 0 ? files : `${files}，可能是项目目录（${p.markers.join('、')}）`
+  const files = p.exceeded ? (p.files > 0 ? tr`至少 ${p.files} 个文件` : tr`至少 ${p.dirs} 个目录`) : p.files > 0 ? tr`${p.files} 个文件` : p.dirs > 0 ? tr`无文件，${p.dirs} 个目录` : tr`空`
+  return p.markers.length === 0 ? files : tr`${files}，可能是项目目录（${p.markers.join(tr`、`)}）`
 }
 
 /** The kernel's own names at the root, which no listing of the content mentions as anything. */

@@ -9,6 +9,7 @@ import { Layer } from './chrome'
 import { Kbd } from './controls'
 import { ViewIcon } from './icons'
 import { localMoments } from './time'
+import { tr } from './tr'
 
 /** A found item: its path or title, the kernel's marks (目录, 已归档), what plugins said of it. */
 type Found = { key: string; path: LibraryPath | null; marks: string[]; details: string[]; group: string | null }
@@ -112,26 +113,26 @@ export function Palette({ leaving, views, groupOf, actions, onClose, onPage, onO
       .filter((a) => lower === '' || a.label.toLowerCase().includes(lower))
       .map((a, i) => ({ id: `action-${i}`, icon: a.icon ? <ViewIcon name={a.icon} /> : <Play />, name: a.label, hint: a.key?.toUpperCase(), choose: close(() => onAction(a)) }))
     const local: Group[] = [
-      { label: '前往', about: [], entries: pages },
-      { label: '本页操作', about: [], entries: own },
+      { label: tr`前往`, about: [], entries: pages },
+      { label: tr`本页操作`, about: [], entries: own },
     ]
     if (query === '' || found?.text !== query || found.result === null) return local.filter((g) => g.entries.length > 0)
     const hits = groupFound(found.result.hits).map(
       (g, k): Group => ({
-        label: g.heading ?? '条目',
+        label: g.heading ?? tr`条目`,
         about: g.about.map((line) => localMoments(line)),
         entries: g.items.map((f, i) => ({
           id: `hit-${k}-${i}`,
           icon: <File />,
-          name: `${f.key}${f.marks.map((m) => `（${m}）`).join('')}`,
+          name: f.marks.reduce((name, m) => tr`${name}（${m}）`, f.key),
           // A plugin's words carry moments as the command line writes them; here they read in local time.
           hint: localMoments(f.details.join(' · ')) || undefined,
           choose: close(() => onOpen({ view: 'item', params: { path: f.path as string }, target: 'panel' })),
         })),
       }),
     )
-    const problems = found.result.problems.map((p) => `插件 ${p.plugin} 出错：${p.message}`)
-    return [...local, ...hits, ...(problems.length > 0 ? [{ label: '未检索', about: problems, entries: [] }] : [])].filter((g) => g.entries.length > 0 || g.about.length > 0)
+    const problems = found.result.problems.map((p) => tr`插件 ${p.plugin} 出错：${p.message}`)
+    return [...local, ...hits, ...(problems.length > 0 ? [{ label: tr`未检索`, about: problems, entries: [] }] : [])].filter((g) => g.entries.length > 0 || g.about.length > 0)
   }, [query, found, views, actions, groupOf, onClose, onPage, onAction, onOpen])
 
   const flat = groups.flatMap((g) => g.entries)
@@ -178,7 +179,7 @@ export function Palette({ leaving, views, groupOf, actions, onClose, onPage, onO
   let index = -1
   return (
     <Layer leaving={leaving} onDismiss={onClose} className="palette-layer">
-      <div role="dialog" aria-modal="true" aria-label="命令面板" className="palette">
+      <div role="dialog" aria-modal="true" aria-label={tr`命令面板`} className="palette">
         <div className="palette-search">
           {waiting ? <LoaderCircle className="spinner" strokeWidth={2} aria-hidden /> : <Search strokeWidth={2} aria-hidden />}
           <input
@@ -188,8 +189,8 @@ export function Palette({ leaving, views, groupOf, actions, onClose, onPage, onO
             aria-controls={`${ids}-list`}
             aria-activedescendant={flat.length > 0 ? `${ids}-${current}` : undefined}
             aria-autocomplete="list"
-            aria-label="搜索或前往"
-            placeholder="搜索资料库或前往页面…"
+            aria-label={tr`搜索或前往`}
+            placeholder={tr`搜索资料库或前往页面…`}
             value={text}
             spellCheck={false}
             autoComplete="off"
@@ -199,7 +200,7 @@ export function Palette({ leaving, views, groupOf, actions, onClose, onPage, onO
           <Kbd keys={['esc']} />
         </div>
         <div className="palette-list" style={{ height: listHeight }}>
-          <div ref={inner} id={`${ids}-list`} role="listbox" aria-label="结果">
+          <div ref={inner} id={`${ids}-list`} role="listbox" aria-label={tr`结果`}>
             <span ref={pill} className="palette-pill" aria-hidden />
             {groups.map((g) => (
               <div key={g.label} role="group" aria-label={g.label}>
@@ -235,19 +236,19 @@ export function Palette({ leaving, views, groupOf, actions, onClose, onPage, onO
                 })}
               </div>
             ))}
-            {answered && found?.failed ? <p className="palette-none">无法查询资料库。</p> : null}
-            {answered && !found?.failed && flat.length === 0 && groups.length === 0 ? <p className="palette-none">无结果</p> : null}
-            {waiting && flat.length === 0 ? <p className="palette-none">正在搜索…</p> : null}
+            {answered && found?.failed ? <p className="palette-none">{tr`无法查询资料库。`}</p> : null}
+            {answered && !found?.failed && flat.length === 0 && groups.length === 0 ? <p className="palette-none">{tr`无结果`}</p> : null}
+            {waiting && flat.length === 0 ? <p className="palette-none">{tr`正在搜索…`}</p> : null}
           </div>
         </div>
         <div className="palette-foot" aria-hidden>
           <Kbd keys={['↑']} />
           <Kbd keys={['↓']} />
-          <span>选择</span>
+          <span>{tr`选择`}</span>
           <Kbd keys={['↵']} />
-          <span>打开</span>
+          <span>{tr`打开`}</span>
           <span className="spacer" />
-          <span>结果在详情面板中打开</span>
+          <span>{tr`结果在详情面板中打开`}</span>
         </div>
       </div>
     </Layer>

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 import { meetsNodeFloor, NODE_FLOOR } from './node-floor.js'
+import { tr } from './tr.js'
 
 if (!meetsNodeFloor(process.versions.node)) {
-  process.stderr.write(`pneuma-base 需要 Node ${NODE_FLOOR} 或更高版本，当前为 ${process.versions.node}。\n`)
+  process.stderr.write(tr`pneuma-base 需要 Node ${NODE_FLOOR} 或更高版本，当前为 ${process.versions.node}。\n`)
   process.exit(1)
 }
 

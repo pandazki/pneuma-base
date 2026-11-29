@@ -12,6 +12,7 @@ import { adapterOf, declaredAt, factsOf, look, looks, record, settle, targetFile
 import type { TargetAdapter } from './target.js'
 import { cognitionText, followed, lookText, skippedText, staysPublished, unsettledText } from './words.js'
 import { itemSection, sitesPage, sitesView, targetPage, targetPages, viewDecls } from './views.js'
+import { tr } from '../../tr.js'
 
 export type DeployOptions = {
   /** The plugin's title for people: in the description, on its page, its item section and the settings page. Defaults to 部署. */
@@ -38,7 +39,7 @@ function secretsOf(kit: Kit): { secrets?: SecretDecl[] } {
 /** The owner's switch for one item, as a button: 发布 or 不发布. */
 function switchAction(kit: Kit, path: string, on: boolean): Action {
   const { inputs, call } = formOf({ name: switchName(kit.name, on), params: SWITCH_PARAMS }, { fixed: { path } })
-  return { label: on ? '发布' : '不发布', tone: 'default', confirm: null, inputs, call }
+  return { label: on ? tr`发布` : tr`不发布`, tone: 'default', confirm: null, inputs, call }
 }
 
 /** Several answers as one: their notes in one, every problem. Null for none. */
@@ -46,7 +47,7 @@ function joined(answers: readonly PluginNoteAnswer[]): PluginNoteAnswer | null {
   if (answers.length <= 1) return answers[0] ?? null
   const notes = answers.flatMap((a) => ('problems' in a ? (a.note === null ? [] : [a.note]) : [a]))
   const problems = answers.flatMap((a) => ('problems' in a ? a.problems : []))
-  const note = notes.length === 0 ? null : { text: notes.map((n) => n.text).join('；') }
+  const note = notes.length === 0 ? null : { text: notes.map((n) => n.text).join(tr`；`) }
   return problems.length === 0 ? note : { note, problems }
 }
 
@@ -55,7 +56,7 @@ const refused = (note: string): SayAnswer => ({ outcome: 'not-heard', reason: 'r
 
 /** The plugin `name` that publishes to `targets`; with several, the owner picks one with `--kind`. */
 export function deployPlugin(name: string, targets: TargetAdapter | readonly TargetAdapter[], options: DeployOptions = {}): Plugin {
-  const kit: Kit = { name: pluginName(name), title: options.title ?? '部署', targets: 'kind' in targets ? [targets] : targets }
+  const kit: Kit = { name: pluginName(name), title: options.title ?? tr`部署`, targets: 'kind' in targets ? [targets] : targets }
   if (kit.targets.length === 0) throw new Error('a deploy plugin needs at least one kind of target')
   askedOf(kit)
   const pages = targetPages(kit)
@@ -71,7 +72,7 @@ export function deployPlugin(name: string, targets: TargetAdapter | readonly Tar
     ...(options.summary === undefined ? {} : { summary: options.summary }),
     ...(options.about === undefined ? {} : { about: options.about }),
     ...(options.ui === undefined ? {} : { ui: options.ui }),
-    cognition: { title: kit.title, text: cognitionText(kit, options.heading ?? '发布：由所有者决定', options.cognition ?? null) },
+    cognition: { title: kit.title, text: cognitionText(kit, options.heading ?? tr`发布：由所有者决定`, options.cognition ?? null) },
     storage: [{ dir: '.', kind: 'body' }],
     statements: ['deployable'],
     ownerCommands: commands(kit),
@@ -81,15 +82,15 @@ export function deployPlugin(name: string, targets: TargetAdapter | readonly Tar
     /** `say deployable <path> [说明]`: an item in the library may be published. Declaring publishes nothing. */
     async onSay(req, ctx) {
       const input = req.about ?? req.text
-      if (input === null) return refused('缺少条目：say deployable <库内路径>')
-      const item = await declarable(ctx.tools, input, '声明')
+      if (input === null) return refused(tr`缺少条目：say deployable <库内路径>`)
+      const item = await declarable(ctx.tools, input, 'declare')
       if ('refused' in item) return refused(item.refused)
       const { path } = item
       return withRun(kit, ctx, async (run) => {
         const known = run.d.byPath.get(path)
-        if (known !== undefined) return heard(`${path} 已声明可部署：${lookText(await look(run, known))}`)
+        if (known !== undefined) return heard(tr`${path} 已声明可部署：${lookText(await look(run, known))}`)
         record(run, { kind: 'declare', thing: newItemId(), path, note: req.about === null ? null : req.text })
-        return heard(`${path} 已声明可部署。当前未发布，由所有者决定是否发布。`)
+        return heard(tr`${path} 已声明可部署。当前未发布，由所有者决定是否发布。`)
       })
     },
 
@@ -104,7 +105,7 @@ export function deployPlugin(name: string, targets: TargetAdapter | readonly Tar
         const answers: PluginNoteAnswer[] = []
         for (const path of paths) {
           const id = run.d.byPath.get(path)
-          const answer = id === undefined ? null : followed(kit, await settle(run, id), ctx, req.kind === 'move' ? '移动' : '添加')
+          const answer = id === undefined ? null : followed(kit, await settle(run, id), ctx, req.kind === 'move' ? 'move' : 'add')
           if (answer !== null) answers.push(answer)
         }
         return joined(answers)
@@ -118,7 +119,7 @@ export function deployPlugin(name: string, targets: TargetAdapter | readonly Tar
         const id = run.d.byPath.get(req.from)
         if (id === undefined) return null
         record(run, { kind: 'move', thing: id, from: req.from, to: req.to })
-        return followed(kit, await settle(run, id), ctx, req.kind === 'archive' ? '归档' : '取消归档')
+        return followed(kit, await settle(run, id), ctx, req.kind)
       })
     },
 
@@ -136,7 +137,7 @@ export function deployPlugin(name: string, targets: TargetAdapter | readonly Tar
       return withRun(kit, ctx, async (run) => {
         const unsettled = unsettledText(kit, await looks(run), run.target !== null)
         const skipped = skippedText(kit, run.skipped)
-        return [...(unsettled ? [{ title: '部署目标与资料库不一致', ...unsettled }] : []), ...(skipped ? [{ title: `${kit.title}记录中无法解析的行`, ...skipped }] : [])]
+        return [...(unsettled ? [{ title: tr`部署目标与资料库不一致`, ...unsettled }] : []), ...(skipped ? [{ title: tr`${kit.title}记录中无法解析的行`, ...skipped }] : [])]
       })
     },
 
@@ -148,15 +149,15 @@ export function deployPlugin(name: string, targets: TargetAdapter | readonly Tar
       const asks: PluginAsk[] = []
       for (const [i, item] of waiting.entries()) {
         if (present[i] === null) continue
-        const by = item.declaredBy === 'owner' ? '' : `${item.declaredBy} 声明 `
+        const agent = item.declaredBy === 'owner' ? null : item.declaredBy
         asks.push({
           key: `${kit.name}:${item.id}`,
-          text: `${by}${item.path} 可部署，未发布。是否发布？`,
+          text: agent === null ? tr`${item.path} 可部署，未发布。是否发布？` : tr`${agent} 声明 ${item.path} 可部署，未发布。是否发布？`,
           about: item.path,
           actions: [switchAction(kit, item.path, true), switchAction(kit, item.path, false)],
           suggested: 0,
           name: { text: item.path, icon: 'globe' },
-          note: `${item.declaredBy === 'owner' ? '' : `${item.declaredBy} 声明`}可部署 · 未发布`,
+          note: agent === null ? tr`可部署 · 未发布` : tr`${agent} 声明可部署 · 未发布`,
         })
       }
       return asks
@@ -170,10 +171,10 @@ export function deployPlugin(name: string, targets: TargetAdapter | readonly Tar
           const id = run.d.byPath.get(path)
           if (id === undefined) continue
           const r = await settle(run, id)
-          if (r.problem?.kind === 'failed') failed.push(`${path}：${r.problem.message}`)
+          if (r.problem?.kind === 'failed') failed.push(tr`${path}：${r.problem.message}`)
           record(run, { kind: 'remove', thing: id })
         }
-        if (failed.length > 0) throw new Error(`随归档清除的条目，其站点取消发布失败（${kit.name} sync 会重试）：${failed.join('；')}`)
+        if (failed.length > 0) throw new Error(tr`随归档清除的条目，其站点取消发布失败（${kit.name} sync 会重试）：${failed.join(tr`；`)}`)
       })
     },
 
@@ -196,7 +197,7 @@ export function deployPlugin(name: string, targets: TargetAdapter | readonly Tar
     async onView(req, ctx) {
       if (req.view === sitesView(kit)) return withRun(kit, ctx, sitesPage, true)
       const page = pages.find((p) => p.id === req.view)
-      if (page === undefined) return { title: kit.title, subtitle: null, blocks: [{ kind: 'empty', title: '页面不存在', hint: req.view }] }
+      if (page === undefined) return { title: kit.title, subtitle: null, blocks: [{ kind: 'empty', title: tr`页面不存在`, hint: req.view }] }
       return withRun(kit, ctx, (run) => targetPage(run, page), true)
     },
 

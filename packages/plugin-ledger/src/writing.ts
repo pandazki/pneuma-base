@@ -10,6 +10,7 @@ import { getAll } from './queries.js'
 import { pagesOf } from './rows.js'
 import { originLabel } from './views.js'
 import { flavorOf } from './words.js'
+import { tr } from './tr.js'
 
 /** A hook's writes: the facts it will append as one write, and the items it adopted on the way. */
 type Writing = { ctx: PluginContext; facts: Fact[]; adopted: Map<LibraryPath, ItemId> }
@@ -81,14 +82,14 @@ async function basisOf(w: Writing, from: readonly string[], outside: readonly st
   return { items, outside: [...outside] }
 }
 
-const basisNote = (basis: Basis) => `，依据 ${basis.items.length} 个条目${basis.outside.length ? `、${basis.outside.length} 条外部依据` : ''}`
+const basisNote = (basis: Basis) => tr`，依据 ${basis.items.length} 个条目${basis.outside.length ? tr`、${basis.outside.length} 条外部依据` : ''}`
 
 /** The origin a put said, in the records' words; a generated item's sources as basis rows, its own old content no basis of itself. */
 async function originOf(w: Writing, origin: Extract<AcceptedPut, { origin: unknown }>['origin'], self: ItemId | undefined): Promise<LedgerOrigin> {
   if (origin.kind === 'imported') return { kind: 'brought', source: origin.source, by: origin.by }
   const basis = await basisOf(w, origin.from, origin.outside)
   // The kernel accepted the put only when every --from file was there; one gone since is a failure to record.
-  if ('missing' in basis) throw new Error(`依据的文件已缺失，无法记录来源：${basis.missing}`)
+  if ('missing' in basis) throw new Error(tr`依据的文件已缺失，无法记录来源：${basis.missing}`)
   return { kind: 'made', basis: { ...basis, items: basis.items.filter((row) => row.item !== self) } }
 }
 
@@ -113,12 +114,12 @@ async function recordFiles(w: Writing, req: Extract<AcceptedPut, { kind: 'regist
       const seen = seenOf(f.now)
       return { item: newItemId(), path: f.path, fingerprint: null, size: seen.size, ...seenFields(seen) }
     })
-  const dir = req.path === '' ? '资料库根目录中' : `${req.path}/ 中`
-  if (items.length === 0) return { text: `${dir}的 ${req.files.length} 个文件均已登记，无新增记录`, data: { entered: 0 } }
+  const dir = req.path === '' ? tr`资料库根目录中` : tr`${req.path}/ 中`
+  if (items.length === 0) return { text: tr`${dir}的 ${req.files.length} 个文件均已登记，无新增记录`, data: { entered: 0 } }
   const origin = await originOf(w, req.origin, undefined)
   const how = req.observed ? 'observed' : 'tool'
   w.facts.push(fact(ctx, how, { kind: 'items.enter', items, origin }))
-  return { text: `${dir}的 ${items.length} 个文件已登记：${originLabel(origin.kind === 'made' ? { kind: 'made' } : origin, how)}`, data: { entered: items.length, items: items.map((i) => i.item) } }
+  return { text: tr`${dir}的 ${items.length} 个文件已登记：${originLabel(origin.kind === 'made' ? { kind: 'made' } : origin, how)}`, data: { entered: items.length, items: items.map((i) => i.item) } }
 }
 
 export async function recordPut(w: Writing, req: AcceptedPut): Promise<{ note: PluginNote; rebase: LibraryPath[] }> {
@@ -127,9 +128,9 @@ export async function recordPut(w: Writing, req: AcceptedPut): Promise<{ note: P
   const seen = seenOf(req.now)
   if (req.kind === 'move') {
     const moved = await rowAt(ctx, req.from)
-    if (!moved) return { note: { text: `移动的文件未登记，已登记为来源未知 · 条目 ${adopt(w, req.path, seen, req.fingerprint)}` }, rebase: [] }
+    if (!moved) return { note: { text: tr`移动的文件未登记，已登记为来源未知 · 条目 ${adopt(w, req.path, seen, req.fingerprint)}` }, rebase: [] }
     w.facts.push(fact(ctx, 'tool', { kind: 'item.move', item: moved.id, from: req.from, to: req.path, archive: null, ...(seen.token === null ? {} : { token: seen.token }), ...(seen.modified === null ? {} : { modified: seen.modified }) }))
-    return { note: { text: `已记录移动 · 条目 ${moved.id}`, data: { item: moved.id } }, rebase: [] }
+    return { note: { text: tr`已记录移动 · 条目 ${moved.id}`, data: { item: moved.id } }, rebase: [] }
   }
   const item = await rowAt(ctx, req.path)
   const origin = await originOf(w, req.origin, item?.id)
@@ -142,7 +143,7 @@ export async function recordPut(w: Writing, req: AcceptedPut): Promise<{ note: P
     const id = newItemId()
     w.facts.push(fact(ctx, how, { kind: 'item.enter', item: id, path: req.path, fingerprint: req.fingerprint, size, ...seenFields(seen), origin, ...noted }))
     // A directory item's record is its token and its first level, taken now.
-    return { note: { text: `已记录：${originLabel(origin.kind === 'made' ? { kind: 'made' } : origin, how)}${generated} · 条目 ${id}`, data: { item: id } }, rebase: seen.bundle ? [req.path] : [] }
+    return { note: { text: tr`已记录：${originLabel(origin.kind === 'made' ? { kind: 'made' } : origin, how)}${generated} · 条目 ${id}`, data: { item: id } }, rebase: seen.bundle ? [req.path] : [] }
   }
   const { same, fingerprint } = await sameAsRecorded(ctx, item, req.now.token, req.fingerprint)
   if (same) {
@@ -150,29 +151,29 @@ export async function recordPut(w: Writing, req: AcceptedPut): Promise<{ note: P
     const rebased = item.token === req.now.token ? [] : [req.path]
     const seenOnly = item.entered.how === 'observed'
     if (!item.unknownOrigin && !(seenOnly && how !== 'observed')) {
-      if (req.note === null) return { note: { text: `已登记：条目 ${item.id}，内容与记录一致，无新增记录`, data: { item: item.id } }, rebase: rebased }
+      if (req.note === null) return { note: { text: tr`已登记：条目 ${item.id}，内容与记录一致，无新增记录`, data: { item: item.id, already: true } }, rebase: rebased }
       // No fact is written for this put, so its sentence is a note about the item.
       w.facts.push(fact(ctx, 'reported', { kind: 'said', flavor: 'note', text: req.note, about: item.id }))
-      return { note: { text: `已登记：条目 ${item.id}，内容与记录一致，已添加备注：${req.note}`, data: { item: item.id } }, rebase: rebased }
+      return { note: { text: tr`已登记：条目 ${item.id}，内容与记录一致，已添加备注：${req.note}`, data: { item: item.id, already: true } }, rebase: rebased }
     }
     // An enter at a path an item holds is an alias of it; it gives the item the origin it lacked, or replaces one only seen.
     w.facts.push(fact(ctx, how, { kind: 'item.enter', item: newItemId(), path: req.path, fingerprint: fingerprint ?? item.fingerprint, size, ...seenFields(seen), origin, ...noted }))
     const label = `${originLabel(origin.kind === 'made' ? { kind: 'made' } : origin, how)}${generated}`
-    const text = item.unknownOrigin ? `已补充来源：${label}` : `已更正来源：${label}；之前为自动登记：${originLabel(item.origin, 'observed')}`
-    return { note: { text: `${text} · 条目 ${item.id}`, data: { item: item.id } }, rebase: rebased }
+    const text = item.unknownOrigin ? tr`已补充来源：${label}` : tr`已更正来源：${label}；之前为自动登记：${originLabel(item.origin, 'observed')}`
+    return { note: { text: tr`${text} · 条目 ${item.id}`, data: { item: item.id } }, rebase: rebased }
   }
   const copy = req.kind === 'place' && req.previous !== null ? copyPath(ctx, item.id, keyOf(item, req.previous.token, req.previous.fingerprint), req.path) : null
   const claimed = req.kind === 'register'
   const basis = origin.kind === 'made' ? { basis: origin.basis } : {}
   const seenNow = { ...(seen.token === null ? {} : { token: seen.token }), ...(seen.modified === null ? {} : { modified: seen.modified }) }
   w.facts.push(fact(ctx, how === 'observed' ? how : claimed ? 'reported' : 'tool', { kind: 'item.revise', item: item.id, base: item.fingerprint, fingerprint, size, ...seenNow, ...basis, held: copy, claimed, ...noted }))
-  const text = copy ? '已记录内容更新，旧内容已存入历史副本，所有者可恢复' : how === 'observed' ? '已记录外部修改（自动登记）' : claimed ? '已确认外部修改' : '已记录内容更新'
-  return { note: { text: `${text} · 条目 ${item.id}`, data: { item: item.id } }, rebase: [] }
+  const text = copy ? tr`已记录内容更新，旧内容已存入历史副本，所有者可恢复` : how === 'observed' ? tr`已记录外部修改（自动登记）` : claimed ? tr`已确认外部修改` : tr`已记录内容更新`
+  return { note: { text: tr`${text} · 条目 ${item.id}`, data: { item: item.id } }, rebase: [] }
 }
 
 const heard = (note: string): SayAnswer => ({ outcome: 'heard', note })
 const refused = (note: string): SayAnswer => ({ outcome: 'not-heard', reason: 'refused', note })
-const SAID = { doing: '任务', decided: '决策', note: '备注' } as const
+const SAID = { doing: tr`任务`, decided: tr`决策`, note: tr`备注` } as const
 
 /** The versions of an item, oldest first, from its history rows. */
 async function versionsOf(ctx: PluginContext, item: ItemId): Promise<Extract<HistoryRow, { kind: 'version' }>[]> {
@@ -186,53 +187,53 @@ export async function recordSay(w: Writing, req: SayRequest): Promise<{ answer: 
   const just = (answer: SayAnswer) => ({ answer, rebase: [] })
   const flavor = flavorOf(req.kind)
   if (flavor !== null) {
-    if (!req.text) return just(refused(`缺少说明：say ${req.kind} "<说明>"`))
+    if (!req.text) return just(refused(tr`缺少说明：say ${req.kind} "<说明>"`))
     const about = req.about === null ? null : await target(w, req.about)
-    if (req.about !== null && !about) return just(refused(`文件不存在：${req.about}`))
+    if (req.about !== null && !about) return just(refused(tr`文件不存在：${req.about}`))
     w.facts.push(fact(ctx, 'reported', { kind: 'said', flavor, text: req.text, about: about?.id ?? null }))
-    return just(heard(`${SAID[flavor]}：${req.text}${req.about !== null ? `（关于 ${req.about}）` : ''}`))
+    return just(heard(tr`${SAID[flavor]}：${req.text}${req.about !== null ? tr`（关于 ${req.about}）` : ''}`))
   }
   if (req.kind === 'basis') {
     const input = req.about ?? req.text
     const subject = input === null ? null : await target(w, input)
-    if (!subject) return just(refused(input === null ? '缺少条目：say basis <库内路径> --from <库内路径…>' : `文件不存在：${input}`))
+    if (!subject) return just(refused(input === null ? tr`缺少条目：say basis <库内路径> --from <库内路径…>` : tr`文件不存在：${input}`))
     const basis = await basisOf(w, req.args.from ?? [], req.args['from-external'] ?? [])
-    if ('missing' in basis) return just(refused(`文件不存在：${basis.missing}`))
-    if (basis.items.length === 0 && basis.outside.length === 0) return just(refused('缺少依据：--from <库内路径…> 或 --from-external "<说明>"'))
+    if ('missing' in basis) return just(refused(tr`文件不存在：${basis.missing}`))
+    if (basis.items.length === 0 && basis.outside.length === 0) return just(refused(tr`缺少依据：--from <库内路径…> 或 --from-external "<说明>"`))
     w.facts.push(fact(ctx, 'reported', { kind: 'item.basis', item: subject.id, fingerprint: subject.fingerprint, basis }))
-    return just(heard(`已补充 ${input} 的依据${basisNote(basis)}`))
+    return just(heard(tr`已补充 ${input} 的依据${basisNote(basis)}`))
   }
   if (req.kind === 'revised') {
     const input = req.about ?? req.text
     const by = req.args.by?.[0]?.trim() || null
     const observed = req.args.observed !== undefined
-    if (by !== null && by !== 'owner') return just(refused('say revised 的 --by 只接受 owner：say revised <库内路径> [--by owner]'))
+    if (by !== null && by !== 'owner') return just(refused(tr`say revised 的 --by 只接受 owner：say revised <库内路径> [--by owner]`))
     // What the owner's side saw is the owner's to record, and it cannot know who made the change.
-    if (observed && ctx.actor.kind !== 'owner') return just(refused('say revised 的 --observed 仅所有者可用，记录所有者一侧自动检测到的修改。Agent 自己的修改不加 --observed。'))
-    if (observed && by !== null) return just(refused('say revised 的 --observed 记录检测到的修改，执行者未知，不能与 --by 同用。'))
+    if (observed && ctx.actor.kind !== 'owner') return just(refused(tr`say revised 的 --observed 仅所有者可用，记录所有者一侧自动检测到的修改。Agent 自己的修改不加 --observed。`))
+    if (observed && by !== null) return just(refused(tr`say revised 的 --observed 记录检测到的修改，执行者未知，不能与 --by 同用。`))
     const resolved = input === null ? null : await ctx.tools.resolve(input)
     const path = resolved === null || resolved.region === 'kernel' ? null : (resolved.bundle ?? resolved.path)
     const item = path === null ? undefined : await rowAt(ctx, path)
-    if (!item || path === null) return just(refused(`文件未登记：${input ?? '（未指定）'}。补充来源请用 put <库内路径> --imported 或 --generated。`))
+    if (!item || path === null) return just(refused(tr`文件未登记：${input ?? tr`（未指定）`}。补充来源请用 put <库内路径> --imported 或 --generated。`))
     const [found] = await ctx.tools.what([path])
-    if (!found || found.entry === null || (found.kind !== 'file' && found.kind !== 'bundle')) return just(refused(`文件不存在：${input}`))
+    if (!found || found.entry === null || (found.kind !== 'file' && found.kind !== 'bundle')) return just(refused(tr`文件不存在：${input}`))
     const token = found.entry.token ?? ''
     const { same, fingerprint } = await sameAsRecorded(ctx, item, token, null)
     // A change only seen is replaced by the claim somebody makes for the same content.
     const seen = item.last.how === 'observed' && item.last.claimed
     const rebased = same && item.token !== token ? [path] : []
-    if (same && (observed || !seen)) return { answer: heard(`${input} 的内容与记录一致，无需确认修改`), rebase: rebased }
+    if (same && (observed || !seen)) return { answer: heard(tr`${input} 的内容与记录一致，无需确认修改`), rebase: rebased }
     // The envelope's actor is who the library recognised; what the caller says goes in the body.
     const forOwner = by === 'owner' && ctx.actor.kind !== 'owner'
     const base = same ? ((await versionsOf(ctx, item.id)).at(-2)?.fingerprint ?? null) : item.fingerprint
     const size = found.kind === 'file' ? (found.entry.size ?? item.size) : item.size
     const modified = found.entry.modified === undefined ? {} : { modified: found.entry.modified }
     w.facts.push(fact(ctx, observed ? 'observed' : 'reported', { kind: 'item.revise', item: item.id, base, fingerprint: same ? (fingerprint ?? item.fingerprint) : fingerprint, size, token, ...modified, held: null, claimed: true, ...(forOwner ? { by: 'owner' as const } : {}) }))
-    const replaced = same ? '，已替换自动登记的记录' : ''
-    if (observed) return { answer: heard(`已记录 ${input} 的外部修改（自动登记，执行者未知）`), rebase: rebased }
-    return { answer: heard(forOwner ? `已记录 ${input} 的外部修改为所有者直接修改${replaced}` : `已确认 ${input} 的外部修改${replaced}`), rebase: rebased }
+    const replaced = same ? tr`，已替换自动登记的记录` : ''
+    if (observed) return { answer: heard(tr`已记录 ${input} 的外部修改（自动登记，执行者未知）`), rebase: rebased }
+    return { answer: heard(forOwner ? tr`已记录 ${input} 的外部修改为所有者直接修改${replaced}` : tr`已确认 ${input} 的外部修改${replaced}`), rebase: rebased }
   }
-  return just(refused(`溯源插件不支持此类型：${req.kind}`))
+  return just(refused(tr`溯源插件不支持此类型：${req.kind}`))
 }
 
 export const archiveSide = (from: LibraryPath, to: LibraryPath) => {
@@ -301,5 +302,5 @@ const ownerSummary = (text: string) =>
     .split('\n')
     .map((line) => line.trim())
     .filter((line) => line !== '')
-    .join('；')
+    .join(tr`；`)
     .replace(/(^|[\s：:（(「，,]|file:\/\/)\/(?:[^\s/：:，,。；、）)」]+\/)*([^\s/：:，,。；、）)」]+\/?)/gu, (_, before: string, name: string) => `${before === 'file://' ? '' : before}${name}`)

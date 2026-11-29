@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto'
 import type { Instant, LibraryPath } from '../../types.js'
 import type { Envelope } from '../records.js'
 import type { ContentId, SiteName } from './model.js'
+import { tr } from '../../tr.js'
 
 export type ItemId = string & { readonly __brand: 'DeployItemId' }
 /** Which target a publish went to (`Target.key`), so records of another target do not count. */
@@ -39,7 +40,7 @@ export const newItemId = () => `d_${randomBytes(5).toString('hex')}` as ItemId
 
 /** A line's body, or why it is not a deploy record. Kinds this version does not know are kept and ignored by the fold. */
 export function parseFact(raw: Record<string, unknown>): FactBody | string {
-  return typeof raw.kind === 'string' && typeof raw.thing === 'string' ? (raw as unknown as FactBody) : '缺少 kind 或 thing'
+  return typeof raw.kind === 'string' && typeof raw.thing === 'string' ? (raw as unknown as FactBody) : tr`缺少 kind 或 thing`
 }
 
 function sitesOn(d: Deployments, target: TargetKey): Map<SiteName, OnTarget> {

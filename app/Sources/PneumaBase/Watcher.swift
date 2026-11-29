@@ -2,7 +2,7 @@ import Foundation
 
 /// Watches the current library through storage's own subscription: it starts the library's provider
 /// in its long-lived mode (`serve --root <library>`), subscribes from the cursor it last kept, and acts
-/// on the places it hears of. It has no event stream of its own. With 直接拷入的文件记为我添加 on, it
+/// on the places it hears of. It has no event stream of its own. With 直接拷入的文件记为我导入 on, it
 /// records, through the command line, what the owner did to the library outside the tools: a file
 /// that appeared is registered as brought by the owner and seen (`put --imported --by owner --observed`),
 /// a file changed directly is recorded as a change seen (`say revised --observed`), and a new directory
@@ -42,7 +42,7 @@ final class Watcher {
   private var touched: Set<String> = []
   private var timer: Timer?
   private var passing = false
-  /// 直接拷入的文件记为我添加.
+  /// 直接拷入的文件记为我导入.
   var recordsOwnerFiles: Bool
   var onRecorded: ((_ registered: [String], _ seen: [String]) -> Void)?
   var onCursor: ((String) -> Void)?
@@ -248,13 +248,13 @@ final class Watcher {
 
     var registered: [String] = [], seen: [String] = []
     for path in unowned.sorted() + small {
-      var args = ["--library", library.path, "--session", config.session, "put", path, "--imported", "--by", "owner", "--observed", "--note", "自动登记", "--json"]
+      var args = ["--library", library.path, "--session", config.session, "put", path, "--imported", "--by", "owner", "--observed", "--note", L("自动登记"), "--json"]
       if let from = await whereFrom(path) { args += ["--source", from] }
       let r = await runCli(args, in: library, config: config)
       // Someone registered it between the look and this put: the ledger keeps their record and only notes ours.
-      let notes = (r.json?["notes"] as? [[String: Any]] ?? []).compactMap { $0["text"] as? String }
+      let notes = (r.json?["notes"] as? [[String: Any]] ?? []).compactMap { $0["data"] as? [String: Any] }
       if r.json?["outcome"] as? String != "accepted" { Log.line("watcher: could not register \(path): \(r.err.prefix(200)) \(String(decoding: r.out.prefix(200), as: UTF8.self))") }
-      else if notes.contains(where: { $0.hasPrefix("已登记") }) { Log.line("watcher: \(path) was registered meanwhile; only noted") }
+      else if notes.contains(where: { $0["already"] as? Bool == true }) { Log.line("watcher: \(path) was registered meanwhile; only noted") }
       else { registered.append(path) }
     }
     for path in changed.sorted() {

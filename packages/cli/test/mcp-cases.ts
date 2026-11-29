@@ -17,7 +17,7 @@ export const eraOptions = (era: Era) => (era === 'modern' ? { versionNegotiation
 
 /** A real MCP client on `pneuma-base @<grant> mcp`, in the era asked for. */
 export async function connect(sb: Sandbox, grant: string, era: Era, session?: string): Promise<Client> {
-  const env = { PATH: process.env.PATH ?? '', HOME: sb.home, PNEUMA_BASE_HOME: join(sb.home, '.pneuma-base') }
+  const env = { PATH: process.env.PATH ?? '', HOME: sb.home, PNEUMA_BASE_HOME: join(sb.home, '.pneuma-base'), PNEUMA_BASE_LANG: process.env.PNEUMA_BASE_LANG ?? 'zh' }
   const transport = new StdioClientTransport({ command: process.execPath, args: [BIN, `@${grant}`, 'mcp', ...(session === undefined ? [] : ['--session', session])], env, cwd: sb.home, stderr: 'pipe' })
   const client = new Client({ name: 'pneuma-base-test', version: '0' }, eraOptions(era))
   await client.connect(transport)

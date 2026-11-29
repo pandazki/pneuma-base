@@ -1,103 +1,114 @@
 # Pneuma Base
 
-Pneuma Base 是一个人和自己的 Agent 共用的资料库。资料库是一个普通的文件夹：导入的资料和 Agent 生成的条目都放在里面，每个条目记着它来自哪次会话、依据了哪些条目。你在 Mac 应用里管理它，Agent 用命令行或 MCP 读写它。
+English · [简体中文](README.zh-CN.md)
+
+Pneuma Base is a library that you share with your own agents. The library is an ordinary folder. It holds what you import and the items your agents generate, and each item records the session it came from and the items it is based on. You manage the library in the Mac app. Your agents read and write it through the command line or MCP.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/home-dark.png">
-  <img src="docs/assets/home-light.png" width="900" alt="首页：待处理里有 Gemini CLI 请求连接（带配对码）、Codex 请求批准启用同步插件和未登记的目录 brand/exports/，各有一个主按钮；最近动态新的在前，列出 Codex、Cursor、voice-notes 和 Claude Code 今天和昨天做的事。">
+  <img src="docs/assets/home-light.png" width="900" alt="Home: Pending holds a connection request from Gemini CLI with its pairing code, a request from Codex to enable the sync plugin, and the unregistered folder brand/exports/, each with one main button. Recent activity, newest first, lists what Codex, Cursor, voice-notes, and Claude Code did today and yesterday.">
 </picture>
 
-## 拿到应用
+The pictures in this README show the app with its language set to Chinese. In English and Japanese, the app has the same layout.
 
-还没有发布版本：应用从这个仓库构建（见下文「从源码构建」），只支持 Apple 芯片的 Mac。应用自带 Node 和命令行，不用另装什么。
+## Get the app
 
-应用没有用开发者证书签名，也没有经过 Apple 公证。从 zip 拿到它的人第一次打开时 macOS 会拦下，打开的步骤见 [`app/README.md` 的「发给别人」](app/README.md#发给别人)。
+There is no release yet. Build the app from this repository, as described in [Build from source](#build-from-source). It runs on Apple silicon Macs only. The app includes its own Node and command line, so you do not need to install anything else.
 
-## 头五分钟
+The app is not signed with a developer certificate and is not notarized by Apple. When someone opens it from a zip for the first time, macOS blocks it. The steps to open it are in [`app/README.md`, 「发给别人」](app/README.md#发给别人).
 
-1. **选一个文件夹。** 打开应用，选一个文件夹，它就成为资料库。主窗口打开在首页，最上面是「快速开始」的三步。应用常驻菜单栏，点它的图标打开一个面板，里面是待处理的事和最近动态。
+## Your first five minutes
+
+1. **Choose a folder.** Open the app and choose a folder. The folder becomes your library. The main window opens on Home, with the three steps of **Quick start** at the top. The app stays in the menu bar. Click its icon to open a panel with what is pending and the recent activity.
 
    <picture>
      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/tray-dark.png">
-     <img src="docs/assets/tray-light.png" width="340" alt="菜单栏的面板：资料库 Studio 的三件待处理，各两行和回答的按钮，下面是 Agent 的最近动态。">
+     <img src="docs/assets/tray-light.png" width="340" alt="The menu bar panel: three pending items of the library Studio, each with two lines and its answer buttons, and the agents' recent activity below them.">
    </picture>
 
-2. **连接 Agent。** 「快速开始」的第一步列出这台机器上找到的 Agent（Claude Code、Codex、Cursor、Claude Desktop），点一个的「连接」。应用为它新建一份授权，把技能安装到它读技能的目录；不读技能的 Agent，把 MCP 服务登记进它的配置。别的 Agent 可以自己连接：把首页上的那句话发给它（「读取 http://127.0.0.1:7638/guide，连接我的 Pneuma Base 资料库。」，端口以首页上写的为准），它请求接入，你在首页「待处理」里核对配对码，点「允许」。Codex 在沙箱里运行，启动时要把资料库加进可写目录：`codex --add-dir <资料库目录>`。
+   The app speaks English, 日本語, and 简体中文. Choose one in **Settings › Language**. The default follows the system. The pages, the menus, the command line's answers, and the description that agents read all use this language, and a change takes effect without a restart.
+
+2. **Connect an agent.** The first step of **Quick start** lists the agents found on this Mac: Claude Code, Codex, Cursor, and Claude Desktop. Click **Connect** for one. The app creates a grant for it and installs a skill in the folder where the agent reads skills. For an agent that does not read skills, the app registers the MCP server in the agent's configuration. Other agents can connect themselves. Send the sentence shown on Home to the agent ("Read http://127.0.0.1:7638/guide and connect to my Pneuma Base library."; the port is the one Home shows). The agent asks to connect. On Home, under **Pending**, check the pairing code and click **Allow**. Codex runs in a sandbox, so start it with the library as a writable folder: `codex --add-dir <library folder>`.
 
    <picture>
      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/agents-dark.png">
-     <img src="docs/assets/agents-light.png" width="900" alt="Agent 页：已连接 Claude Code、Codex、Cursor 和 voice-notes，各自写明连接方式和最近访问，Gemini CLI 请求连接，带配对码和「允许」「拒绝」。">
+     <img src="docs/assets/agents-light.png" width="900" alt="The Agents page: Claude Code, Codex, Cursor, and voice-notes are connected, each with how it is connected and its last access. Gemini CLI asks to connect, with a pairing code and Allow and Decline buttons.">
    </picture>
 
-3. **添加资料。** 把文件从访达拖到窗口上，它添加到资料库的 `inbox/`，记为你导入的。直接在访达里把文件拷进资料库的文件夹也可以：应用几秒后把它登记为你导入的。
+3. **Add material.** Drag files from Finder onto the window. They go into the library's `inbox/` and are recorded as imported by you. You can also copy files straight into the library folder in Finder. A few seconds later, the app registers them as imported by you.
 
    <picture>
      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/files-dark.png">
-     <img src="docs/assets/files-light.png" width="900" alt="文件页的图标视图：brand/ 文件夹里 PDF 和图片的缩略图、两个文件夹，选中了 hero.png。">
+     <img src="docs/assets/files-light.png" width="900" alt="The Files page in icon view: thumbnails of the PDFs and pictures in the brand/ folder and two folders, with hero.png selected.">
    </picture>
 
-4. **看 Agent 做了什么。** 在已连接的 Agent 里说「查看我的 Pneuma Base 资料库中有哪些内容。」Agent 读资料库根目录的 `PNEUMA-BASE.md`，看到你添加的条目，接着做事；它生成的条目也放进资料库，写明依据了哪些条目。首页的「最近动态」列出 Agent 做了什么，点一行打开那个条目，「溯源」一节写着它的来源和依据。「待处理」列出要你决定的事。
+4. **See what the agent did.** In a connected agent, say "Show me what is in my Pneuma Base library." The agent reads `PNEUMA-BASE.md` at the root of the library, sees the items you added, and goes on with its work. The items it generates also go into the library, with the items they are based on. **Recent activity** on Home lists what the agents did. Click a row to open that item. Its **Provenance** section shows where the item came from and what it is based on. **Pending** lists the decisions that are yours to make.
 
    <picture>
      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/library-dark.png">
-     <img src="docs/assets/library-light.png" width="900" alt="资料库页打开了 research/pricing-comparison.md 的面板：Claude Code 在「比较 Stripe 与 Paddle 的定价」中生成，依据两个导入的定价页和一条外部依据，历史记录里有「选用 Paddle」的决策，被两个网站引用。">
+     <img src="docs/assets/library-light.png" width="900" alt="The Library page with the panel of research/pricing-comparison.md open: Claude Code generated it while comparing Stripe and Paddle pricing, based on two imported pricing pages and one external basis. Its history holds the decision to use Paddle, and two websites refer to it.">
    </picture>
 
-5. **发布一个网站。** 在「设置」里启用「部署」。部署页先问发布到哪里：这台机器安装过的 PneumaSpace 点「连接」即可，别的 PneumaSpace 填地址和账户，也可以选本地文件夹。连接之后点「发布条目」，选资料库里的一个网站目录，它就发布了；那一行有地址和开关，关闭开关即取消发布。Agent 只能声明一个目录可部署，是否发布由你决定。四种部署目标和部署页的细节见 [`packages/plugin-deploy`](packages/plugin-deploy/README.md)。
+5. **Publish a website.** In **Settings**, enable **Deploy**. The Deploy page first asks where to publish. For a PneumaSpace installed on this Mac, click **Connect**. For another PneumaSpace, enter its address and account. You can also choose a local folder. After you connect, click **Publish item** and choose a website folder in the library. The site is published. Its row shows the address and a switch. Turn the switch off to unpublish the site. An agent can only declare that a folder is deployable. You decide whether it is published. The four deploy targets and the details of the Deploy page are in [`packages/plugin-deploy`](packages/plugin-deploy/README.md).
 
    <picture>
      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/deploy-dark.png">
-     <img src="docs/assets/deploy-light.png" width="900" alt="部署页：已连接 space.example.com，三个网站已发布，各有地址和开关，sites/pricing 待发布。">
+     <img src="docs/assets/deploy-light.png" width="900" alt="The Deploy page: connected to space.example.com, three websites published, each with its address and a switch, and sites/pricing pending publish.">
    </picture>
 
-## 命令行
+## Use the command line
 
-应用里的每件事都有对应的命令。你在自己的终端里用 `--library <资料库目录>`；要用应用自带的命令行，在应用的设置里打开「安装命令行工具」。
+Everything in the app has a command. In your own terminal, add `--library <library folder>`. To use the command line that comes with the app, turn on **Install command line tool** in the app's settings.
 
 ```sh
-pneuma-base init ~/base                                    # 把一个文件夹初始化为资料库
-pneuma-base agent connect claude-code --library ~/base     # 连接 Claude Code
-pneuma-base put ~/Downloads/报告.pdf --to inbox/报告.pdf --imported --library ~/base
-pneuma-base show home --library ~/base                     # 首页，印成文字
-pneuma-base view ~/base                                    # 在浏览器里打开同一个管理界面
-pneuma-base --help --library ~/base                        # 这个资料库能用的全部命令
+pneuma-base init ~/base                                    # make a folder a library
+pneuma-base agent connect claude-code --library ~/base     # connect Claude Code
+pneuma-base put ~/Downloads/report.pdf --to inbox/report.pdf --imported --library ~/base
+pneuma-base show home --library ~/base                     # Home, printed as text
+pneuma-base view ~/base                                    # the same management UI in a browser
+pneuma-base --help --library ~/base                        # every command this library has
 ```
 
-Agent 带着自己的授权调用，比如 `pneuma-base @claude-code start "<任务描述>"`；经 MCP 连接的 Agent 用同名的工具。Agent 用几个动词：`start` 开工，`find` 找，`inspect` 看一个条目，`put` 添加并说明来源，`say` 记一件事，`check` 看变化，`archive` 归档。替所有者做决定的命令（启用插件、新建授权、发布）在 Agent 的会话里被拒绝，Agent 用 `ask` 请你批准。动词和命令怎样设计，见 [`ARCHITECTURE.md` 第 5 节](ARCHITECTURE.md#5-内核)。
+An agent calls the command line with its own grant, for example `pneuma-base @claude-code start "<task description>"`. An agent connected through MCP uses the tools of the same names. Agents use a few verbs: `start` begins a task, `find` searches, `inspect` looks at one item, `put` adds an item with its origin, `say` records something, `check` shows what changed, and `archive` archives. Commands that decide for the owner (enabling a plugin, creating a grant, publishing) are refused in an agent's session. The agent uses `ask` to request your approval instead. How the verbs and commands are designed is in [section 5 of `ARCHITECTURE.md`](ARCHITECTURE.md#5-内核).
 
-## 从源码构建
+The command line speaks the language of the Mac app, which it reads from `$PNEUMA_BASE_HOME/language`. Without the app, it follows the locale of your environment (`LANG`). To choose one language for a single command, set `PNEUMA_BASE_LANG` to `en`, `ja`, or `zh`.
 
-要 Node 22.18 以上、pnpm 和 Rust 工具链（`pnpm build` 用 `cargo` 构建存储的程序），在 Apple 芯片的 Mac 上构建。
+## Build from source
+
+You need Node 22.18 or later, pnpm, and the Rust toolchain, version 1.95 or later. `pnpm build` uses `cargo` to build the storage programs. Build on an Apple silicon Mac.
 
 ```sh
 pnpm install
-pnpm build                                   # 存储的程序、各个包和管理界面
-app/build.sh --node <nodejs.org 的 node>     # Mac 应用：app/dist/Pneuma Base.app；加 --dist 另打一个 zip
-pnpm pack:dist                               # 命令行的包文件：dist-packages/
-npm install --global ./dist-packages/pneuma-base-0.9.0.tgz
-pneuma-base launcher install                 # 让已连接的 Agent 运行的本机命令指向这份命令行
+pnpm build                                   # the storage programs, the packages, and the management UI
+app/build.sh --node <node from nodejs.org>   # the Mac app: app/dist/Pneuma Base.app; add --dist for a zip too
+pnpm pack:dist                               # the command line's package files: dist-packages/
+npm install --global ./dist-packages/pneuma-base-0.10.0.tgz
+pneuma-base launcher install                 # point the local command that connected agents run at this command line
 ```
 
-`app/build.sh` 只收 nodejs.org 的 Node，原因见 [`app/README.md`](app/README.md)。改代码之后跑 `pnpm typecheck`、`pnpm lint` 和 `pnpm test:changed`；每套测试管什么、什么时候跑，见 [`TESTING.md`](TESTING.md)。
+`app/build.sh` accepts only a Node from nodejs.org. [`app/README.md`](app/README.md) says why. After you change code, run `pnpm typecheck`, `pnpm lint`, and `pnpm test:changed`. [`TESTING.md`](TESTING.md) says what each test suite covers and when it runs. To add or change text the product shows, follow [`docs/translating.md`](docs/translating.md): the Chinese in the code is the source, and `pnpm lint` fails while a Japanese or English translation is missing.
 
-## 文档
+## Documents
 
-| 文档 | 写给谁 |
+The documents other than this README are in Chinese.
+
+| Document | For |
 | --- | --- |
-| [`ARCHITECTURE.md`](ARCHITECTURE.md) | 要改代码的人：它怎样建起来，为什么这样建 |
-| [`CONTEXT.md`](CONTEXT.md) | 所有者定下的事 |
-| [`PLUGINS.md`](PLUGINS.md) | 写插件的人：插件规范 |
-| [`STORAGE.md`](STORAGE.md)、[`PROVIDERS.md`](PROVIDERS.md) | 写存储提供者的人：存储的契约，提供者怎样打包和安装 |
-| [`core/README.md`](core/README.md) | 改本机文件夹提供者 `pneuma-base-core` 的人 |
-| [`app/README.md`](app/README.md) | 改 Mac 应用的人 |
-| [`packages/plugin-deploy/README.md`](packages/plugin-deploy/README.md) | 用部署插件的人 |
-| [`plugins/README.md`](plugins/README.md) | 想看示例插件的人 |
-| [`TESTING.md`](TESTING.md) | 改这个仓库的人：各套测试 |
-| [`CHANGELOG.md`](CHANGELOG.md) | 用过早先构建的人：变了什么 |
-| [`docs/history/`](docs/history/README.md) | 实现之前写下的早期材料 |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | People who change the code: how it is built and why |
+| [`CONTEXT.md`](CONTEXT.md) | What the owner has decided |
+| [`PLUGINS.md`](PLUGINS.md) | Plugin authors: the plugin standard |
+| [`STORAGE.md`](STORAGE.md), [`PROVIDERS.md`](PROVIDERS.md) | Authors of storage providers: the storage contract, and how providers are packaged and installed |
+| [`core/README.md`](core/README.md) | People who change the local folder provider `pneuma-base-core` |
+| [`app/README.md`](app/README.md) | People who change the Mac app |
+| [`packages/plugin-deploy/README.md`](packages/plugin-deploy/README.md) | People who use the deploy plugin |
+| [`plugins/README.md`](plugins/README.md) | People who want to see example plugins |
+| [`docs/translating.md`](docs/translating.md) | People who change the product's text or its translations |
+| [`TESTING.md`](TESTING.md) | People who change this repository: the test suites |
+| [`CHANGELOG.md`](CHANGELOG.md) | People who used an earlier build: what changed |
+| [`docs/history/`](docs/history/README.md) | Early material written before the implementation |
 
-## 许可
+## License
 
 [MIT](LICENSE)
 
-管理界面里 Agent 产品的图标来自 [lobe-icons](https://github.com/lobehub/lobe-icons)（MIT），许可全文和来源见 [`packages/viewer/web/src/agents/NOTICE.md`](packages/viewer/web/src/agents/NOTICE.md)。各产品的名称和图标是其所有者的商标。
+The icons of agent products in the management UI come from [lobe-icons](https://github.com/lobehub/lobe-icons) (MIT). The license text and the source are in [`packages/viewer/web/src/agents/NOTICE.md`](packages/viewer/web/src/agents/NOTICE.md). The names and icons of the products are trademarks of their owners.

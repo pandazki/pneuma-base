@@ -3,6 +3,7 @@
 // and keeping something that leaves on screen while it animates out.
 import { ChevronDown } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { tr } from './tr'
 
 type Option = { value: string; label: string; count?: number }
 
@@ -67,7 +68,7 @@ function SelectControl({ label, options, value, onChange }: ChoiceProps) {
       <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
         {options.map((o) => (
           <option key={o.value} value={o.value}>
-            {o.count === undefined ? o.label : `${o.label}（${o.count}）`}
+            {o.count === undefined ? o.label : tr`${o.label}（${o.count}）`}
           </option>
         ))}
       </select>

@@ -6,12 +6,13 @@ import type { Instant, LibraryPath } from '@pneuma-base/kernel'
 import { turned, type FactActor, type ItemId } from './facts.js'
 import { pagesOf, type Records, type Tx } from './rows.js'
 import type { ItemRow } from './model.js'
+import { tr } from './tr.js'
 
 export type Period = '7d' | '30d' | 'all'
 export const PERIODS: readonly { value: Period; label: string }[] = [
-  { value: '7d', label: '7 天' },
-  { value: '30d', label: '30 天' },
-  { value: 'all', label: '全部' },
+  { value: '7d', label: tr`7 天` },
+  { value: '30d', label: tr`30 天` },
+  { value: 'all', label: tr`全部` },
 ]
 export const DEFAULT_PERIOD: Period = '30d'
 export const isPeriod = (v: string | null | undefined): v is Period => PERIODS.some((p) => p.value === v)
@@ -169,7 +170,7 @@ const plusMonths = (t: number, n: number) => {
 }
 const mondayOf = (t: number) => plusDays(dayOf(t), -((new Date(t).getDay() + 6) % 7))
 /** A day as the statistics say it, 11月2日, local. */
-export const md = (t: number | string) => `${new Date(t).getMonth() + 1}月${new Date(t).getDate()}日`
+export const md = (t: number | string) => tr`${new Date(t).getMonth() + 1}月${new Date(t).getDate()}日`
 
 const DAY_BARS = 31
 const WEEK_BARS = 26
@@ -183,7 +184,7 @@ function bucketsOf(from: number, end: number): { grain: Grain; buckets: Bucket[]
   const grain: Grain = days <= DAY_BARS ? 'day' : days <= WEEK_BARS * 7 ? 'week' : 'month'
   const first = grain === 'day' ? from : grain === 'week' ? mondayOf(from) : monthOf(from)
   const next = (t: number) => (grain === 'day' ? plusDays(t, 1) : grain === 'week' ? plusDays(t, 7) : plusMonths(t, 1))
-  const label = (t: number) => (grain === 'day' ? md(t) : grain === 'week' ? `${md(t)}当周` : `${new Date(t).getFullYear()}年${new Date(t).getMonth() + 1}月`)
+  const label = (t: number) => (grain === 'day' ? md(t) : grain === 'week' ? tr`${md(t)}当周` : tr`${new Date(t).getFullYear()}年${new Date(t).getMonth() + 1}月`)
   const buckets: Bucket[] = []
   for (let t = first; t < end; t = next(t)) buckets.push({ start: t, label: label(t) })
   return { grain, buckets }

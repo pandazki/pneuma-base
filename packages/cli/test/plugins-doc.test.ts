@@ -189,5 +189,5 @@ function sceneEnv(root: string): Record<string, string> {
     for (const name of ['pneuma-base', ...BROWSER_SHIMS]) chmodSync(join(bin, name), 0o755)
   }
   const passed = Object.fromEntries(['LANG', 'LC_ALL', 'TMPDIR'].flatMap((n) => (process.env[n] === undefined ? [] : [[n, process.env[n] as string]])))
-  return { ...passed, PATH: `${bin}:${process.env.PATH ?? ''}`, HOME: join(root, 'home'), PNEUMA_BASE_HOME: join(root, 'home/.pneuma-base'), PNEUMA_DOC_OPENED: join(root, 'opened') }
+  return { ...passed, PATH: `${bin}:${process.env.PATH ?? ''}`, HOME: join(root, 'home'), PNEUMA_BASE_HOME: join(root, 'home/.pneuma-base'), PNEUMA_BASE_LANG: process.env.PNEUMA_BASE_LANG ?? 'zh', PNEUMA_DOC_OPENED: join(root, 'opened') }
 }

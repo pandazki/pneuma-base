@@ -1,6 +1,6 @@
 # Pneuma Base 插件规范
 
-这份规范写给插件的作者：一个插件必须做什么，可以依赖什么。它对应插件契约第 2 版（`@pneuma-base/sdk` 的 `CONTRACT`）和 pneuma-base 0.9.0。读它不需要 Pneuma Base 的源码，有 `pneuma-base plugin new` 生成的项目就够了。
+这份规范写给插件的作者：一个插件必须做什么，可以依赖什么。它对应插件契约第 2 版（`@pneuma-base/sdk` 的 `CONTRACT`）和 pneuma-base 0.10.0。读它不需要 Pneuma Base 的源码，有 `pneuma-base plugin new` 生成的项目就够了。
 
 规范在命令行的包里：插件项目 `npm install` 之后，它在 `node_modules/pneuma-base/PLUGINS.md`，`plugin new` 的答复也打印它的路径。第 1 到 3 节从头读一遍，第 4 节起是查用的参考。
 
@@ -8,11 +8,11 @@
 
 ## 1. 五分钟
 
-要 Node 22.18 以上、npm、能联网，和一个放着两个包文件的目录：`pneuma-base-0.9.0.tgz`（命令行）和 `pneuma-base-sdk-0.9.0.tgz`（开发包）。在那个目录里照着运行：
+要 Node 22.18 以上、npm、能联网，和一个放着两个包文件的目录：`pneuma-base-0.10.0.tgz`（命令行）和 `pneuma-base-sdk-0.10.0.tgz`（开发包）。在那个目录里照着运行：
 
 <!-- test:slow -->
 ```sh
-npm install ./pneuma-base-0.9.0.tgz                     # 把命令行安装到这个目录的 node_modules/
+npm install ./pneuma-base-0.10.0.tgz                    # 把命令行安装到这个目录的 node_modules/
 export PATH="$PWD/node_modules/.bin:$PATH"              # 之后 pneuma-base 就是一条命令
 pneuma-base plugin new marks --packages .               # 生成插件项目 marks/
 cd marks
@@ -32,14 +32,14 @@ pneuma-base view ../lib                                 # 浏览器里打开管�
 ```text
 ℹ pass 4
 ℹ fail 0
-已启用插件 marks，资料库说明已重新生成。
+已启用插件「标记」，资料库说明已重新生成。
 标记供所有者和后续 Agent 查看，不是 Agent 自己的笔记。
 已记录（marks）：已为 notes/plan.md 添加标记。
 ```
 
 第六行是「改一处」：给 agent 读的说明加一句。`npm test` 在临时的资料库上跑符合性检查，改坏了它用中文说哪条规则没守住。管理界面的导航里有「标记」一页：插件自己画的一块，和一张有刚才那条标记的表。
 
-不改 `PATH` 也行：在安装了命令行的目录里写 `npx -- pneuma-base …` 或 `node_modules/.bin/pneuma-base …`。插件项目依赖命令行，所以在 `marks/` 里 `npx -- pneuma-base` 用的是项目自己那一份。`--` 让 `--library` 这样的开关交给 `pneuma-base`，不被 npm 读走。全机器都要用，就安装到全局：`npm install --global ./pneuma-base-0.9.0.tgz`。
+不改 `PATH` 也行：在安装了命令行的目录里写 `npx -- pneuma-base …` 或 `node_modules/.bin/pneuma-base …`。插件项目依赖命令行，所以在 `marks/` 里 `npx -- pneuma-base` 用的是项目自己那一份。`--` 让 `--library` 这样的开关交给 `pneuma-base`，不被 npm 读走。全机器都要用，就安装到全局：`npm install --global ./pneuma-base-0.10.0.tgz`。
 
 后面的命令都在 `marks/` 里运行：`../lib` 是启用了 `marks` 的资料库，有 `notes/plan.md` 和它的一条标记。
 
@@ -105,7 +105,7 @@ pneuma-base @{{授权的名字}} say marks notes/plan.md "第三节的数字尚�
 ````
 
 - 认知段必须以 `## <功能>：<用法>` 开头，中间是全角冒号（检查：`cognition`）。agent 扫标题就知道启用了什么。
-- 标题后的第一句必须是「此资料库已启用**<title>**插件。」（检查：`cognition`）。停用插件时，检查靠这一句确认它已经不在说明里。
+- 标题后的第一句必须是「此资料库已启用**<title>**插件。」（检查：`cognition`）；日文的认知段是「このライブラリでは**<title>**プラグインが有効です。」，英文的是「This library has the **<title>** plugin enabled.」，检查按说明的语言认。停用插件时，检查靠这一句确认它已经不在说明里。
 - 命令示例必须写成 `pneuma-base @{{授权的名字}} …`，只用 `{{授权的名字}}` 这一个占位（检查：`cognition`）。拼说明时它换成 `<授权名称>`，agent 的技能文件告诉它自己的授权名；一个授权名同时定下是哪个资料库、是谁。别的 `{{…}}` 原样留下。
 - 每条命令示例在新资料库上做完测试准备之后，必须照原样能跑，退出码是 0（检查：`examples`）。示例是 `sh` 代码块的每一行，和正文里不带别的 `<…>` 占位的 `` `pneuma-base @…` ``。
 - 认知段不得重复内核管的规矩，不得写 `--include-archived`、「在外部写好」和「在库外写好」（检查：`cognition`）。内核的那几段已经说了，说两遍会说岔。
@@ -1242,6 +1242,25 @@ ls ../site/src
 | 谁做的 | 执行者 |
 | 用起来了吗 | 使用情况 |
 
+### 三种语言
+
+产品说简体中文、日本語、English，一个进程一种，启动时定（`ARCHITECTURE.md`「语言」）。插件跟着说：中文照上面写，写成 sdk 的 `translator` 给的标签模板，日文和英文放进两个目录。
+
+```ts
+import { LOCALE, translator, type Catalog } from '@pneuma-base/sdk'
+
+const en: Catalog = { '已检查 {0} 个链接': 'Checked {0} {0|link|links}' }
+const ja: Catalog = { '已检查 {0} 个链接': '{0} 件のリンクを確認しました' }
+export const tr = translator(LOCALE, { en, ja })
+
+// 中文是键，插值是 {0}、{1}……；目录里没有的键说中文。
+export const checked = (n: number): string => tr`已检查 ${n} 个链接`
+```
+
+- 一句话写成一个模板，不拆成几段拼：语序在各种语言里不一样。英文的单复数写 `{0|link|links}`。
+- 认知段是文件时，中文放 `cognition/<名>`，译文放 `cognition/ja/<名>`、`cognition/en/<名>`，用 `localizedText(new URL('../cognition/', import.meta.url), '<名>')` 读。
+- 内置的插件和内核也这样写，`node scripts/i18n.mjs` 管它们的目录；用词表在 `docs/translating.md`。
+
 ## 7. 测试
 
 `@pneuma-base/sdk/testkit` 跑真的命令行：插件项目依赖的 `pneuma-base` 包，或环境变量 `PNEUMA_BASE_CLI` 指的 `bin.js`。
@@ -1426,7 +1445,7 @@ pneuma-base plugin uninstall marks
 
 留到调用时的：钩子答什么、抛不抛错，插件往哪里写，`ui` 目录在不在。
 
-`plugin new` 写了 `--packages` 时，生成的项目按绝对路径依赖那两个包文件，所以项目移动到别处照样能安装；没写时按名字依赖 `^0.9.0` 的两个包，它们没有发布，`npm install` 安装失败，答复说换一个空目录、加上 `--packages <两个包文件所在的目录>` 再生成。`plugin new --help` 打印它自己的用法。
+`plugin new` 写了 `--packages` 时，生成的项目按绝对路径依赖那两个包文件，所以项目移动到别处照样能安装；没写时按名字依赖 `^0.10.0` 的两个包，它们没有发布，`npm install` 安装失败，答复说换一个空目录、加上 `--packages <两个包文件所在的目录>` 再生成。`plugin new --help` 打印它自己的用法。
 
 不支持：发布到 npm、插件市场、远程安装、从包文件（`.tgz`）直接安装、签名。两个包文件不发布，脚手架按路径引用它们。
 

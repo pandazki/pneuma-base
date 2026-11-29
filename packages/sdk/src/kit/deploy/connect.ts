@@ -4,6 +4,7 @@
 import type { Action, ActionInput, Call, FlagParam, InputShown, PluginContext } from '../../types.js'
 import type { Given, Kit } from './reconcile.js'
 import type { Found, Target, TargetAdapter } from './target.js'
+import { tr } from '../../tr.js'
 
 export const targetSetName = (kit: Kit) => `${kit.name} target set`
 export const targetRemoveName = (kit: Kit) => `${kit.name} target remove`
@@ -78,7 +79,7 @@ export function connectAction(kit: Kit, kinds: readonly TargetAdapter[], label: 
     const by = found.length > 0 ? foundFlag(found) : null
     const otherwise: InputShown[] = by === null ? [] : [{ input: by, is: [''] }]
     if (by !== null) {
-      const options = [...found.map((f) => ({ value: f.values[by] as string, label: f.label })), { value: '', label: '其他' }]
+      const options = [...found.map((f) => ({ value: f.values[by] as string, label: f.label })), { value: '', label: tr`其他` }]
       field(by, { name: by, label: t.params.find((p) => p.name === by)?.hint ?? by, placeholder: null, value: options[0]?.value ?? null, options }, t.kind, [])
     }
     for (const p of formFlags(t)) {
@@ -115,7 +116,7 @@ export function settingAction(kit: Kit, kind: string, given: Given, setting: Non
 
 /** Forgetting the destination, after a question that says what stays. */
 export function disconnectAction(kit: Kit, label: string): Action {
-  return { ...plain('断开连接', ownerCall(targetRemoveName(kit), {})), confirm: `断开连接 ${label}？已发布的条目不取消发布，开关保留。` }
+  return { ...plain(tr`断开连接`, ownerCall(targetRemoveName(kit), {})), confirm: tr`断开连接 ${label}？已发布的条目不取消发布，开关保留。` }
 }
 
 /** A word as a shell reads it back: quoted when it holds anything but plain characters. */

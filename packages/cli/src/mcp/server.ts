@@ -4,6 +4,7 @@
 // revision opens with `initialize` and hears of changes unasked. What is served is a `Face`, read
 // fresh for each request; the transport is a parameter.
 import { PNEUMA_BASE_VERSION } from '@pneuma-base/kernel'
+import { tr } from '../tr.js'
 
 /** One connection: the messages the client sends, one JSON text each, until it closes; and a way to send one back. */
 type Transport = { readonly incoming: AsyncIterable<string>; send(message: object): void }
@@ -60,7 +61,7 @@ export const isId = (v: unknown): v is Id => typeof v === 'string' || typeof v =
 
 function text(params: Params, key: string): string {
   const v = params[key]
-  if (typeof v !== 'string') throw new ProtocolError(-32602, `参数 ${key} 应为字符串`)
+  if (typeof v !== 'string') throw new ProtocolError(-32602, tr`参数 ${key} 应为字符串`)
   return v
 }
 
@@ -137,9 +138,9 @@ export async function serve(transport: Transport, face: Face, { every = 2000 }: 
       case 'tools/call': {
         const name = text(params, 'name')
         const args = params.arguments ?? {}
-        if (!isObject(args)) throw new ProtocolError(-32602, '参数 arguments 应为对象')
+        if (!isObject(args)) throw new ProtocolError(-32602, tr`参数 arguments 应为对象`)
         const result = await face.call(name, args)
-        if (result === null) throw new ProtocolError(-32602, `工具不存在：${name}`)
+        if (result === null) throw new ProtocolError(-32602, tr`工具不存在：${name}`)
         return result
       }
       case 'resources/list':
@@ -150,7 +151,7 @@ export async function serve(transport: Transport, face: Face, { every = 2000 }: 
         const uri = text(params, 'uri')
         const contents = await face.read(uri)
         // Earlier revisions named a missing resource -32002; 2026-07-28 names it -32602.
-        if (contents === null) throw new ProtocolError(modern ? -32602 : -32002, `资源不存在：${uri}`, { uri })
+        if (contents === null) throw new ProtocolError(modern ? -32602 : -32002, tr`资源不存在：${uri}`, { uri })
         return { contents: [contents] }
       }
       case 'resources/subscribe': {
@@ -190,7 +191,7 @@ export async function serve(transport: Transport, face: Face, { every = 2000 }: 
       if (modern && (typeof version !== 'string' || !MODERN_VERSIONS.includes(version))) {
         throw new ProtocolError(-32022, 'Unsupported protocol version', { supported: MODERN_VERSIONS, requested: version })
       }
-      if (modern && !isObject(meta[CLIENT_CAPABILITIES])) throw new ProtocolError(-32602, `请求的 _meta 中缺少 ${CLIENT_CAPABILITIES}`)
+      if (modern && !isObject(meta[CLIENT_CAPABILITIES])) throw new ProtocolError(-32602, tr`请求的 _meta 中缺少 ${CLIENT_CAPABILITIES}`)
       const result = await answer(method, params, id, modern)
       if (result === LISTENING || cancelled.has(id)) return
       send({ id, result: modern ? { ...result, ...(CACHEABLE.has(method) ? NOT_CACHED : {}), resultType: 'complete', _meta: { [SERVER_INFO]: SERVER } } : result })

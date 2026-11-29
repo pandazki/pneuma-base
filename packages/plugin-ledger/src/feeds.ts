@@ -11,9 +11,12 @@ import { statusCounts } from './status-page.js'
 import { ACTIVITY_VIEW, actorMark, grantCell, itemLink, ME, SCENE_VIEW, SCENES_VIEW, sceneCell, sceneTask, sceneLink, STATUS_VIEW, WHO_OPTIONS } from './ui.js'
 import { actorNames, factLine, shortScene, when, whereConversation, type Lookup, type StatusList } from './views.js'
 import { actNow, commandNow, objectNow, saidKind } from './words.js'
+import { tr } from './tr.js'
 
 type Read = Pick<Records, 'get' | 'under' | 'where' | 'count'>
 
+
+const WEEKDAYS = [tr`星期日`, tr`星期一`, tr`星期二`, tr`星期三`, tr`星期四`, tr`星期五`, tr`星期六`]
 
 /** A day as a feed's heading, in this machine's time zone, as the view runs: 今天, 昨天, else the date and the weekday. */
 function dayTitle(at: Instant, now: Instant): string {
@@ -22,10 +25,10 @@ function dayTitle(at: Instant, now: Instant): string {
   const key = (x: Date) => `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`
   const yesterday = new Date(today)
   yesterday.setDate(today.getDate() - 1)
-  if (key(d) === key(today)) return '今天'
-  if (key(d) === key(yesterday)) return '昨天'
-  const date = `${d.getMonth() + 1}月${d.getDate()}日 星期${'日一二三四五六'[d.getDay()]}`
-  return d.getFullYear() === today.getFullYear() ? date : `${d.getFullYear()}年${date}`
+  if (key(d) === key(today)) return tr`今天`
+  if (key(d) === key(yesterday)) return tr`昨天`
+  const date = tr`${d.getMonth() + 1}月${d.getDate()}日 ${WEEKDAYS[d.getDay()]}`
+  return d.getFullYear() === today.getFullYear() ? date : tr`${d.getFullYear()}年${date}`
 }
 
 /** Groups in the order their first member comes, each under the heading `titleOf` gives it. */
@@ -52,7 +55,7 @@ function factLink(lookup: Lookup, f: Fact): FeedRow['link'] {
 }
 
 const archiveAction = (kind: 'archive' | 'unarchive', path: string): Action => ({
-  label: kind === 'archive' ? '归档' : '取消归档',
+  label: kind === 'archive' ? tr`归档` : tr`取消归档`,
   tone: 'default',
   as: 'icon',
   icon: kind === 'archive' ? 'archive' : 'archive-restore',
@@ -68,10 +71,10 @@ const archiveAction = (kind: 'archive' | 'unarchive', path: string): Action => (
 function endOf(lookup: Lookup, f: Fact): Pick<FeedRow, 'action' | 'settled'> {
   if (f.kind !== 'item.move' || f.archive === null) return {}
   const item = lookup.items.get(f.item)
-  if (!item || item.removed) return { settled: '已清除' }
+  if (!item || item.removed) return { settled: tr`已清除` }
   if (item.path === f.to) return { action: archiveAction(f.archive === 'in' ? 'unarchive' : 'archive', item.path) }
-  if (f.archive === 'in' && !archived(item)) return { settled: '已取消归档' }
-  if (f.archive === 'out' && archived(item)) return { settled: '已重新归档' }
+  if (f.archive === 'in' && !archived(item)) return { settled: tr`已取消归档` }
+  if (f.archive === 'out' && archived(item)) return { settled: tr`已重新归档` }
   return {}
 }
 
@@ -79,7 +82,7 @@ function endOf(lookup: Lookup, f: Fact): Pick<FeedRow, 'action' | 'settled'> {
 function askedBy(f: Fact, grants: readonly Grant[]): Cell[] {
   if (f.kind !== 'owner.op' || !f.request) return []
   const mark = actorMark(f.request.by, grants)
-  return [{ text: `应 ${f.request.by.name} 的请求 ${f.request.id}`, ...(typeof mark === 'string' ? {} : { actor: mark }) }]
+  return [{ text: tr`应 ${f.request.by.name} 的请求 ${f.request.id}`, ...(typeof mark === 'string' ? {} : { actor: mark }) }]
 }
 
 const where = (lookup: Lookup, id: Fact & { item: unknown }) => lookup.items.get(id.item as never)?.path ?? null
@@ -157,11 +160,11 @@ function sceneGroups(lookup: Lookup, acts: readonly Fact[], grants: readonly Gra
 /** What the scene was doing, or its short id: a group's heading. */
 const sceneTitle = (lookup: Lookup, id: SceneId) => {
   const scene = lookup.scenes.get(id)
-  return (scene ? sceneTask(scene) : null) ?? `场景 ${shortScene(id)}`
+  return (scene ? sceneTask(scene) : null) ?? tr`场景 ${shortScene(id)}`
 }
 
 /** Checking, as the owner does it from the home page: since this look, nothing is news. */
-const SEEN_ALL: Action = { label: '全部标为已读', tone: 'default', confirm: null, inputs: [], call: { face: 'agent', verb: 'check', request: { since: 'last', includeArchived: false } } }
+const SEEN_ALL: Action = { label: tr`全部标为已读`, tone: 'default', confirm: null, inputs: [], call: { face: 'agent', verb: 'check', request: { since: 'last', includeArchived: false } } }
 
 /**
  * The ledger's part of the home page: what others did since `me` last looked, by scene, with 全部标为已读,
@@ -181,12 +184,12 @@ export async function homeAnswer(records: Read, lists: readonly StatusList[], ne
   const looked = done === 0 && since !== null
   const sinceSection: Block = {
     kind: 'section',
-    title: '最近动态',
-    note: looked ? `上次查看：${when(since)}` : null,
+    title: tr`最近动态`,
+    note: looked ? tr`上次查看：${when(since)}` : null,
     count: done > 0 ? done : null,
     blocks: [
-      { kind: 'feed', groups, empty: '暂无新动态' },
-      ...(looked ? [{ kind: 'list' as const, items: [{ cell: { text: '查看全部活动', link: { view: ACTIVITY_VIEW, params: {}, target: 'main' as const } }, note: '所有 Agent 与我的操作，按日期排列', actions: [] }] }] : []),
+      { kind: 'feed', groups, empty: tr`暂无新动态` },
+      ...(looked ? [{ kind: 'list' as const, items: [{ cell: { text: tr`查看全部活动`, link: { view: ACTIVITY_VIEW, params: {}, target: 'main' as const } }, note: tr`所有 Agent 与我的操作，按日期排列`, actions: [] }] }] : []),
     ],
     actions: done > 0 ? [SEEN_ALL] : [],
   }
@@ -194,17 +197,17 @@ export async function homeAnswer(records: Read, lists: readonly StatusList[], ne
   const kinds = statusCounts(lists).filter((k) => k.kind !== 'unowned' && k.kind !== 'closed')
   const attention: Block = {
     kind: 'section',
-    title: '需要关注',
+    title: tr`需要关注`,
     note: null,
     count: null,
     blocks:
       kinds.length === 0
-        ? [{ kind: 'text', tone: 'neutral', text: '已登记条目均与记录一致。' }]
-        : [{ kind: 'list', items: kinds.map((k) => ({ cell: { text: `${k.title}：${k.atLeast ? '至少 ' : ''}${k.count} 个`, icon: 'triangle-alert' as const, link: { view: STATUS_VIEW, params: { kind: k.kind }, target: 'main' } }, note: k.note, actions: [] })) }],
+        ? [{ kind: 'text', tone: 'neutral', text: tr`已登记条目均与记录一致。` }]
+        : [{ kind: 'list', items: kinds.map((k) => ({ cell: { text: tr`${k.title}：${k.atLeast ? tr`至少 ` : ''}${k.count} 个`, icon: 'triangle-alert' as const, link: { view: STATUS_VIEW, params: { kind: k.kind }, target: 'main' } }, note: k.note, actions: [] })) }],
     actions: [],
     ...(kinds.length === 0 ? { normal: true as const } : {}),
   }
-  return { title: '最近动态', subtitle: since === null ? null : `上次查看：${when(since)}`, blocks: [sayStep(agents), sinceSection, attention] }
+  return { title: tr`最近动态`, subtitle: since === null ? null : tr`上次查看：${when(since)}`, blocks: [sayStep(agents), sinceSection, attention] }
 }
 
 /**
@@ -212,9 +215,9 @@ export async function homeAnswer(records: Read, lists: readonly StatusList[], ne
  * joins the kernel's steps in the home page's 「快速开始」, which is gone once all are done.
  */
 function sayStep(agents: readonly FactActor[]): Block {
-  const blocks: Block[] = [{ kind: 'list', items: [{ cell: { text: FIRST_WORDS, copy: true }, note: '在已连接的 Agent 中发送此指令。Agent 先查看资料库中的条目，再继续执行任务。', actions: [] }] }]
+  const blocks: Block[] = [{ kind: 'list', items: [{ cell: { text: FIRST_WORDS, copy: true }, note: tr`在已连接的 Agent 中发送此指令。Agent 先查看资料库中的条目，再继续执行任务。`, actions: [] }] }]
   const done = agents.length > 0
-  return { kind: 'steps', steps: [{ key: 'say', title: '向 Agent 发出第一条指令', done, summary: done ? `${actorNames(agents, ME)} 已在此资料库中执行操作` : null, blocks }] }
+  return { kind: 'steps', steps: [{ key: 'say', title: tr`向 Agent 发出第一条指令`, done, summary: done ? tr`${actorNames(agents, ME)} 已在此资料库中执行操作` : null, blocks }] }
 }
 
 // ---- activity ----
@@ -238,10 +241,10 @@ export async function activityAnswer(records: Read, params: Record<string, strin
   const n = (w: string, a: string) => (a !== '' ? (w === 'owner' ? 0 : (counts[`acts:agent:${a}`] ?? 0)) : w !== '' ? (counts[`acts:who:${w}`] ?? 0) : total)
   const filters = [
     { name: 'who', options: WHO_OPTIONS.map((o) => ({ ...o, count: n(o.value, agent) })) },
-    { name: 'agent', options: [{ value: '', label: '全部 Agent' }, ...agents.map((a) => ({ value: a, label: a }))].map((o) => ({ ...o, count: n(who, o.value) })) },
+    { name: 'agent', options: [{ value: '', label: tr`全部 Agent` }, ...agents.map((a) => ({ value: a, label: a }))].map((o) => ({ ...o, count: n(who, o.value) })) },
   ]
   if (total === 0) {
-    return { title: '活动', subtitle: null, blocks: [{ kind: 'empty', title: '暂无记录', hint: 'Agent 添加和修改条目、我在此执行的操作，均逐条记录在此。' }] }
+    return { title: tr`活动`, subtitle: null, blocks: [{ kind: 'empty', title: tr`暂无记录`, hint: tr`Agent 添加和修改条目、我在此执行的操作，均逐条记录在此。` }] }
   }
   const opts = { limit: size, ...(after === undefined ? {} : { after }) }
   const page = agent !== '' ? (who === 'owner' ? { rows: [], more: null } : await records.where<Fact>('acts', 'agent', agent, opts)) : who !== '' ? await records.where<Fact>('acts', 'who', who, opts) : await records.under<Fact>('acts', '', opts)
@@ -251,7 +254,7 @@ export async function activityAnswer(records: Read, params: Record<string, strin
   const shown = n(who, agent)
   const paging = pagingOf({ view: ACTIVITY_VIEW, params, rows: size, shown: facts.length, next: page.more?.after ?? null, total: shown })
   // How many: the tabs say it.
-  return { title: '活动', subtitle: null, blocks: [{ kind: 'actions', head: true, actions: [...head] }, { kind: 'feed', groups, empty: '无符合条件的记录', page: paging }], filters }
+  return { title: tr`活动`, subtitle: null, blocks: [{ kind: 'actions', head: true, actions: [...head] }, { kind: 'feed', groups, empty: tr`无符合条件的记录`, page: paging }], filters }
 }
 
 // ---- scenes ----
@@ -263,35 +266,35 @@ export async function scenesAnswer(records: Read, params: Record<string, string>
   const lookup = await lookupOf(records, [], { scenes: page.rows.map((r) => r.value.id) })
   const scenes = page.rows.flatMap((r) => lookup.scenes.get(r.value.id) ?? [])
   if (scenes.length === 0 && after === undefined) {
-    const hint = 'Agent 开始任务时，此处新增一行：会话、执行者、任务、新增条目数。'
-    return { title: '场景', subtitle: null, blocks: [{ kind: 'empty', title: '暂无场景', hint }] }
+    const hint = tr`Agent 开始任务时，此处新增一行：会话、执行者、任务、新增条目数。`
+    return { title: tr`场景`, subtitle: null, blocks: [{ kind: 'empty', title: tr`暂无场景`, hint }] }
   }
   const row = (scene: SceneRow): FeedRow => {
     const lead = scene.actors.find((a) => a.kind === 'agent') ?? scene.actors[0] ?? { kind: 'owner', name: 'owner', grant: null }
     const others = actorNames(scene.actors.filter((a) => a !== lead && a.name !== lead.name), ME)
     const touched = scene.touched - scene.puts
     const meta: Cell[] = [
-      { text: scene.puts > 0 ? `添加 ${scene.puts} 个条目` : touched > 0 ? `修改 ${touched} 个条目` : '无新增条目', muted: true },
-      ...(others ? [{ text: `另有 ${others}`, muted: true }] : []),
+      { text: scene.puts > 0 ? tr`添加 ${scene.puts} 个条目` : touched > 0 ? tr`修改 ${touched} 个条目` : tr`无新增条目`, muted: true },
+      ...(others ? [{ text: tr`另有 ${others}`, muted: true }] : []),
     ]
-    return { key: scene.id, at: scene.first, actor: actorMark(lead, grants), text: sceneTask(scene) ?? `场景 ${shortScene(scene.id)}`, meta, link: sceneLink(scene.id) }
+    return { key: scene.id, at: scene.first, actor: actorMark(lead, grants), text: sceneTask(scene) ?? tr`场景 ${shortScene(scene.id)}`, meta, link: sceneLink(scene.id) }
   }
   const groups = grouped(scenes, (s) => dayTitle(s.first, now)).map(({ title, members }) => ({ title, count: members.length, rows: members.map(row), day: true as const }))
   const total = (await counters(records)).scenes ?? scenes.length
   const paging = pagingOf({ view: SCENES_VIEW, params, rows: size, shown: scenes.length, next: page.more?.after ?? null, total })
   // The newest scene opens in the panel when the window has room for both, as a click on its row would open it.
   const open = after === undefined && scenes[0] ? { open: sceneLink(scenes[0].id) } : {}
-  return { title: '场景', subtitle: null, blocks: [{ kind: 'feed', groups, empty: '', page: paging }], ...open }
+  return { title: tr`场景`, subtitle: null, blocks: [{ kind: 'feed', groups, empty: '', page: paging }], ...open }
 }
 
 /** A length of time in words: 不足 1 分钟, 12 分钟, 2 小时 5 分, 3 天. */
 function durationText(ms: number): string {
   const minutes = Math.floor(ms / 60_000)
-  if (minutes < 1) return '不足 1 分钟'
-  if (minutes < 60) return `${minutes} 分钟`
+  if (minutes < 1) return tr`不足 1 分钟`
+  if (minutes < 60) return tr`${minutes} 分钟`
   const hours = Math.floor(minutes / 60)
-  if (hours < 48) return minutes % 60 === 0 ? `${hours} 小时` : `${hours} 小时 ${minutes % 60} 分`
-  return `${Math.floor(hours / 24)} 天`
+  if (hours < 48) return minutes % 60 === 0 ? tr`${hours} 小时` : tr`${hours} 小时 ${minutes % 60} 分`
+  return tr`${Math.floor(hours / 24)} 天`
 }
 
 const CONVERSATION_TONE = { here: 'neutral', gone: 'warn', elsewhere: 'neutral' } as const
@@ -299,8 +302,8 @@ const CONVERSATION_TONE = { here: 'neutral', gone: 'warn', elsewhere: 'neutral' 
 /** The conversation's file, to copy, with whether it is here; the command that resumes it, only when it is. */
 function conversationFields(c: Conversation | null, reopen: Reopen | null): { label: string; value: Cell }[] {
   if (c === null) return []
-  const file = { label: '对话', value: { text: c.path, mono: true, copy: true as const, tag: { text: whereConversation(c), tone: CONVERSATION_TONE[c.status] }, ...(reopen === null ? {} : { reopen }) } }
-  return c.status === 'here' && c.resume ? [file, { label: '继续对话', value: { text: c.resume, mono: true, copy: true } }] : [file]
+  const file = { label: tr`对话`, value: { text: c.path, mono: true, copy: true as const, tag: { text: whereConversation(c), tone: CONVERSATION_TONE[c.status] }, ...(reopen === null ? {} : { reopen }) } }
+  return c.status === 'here' && c.resume ? [file, { label: tr`继续对话`, value: { text: c.resume, mono: true, copy: true } }] : [file]
 }
 
 /**
@@ -312,25 +315,25 @@ export async function sceneAnswer(records: Read, scene: SceneRow, conversation: 
   const { after } = pageAt(params)
   const long = Date.parse(scene.last) - Date.parse(scene.first)
   const stats: Stat[] = [
-    ...(long >= 60_000 ? [{ label: '时长', value: durationText(long), note: `${when(scene.first)} 开始` }] : []),
-    ...(scene.puts > 0 ? [{ label: '添加', value: String(scene.puts), note: scene.brought === 0 ? '全部为生成' : scene.brought === scene.puts ? '全部为导入' : `导入 ${scene.brought} 个，生成 ${scene.puts - scene.brought} 个` }] : []),
-    ...(scene.sources.length + scene.outside.length > 0 ? [{ label: '依据', value: String(scene.sources.length + scene.outside.length), note: scene.outside.length === 0 ? null : `外部 ${scene.outside.length} 条` }] : []),
-    ...(scene.decided > 0 ? [{ label: '决策', value: String(scene.decided), note: scene.lastDecided }] : []),
+    ...(long >= 60_000 ? [{ label: tr`时长`, value: durationText(long), note: tr`${when(scene.first)} 开始` }] : []),
+    ...(scene.puts > 0 ? [{ label: tr`添加`, value: String(scene.puts), note: scene.brought === 0 ? tr`全部为生成` : scene.brought === scene.puts ? tr`全部为导入` : tr`导入 ${scene.brought} 个，生成 ${scene.puts - scene.brought} 个` }] : []),
+    ...(scene.sources.length + scene.outside.length > 0 ? [{ label: tr`依据`, value: String(scene.sources.length + scene.outside.length), note: scene.outside.length === 0 ? null : tr`外部 ${scene.outside.length} 条` }] : []),
+    ...(scene.decided > 0 ? [{ label: tr`决策`, value: String(scene.decided), note: scene.lastDecided }] : []),
   ]
   // A figure or two read better as words in a line than as cards.
   const figures: Block[] =
-    stats.length >= 3 ? [{ kind: 'stats', stats }] : stats.length > 0 ? [{ kind: 'fields', line: true, fields: stats.map((s) => ({ label: s.label, value: { text: `${s.label} ${s.value}${s.note === null ? '' : `（${s.note}）`}`, muted: true } })) }] : []
+    stats.length >= 3 ? [{ kind: 'stats', stats }] : stats.length > 0 ? [{ kind: 'fields', line: true, fields: stats.map((s) => ({ label: s.label, value: { text: `${s.label} ${s.value}${s.note === null ? '' : tr`（${s.note}）`}`, muted: true } })) }] : []
   const page = await records.where<Fact>('acts', 'scene', scene.id, { limit: size, ...(after === undefined ? {} : { after }) })
   const facts = page.rows.map((r) => r.value)
   const lookup = await lookupOf(records, facts, { scenes: [scene.id], titles })
   const count = page.more === null && after === undefined ? facts.length : await records.count('acts', 'scene', scene.id)
   const paging = pagingOf({ view: SCENE_VIEW, params: { ...params, scene: scene.id }, rows: size, shown: facts.length, next: page.more?.after ?? null, total: count, target: 'panel' })
   // The page is the scene: its rows need no heading of their own.
-  const feed: Block = { kind: 'feed', groups: [{ title: '', count: null, rows: facts.map((f) => factRow(lookup, f, grants, false)) }], empty: '本次会话暂无活动', page: paging }
+  const feed: Block = { kind: 'feed', groups: [{ title: '', count: null, rows: facts.map((f) => factRow(lookup, f, grants, false)) }], empty: tr`本次会话暂无活动`, page: paging }
   const talk = conversationFields(conversation, reopenFor(scene))
   const record: Block = {
     kind: 'section',
-    title: '记录',
+    title: tr`记录`,
     note: null,
     count: null,
     collapse: 'closed',
@@ -339,18 +342,18 @@ export async function sceneAnswer(records: Read, scene: SceneRow, conversation: 
       {
         kind: 'fields',
         fields: [
-          { label: '执行者', value: { text: actorNames(scene.actors, ME) } },
-          ...(scene.cwds.length > 0 ? [{ label: '位置', value: { text: scene.cwds.map((d) => shortDir(d, 36)).join('、'), mono: true, muted: true } }] : []),
-          { label: '场景编号', value: { text: scene.id, mono: true, muted: true } },
+          { label: tr`执行者`, value: { text: actorNames(scene.actors, ME) } },
+          ...(scene.cwds.length > 0 ? [{ label: tr`位置`, value: { text: scene.cwds.map((d) => shortDir(d, 36)).join(tr`、`), mono: true, muted: true } }] : []),
+          { label: tr`场景编号`, value: { text: scene.id, mono: true, muted: true } },
         ],
       },
     ],
   }
-  return { title: sceneTask(scene) ?? `场景 ${shortScene(scene.id)}`, subtitle: `${actorNames(scene.actors, ME)} · ${when(scene.first)}`, blocks: [...figures, ...(talk.length > 0 ? [{ kind: 'fields' as const, fields: talk }] : []), feed, record] }
+  return { title: sceneTask(scene) ?? tr`场景 ${shortScene(scene.id)}`, subtitle: `${actorNames(scene.actors, ME)} · ${when(scene.first)}`, blocks: [...figures, ...(talk.length > 0 ? [{ kind: 'fields' as const, fields: talk }] : []), feed, record] }
 }
 
 /** The answer when no single scene has the id or prefix asked for. */
 export function noSuchScene(input: string, named: number, more: boolean): ViewAnswer {
-  const title = named === 0 ? '场景不存在' : `${more ? '至少有' : '有'} ${named} 个场景的编号以 ${input} 开头`
-  return { title: '场景', subtitle: input || null, blocks: [{ kind: 'empty', title, hint: null }] }
+  const title = named === 0 ? tr`场景不存在` : more ? tr`至少有 ${named} 个场景的编号以 ${input} 开头` : tr`有 ${named} 个场景的编号以 ${input} 开头`
+  return { title: tr`场景`, subtitle: input || null, blocks: [{ kind: 'empty', title, hint: null }] }
 }

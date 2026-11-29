@@ -1,21 +1,21 @@
-import { readFileSync } from 'node:fs'
-import { CONTRACT, PNEUMA_BASE_VERSION, pluginName, type Plugin } from '@pneuma-base/kernel'
+import { CONTRACT, PNEUMA_BASE_VERSION, localizedText, pluginName, type Plugin } from '@pneuma-base/kernel'
 import { syncCommands } from './commands.js'
 import { envelope, writeFacts } from './facts.js'
 import { foldAll, ITEMS } from './rows.js'
 import { carried } from './scope.js'
 import { recordDeletions } from './sync.js'
 import { checkSections, itemSection, STATUS_VIEW, statusView } from './views.js'
+import { tr } from './tr.js'
 
 /** 同步: a library and a target in two-way sync, without merging contents and without losing any. ARCHITECTURE.md「同步」. */
 export const sync: Plugin = {
   contract: CONTRACT,
   name: pluginName('sync'),
   version: PNEUMA_BASE_VERSION,
-  title: '同步',
-  summary: '与指定目标双向同步',
-  about: '与指定的目标双向同步，仅整份复制，不合并内容，也不丢失内容。',
-  cognition: { title: '同步', text: readFileSync(new URL('../cognition/2-sync-section.md', import.meta.url), 'utf8') },
+  title: tr`同步`,
+  summary: tr`与指定目标双向同步`,
+  about: tr`与指定的目标双向同步，仅整份复制，不合并内容，也不丢失内容。`,
+  cognition: { title: tr`同步`, text: localizedText(new URL('../cognition/', import.meta.url), '2-sync-section.md') },
   storage: [{ dir: 'facts', kind: 'body' }],
   statements: [],
   ownerCommands: syncCommands,

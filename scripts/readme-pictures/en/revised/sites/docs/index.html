@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mossnote Docs</title>
+<style>
+  body { margin: 0; font: 15px/1.7 -apple-system, "Helvetica Neue", sans-serif; color: #1d2b24; display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+  aside { background: #f2f0e9; padding: 28px 22px; }
+  aside h2 { font-size: 15px; margin: 0 0 14px; }
+  aside a { display: block; color: #4c5a52; text-decoration: none; padding: 3px 0; }
+  main { padding: 36px 48px; max-width: 760px; }
+  kbd { border: 1px solid #ccc; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font-size: 13px; }
+  .search { width: 100%; padding: 8px 12px; border: 1px solid #d8d4c8; border-radius: 8px; font: inherit; margin-bottom: 8px; }
+  #hits a { display: block; padding: 4px 0; }
+</style>
+</head>
+<body>
+<aside>
+  <h2>Mossnote Docs</h2>
+  <input class="search" id="q" type="search" placeholder="Search the docs">
+  <div id="hits"></div>
+  <a href="#start">Getting started</a>
+  <a href="#notebooks">Notebooks</a>
+  <a href="#shortcuts">Keyboard shortcuts</a>
+  <a href="#export">Export to PDF</a>
+  <a href="#billing">Billing and invoices</a>
+</aside>
+<main>
+  <h1 id="start">Getting started</h1>
+  <p>Create a workspace, invite your colleagues, then make a notebook for each client.</p>
+  <h2 id="shortcuts">Keyboard shortcuts</h2>
+  <p><kbd>⌘</kbd> <kbd>N</kbd> makes a new page, <kbd>⌘</kbd> <kbd>K</kbd> jumps to any notebook.</p>
+  <h2 id="export">Export to PDF</h2>
+  <p>Choose Export in the page's menu. The PDF can carry your studio's brand colours.</p>
+</main>
+<script>
+// The docs' search: each page with the words it answers to, its synonyms among them, matched as typed.
+const pages = [
+  { title: 'Getting started', href: '#start', words: ['start', 'setup', 'workspace', 'invite', 'team'] },
+  { title: 'Keyboard shortcuts', href: '#shortcuts', words: ['shortcut', 'shortcuts', 'hotkey', 'hotkeys', 'keyboard', 'keys'] },
+  { title: 'Export to PDF', href: '#export', words: ['export', 'pdf', 'print', 'download', 'brand colours', 'brand colors'] },
+  { title: 'Billing and invoices', href: '#billing', words: ['billing', 'invoice', 'receipt', 'vat', 'tax', 'yearly', 'annual'] },
+]
+const box = document.getElementById('q')
+const hits = document.getElementById('hits')
+box.addEventListener('input', () => {
+  const q = box.value.trim().toLowerCase()
+  const found = q === '' ? [] : pages.filter((p) => p.words.some((w) => w.includes(q)) || p.title.toLowerCase().includes(q))
+  hits.replaceChildren(...found.map((p) => Object.assign(document.createElement('a'), { href: p.href, textContent: p.title })))
+})
+</script>
+</body>
+</html>

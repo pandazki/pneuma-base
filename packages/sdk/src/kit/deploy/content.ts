@@ -10,6 +10,7 @@ import { dirname, join, posix } from 'node:path'
 import { isFailure, type ContentAnswer, type Manifest, type Place, type PluginStorage, type StorageFailure } from '../../storage.js'
 import type { Fingerprint, LibraryPath } from '../../types.js'
 import type { SiteFile } from './target.js'
+import { tr } from '../../tr.js'
 
 /** An item as storage holds it: a file, or a bundle (a directory with the marker). */
 export type ItemKind = 'file' | 'bundle'
@@ -22,12 +23,12 @@ const MANIFEST_PAGE = 10_000
 /** Why an item's content is not copied out now, as a sentence for people: it has more files than one item takes, or it changed while it was read. */
 export class NotStaged extends Error {}
 
-export const changing = (path: LibraryPath) => new NotStaged(`${path} 正在修改，未发布`)
+export const changing = (path: LibraryPath) => new NotStaged(tr`${path} 正在修改，未发布`)
 
 /** A failed answer about an item's content, as what to throw. */
 function failed(path: LibraryPath, answer: StorageFailure): Error {
-  if (answer.reason === 'too_many') return new NotStaged(`${path} 至少有 ${answer.at_least ?? ITEM_FILES + 1} 个文件，超过单个条目的上限 ${ITEM_FILES} 个，未发布`)
-  return new Error(`无法读取 ${path}：${answer.reason}`)
+  if (answer.reason === 'too_many') return new NotStaged(tr`${path} 至少有 ${answer.at_least ?? ITEM_FILES + 1} 个文件，超过单个条目的上限 ${ITEM_FILES} 个，未发布`)
+  return new Error(tr`无法读取 ${path}：${answer.reason}`)
 }
 
 /** An item's content files, by their path in the site (sorted by its UTF-8 bytes), with their place and fingerprint; and the content's fingerprint. */
@@ -80,7 +81,7 @@ export async function withStaged<T>(storage: PluginStorage, path: LibraryPath, k
       const abs = join(dir, ...f.path.split('/'))
       await mkdir(dirname(abs), { recursive: true })
       const read = await storage.read(f.place, { to: abs })
-      if (isFailure(read)) throw new Error(`无法读取 ${f.place}：${read.reason}`)
+      if (isFailure(read)) throw new Error(tr`无法读取 ${f.place}：${read.reason}`)
       if ((await sha256Of(abs)) !== f.fingerprint) throw changing(path)
       files.push({ path: f.path, abs })
     }

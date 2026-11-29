@@ -10,11 +10,12 @@ import { closedActions, closedLooks } from './unowned.js'
 import { MARK_LABEL, originLabel, STATE_LABEL, type ItemView } from './views.js'
 import { storedOrigin } from './words.js'
 import { records } from './writing.js'
+import { tr } from './tr.js'
 
 // In the library's table, generated is what most items are and goes unsaid; imported is said, and who imported it is in the next column.
 const originColumnCell = (origin: OriginLike, how: How): Cell =>
-  origin.kind === 'made' && how !== 'observed' ? { text: originLabel(origin, how), muted: true, normal: true } : origin.kind === 'brought' && how !== 'observed' ? { text: '导入', muted: true } : originCell(origin, how)
-const stateText = (state: ItemView['state']) => (state.kind === 'moved' ? `已移动到 ${state.to}` : STATE_LABEL[state.kind])
+  origin.kind === 'made' && how !== 'observed' ? { text: originLabel(origin, how), muted: true, normal: true } : origin.kind === 'brought' && how !== 'observed' ? { text: tr`导入`, muted: true } : originCell(origin, how)
+const stateText = (state: ItemView['state']) => (state.kind === 'moved' ? tr`已移动到 ${state.to}` : STATE_LABEL[state.kind])
 const stateTag = (state: ItemView['state']): Tag => ({ text: stateText(state), tone: STATE_TONE[state.kind] })
 
 /** A normal state is grey words; a departure from it is a tag, the worst mark on the basis before the state. */
@@ -56,11 +57,11 @@ function folderTree(dirs: readonly { path: string; count: number }[], strip = ''
 
 // Who and where it came from step aside first when the panel needs the room; the panel has both.
 const COLUMNS = [
-  { key: 'path', label: '路径' },
-  { key: 'origin', label: '来源', optional: true },
-  { key: 'who', label: '执行者', optional: true },
-  { key: 'state', label: '状态' },
-  { key: 'at', label: '时间' },
+  { key: 'path', label: tr`路径` },
+  { key: 'origin', label: tr`来源`, optional: true },
+  { key: 'who', label: tr`执行者`, optional: true },
+  { key: 'state', label: tr`状态` },
+  { key: 'at', label: tr`时间` },
 ]
 
 /** One page of the library: the rows, the cursor of what follows, the counts and folders, the view's parameters and how many rows a page holds. */
@@ -101,10 +102,10 @@ export function itemsAnswer(page: ItemsPage, grants: readonly Grant[]): ViewAnsw
   })
   const empty =
     show !== '' || dir !== ''
-      ? '暂无条目'
-      : '暂无已登记条目。资料库中原有的文件列在「状态」页，可在该页登记为条目。'
+      ? tr`暂无条目`
+      : tr`暂无已登记条目。资料库中原有的文件列在「状态」页，可在该页登记为条目。`
   const shown = page.counts[show] ?? 0
-  const tree: Block = { kind: 'tree', param: 'dir', selected: dir, nodes: [{ value: '', label: '全部', count: null, children: folderTree(page.tree, show === 'archived' ? '_archive/' : '') }] }
+  const tree: Block = { kind: 'tree', param: 'dir', selected: dir, nodes: [{ value: '', label: tr`全部`, count: null, children: folderTree(page.tree, show === 'archived' ? '_archive/' : '') }] }
   // A folder's count is of everything in it, so only the whole of it has an exact total; a kind of item in a folder counts as far as the page goes.
   const inFolder = page.tree.find((t) => t.path === (show === 'archived' ? `_archive/${dir}` : dir))?.count
   const exact = dir === '' ? shown : show === '' ? inFolder : undefined
@@ -113,7 +114,7 @@ export function itemsAnswer(page: ItemsPage, grants: readonly Grant[]): ViewAnsw
   // Archived items are taken back one by one, from their own panel.
   const table: Block = { kind: 'table', columns: COLUMNS, rows, empty, page: paging, ...(show === 'archived' ? {} : { each: placeActions() }) }
   // How many: the tabs say it for the library, the tree for each folder.
-  return { title: '资料库', subtitle: null, blocks: [tree, table, ...closedBlocks(page.closed)], filters: [{ name: 'show', options: SHOWS.map((o) => ({ ...o, count: page.counts[o.value] ?? 0 })) }] }
+  return { title: tr`资料库`, subtitle: null, blocks: [tree, table, ...closedBlocks(page.closed)], filters: [{ name: 'show', options: SHOWS.map((o) => ({ ...o, count: page.counts[o.value] ?? 0 })) }] }
 }
 
 /** The closed directories of a folder: each one row with what a look into it found and its three answers, opening its panel. */
@@ -124,8 +125,8 @@ function closedBlocks(closed: ItemsPage['closed']): Block[] {
     note: look === null ? null : probeWords(look),
     actions: closedActions(path, look),
   }))
-  const all: Block[] = closed.count > closed.rows.length ? [{ kind: 'list', items: [{ cell: { text: `查看全部 ${closed.count} 个`, icon: 'list', link: { view: STATUS_VIEW, params: { kind: 'closed' }, target: 'main' } }, note: null, actions: [] }] }] : []
-  return [counted('未登记的目录', closed.count, [{ kind: 'list', items }, ...all])]
+  const all: Block[] = closed.count > closed.rows.length ? [{ kind: 'list', items: [{ cell: { text: tr`查看全部 ${closed.count} 个`, icon: 'list', link: { view: STATUS_VIEW, params: { kind: 'closed' }, target: 'main' } }, note: null, actions: [] }] }] : []
+  return [counted(tr`未登记的目录`, closed.count, [{ kind: 'list', items }, ...all])]
 }
 
 // ---- the page's rows ----

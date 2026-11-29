@@ -29,6 +29,8 @@
 
 每次跑测试用一个临时的根（`vitest.global-setup.ts`）：`HOME` 和 `PNEUMA_BASE_HOME` 都指到它下面，读不到这台机器真的家目录。要用这台机器上的什么，写进测试自己的临时家目录，用替身，不连真的服务。
 
+测试读的是源文：`vitest.global-setup.ts`、浏览器测试的配置和 `app/verify.sh` 都让产品说中文（`PNEUMA_BASE_LANG=zh`），不管这台机器说什么；测试自己起的进程也带上它。说哪种语言、怎么定，由 `language.test.ts` 一个测试说；每个键都译了、占位符对得上，是 `pnpm lint` 里的 `node scripts/i18n.mjs check` 的事，不是测试的。
+
 ## 不减的
 
 - 内核的全化表（`put-table`、`archive-table`、`bundle`、`positions`）和插件的规则表（同步的 `rules.test.ts`、部署的 `kit-model.test.ts`）。

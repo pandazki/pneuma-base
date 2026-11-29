@@ -20,6 +20,7 @@ import { ViewIcon } from './icons'
 import { cellFont, extras, fitColumns, naturalColumns, textRoom, textWidth } from './measure'
 import { DropView, StepsView } from './steps'
 import { localMoments } from './time'
+import { tr } from './tr'
 
 export const sameLink = (a: Link | null, b: { view: string; params: Record<string, string> } | null) =>
   a !== null && b !== null && a.view === b.view && JSON.stringify(Object.entries(a.params).sort()) === JSON.stringify(Object.entries(b.params).sort())
@@ -191,7 +192,7 @@ function TableView({ block: given }: { block: Extract<Block, { kind: 'table' }> 
                 </th>
               )
             })}
-            {withActions ? <th scope="col" aria-label="操作" /> : null}
+            {withActions ? <th scope="col" aria-label={tr`操作`} /> : null}
           </tr>
         </thead>
         <tbody onKeyDown={files ? (e) => files.onKeyDown(e) : onKeyDown} data-files={files ? '' : undefined}>
@@ -498,22 +499,22 @@ function PreviewView({ block }: { block: Extract<Block, { kind: 'preview' }> }) 
     [],
   )
 
-  if (loaded === null) return <div className="loading skeleton h-24" aria-label="预览加载中" />
+  if (loaded === null) return <div className="loading skeleton h-24" aria-label={tr`预览加载中`} />
   if (loaded.kind === 'image')
     return (
-      <figure className="card preview-image" aria-label="预览">
+      <figure className="card preview-image" aria-label={tr`预览`}>
         <img src={loaded.url} alt={block.path} />
       </figure>
     )
   if (loaded.kind === 'text')
     return (
-      <figure aria-label="预览">
+      <figure aria-label={tr`预览`}>
         <pre className="preview-text">{loaded.text}</pre>
-        {loaded.cut ? <figcaption className="caption">仅显示前 {TEXT_LIMIT.toLocaleString()} 个字符。</figcaption> : null}
+        {loaded.cut ? <figcaption className="caption">{tr`仅显示前 ${TEXT_LIMIT.toLocaleString()} 个字符。`}</figcaption> : null}
       </figure>
     )
-  if (loaded.kind === 'binary') return <p className="note">该文件不是文本或图片，无法预览。</p>
-  return <p className="note">无法读取文件。</p>
+  if (loaded.kind === 'binary') return <p className="note">{tr`该文件不是文本或图片，无法预览。`}</p>
+  return <p className="note">{tr`无法读取文件。`}</p>
 }
 
 /**
@@ -522,7 +523,7 @@ function PreviewView({ block }: { block: Extract<Block, { kind: 'preview' }> }) 
  */
 function EmbedView({ block }: { block: Extract<Block, { kind: 'embed' }> }) {
   const href = outsideUrl(block.url)
-  if (href === null) return <p className="note">不是 HTTP 或 HTTPS URL，无法显示：{block.url}</p>
+  if (href === null) return <p className="note">{tr`不是 HTTP 或 HTTPS URL，无法显示：${block.url}`}</p>
   const sandbox = new URL(href).origin === window.location.origin ? 'allow-scripts' : 'allow-scripts allow-same-origin'
   return (
     <figure className="card embed" aria-label={block.title}>
@@ -533,7 +534,7 @@ function EmbedView({ block }: { block: Extract<Block, { kind: 'embed' }> }) {
           {href}
         </span>
         <a href={href} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-quiet">
-          在新标签页中打开
+          {tr`在新标签页中打开`}
           <ExternalLink strokeWidth={2} aria-hidden />
         </a>
       </figcaption>
@@ -547,7 +548,7 @@ function EmbedView({ block }: { block: Extract<Block, { kind: 'embed' }> }) {
  * hint; on a page past the first, the way back under it.
  */
 function EmptyMessage({ text, page }: { text: string; page?: Paging | undefined }) {
-  const end = text.indexOf('。')
+  const end = text.search(/[。！？]|[.!?](?=\s)/)
   const [title, hint] = end > 0 && end < text.length - 1 ? [text.slice(0, end + 1), text.slice(end + 1)] : [text, null]
   const empty = <EmptyView block={{ kind: 'empty', title, hint }} />
   if (!turns(page) || page.prev === null) return empty
@@ -617,7 +618,7 @@ export function BlockView({ block }: { block: Block }) {
       return (
         <p className="unknown">
           <CircleHelp strokeWidth={2} aria-hidden />
-          不支持的块类型：{String((block as { kind?: unknown }).kind)}
+          {tr`不支持的块类型：${String((block as { kind?: unknown }).kind)}`}
         </p>
       )
   }
@@ -629,7 +630,7 @@ export function Blocks({ blocks }: { blocks: Block[] }) {
   if (first?.kind === 'tree' && rest.length > 0) {
     return (
       <div className="blocks-aside">
-        <nav className="blocks-aside-tree" aria-label="文件夹">
+        <nav className="blocks-aside-tree" aria-label={tr`文件夹`}>
           <TreeView block={first} />
         </nav>
         <Blocks blocks={rest} />

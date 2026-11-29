@@ -4,11 +4,12 @@ import SwiftUI
 
 /// This machine's settings, in the settings window (⌘,), and as rows of the configuration page in the
 /// app. The two conveniences are off until the owner turns them on: `pneuma-base` on the PATH of the
-/// owner's own terminal, and opening at login. 外观 and 直接拷入的文件记为我添加 are here too, and in the menus.
+/// owner's own terminal, and opening at login. 外观, 语言 and 直接拷入的文件记为我导入 are here too, and in the menus.
 @MainActor
 final class MachineSettings: ObservableObject {
   let launcher: URL
   @Published var appearance: Appearance { didSet { if appearance != oldValue { onAppearance?(appearance) } } }
+  @Published var language: Language { didSet { if language != oldValue { onLanguage?(language) } } }
   @Published var ownerFiles: Bool { didSet { if ownerFiles != oldValue { onOwnerFiles?(ownerFiles) } } }
   /// The symbolic link to the launcher the app put in a folder on the owner's PATH, if it did.
   @Published private(set) var link: String?
@@ -21,12 +22,14 @@ final class MachineSettings: ObservableObject {
   @Published private(set) var login = SMAppService.mainApp.status
   @Published private(set) var loginNote: String?
   var onAppearance: ((Appearance) -> Void)?
+  var onLanguage: ((Language) -> Void)?
   var onOwnerFiles: ((Bool) -> Void)?
   var onLink: ((String?) -> Void)?
 
-  init(launcher: URL, appearance: Appearance, ownerFiles: Bool, link: String?) {
+  init(launcher: URL, appearance: Appearance, language: Language, ownerFiles: Bool, link: String?) {
     self.launcher = launcher
     self.appearance = appearance
+    self.language = language
     self.ownerFiles = ownerFiles
     self.link = link.flatMap { (try? FileManager.default.destinationOfSymbolicLink(atPath: $0)) == launcher.path ? $0 : nil }
   }
@@ -54,7 +57,7 @@ final class MachineSettings: ObservableObject {
     switch (ProcessInfo.processInfo.environment["SHELL"].map { ($0 as NSString).lastPathComponent }) ?? "zsh" {
     case "bash": "~/.bash_profile"
     case "zsh": "~/.zshrc"
-    default: "shell 配置文件"
+    default: L("shell 配置文件")
     }
   }
 
@@ -64,11 +67,11 @@ final class MachineSettings: ObservableObject {
     let path = (dir as NSString).appendingPathComponent("pneuma-base")
     let fm = FileManager.default
     if let to = try? fm.destinationOfSymbolicLink(atPath: path) {
-      guard to == launcher.path else { return refuse("\(path) 已存在指向其他位置的 pneuma-base，未修改。") }
+      guard to == launcher.path else { return refuse(L("{0} 已存在指向其他位置的 pneuma-base，未修改。", path)) }
     } else if fm.fileExists(atPath: path) {
-      return refuse("\(path) 已存在非本应用创建的 pneuma-base，未修改。")
+      return refuse(L("{0} 已存在非本应用创建的 pneuma-base，未修改。", path))
     } else {
-      do { try fm.createSymbolicLink(atPath: path, withDestinationPath: launcher.path) } catch { return refuse("无法在 \(dir) 中创建链接：\(error.localizedDescription)") }
+      do { try fm.createSymbolicLink(atPath: path, withDestinationPath: launcher.path) } catch { return refuse(L("无法在 {0} 中创建链接：{1}", dir, error.localizedDescription)) }
     }
     link = path
     pathNote = nil
@@ -100,18 +103,18 @@ final class MachineSettings: ObservableObject {
       if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
       loginNote = nil
     } catch {
-      loginNote = "无法设置：\(error.localizedDescription)"
+      loginNote = L("无法设置：{0}", error.localizedDescription)
     }
     login = SMAppService.mainApp.status
-    if login == .requiresApproval { loginNote = "请在「系统设置 › 通用 › 登录项」中允许 Pneuma Base。" }
+    if login == .requiresApproval { loginNote = L("请在「系统设置 › 通用 › 登录项」中允许 Pneuma Base。") }
     Log.line("settings: login item \(login.rawValue)\(loginNote.map { " (\($0))" } ?? "")")
   }
 
   var loginWord: String {
     switch login {
-    case .enabled: "已启用"
-    case .requiresApproval: "需在系统设置中允许"
-    default: "已停用"
+    case .enabled: L("已启用")
+    case .requiresApproval: L("需在系统设置中允许")
+    default: L("已停用")
     }
   }
 
@@ -156,12 +159,13 @@ final class MachineSettings: ObservableObject {
   /// The settings in words, for verify.sh.
   var text: String {
     [
-      "外观：\(appearance.word)",
-      "直接拷入的文件记为我添加：\(ownerFiles ? "已启用" : "已停用")",
-      "安装命令行工具：\(link.map { "已启用，\($0)" } ?? "已停用")",
-      "PATH 中可写入的文件夹：\((folders ?? []).joined(separator: "、"))",
-      "登录时启动：\(loginWord)",
-      "命令路径：\(launcher.path)",
+      L("外观：{0}", appearance.word),
+      L("语言：{0}", language.word),
+      L("直接拷入的文件记为我导入：{0}", ownerFiles ? L("已启用") : L("已停用")),
+      L("安装命令行工具：{0}", link.map { L("已启用，{0}", $0) } ?? L("已停用")),
+      L("PATH 中可写入的文件夹：{0}", (folders ?? []).joined(separator: L("、"))),
+      L("登录时启动：{0}", loginWord),
+      L("命令路径：{0}", launcher.path),
     ].joined(separator: "\n") + "\n"
   }
 }
@@ -174,35 +178,38 @@ struct SettingsView: View {
   var body: some View {
     Form {
       Section {
-        Picker("外观", selection: $model.appearance) {
+        Picker(L("外观"), selection: $model.appearance) {
           ForEach(Appearance.allCases, id: \.self) { Text($0.word).tag($0) }
         }
         .pickerStyle(.segmented)
+        Picker(L("语言"), selection: $model.language) {
+          ForEach(Language.allCases, id: \.self) { Text($0.word).tag($0) }
+        }
       }
       Section {
-        Toggle("直接拷入的文件记为我添加", isOn: $model.ownerFiles)
-        note("启用后，在访达中拷入资料库或直接修改的文件，记为我导入或我修改（检测到）。")
+        Toggle(L("直接拷入的文件记为我导入"), isOn: $model.ownerFiles)
+        note(L("启用后，在访达中拷入资料库或直接修改的文件，记为我导入或我修改（检测到）。"))
       }
       Section {
-        Toggle("安装命令行工具", isOn: Binding(get: { model.link != nil }, set: { on in
+        Toggle(L("安装命令行工具"), isOn: Binding(get: { model.link != nil }, set: { on in
           if on { model.link(in: model.folder) } else { model.unlink() }
         }))
         .disabled(model.link == nil && (model.folders ?? []).isEmpty)
         if let link = model.link {
-          note("已在 \(tilde(link)) 创建指向本机命令的链接。停用后移除该链接。")
+          note(L("已在 {0} 创建指向本机命令的链接。停用后移除该链接。", tilde(link)))
         } else if model.launcherOnPath {
-          note("\(tilde(model.launcher.deletingLastPathComponent().path)) 已在 PATH 中，可在终端中直接运行 pneuma-base。")
+          note(L("{0} 已在 PATH 中，可在终端中直接运行 pneuma-base。", tilde(model.launcher.deletingLastPathComponent().path)))
         } else if let folders = model.folders, !folders.isEmpty {
-          Picker("安装位置", selection: $model.folder) {
+          Picker(L("安装位置"), selection: $model.folder) {
             ForEach(folders, id: \.self) { Text(tilde($0)).tag($0) }
           }
-          note("在所选文件夹中创建名为 pneuma-base 的链接，指向本机命令。可选文件夹为 PATH 中可写入的文件夹。")
+          note(L("在所选文件夹中创建名为 pneuma-base 的链接，指向本机命令。可选文件夹为 PATH 中可写入的文件夹。"))
         } else if model.folders != nil {
-          note("PATH 中没有可写入的文件夹。请将以下一行添加到 \(model.profileFile)，然后打开新的终端窗口：")
+          note(L("PATH 中没有可写入的文件夹。请将以下一行添加到 {0}，然后打开新的终端窗口：", model.profileFile))
           HStack {
             Text(model.profileLine).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
             Spacer()
-            Button("复制") {
+            Button(L("复制")) {
               NSPasteboard.general.clearContents()
               NSPasteboard.general.setString(model.profileLine, forType: .string)
             }
@@ -211,12 +218,12 @@ struct SettingsView: View {
         if let problem = model.pathNote { note(problem).foregroundStyle(.red) }
       }
       Section {
-        Toggle("登录时启动", isOn: Binding(get: { model.login == .enabled || model.login == .requiresApproval }, set: { model.setLogin($0) }))
+        Toggle(L("登录时启动"), isOn: Binding(get: { model.login == .enabled || model.login == .requiresApproval }, set: { model.setLogin($0) }))
         if let problem = model.loginNote { note(problem) }
       }
       Section {
-        LabeledContent("命令路径") { Text(tilde(model.launcher.path)).font(.system(.callout, design: .monospaced)).textSelection(.enabled) }
-        note("已连接的 Agent 通过此路径运行 pneuma-base。应用每次启动时将其指向内置的 Node 与命令行工具，移动或更新应用后重新打开一次即可。")
+        LabeledContent(L("命令路径")) { Text(tilde(model.launcher.path)).font(.system(.callout, design: .monospaced)).textSelection(.enabled) }
+        note(L("已连接的 Agent 通过此路径运行 pneuma-base。应用每次启动时将其指向内置的 Node 与命令行工具，移动或更新应用后重新打开一次即可。"))
       }
     }
     .formStyle(.grouped)
@@ -254,10 +261,13 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
 
   func windowWillClose(_ notification: Notification) { onClose?() }
 
+  /// The window's title after the language changed; the form follows the model by itself.
+  func retitle() { window?.title = L("设置") }
+
   private func make() -> NSWindow {
     let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
     window.styleMask = [.titled, .closable]
-    window.title = "设置"
+    window.title = L("设置")
     window.isReleasedWhenClosed = false
     window.delegate = self
     self.window = window

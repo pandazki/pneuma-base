@@ -10,6 +10,7 @@ import { exists, scratchName } from './machine-files.js'
 import { machineProgram } from './providers.js'
 import { command, done, type KernelCommand } from './kernel-command.js'
 import type { Env } from './products.js'
+import { tr } from './tr.js'
 
 /** How a pneuma-base runs from a program that has no shell profile: the node program and the command line's entry file. */
 export type CommandLine = { node: string; entry: string }
@@ -25,8 +26,8 @@ const shWord = (word: string) => `'${word.replaceAll("'", `'\\''`)}'`
 function launcherText({ node, entry, home }: Launcher): string {
   return [
     '#!/bin/sh',
-    '# 本机的 pneuma-base。已连接的 Agent 按此路径运行它；路径不变，内容由提供命令行的一方保持最新：',
-    '# Pneuma Base 应用每次启动时，或运行 pneuma-base launcher install 时。',
+    tr`# 本机的 pneuma-base。已连接的 Agent 按此路径运行它；路径不变，内容由提供命令行的一方保持最新：`,
+    tr`# Pneuma Base 应用每次启动时，或运行 pneuma-base launcher install 时。`,
     `PNEUMA_BASE_HOME=${shWord(home)}`,
     'export PNEUMA_BASE_HOME',
     `exec ${shWord(node)} ${shWord(entry)} "$@"`,
@@ -63,12 +64,12 @@ async function readLauncher(path: string): Promise<Launcher | null | 'missing'> 
  */
 export async function launcherProblems(path: string): Promise<string[]> {
   const l = await readLauncher(path)
-  if (l === 'missing') return [`命令 ${path} 已缺失`]
-  if (l === null) return [`命令 ${path} 无法解析，不是 pneuma-base 写入的`]
+  if (l === 'missing') return [tr`命令 ${path} 已缺失`]
+  if (l === null) return [tr`命令 ${path} 无法解析，不是 pneuma-base 写入的`]
   return [
-    ...((await exists(l.node)) ? [] : [`命令 ${path} 指向的 node 已缺失（${l.node}）`]),
-    ...((await exists(l.entry)) ? [] : [`命令 ${path} 指向的命令行程序已缺失（${l.entry}）`]),
-    ...(resolve(l.home) === resolve(path, '../..') ? [] : [`命令 ${path} 使用了另一个家目录（${l.home}）`]),
+    ...((await exists(l.node)) ? [] : [tr`命令 ${path} 指向的 node 已缺失（${l.node}）`]),
+    ...((await exists(l.entry)) ? [] : [tr`命令 ${path} 指向的命令行程序已缺失（${l.entry}）`]),
+    ...(resolve(l.home) === resolve(path, '../..') ? [] : [tr`命令 ${path} 使用了另一个家目录（${l.home}）`]),
   ]
 }
 
@@ -121,12 +122,12 @@ export async function ensureLauncher(home: string, env: Env): Promise<Installed>
 }
 
 /** The launcher in words: where it is and what it runs. */
-export const ranText = ({ launcher: l }: Installed): string => `命令：${l.path}，运行 ${l.node} ${l.entry}`
+export const ranText = ({ launcher: l }: Installed): string => tr`命令：${l.path}，运行 ${l.node} ${l.entry}`
 
 export const launcherInstall: KernelCommand = command({
   name: 'launcher install',
-  act: { kind: 'installed', name: 'pneuma-base 命令' },
-  summary: '使本机的 pneuma-base 命令（$PNEUMA_BASE_HOME/bin/pneuma-base）指向当前命令行；已连接的 Agent 均按此路径运行',
+  act: { kind: 'installed', name: tr`pneuma-base 命令` },
+  summary: tr`使本机的 pneuma-base 命令（$PNEUMA_BASE_HOME/bin/pneuma-base）指向当前命令行；已连接的 Agent 均按此路径运行`,
   params: {},
   destructive: false,
   ownerOnly: true,
@@ -134,7 +135,7 @@ export const launcherInstall: KernelCommand = command({
   async run(_values, call) {
     const installed = await installLauncher(call.ctx.home, thisCommandLine(call.env))
     const { path, node, entry, home } = installed.launcher
-    const text = installed.changed ? `已写入 ${path}：运行 ${node} ${entry}，家目录 ${home}。已连接的 Agent 均按此路径运行。` : `${path} 已指向当前命令行，未修改。`
+    const text = installed.changed ? tr`已写入 ${path}：运行 ${node} ${entry}，家目录 ${home}。已连接的 Agent 均按此路径运行。` : tr`${path} 已指向当前命令行，未修改。`
     return done(text, installed)
   },
 })

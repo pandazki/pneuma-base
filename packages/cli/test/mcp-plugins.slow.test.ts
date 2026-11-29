@@ -24,7 +24,7 @@ describe('the plugins under plugins/ as MCP tools', () => {
   const root = tempDir('pb-example-plugins-')
   const home = tempDir('pb-home-')
   const lib = join(tempDir(), 'lib')
-  const env = { PATH: process.env.PATH ?? '', HOME: home, PNEUMA_BASE_HOME: join(home, '.pneuma-base') }
+  const env = { PATH: process.env.PATH ?? '', PNEUMA_BASE_LANG: process.env.PNEUMA_BASE_LANG ?? 'zh', HOME: home, PNEUMA_BASE_HOME: join(home, '.pneuma-base') }
   const npmEnv = { ...env, npm_config_cache: process.env.npm_config_cache ?? join(homedir(), '.npm'), npm_config_update_notifier: 'false' }
   const run = (cwd: string, command: string, args: string[], extra: Record<string, string> = {}) => {
     const r = spawnSync(command, args, { cwd, env: { ...env, ...extra }, input: '', encoding: 'utf8', timeout: 240_000 })

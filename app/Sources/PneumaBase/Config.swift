@@ -47,7 +47,7 @@ struct Config: Sendable {
   /// variables of whoever launched it, which would make the command line treat them as an agent.
   var childEnvironment: [String: String] {
     let env = ProcessInfo.processInfo.environment
-    var out = ["PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin", "PNEUMA_BASE_HOME": home.path]
+    var out = ["PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin", "PNEUMA_BASE_HOME": home.path, "PNEUMA_BASE_LANG": Speech.spoken.rawValue]
     for key in ["HOME", "USER", "LOGNAME", "TMPDIR", "LANG"] { out[key] = env[key] }
     return out
   }
@@ -112,9 +112,9 @@ enum Appearance: String, CaseIterable, Codable {
 
   var word: String {
     switch self {
-    case .system: "跟随系统"
-    case .light: "浅色"
-    case .dark: "深色"
+    case .system: L("跟随系统")
+    case .light: L("浅色")
+    case .dark: L("深色")
     }
   }
 
@@ -132,13 +132,15 @@ enum Appearance: String, CaseIterable, Codable {
 struct Prefs: Codable {
   var libraries: [String] = []
   var current: String?
-  /// 直接拷入的文件记为我添加: the watcher registers a file that appeared outside the tools as the
+  /// 直接拷入的文件记为我导入: the watcher registers a file that appeared outside the tools as the
   /// owner's, seen rather than said, and records a direct change as seen. Unset means on.
   var ownerFiles: Bool?
   /// The symbolic link to the launcher that 安装命令行工具 put on the owner's PATH; unset means off.
   var pathLink: String?
   /// 外观: unset means following the system.
   var appearance: Appearance?
+  /// 语言: unset means the system's.
+  var language: Language?
   /// The last cursor the watcher heard from storage's subscription, by library folder: the next subscription starts there.
   var cursors: [String: String]?
 

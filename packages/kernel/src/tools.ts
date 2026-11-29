@@ -9,9 +9,19 @@ import { storageOf, type Area, type Source, type Storage, type StorageProgress }
 import { loggedStorage } from './tool-log.js'
 import { rankHits, searchTerms, SENTENCE_HITS } from './terms.js'
 import { enclosingBundle, markBundle, ITEM_FILES, ITEM_RULE, whatIs } from './items.js'
+import { tr } from './tr.js'
+
+/** What storage is doing to a place while it reports progress. */
+type StorageStep = 'read' | 'write'
 
 /** Hears storage's progress on one read or write of the place, for the operation's named whole pass. */
-type StorageHeard = (place: Place, verb: '读取' | '写入', progress: StorageProgress) => void
+type StorageHeard = (place: Place, step: StorageStep, progress: StorageProgress) => void
+
+/** A step under way, in words: the place, and how many of its files are done. */
+const STEP_WORDS: Record<StorageStep, (place: Place, p: StorageProgress) => string> = {
+  read: (place, p) => tr`正在读取 ${place}：${p.files} / ${p.total_files} 个文件`,
+  write: (place, p) => tr`正在写入 ${place}：${p.files} / ${p.total_files} 个文件`,
+}
 
 /**
  * The channel of a named whole pass as a plugin gets it: its own reports go through as they are, and
@@ -28,10 +38,10 @@ export function relayedPass(pass: Pass): { pass: Pass; heard: StorageHeard } {
       },
       stopped: () => pass.stopped(),
     },
-    heard(place, verb, p) {
+    heard(place, step, p) {
       if (p.total_files === null || p.total_files < 2) return
-      const step = `正在${verb} ${place}：${p.files} / ${p.total_files} 个文件`
-      pass.report({ done: last.done, total: last.total, ...(last.atLeast ? { atLeast: true } : {}), text: last.text === '' ? step : `${last.text} · ${step}` })
+      const line = STEP_WORDS[step](place, p)
+      pass.report({ done: last.done, total: last.total, ...(last.atLeast ? { atLeast: true } : {}), text: last.text === '' ? line : `${last.text} · ${line}` })
     },
   }
 }
@@ -42,16 +52,16 @@ const DEEP = { rule: ITEM_RULE, limit: ITEM_FILES }
 /** One area as a plugin sees it: a directory's content always counted by the rule items follow. */
 function placeStore(area: Area, own: PluginName, heard?: StorageHeard): PlaceStore {
   const source = (from: WriteSource): Source => ('place' in from ? { place: from.place, ...(from.own ? { records: own } : {}) } : from)
-  const progress = (place: Place, verb: '读取' | '写入') => (heard === undefined ? {} : { progress: (p: StorageProgress) => heard(place, verb, p) })
+  const progress = (place: Place, step: StorageStep) => (heard === undefined ? {} : { progress: (p: StorageProgress) => heard(place, step, p) })
   return {
     glance: (places) => area.glance(places),
     overview: (place, opts) => area.overview(place, opts),
     look: (places, opts = {}) => area.look(places, opts.deep ? { deep: DEEP } : {}),
     lookRows: (table, field, { deep, ...opts } = {}) => area.lookRows({ place: own, table, field }, { ...opts, ...(deep ? { deep: DEEP } : {}) }),
-    content: (place, opts = {}) => area.content(place, { rule: ITEM_RULE, limit: opts.limit ?? ITEM_FILES, ...(opts.manifest === undefined ? {} : { manifest: opts.manifest }), ...progress(place, '读取') }),
+    content: (place, opts = {}) => area.content(place, { rule: ITEM_RULE, limit: opts.limit ?? ITEM_FILES, ...(opts.manifest === undefined ? {} : { manifest: opts.manifest }), ...progress(place, 'read') }),
     read: (place, opts) => area.read(place, opts),
     write: (place, from, expect, opts = {}) =>
-      area.write(place, source(from), expect, { rule: ITEM_RULE, limit: opts.limit ?? ITEM_FILES, ...(opts.hold === undefined ? {} : { hold: opts.hold }), ...progress(place, '写入') }),
+      area.write(place, source(from), expect, { rule: ITEM_RULE, limit: opts.limit ?? ITEM_FILES, ...(opts.hold === undefined ? {} : { hold: opts.hold }), ...progress(place, 'write') }),
     move: (from, to, expect, opts) => area.move(from, to, expect, opts),
     remove: (place, expect, opts) => area.remove(place, expect, opts),
   }

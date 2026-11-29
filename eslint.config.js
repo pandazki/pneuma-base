@@ -166,6 +166,7 @@ const MAY_TOUCH_FILES = {
   'packages/cli/src/io.ts': "the system's program that opens a page in the person's browser",
   'packages/cli/src/verbs.ts': "whether a path an agent typed names a file or a folder, before the kernel parses it",
   'packages/cli/src/scaffold.ts': 'the plugin project plugin new writes where the person says, outside every library, and the standard it points to',
+  'packages/sdk/src/locale.ts': "the machine's language file under $PNEUMA_BASE_HOME, read once as a process starts",
   'packages/sdk/src/testkit/run.ts': 'the test kit: it starts the command line on sandbox libraries',
   'packages/sdk/src/testkit/sandbox.ts': 'the test kit: it makes sandbox libraries in a temporary folder and starts the command line and the UI server on them',
   'packages/sdk/src/testkit/conformance.ts': "the test kit: it looks at a sandbox library from outside, as a person's file manager does, to see what a plugin changed",

@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { writeAtomic } from './machine-files.js'
 import { openLibrary } from './library.js'
 import type { Grant, GrantId, Library, PluginTable } from '@pneuma-base/sdk'
+import { tr } from './tr.js'
 
 /** A grant's name is also a file name and part of a skill name, so it stays short and plain. */
 export const GRANT_NAME = /^[a-z0-9][a-z0-9-]{0,40}$/
@@ -41,10 +42,10 @@ type ResolvedGrant =
 /** The gate for `@<name>`: the local grant file, its library, and the grant still present in that library's configuration. */
 export async function resolveGrant(home: string, name: string, table: PluginTable): Promise<ResolvedGrant> {
   const file = GRANT_NAME.test(name) ? await readGrantFile(home, name) : null
-  if (!file) return { ok: false, reason: 'no-such-grant', text: `本机没有名为 ${name} 的授权（${grantFilePath(home, name)}）` }
+  if (!file) return { ok: false, reason: 'no-such-grant', text: tr`本机没有名为 ${name} 的授权（${grantFilePath(home, name)}）` }
   const library = await openLibrary(file.library, table)
-  if (!library) return { ok: false, reason: 'no-library', text: `授权 ${name} 指向的资料库不存在：${file.library}` }
+  if (!library) return { ok: false, reason: 'no-library', text: tr`授权 ${name} 指向的资料库不存在：${file.library}` }
   const grant = library.config.grants.find((g) => g.id === file.grant)
-  if (!grant) return { ok: false, reason: 'grant-revoked', text: `授权 ${name} 已被所有者撤销` }
+  if (!grant) return { ok: false, reason: 'grant-revoked', text: tr`授权 ${name} 已被所有者撤销` }
   return { ok: true, library, grant }
 }

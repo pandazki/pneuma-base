@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import type { Actor, Grant, Session } from '@pneuma-base/sdk'
+import { sentences, type Actor, type Grant, type Session } from '@pneuma-base/sdk'
 import { AGENT_PRODUCTS, homeOf, type AgentProduct, type Env } from './products.js'
+import { tr } from './tr.js'
 
 export type { Env } from './products.js'
 
@@ -43,9 +44,9 @@ export function identifyActor(input: { grant: Grant | null; as: string | null; e
 
 /** What shows the call comes from an agent session, in words for the refusal; null when nothing does. */
 function agentSessionSign(env: Env, viaGrant: boolean): string | null {
-  if (viaGrant) return '调用带有授权'
+  if (viaGrant) return tr`调用带有授权`
   const name = [...SESSION_VARIABLES, ...RECOGNISED.flatMap((p) => p.markers)].find((n) => Boolean(env[n]))
-  return name === undefined ? null : `环境中有 ${name}`
+  return name === undefined ? null : tr`环境中有 ${name}`
 }
 
 /**
@@ -53,16 +54,18 @@ function agentSessionSign(env: Env, viaGrant: boolean): string | null {
  * defence, K7), or an actor named an agent with `--as`. Null when nothing does.
  */
 export function agentSign(env: Env, viaGrant: boolean, actor: Actor): string | null {
-  return agentSessionSign(env, viaGrant) ?? (actor.kind === 'agent' ? `调用者为 Agent ${actor.name}` : null)
+  return agentSessionSign(env, viaGrant) ?? (actor.kind === 'agent' ? tr`调用者为 Agent ${actor.name}` : null)
 }
 
 /**
  * The refusal, in an agent's session, of what only the owner does: an owner command, or a page of
- * management, in the same words. `why`: what makes it the owner's beyond being the owner's to decide,
- * such as losing data; `ask`: the line that asks the owner for it, when it may be asked for.
+ * management, in the same words. `losesData`: it is the owner's also because it loses data; `ask`:
+ * the line that asks the owner for it, when it may be asked for.
  */
-export function ownerOnlyRefusal(name: string, why: string | null, sign: string, ask: string | null = null): string {
-  const head = `「${name}」${why === null ? '' : `${why}，`}仅所有者可执行，不能在 Agent 会话中执行（${sign}）。`
-  if (ask !== null) return `${head}可提交请求，写明原因，由所有者批准：\n${ask}`
-  return `${head}请所有者在自己的终端中执行，或运行 pneuma-base view 在管理界面中操作。`
+export function ownerOnlyRefusal(name: string, losesData: boolean, sign: string, ask: string | null = null): string {
+  const head = losesData
+    ? tr`「${name}」将丢失数据，仅所有者可执行，不能在 Agent 会话中执行（${sign}）。`
+    : tr`「${name}」仅所有者可执行，不能在 Agent 会话中执行（${sign}）。`
+  if (ask !== null) return `${sentences(head, tr`可提交请求，写明原因，由所有者批准：`)}\n${ask}`
+  return sentences(head, tr`请所有者在自己的终端中执行，或运行 pneuma-base view 在管理界面中操作。`)
 }

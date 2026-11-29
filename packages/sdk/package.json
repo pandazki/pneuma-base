@@ -1,6 +1,6 @@
 {
   "name": "@pneuma-base/sdk",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -20,6 +20,10 @@
     "./frame": {
       "types": "./dist/frame.d.ts",
       "default": "./dist/frame.js"
+    },
+    "./i18n": {
+      "types": "./dist/i18n.d.ts",
+      "default": "./dist/i18n.js"
     }
   },
   "files": [

@@ -9,6 +9,7 @@ import { Kbd, MAC, Menu } from './controls'
 import { ViewIcon } from './icons'
 import { IN_SHELL } from './shell'
 import { clockTime } from './time'
+import { tr } from './tr'
 
 /** How often the page asks whether the library changed. */
 export const POLL_MS = 2000
@@ -74,7 +75,7 @@ export function Sidebar({ state, current, rail, down, changedAt, onSelect, onSea
   const listed = [...groups.flatMap((g) => g.views), ...foot]
   const here = entryOf(state.views, current)[0]?.id ?? current
   const tabbable = listed.some((v) => v.id === here) ? here : (listed[0]?.id ?? null)
-  const fresh = down ? '无法连接服务' : changedAt ? `自动更新 · 最近变更 ${clockTime(changedAt)}` : `自动更新：每 ${POLL_MS / 1000} 秒检查资料库变更`
+  const fresh = down ? tr`无法连接服务` : changedAt ? tr`自动更新 · 最近变更 ${clockTime(changedAt)}` : tr`自动更新：每 ${POLL_MS / 1000} 秒检查资料库变更`
 
   // ↑ ↓ Home End move between the pages; only the current one is in the Tab order.
   const onNavKey = (e: KeyboardEvent) => {
@@ -100,7 +101,7 @@ export function Sidebar({ state, current, rail, down, changedAt, onSelect, onSea
     </button>
   )
   const toggle = (
-    <button type="button" className="icon-btn side-toggle" aria-label={rail ? '展开侧边栏' : '收起侧边栏'} data-tip={`${rail ? '展开侧边栏' : '收起侧边栏'}${MAC ? ' ⌃⌘S' : ''}`} onClick={onToggle}>
+    <button type="button" className="icon-btn side-toggle" aria-label={rail ? tr`展开侧边栏` : tr`收起侧边栏`} data-tip={`${rail ? tr`展开侧边栏` : tr`收起侧边栏`}${MAC ? ' ⌃⌘S' : ''}`} onClick={onToggle}>
       <PanelLeft strokeWidth={1.75} aria-hidden />
     </button>
   )
@@ -115,12 +116,12 @@ export function Sidebar({ state, current, rail, down, changedAt, onSelect, onSea
         ) : null}
         <div className="side-head">
           <Menu
-            label="资料库"
+            label={tr`资料库`}
             entries={[
-              { label: '复制资料库路径', icon: <Copy strokeWidth={1.75} />, onSelect: () => void navigator.clipboard.writeText(root).catch(() => undefined) },
-              { label: '命令面板', icon: <Command strokeWidth={1.75} />, keys: MAC ? '⌘K' : 'Ctrl K', onSelect: onSearch },
+              { label: tr`复制资料库路径`, icon: <Copy strokeWidth={1.75} />, onSelect: () => void navigator.clipboard.writeText(root).catch(() => undefined) },
+              { label: tr`命令面板`, icon: <Command strokeWidth={1.75} />, keys: MAC ? '⌘K' : 'Ctrl K', onSelect: onSearch },
               'separator',
-              { label: rail ? '展开侧边栏' : '收起侧边栏', icon: <PanelLeft strokeWidth={1.75} />, keys: MAC ? '⌃⌘S' : undefined, onSelect: onToggle },
+              { label: rail ? tr`展开侧边栏` : tr`收起侧边栏`, icon: <PanelLeft strokeWidth={1.75} />, keys: MAC ? '⌃⌘S' : undefined, onSelect: onToggle },
             ]}
             trigger={({ ref, open, toggle: show, onKeyDown }) => (
               <button ref={ref} type="button" className="lib-btn" aria-haspopup="menu" aria-expanded={open} data-tip={state.library?.shown ?? root} onClick={show} onKeyDown={onKeyDown}>
@@ -135,12 +136,12 @@ export function Sidebar({ state, current, rail, down, changedAt, onSelect, onSea
           <span key={changedAt?.getTime() ?? 0} className="fresh" role="img" aria-label={fresh} data-tip={fresh} data-down={down || undefined} data-pulse={(changedAt !== null && !down) || undefined} />
           {IN_SHELL ? null : toggle}
         </div>
-        <button type="button" className="side-search" aria-label="搜索或前往" data-tip={rail ? '搜索或前往' : undefined} onClick={onSearch}>
+        <button type="button" className="side-search" aria-label={tr`搜索或前往`} data-tip={rail ? tr`搜索或前往` : undefined} onClick={onSearch}>
           <Search strokeWidth={2} aria-hidden />
-          <span>搜索或前往…</span>
+          <span>{tr`搜索或前往…`}</span>
           <Kbd keys={['⌘', 'K']} />
         </button>
-        <nav ref={nav} aria-label="导航" className="side-nav" onKeyDown={onNavKey}>
+        <nav ref={nav} aria-label={tr`导航`} className="side-nav" onKeyDown={onNavKey}>
           {groups.map((g, i) => (
             <div key={i} className="nav-group">
               {g.views.map(item)}

@@ -14,10 +14,11 @@ import { enclosingBundle, whatIsOne } from './items.js'
 import { isObject } from './call.js'
 import { elsewhereText, field, folderLink, IMAGE, itemLink, kernelAction, modified, nameOf, placeholderOf, sizeText, when } from './view-parts.js'
 import type { ViewerCall } from './viewer.js'
-import { isDescribed, isFailure, type Action, type Block, type Cell, type Context, type FileFacts, type LibraryPath, type PluginName, type PluginProblem, type TableRow } from '@pneuma-base/sdk'
+import { isDescribed, isFailure, sentences, type Action, type Block, type Cell, type Context, type FileFacts, type LibraryPath, type PluginName, type PluginProblem, type TableRow } from '@pneuma-base/sdk'
+import { tr } from './tr.js'
 
 const archiveAction = (kind: 'archive' | 'unarchive', path: LibraryPath): Action => ({
-  label: kind === 'archive' ? '归档' : '取消归档',
+  label: kind === 'archive' ? tr`归档` : tr`取消归档`,
   tone: 'default',
   confirm: null,
   inputs: [],
@@ -29,7 +30,7 @@ const archiveAction = (kind: 'archive' | 'unarchive', path: LibraryPath): Action
 
 /** Fetching a placeholder's content to this machine: inspect asked for the content with fetch. */
 const fetchAction = (path: LibraryPath): Action => ({
-  label: '下载内容',
+  label: tr`下载内容`,
   tone: 'default',
   confirm: null,
   inputs: [],
@@ -38,10 +39,10 @@ const fetchAction = (path: LibraryPath): Action => ({
 
 /** Moving an item within the library: put with --to, the whole of a bundle with it. */
 const moveAction = (path: LibraryPath): Action => ({
-  label: '移动',
+  label: tr`移动`,
   tone: 'default',
   confirm: null,
-  inputs: [field('to', '新路径', { value: path })],
+  inputs: [field('to', tr`新路径`, { value: path })],
   call: { face: 'agent', verb: 'put', request: { kind: 'move', from: path, to: '{to}' } },
   as: 'icon',
   icon: 'folder-input',
@@ -86,7 +87,7 @@ async function pluginSections(ctx: Context, path: LibraryPath, callable: Callabl
     } catch (error) {
       const message = messageOf(error)
       problems.push({ plugin: plugin.name, message })
-      blocks.push(section(`插件 ${pluginTitle(plugin)}`, [{ kind: 'empty', title: `插件 ${pluginTitle(plugin)} 出错，无法显示其内容`, hint: message }], plugin.name))
+      blocks.push(section(tr`插件 ${pluginTitle(plugin)}`, [{ kind: 'empty', title: tr`插件 ${pluginTitle(plugin)} 出错，无法显示其内容`, hint: message }], plugin.name))
     }
   }
   return { blocks, actions, problems }
@@ -106,14 +107,14 @@ export function facetFields(facets: Record<string, unknown> | undefined, modifie
     if (!isObject(facet)) continue
     if (name === 'fs') {
       // Created in the same minute it was last changed says nothing more than 修改时间 does.
-      if (typeof facet.created === 'string' && (modifiedAt === null || when(facet.created) !== when(modifiedAt))) out.push({ label: '创建时间', value: { text: when(facet.created), at: facet.created as FileFacts['modifiedAt'] } })
+      if (typeof facet.created === 'string' && (modifiedAt === null || when(facet.created) !== when(modifiedAt))) out.push({ label: tr`创建时间`, value: { text: when(facet.created), at: facet.created as FileFacts['modifiedAt'] } })
     } else if (name === 'macos') {
-      for (const url of strings(facet.where_from)) out.push({ label: '下载来源', value: /^https?:\/\//.test(url) ? { text: url, href: url } : { text: url, mono: true } })
-      if (typeof facet.quarantine === 'string') out.push({ label: '下载应用', value: { text: facet.quarantine } })
+      for (const url of strings(facet.where_from)) out.push({ label: tr`下载来源`, value: /^https?:\/\//.test(url) ? { text: url, href: url } : { text: url, mono: true } })
+      if (typeof facet.quarantine === 'string') out.push({ label: tr`下载应用`, value: { text: facet.quarantine } })
       const tags = strings(facet.tags)
-      if (tags.length > 0) out.push({ label: '标签', value: { text: tags.join('、'), icon: 'tag' } })
+      if (tags.length > 0) out.push({ label: tr`标签`, value: { text: tags.join(tr`、`), icon: 'tag' } })
     } else if (name === 'placeholder') {
-      out.push({ label: '本机', value: { text: elsewhereText(facet), icon: 'cloud-off', tag: { text: '未下载', tone: 'warn' } } })
+      out.push({ label: tr`本机`, value: { text: elsewhereText(facet), icon: 'cloud-off', tag: { text: tr`未下载`, tone: 'warn' } } })
     } else {
       for (const [key, value] of Object.entries(facet)) out.push({ label: `${name}.${key}`, value: { text: plain(value), mono: true, muted: true } })
     }
@@ -123,7 +124,7 @@ export function facetFields(facets: Record<string, unknown> | undefined, modifie
 
 /** What sets an item apart from the usual, in one line: that it is archived. What kind of item it is, the panel's icon says. */
 function departure(facts: FileFacts): Block[] {
-  return facts.archived ? [{ kind: 'text', tone: 'neutral', text: '已归档：取消归档后才能修改。' }] : []
+  return facts.archived ? [{ kind: 'text', tone: 'neutral', text: tr`已归档：取消归档后才能修改。` }] : []
 }
 
 /**
@@ -133,7 +134,7 @@ function departure(facts: FileFacts): Block[] {
  */
 async function levelSection(ctx: Context, dir: LibraryPath, params: Record<string, string>, rows: number, inItem: boolean): Promise<Block> {
   const level = await levelPage(ctx.library.root, dir, params, rows, 'item', new Set(), 'panel')
-  if (level === null) return section('内容', [{ kind: 'text', tone: 'warn', text: '无法读取目录内容。' }])
+  if (level === null) return section(tr`内容`, [{ kind: 'text', tone: 'warn', text: tr`无法读取目录内容。` }])
   const tableRows: TableRow[] = level.listed.map((listed) => {
     const { entry, kind } = listed
     const name = nameOf(entry.place)
@@ -152,8 +153,8 @@ async function levelSection(ctx: Context, dir: LibraryPath, params: Record<strin
       actions: [],
     }
   })
-  const table: Block = { kind: 'table', columns: [{ key: 'path', label: '名称' }, { key: 'size', label: '大小' }], rows: tableRows, empty: '目录为空', page: level.paging }
-  return section('内容', [table], undefined, level.paging.atLeast ? null : level.paging.total)
+  const table: Block = { kind: 'table', columns: [{ key: 'path', label: tr`名称` }, { key: 'size', label: tr`大小` }], rows: tableRows, empty: tr`目录为空`, page: level.paging }
+  return section(tr`内容`, [table], undefined, level.paging.atLeast ? null : level.paging.total)
 }
 
 /**
@@ -169,18 +170,18 @@ async function itemSections(ctx: Context, facts: FileFacts, bundle: LibraryPath 
   const record: Block = {
     kind: 'fields',
     fields: [
-      ...(bundle !== null ? [{ label: '位置', value: { text: bundle, mono: true, icon: 'package' as const, link: itemLink(bundle) } }] : []),
-      { label: '类型', value: { text: facts.kind === 'bundle' ? '条目（带标记的目录）' : '文件' } },
-      ...(facts.size !== null ? [{ label: '大小', value: { text: sizeText(facts.size) } }] : []),
-      { label: '修改时间', value: modified(facts.modifiedAt) },
-      ...(facts.fingerprint !== null ? [{ label: '内容哈希', value: { text: facts.fingerprint.slice(0, 16), mono: true, muted: true } }] : []),
+      ...(bundle !== null ? [{ label: tr`位置`, value: { text: bundle, mono: true, icon: 'package' as const, link: itemLink(bundle) } }] : []),
+      { label: tr`类型`, value: { text: facts.kind === 'bundle' ? tr`条目（带标记的目录）` : tr`普通文件` } },
+      ...(facts.size !== null ? [{ label: tr`大小`, value: { text: sizeText(facts.size) } }] : []),
+      { label: tr`修改时间`, value: modified(facts.modifiedAt) },
+      ...(facts.fingerprint !== null ? [{ label: tr`内容哈希`, value: { text: facts.fingerprint.slice(0, 16), mono: true, muted: true } }] : []),
     ],
   }
   // Folded unless storage told something worth reading, such as where it was downloaded from.
-  const facts_: Block[] = [{ kind: 'section', title: '文件', note: null, count: null, blocks: [...(told.length > 0 ? [{ kind: 'fields' as const, fields: told }] : []), record], actions: [], collapse: told.length > 0 ? 'open' : 'closed' }]
+  const facts_: Block[] = [{ kind: 'section', title: tr`文件信息`, note: null, count: null, blocks: [...(told.length > 0 ? [{ kind: 'fields' as const, fields: told }] : []), record], actions: [], collapse: told.length > 0 ? 'open' : 'closed' }]
   if (facts.kind === 'bundle') return [await levelSection(ctx, facts.path, params, rows, true), ...facts_]
   const preview: Block[] = facets?.placeholder !== undefined ? [{ kind: 'actions', actions: [{ ...fetchAction(facts.path), as: 'primary' }] }] : [{ kind: 'preview', path: facts.path }]
-  return [{ kind: 'section', title: '预览', note: null, count: null, blocks: preview, actions: [], collapse: 'open' }, ...facts_]
+  return [{ kind: 'section', title: tr`预览`, note: null, count: null, blocks: preview, actions: [], collapse: 'open' }, ...facts_]
 }
 
 /**
@@ -193,8 +194,8 @@ async function placePanel(ctx: Context, path: LibraryPath, params: Record<string
   const title = `${posix.basename(path)}/`
   if (at.failed === 'noise') {
     const rule = await ignoreRuleOf(store, path)
-    const text = 'name' in rule ? `已被忽略：任意层级中名为 ${rule.name} 的文件或目录不属于资料库。` : `已被忽略：${rule.path} 及其中的全部内容不属于资料库。`
-    const remove = kernelAction('ignore remove', '取消忽略', 'name' in rule ? { fixed: { name: rule.name, path: false } } : { fixed: { path: rule.path, name: false } })
+    const text = 'name' in rule ? tr`已被忽略：任意层级中名为 ${rule.name} 的文件或目录不属于资料库。` : tr`已被忽略：${rule.path} 及其中的全部内容不属于资料库。`
+    const remove = kernelAction('ignore remove', tr`取消忽略`, 'name' in rule ? { fixed: { name: rule.name, path: false } } : { fixed: { path: rule.path, name: false } })
     return { ...shown(title, path, [{ kind: 'text', tone: 'neutral', text }, { kind: 'actions', actions: [remove] }]), icon: 'folder' }
   }
   if (at.kind !== 'folder') return null
@@ -202,14 +203,14 @@ async function placePanel(ctx: Context, path: LibraryPath, params: Record<string
   const open = recorded ? await openDirectories(ctx) : { dirs: [], problems: [] }
   const problems = [...known.problems, ...open.problems]
   if (!recorded || open.dirs.includes(path)) {
-    const opens: Block = { kind: 'list', items: [{ cell: { text: '在文件页中打开', icon: 'folder', link: folderLink(path) }, note: null, actions: [] }] }
-    const text = recorded ? '文件夹，包含已登记的条目。' : '文件夹。'
+    const opens: Block = { kind: 'list', items: [{ cell: { text: tr`在文件页中打开`, icon: 'folder', link: folderLink(path) }, note: null, actions: [] }] }
+    const text = recorded ? tr`文件夹，包含已登记的条目。` : tr`文件夹。`
     return { ...shown(title, path, [{ kind: 'text', tone: 'neutral', text }, opens, await levelSection(ctx, path, params, rows, false), ...known.blocks], problems), icon: 'folder' }
   }
   const probe = await store.probe(path)
-  const found = isFailure(probe) ? '无法读取目录。' : `${probeWords(probe)}。`
+  const found = isFailure(probe) ? tr`无法读取目录。` : tr`${probeWords(probe)}。`
   const answers = (await closedAnswers(ctx, [path])).get(path) ?? []
-  const blocks: Block[] = [{ kind: 'text', tone: 'warn', text: `未登记。${found}` }, { kind: 'actions', actions: answers }, await levelSection(ctx, path, params, rows, false), ...known.blocks]
+  const blocks: Block[] = [{ kind: 'text', tone: 'warn', text: sentences(tr`未登记。`, found) }, { kind: 'actions', actions: answers }, await levelSection(ctx, path, params, rows, false), ...known.blocks]
   return { ...shown(title, path, blocks, problems), icon: 'folder-dot' }
 }
 
@@ -230,8 +231,8 @@ export async function itemPage(params: Record<string, string>, { ctx }: ViewerCa
   if (!facts) {
     const place = path === null || regionOf(path) !== 'content' ? null : await placePanel(ctx, path, params, rows, known)
     if (place !== null) return place
-    const missing: Block = { kind: 'text', tone: 'warn', text: `${target || '该路径'} 上没有文件：不存在或已删除。` }
-    return shown(posix.basename(target) || '条目', target || null, [...head([]), missing, ...known.blocks], known.problems)
+    const missing: Block = { kind: 'text', tone: 'warn', text: target === '' ? tr`该路径上没有文件：不存在或已删除。` : tr`${target} 上没有文件：不存在或已删除。` }
+    return shown(posix.basename(target) || tr`条目`, target || null, [...head([]), missing, ...known.blocks], known.problems)
   }
   const original = facts.archived ? (originalPath(facts.path) ?? facts.path) : facts.path
   const bundle = facts.kind === 'file' ? await enclosingBundle(storageOf(root), facts.path) : null

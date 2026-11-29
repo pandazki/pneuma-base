@@ -1,0 +1,1 @@
+`put` does not lose existing content: to change an existing item, add the changed content at its original path (`put <new file or folder> --to <original path> --generated --from …`); a plugin keeps the replaced old content.

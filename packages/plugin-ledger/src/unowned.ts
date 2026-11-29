@@ -12,6 +12,7 @@ import {
   isFailure,
   KERNEL_ENTRIES,
   probeWords,
+  sentences,
   type Action,
   type Cell,
   type Description,
@@ -29,6 +30,7 @@ import { nameOf, type SeenRow } from './model.js'
 import { getAll, looseDirs, partialDirs, statusList } from './queries.js'
 import { stateOf } from './state.js'
 import { STATUS_VIEW } from './ui.js'
+import { tr } from './tr.js'
 
 /** How many places one look at the home page or one check asks about. */
 const ASKS = 20
@@ -39,8 +41,14 @@ const BATCH = 500
 /** How many files the look before registering everything in a directory counts at most. */
 const RECURSIVE_BUDGET = 5000
 
-/** A directory inside a phrase: 资料库根目录 for the root, else its path with a space on either side of it, as Latin words stand in Chinese text. */
-const around = (before: string, dir: Place, after: string) => (dir === '' ? `${before}资料库根目录${after}` : `${before}${before === '' ? '' : ' '}${dir}/ ${after}`)
+/** That `n` files in `dir` are now the owner's imports: a sentence for the root, another for a folder, so each language orders its words. */
+const marked = (dir: Place, n: number) => (dir === '' ? tr`已将资料库根目录中的 ${n} 个文件标记为所有者导入。` : tr`已将 ${dir}/ 中的 ${n} 个文件标记为所有者导入。`)
+
+/** How many files in `dir` nobody registered, at least that many when the look stopped short. */
+function unregisteredText(dir: Place, n: number, atLeast: boolean): string {
+  if (dir === '') return atLeast ? tr`资料库根目录中有至少 ${n} 个未登记的文件。` : tr`资料库根目录中有 ${n} 个未登记的文件。`
+  return atLeast ? tr`${dir}/ 中有至少 ${n} 个未登记的文件。` : tr`${dir}/ 中有 ${n} 个未登记的文件。`
+}
 
 /** The entries of one listing nobody registered (and, with `skipDismissed`, the owner did not dismiss): its files, and its directories that are no item. */
 async function strays(ctx: PluginContext, dir: Place, entries: readonly Description[], skipDismissed: boolean): Promise<{ files: Description[]; dirs: Description[] }> {
@@ -106,7 +114,7 @@ async function placeOf(ctx: PluginContext, input: string | null): Promise<Place 
 
 const done = (text: string, data: unknown): OwnerAnswer => ({ outcome: 'done', text, data })
 const refused = (reason: string, text: string): OwnerAnswer => ({ outcome: 'refused', reason, text })
-const NOTHING = '无未登记的文件。'
+const NOTHING = tr`无未登记的文件。`
 
 /**
  * The named whole act: every file below `dir` nobody registered, one listing at a time, each listing
@@ -116,11 +124,11 @@ const NOTHING = '无未登记的文件。'
  */
 async function registerRecursive(ctx: PluginContext, dir: Place, input: string): Promise<OwnerAnswer> {
   const scope = await ctx.tools.storage.probe(dir, RECURSIVE_BUDGET)
-  if (isFailure(scope)) return refused(scope.reason, `无法读取目录（${scope.reason}）：${input}`)
-  const total = scope.exceeded ? `至少 ${scope.files}` : `${scope.files}`
+  if (isFailure(scope)) return refused(scope.reason, tr`无法读取目录（${scope.reason}）：${input}`)
+  const total = scope.exceeded ? tr`至少 ${scope.files}` : `${scope.files}`
   // Past what the probe counted there is no total to give: the probe stopped at its budget.
   const report = (n: number, text: string) => ctx.pass?.report({ done: n, total: scope.exceeded && n >= scope.files ? null : scope.files, ...(scope.exceeded ? { atLeast: true } : {}), text })
-  report(0, `${around('将登记', dir, '中的全部文件')}：${total} 个，不含已忽略的。`)
+  report(0, dir === '' ? tr`将登记资料库根目录中的全部文件：${total} 个，不含已忽略的。` : tr`将登记 ${dir}/ 中的全部文件：${total} 个，不含已忽略的。`)
   await stateOf(ctx)
   const stopped = () => ctx.pass?.stopped() ?? false
   let n = 0
@@ -130,7 +138,7 @@ async function registerRecursive(ctx: PluginContext, dir: Place, input: string):
     while (pending.length >= BATCH || (all && pending.length > 0)) {
       n += await enter(ctx, pending.slice(0, BATCH))
       pending = pending.slice(BATCH)
-      report(n, scope.exceeded && n >= scope.files ? `已登记 ${n} 个` : `已登记 ${n} / ${total} 个`)
+      report(n, scope.exceeded && n >= scope.files ? tr`已登记 ${n} 个` : tr`已登记 ${n} / ${total} 个`)
       if (stopped()) return
     }
   }
@@ -146,44 +154,48 @@ async function registerRecursive(ctx: PluginContext, dir: Place, input: string):
   }
   if (!stopped()) await flush(true)
   const left = scope.files - n
-  if (stopped()) return done(`已停止：${around('已将', dir, '中的')} ${n} 个文件标记为所有者导入${left > 0 ? `，${scope.exceeded ? '至少' : ''}剩余 ${left} 个` : ''}。`, { registered: n, of: scope.files, stopped: true })
-  return done(n === 0 ? `${around('', dir, '中')}无未登记的文件。` : `${around('已将', dir, '中的')} ${n} 个文件标记为所有者导入。`, { registered: n })
+  if (stopped()) {
+    const rest = left <= 0 ? [] : [scope.exceeded ? tr`至少还有 ${left} 个文件未登记。` : tr`还有 ${left} 个文件未登记。`]
+    return done(sentences(tr`已停止。`, marked(dir, n), ...rest), { registered: n, of: scope.files, stopped: true })
+  }
+  if (n > 0) return done(marked(dir, n), { registered: n })
+  return done(dir === '' ? tr`资料库根目录中无未登记的文件。` : tr`${dir}/ 中无未登记的文件。`, { registered: n })
 }
 
 export const REGISTER = defineCommand({
   name: 'ledger register',
   act: { kind: 'imported', object: 'dir' },
-  summary: '将未登记的文件标记为所有者导入；指定目录时仅登记该目录这一层；加 --recursive 登记目录内的全部文件，先报告数量，再显示进度，按 Ctrl-C 停止',
+  summary: tr`将未登记的文件标记为所有者导入；指定目录时仅登记该目录这一层；加 --recursive 登记目录内的全部文件，先报告数量，再显示进度，按 Ctrl-C 停止`,
   params: {
-    positional: [{ name: 'dir', hint: '库内目录，. 表示资料库根目录；省略时为所有已检查的目录' }],
-    flags: [{ name: 'recursive', hint: '登记目录内所有层级的全部文件，已忽略的除外', kind: 'boolean' }],
+    positional: [{ name: 'dir', hint: tr`库内目录，. 表示资料库根目录；省略时为所有已检查的目录` }],
+    flags: [{ name: 'recursive', hint: tr`登记目录内所有层级的全部文件，已忽略的除外`, kind: 'boolean' }],
   },
   destructive: false,
   ownerOnly: true,
   async run({ dir: input, recursive }, ctx) {
     const dir = await placeOf(ctx, input)
-    if (dir === null) return refused('not-in-library', `不是资料库中的目录：${input}`)
+    if (dir === null) return refused('not-in-library', tr`不是资料库中的目录：${input}`)
     if (recursive) {
-      if (input === null) return refused('usage', '--recursive 需指定目录，整个资料库写 .：ledger register <目录> --recursive')
+      if (input === null) return refused('usage', tr`--recursive 需指定目录，整个资料库写 .：ledger register <目录> --recursive`)
       return registerRecursive(ctx, dir, input)
     }
     await stateOf(ctx)
     let n = 0
     for (const at of input === null ? await looseDirsNow(ctx) : [dir]) n += await eachLevel(ctx, at, (files) => enter(ctx, files))
-    return done(n === 0 ? NOTHING : `已将 ${n} 个文件标记为所有者导入。`, { registered: n })
+    return done(n === 0 ? NOTHING : tr`已将 ${n} 个文件标记为所有者导入。`, { registered: n })
   },
 })
 
 export const DISMISS = defineCommand({
   name: 'ledger dismiss',
-  act: { kind: 'hidden', object: 'dir', name: '未登记的文件' },
-  summary: '忽略未登记的文件，不再提示所有者；指定目录时仅作用于该目录这一层',
-  params: { positional: [{ name: 'dir', hint: '库内目录；省略时为所有已检查的目录' }] },
+  act: { kind: 'hidden', object: 'dir', name: tr`未登记的文件` },
+  summary: tr`忽略未登记的文件，不再提示所有者；指定目录时仅作用于该目录这一层`,
+  params: { positional: [{ name: 'dir', hint: tr`库内目录；省略时为所有已检查的目录` }] },
   destructive: false,
   ownerOnly: true,
   async run({ dir: input }, ctx) {
     const dir = await placeOf(ctx, input)
-    if (dir === null) return refused('not-in-library', `不是资料库中的目录：${input}`)
+    if (dir === null) return refused('not-in-library', tr`不是资料库中的目录：${input}`)
     await stateOf(ctx)
     const dismiss = async (files: Description[]) => {
       if (files.length > 0) await writeFacts(ctx, [fact(ctx, 'tool', { kind: 'unowned.left', paths: files.map((f) => f.place as LibraryPath) })])
@@ -192,14 +204,17 @@ export const DISMISS = defineCommand({
     let n = 0
     for (const at of input === null ? await looseDirsNow(ctx) : [dir]) n += await eachLevel(ctx, at, dismiss)
     if (n === 0) return done(NOTHING, { left: 0 })
-    return done(`已忽略 ${n} 个未登记的文件，不再提示；状态页仍列出这些文件，可在该页补充来源。`, { left: n })
+    return done(tr`已忽略 ${n} 个未登记的文件，不再提示；状态页仍列出这些文件，可在该页补充来源。`, { left: n })
   },
 })
 
 const ownerAction = (label: string, command: OwnerCommand, fixed: Record<string, string | boolean>): Action => ({ label, tone: 'default', confirm: null, ...formOf(command, { fixed }) })
 
-/** How many files a look found, in words: at least that many when it stopped at its budget. */
-const filesText = (p: Probe) => `${p.exceeded ? '至少 ' : ''}${p.files} 个`
+/** What registering every file under `path` will do, as far as a look counted. */
+function recursiveConfirm(path: LibraryPath, look: Probe | null): string {
+  if (look === null) return tr`将登记 ${path}/ 中所有层级的全部文件，不含已忽略的。`
+  return look.exceeded ? tr`将登记 ${path}/ 中所有层级的全部文件：至少 ${look.files} 个，不含已忽略的。` : tr`将登记 ${path}/ 中所有层级的全部文件：${look.files} 个，不含已忽略的。`
+}
 
 /**
  * The three answers to a closed directory: registering it as one item, and in a menu the other two.
@@ -207,10 +222,10 @@ const filesText = (p: Probe) => `${p.exceeded ? '至少 ' : ''}${p.files} 个`
  * look into the directory found.
  */
 export function closedActions(path: LibraryPath, look: Probe | null = null): Action[] {
-  const recursive = ownerAction('登记目录内的文件', REGISTER, { dir: path, recursive: true })
+  const recursive = ownerAction(tr`登记目录内的文件`, REGISTER, { dir: path, recursive: true })
   return [
     asOneItem(path),
-    { ...recursive, confirm: `将登记 ${path}/ 中所有层级的全部文件${look === null ? '' : `：${filesText(look)}`}，不含已忽略的。`, as: 'menu' },
+    { ...recursive, confirm: recursiveConfirm(path, look), as: 'menu' },
     { ...ignoreAction(path), as: 'menu' },
   ]
 }
@@ -222,10 +237,10 @@ export async function closedLooks(ctx: PluginContext, paths: readonly LibraryPat
 }
 
 /** A closed directory in one sentence: nothing registered in it, and what a look into it found. */
-const closedText = (path: LibraryPath, look: Probe | null) => `${path}/ 未登记${look === null ? '' : `：${probeWords(look)}`}。`
+const closedText = (path: LibraryPath, look: Probe | null) => tr`${path}/ 未登记${look === null ? '' : tr`：${probeWords(look)}`}。`
 
 /** A folder as an ask's head: its path, the root by its name. */
-const folderName = (dir: Place): Cell => ({ text: dir === '' ? '资料库根目录' : `${dir}/`, icon: 'folder' })
+const folderName = (dir: Place): Cell => ({ text: dir === '' ? tr`资料库根目录` : `${dir}/`, icon: 'folder' })
 
 /**
  * One ask for each place with items nobody registered, at most ASKS of them: the loose files of an
@@ -240,22 +255,22 @@ export async function unownedAsks(ctx: PluginContext): Promise<PluginAsk[]> {
   const partial = new Set((await partialDirs(records)).map((m) => m.dir))
   const asks: PluginAsk[] = page.rows.map(({ key: dir, value }) => ({
     key: `ledger:unregistered:${dir}`,
-    text: `${around('', dir, '中')}有${partial.has(dir) ? '至少' : ''} ${value.loose.length} 个未登记的文件。`,
+    text: unregisteredText(dir, value.loose.length, partial.has(dir)),
     about: dir === '' ? null : (dir as LibraryPath),
-    actions: [ownerAction('全部标记为我导入', REGISTER, { dir: dir === '' ? '.' : dir, recursive: false }), ownerAction('忽略且不再提示', DISMISS, { dir: dir === '' ? '.' : dir })],
+    actions: [ownerAction(tr`全部标记为我导入`, REGISTER, { dir: dir === '' ? '.' : dir, recursive: false }), ownerAction(tr`忽略且不再提示`, DISMISS, { dir: dir === '' ? '.' : dir })],
     suggested: 0,
     name: folderName(dir),
-    note: `${partial.has(dir) ? '至少 ' : ''}${value.loose.length} 个未登记的文件`,
+    note: partial.has(dir) ? tr`至少 ${value.loose.length} 个未登记的文件` : tr`${value.loose.length} 个未登记的文件`,
   }))
   const closed = await statusList(records, 'closed', false, ASKS)
   const looks = await closedLooks(ctx, closed.rows.map((m) => m.path))
   for (const m of closed.rows) {
     const look = looks.get(m.path) ?? null
-    asks.push({ key: `ledger:closed:${m.path}`, text: closedText(m.path, look), about: m.path, actions: closedActions(m.path, look), name: folderName(m.path), note: look === null ? '未登记' : `未登记 · ${probeWords(look)}` })
+    asks.push({ key: `ledger:closed:${m.path}`, text: closedText(m.path, look), about: m.path, actions: closedActions(m.path, look), name: folderName(m.path), note: look === null ? tr`未登记` : tr`未登记 · ${probeWords(look)}` })
   }
   const places = (page.more === null ? page.rows.length : await records.count('seen', 'loose', 'y')) + closed.count
   if (places <= ASKS) return asks
   const left = places - (ASKS - 1)
-  const rest: Cell = { text: `另有 ${left} 处位置有未登记的文件`, icon: 'folder', link: { view: STATUS_VIEW, params: { kind: 'unowned' }, target: 'main' } }
-  return [...asks.slice(0, ASKS - 1), { key: 'ledger:unregistered:more', text: `另有 ${left} 处位置有未登记的文件，均列在状态页：pneuma-base show ledger.status --kind unowned`, about: null, actions: [], name: rest }]
+  const rest: Cell = { text: tr`另有 ${left} 处位置有未登记的文件`, icon: 'folder', link: { view: STATUS_VIEW, params: { kind: 'unowned' }, target: 'main' } }
+  return [...asks.slice(0, ASKS - 1), { key: 'ledger:unregistered:more', text: tr`另有 ${left} 处位置有未登记的文件，均列在状态页：pneuma-base show ledger.status --kind unowned`, about: null, actions: [], name: rest }]
 }
