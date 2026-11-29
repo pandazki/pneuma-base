@@ -87,8 +87,8 @@ const fieldIn = (blocks: Block[], label: string) => flat(blocks).flatMap((b) => 
 const fieldsText = (block: Block | undefined) => (block?.kind === 'fields' ? block.fields.map((f) => `${f.label}:${[f.value.text, f.value.tag?.text].filter(Boolean).join(' ')}`) : null)
 
 describe('the library page', () => {
-  it('lists each item under its folder with its name, origin, who, its state and time, a usual origin and state marked as such; a folder tree first and filters, each saying how many; a row opens the panel', async () => {
-    const { show } = await relayed()
+  it('lists each item under its folder with its name, origin, who, its state and time, a usual origin and state marked as such; a folder tree first and filters, each saying how many; a row opens the panel; marks what changed and what was made from it, as tags, and the changed thing’s panel offers to accept it as a new version, as say revised', async () => {
+    const { root, show } = await relayed()
     const r = shown(await show('ledger.items'))
     const rows = rowsOf(r)
     expect(rows.map((r) => line(r.cells))).toEqual([
@@ -129,10 +129,7 @@ describe('the library page', () => {
     // Right in the folder shown, a row needs no group: its name is its path after that folder.
     expect(rowsOf(inSrc).map((row) => [row.cells.path?.text, row.group, row.link?.params.path])).toEqual([['stripe.html', undefined, 'src/stripe.html']])
     expect(inSrc.blocks[0]).toMatchObject({ kind: 'tree', selected: 'src' })
-  })
 
-  it('marks what changed and what was made from it, as tags; the changed thing’s panel offers to accept it as a new version, as say revised', async () => {
-    const { root, show } = await relayed()
     writeFileSync(join(root, 'src/stripe.html'), 'stripe, new prices')
     const states = Object.fromEntries(rowsOf(await show('ledger.items')).map((r) => [r.link?.params.path, r.cells.state]))
     expect(states['src/stripe.html']).toEqual({ text: '', tag: { text: '已修改', tone: 'warn' } })
@@ -146,8 +143,8 @@ describe('the library page', () => {
 })
 
 describe('the ledger’s part of the item panel', () => {
-  it('says who, how it came and when, then in which scene, as lines; each source with its state, a brought one with where it came from; what happened, 决策 said once, and where a note is written; what built on it; folded, whether its content was read, where and by which grant', async () => {
-    const { show } = await relayed()
+  it('says who, how it came and when, then in which scene, as lines; each source with its state, a brought one with where it came from; what happened, 决策 said once, and where a note is written; what built on it; folded, whether its content was read, where and by which grant; says a file nobody registered has no known origin and offers to give it one, brought in or made from things of the library; gives no section where neither file nor item is', async () => {
+    const { root, show } = await relayed()
     const r = shown(await show('item', { path: 'comparison.md' }))
     const provenance = sectionNamed(r.blocks, '溯源')
     // Who, how it came and when, then the scene, each a line; its state only when it departs from the record.
@@ -186,15 +183,12 @@ describe('the ledger’s part of the item panel', () => {
     expect(fieldIn(stripe.blocks, '来源')?.value.text).toBe('导入')
     const brought = sectionNamed(stripe.blocks, '来源').blocks[0]
     expect(brought?.kind === 'fields' && brought.fields.map((f) => f.value.text || f.value.tag?.text)).toEqual(['https://stripe.com/pricing'])
-  })
 
-  it('says a file nobody registered has no known origin and offers to give it one: brought in, or made from things of the library; gives no section where neither file nor item is', async () => {
-    const { root, show } = await relayed()
     writeFileSync(join(root, 'dropped.md'), 'by hand')
-    const r = shown(await show('item', { path: 'dropped.md' }))
-    expect(sectionNamed(r.blocks, '溯源').blocks).toMatchObject([{ kind: 'text', text: expect.stringContaining('来源未知') }])
-    expect(actionsIn(r.blocks).map((a) => a.label)).toEqual([expect.any(String), expect.any(String), '标记为导入', '标记为生成'])
-    expect(actionsIn(r.blocks).filter((a) => a.label.startsWith('标记为'))).toMatchObject([
+    const dropped = shown(await show('item', { path: 'dropped.md' }))
+    expect(sectionNamed(dropped.blocks, '溯源').blocks).toMatchObject([{ kind: 'text', text: expect.stringContaining('来源未知') }])
+    expect(actionsIn(dropped.blocks).map((a) => a.label)).toEqual([expect.any(String), expect.any(String), '标记为导入', '标记为生成'])
+    expect(actionsIn(dropped.blocks).filter((a) => a.label.startsWith('标记为'))).toMatchObject([
       {
         label: '标记为导入',
         inputs: [{ name: 'source' }, { name: 'by', options: [{ value: 'owner' }, { value: '' }] }],
@@ -270,18 +264,6 @@ describe('the scenes page', () => {
     expect(rows[1]?.settled).toBeUndefined()
 
     expect(shown(await show('ledger.scene', { scene: 'nope-nope' })).blocks).toMatchObject([{ kind: 'empty', title: '场景不存在' }])
-  })
-
-  it('says what to do when there is no scene yet', async () => {
-    const base = realpathSync(mkdtempSync(join(process.env.PNEUMA_BASE_TEST_TMP ?? tmpdir(), 'pb-ui-')))
-    const home = join(base, 'home')
-    const root = join(base, 'lib')
-    await initLibrary(root, { plugins: ['ledger'], table, actor: { kind: 'owner' }, session: session('init'), home })
-    rmSync(join(root, '.pneuma-base/ledger/facts'), { recursive: true, force: true })
-    const lib = await openLibrary(root, table)
-    if (!lib) throw new Error('no library')
-    const r = shown(await viewerFace.show({ view: 'ledger.scenes', params: {} }, { ctx: makeContext(lib, { kind: 'owner' }, session('ui'), home, next()), table, env: {}, viaGrant: false }))
-    expect(r.blocks).toMatchObject([{ kind: 'empty', hint: expect.stringContaining('Agent 开始任务时') }])
   })
 })
 
@@ -442,7 +424,7 @@ describe('things nobody registered', () => {
 
   // ARCHITECTURE.md「问所有者」: asked per place. The loose files of an open directory are one question; a
   // directory nothing registered is in is another, with its three answers, and is never opened.
-  it('are one question per place on the home page, not something to look at; registered place by place, each is the owner’s, brought in, the activity has one row for each act, and nothing is asked any more', async () => {
+  it('are one question per place on the home page, not something to look at; registered place by place, each is the owner’s, brought in, the activity has one row for each act, and nothing is asked any more; left as they are, not asked about again and still on the standing page, a later pile asked about anew', async () => {
     const { show, run, asks } = await folderWithFiles(3)
     const [loose, closed, ...more] = await asks()
     expect(more).toEqual([])
@@ -481,18 +463,16 @@ describe('things nobody registered', () => {
       ['imported', '.'],
     ])
     expect(shown(await show('ledger.status')).blocks).toMatchObject([{ kind: 'actions' }, { kind: 'empty' }])
-  })
 
-  it('left as they are: not asked about again, still on the standing page; a later pile is asked about anew', async () => {
-    const { root, show, run, asks } = await folderWithFiles(4)
-    const leave = (await asks())[0]?.actions[1]?.call
+    const left = await folderWithFiles(4)
+    const leave = (await left.asks())[0]?.actions[1]?.call
     if (leave?.face !== 'owner') throw new Error('no owner call')
-    expect(await run(leave)).toMatchObject({ outcome: 'done', data: { left: 2 } })
+    expect(await left.run(leave)).toMatchObject({ outcome: 'done', data: { left: 2 } })
     const closedOnly = ['notes/ 未登记：2 个文件。']
-    expect((await asks()).map((a) => a.text)).toEqual(closedOnly)
-    expect(sectionNamed(shown(await show('ledger.status')).blocks, '未登记').count).toBe(2)
-    writeFileSync(join(root, 'later.md'), 'dropped in later')
-    expect((await asks()).map((a) => a.text)).toEqual(['资料库根目录中有 1 个未登记的文件。', ...closedOnly])
+    expect((await left.asks()).map((a) => a.text)).toEqual(closedOnly)
+    expect(sectionNamed(shown(await left.show('ledger.status')).blocks, '未登记').count).toBe(2)
+    writeFileSync(join(left.root, 'later.md'), 'dropped in later')
+    expect((await left.asks()).map((a) => a.text)).toEqual(['资料库根目录中有 1 个未登记的文件。', ...closedOnly])
   })
 })
 

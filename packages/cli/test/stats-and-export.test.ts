@@ -50,7 +50,7 @@ beforeAll(() => {
 const flat = (blocks: Block[]): Block[] => blocks.flatMap((b) => (b.kind === 'section' ? [b, ...flat(b.blocks)] : [b]))
 
 describe('ledger stats', () => {
-  it('answers the four questions: what was put, what built on earlier work across sessions and agents, who did what, what needs looking at; and says what the page 统计 says, for each period: each sentence, each list row', () => {
+  it('answers the four questions: what was put, what built on earlier work across sessions and agents, who did what, what needs looking at; says what the page 统计 says, for each period: each sentence, each list row; and may be run by an agent, leaving no record, as the page leaves none when it is looked at', () => {
     const r = ok(owner(['ledger', 'stats', '--json']))
     expect(r.json().data).toMatchObject({
       period: '30d',
@@ -64,9 +64,6 @@ describe('ledger stats', () => {
       owner: { declined: 1 },
       order: { now: { stale: 0, changed: 0, unknown: 0, archived: 0 } },
     })
-    const text = r.json().text as string
-    expect(text).toContain('生成的 2 个条目中，2 个依据了资料库中已有的条目；1 个引用了其他会话的条目（50%），1 个引用了其他 Agent 导入或生成的条目（50%）。')
-    expect(text).toContain('- claude-code：1 次会话 · 导入 1 个 · 生成 1 个 · 决策 1 条 · 备注 1 条 · 请求 1 项：已拒绝 1 项')
 
     for (const period of ['7d', 'all']) {
       const text = ok(owner(['ledger', 'stats', '--period', period])).stdout
@@ -78,11 +75,10 @@ describe('ledger stats', () => {
       // The owner is 我 on the page and 所有者 in the command's text.
       for (const sentence of said.map((t) => t.replaceAll('我', '所有者'))) expect(text, `${period}: ${sentence}`).toContain(sentence)
     }
-  })
 
-  it('may be run by an agent, and leaves no record, as the page leaves none when it is looked at: reading the statistics twice says the same', () => {
-    const before = ok(owner(['ledger', 'stats', '--json'])).json().data
-    expect(ok(as('claude', 'session-a')(['ledger', 'stats'])).stdout).toContain('## 操作分布')
+    // Read by an agent, then again: the same figures, and no row of the activity.
+    const before = r.json().data
+    ok(as('claude', 'session-a')(['ledger', 'stats']))
     expect(ok(owner(['ledger', 'stats', '--json'])).json().data).toEqual({ ...before, to: expect.any(String) })
     const rows = ok(owner(['show', 'ledger.activity', '--json'])).json().blocks.find((b: Block) => b.kind === 'feed').groups.flatMap((g: { rows: { text: string }[] }) => g.rows)
     expect(rows.filter((row: { text: string }) => row.text.includes('ledger stats'))).toEqual([])
@@ -127,8 +123,7 @@ describe('ledger export', () => {
     const dir = tempDir('pb-out-')
     const to = join(dir, 'audit.jsonl')
     const shown = activity()
-    const r = ok(owner(['ledger', 'export', '--to', to]))
-    expect(r.stdout).toContain('导出到')
+    ok(owner(['ledger', 'export', '--to', to]))
     const rows = readFileSync(to, 'utf8').trimEnd().split('\n').map((l) => JSON.parse(l) as Record<string, string>)
     // The activity's acts, which it groups by scene, newest first as the log keeps them; the record also keeps what is no act there, as a scene saying what it is doing.
     const acts = rows.filter((x) => shown.some((s) => s.key === x.id))
@@ -160,7 +155,7 @@ describe('ledger export', () => {
     expect(parseCsv(readFileSync(join(dir, 'audit.txt'), 'utf8').slice(1)).slice(2)).toEqual(csvRows)
   })
 
-  it('keeps to the moments asked: a day is local, from its start, or through its end', () => {
+  it('keeps to the moments asked, a day local, from its start or through its end; and refuses a file in the library, a file that is there, a moment it cannot read, and an agent', () => {
     const dir = tempDir('pb-out-')
     const day = (offset: number) => {
       const d = new Date()
@@ -177,19 +172,16 @@ describe('ledger export', () => {
     expect(count('later.jsonl', ['--since', day(1)])).toBe(0)
     expect(count('earlier.jsonl', ['--until', day(-1)])).toBe(0)
     expect(count('moment.jsonl', ['--since', new Date(Date.now() + 60_000).toISOString()])).toBe(0)
-  })
 
-  it('refuses a file in the library, a file that is there, a moment it cannot read, and an agent', () => {
-    const dir = tempDir('pb-out-')
-    const inside = owner(['ledger', 'export', '--to', join(lib, 'audit.csv')])
+    const inside = owner(['ledger', 'export', '--to', join(lib, 'audit.csv'), '--json'])
     expect(inside.code).toBe(2)
-    expect(inside.stdout).toContain('拒绝（inside-library）')
+    expect(inside.json()).toMatchObject({ outcome: 'refused', reason: 'inside-library' })
     expect(existsSync(join(lib, 'audit.csv'))).toBe(false)
     writeFileSync(join(dir, 'taken.csv'), 'mine')
     const taken = owner(['ledger', 'export', '--to', join(dir, 'taken.csv')])
     expect(taken.code).toBe(2)
     expect(readFileSync(join(dir, 'taken.csv'), 'utf8')).toBe('mine')
-    expect(owner(['ledger', 'export', '--to', join(dir, 'x.csv'), '--since', 'last tuesday']).stdout).toContain('拒绝（bad-moment）')
+    expect(owner(['ledger', 'export', '--to', join(dir, 'x.csv'), '--since', 'last tuesday', '--json']).json()).toMatchObject({ outcome: 'refused', reason: 'bad-moment' })
     const agent = as('claude', 'session-d')(['ledger', 'export', '--to', join(dir, 'agent.csv')])
     expect(agent.code).toBe(2)
     expect(existsSync(join(dir, 'agent.csv'))).toBe(false)

@@ -60,21 +60,10 @@ describe('a plugin from the owner’s plugin directory', () => {
     expect(r.json()).toEqual({ outcome: 'heard', by: 'echo', note: '回声：hi', problems: [] })
     expect(readFileSync(join(cache, 'last.txt'), 'utf8')).toBe('hi')
   })
-
-  it('that breaks after it was added fails no command and is listed as a problem with the reason', () => {
-    run(['plugin', 'enable', 'echo'])
-    plugin('echo', BROKEN)
-    const find = run(['find'])
-    expect(find.code).toBe(3)
-    expect(find.json().problems).toHaveLength(1)
-    expect(find.json().problems[0]).toMatchObject({ plugin: 'echo' })
-    expect(find.json().problems[0].message).toContain('broken on purpose')
-    expect(run(['say', 'echo', 'hi']).json()).toMatchObject({ outcome: 'not-heard', reason: 'no-plugin-for-kind' })
-  })
 })
 
 describe('a plugin that fails to load', () => {
-  it('fails no command of a library that does not use it; plugin enable refuses it, saying why; under a built-in plugin’s name it shadows nothing', () => {
+  it('fails no command of a library that does not use it; plugin enable refuses it, saying why; under a built-in plugin’s name it shadows nothing; one that breaks after it was added fails no command and is listed as a problem with the reason', () => {
     plugin('broken', BROKEN)
     const find = run(['find'])
     expect(find.code, find.stderr).toBe(0)
@@ -88,5 +77,15 @@ describe('a plugin that fails to load', () => {
     plugin('ledger', BROKEN)
     expect(run(['plugin', 'enable', 'ledger']).code).toBe(0)
     expect(run(['find']).json().problems).toEqual([])
+
+    plugin('echo', ECHO)
+    expect(run(['plugin', 'enable', 'echo']).code).toBe(0)
+    plugin('echo', BROKEN)
+    const broken = run(['find'])
+    expect(broken.code).toBe(3)
+    expect(broken.json().problems).toHaveLength(1)
+    expect(broken.json().problems[0]).toMatchObject({ plugin: 'echo' })
+    expect(broken.json().problems[0].message).toContain('broken on purpose')
+    expect(run(['say', 'echo', 'hi']).json()).toMatchObject({ outcome: 'not-heard', reason: 'no-plugin-for-kind' })
   })
 })

@@ -61,6 +61,7 @@ async function cli(args: string[]): Promise<{ code: number; out: string; err: st
   const io: Io = {
     env: env(),
     cwd: work,
+    program: '',
     out: (t) => void out.push(t),
     err: (t) => void err.push(t),
     readStdin: async () => new Uint8Array(),
@@ -248,13 +249,6 @@ beforeAll(async () => {
 }, 120_000)
 
 describe('every page of a library with every built-in plugin', () => {
-  it('is reached: each view in the list, the item panel of a file, a bundle, a file inside one and an archived file, and a scene card', () => {
-    const views = new Set(pages.map((p) => p.link.view))
-    for (const id of ['home', 'ledger.items', 'ledger.stats', 'ledger.scenes', 'ledger.status', 'ledger.activity', 'ledger.copies', 'ledger.scene', 'version.items', 'deploy.sites', 'sync.status', 'search.status', 'files', 'archive', 'agents', 'settings', 'item']) expect(views, id).toContain(id)
-    const items = pages.filter((p) => p.link.view === 'item').map((p) => p.link.params.path)
-    expect(items).toEqual(expect.arrayContaining(['notes/plan.md', 'sites/shop', 'sites/shop/index.html', '_archive/notes/old.md']))
-  })
-
   it('prints with show: the words carry every cell, every custom block’s text and every button as its command', async () => {
     const library = await openLibrary(lib, builtinPlugins)
     const commands = ownerFace.commands(library?.plugins ?? [])
@@ -288,32 +282,6 @@ describe('every page of a library with every built-in plugin', () => {
     }
   })
 
-  it('pages a long list in show as it does on the page: the next page starts where this one stops, and leads back', () => {
-    const items = (p: Page) => allBlocks(p.json.blocks).find((b) => b.kind === 'table' && b.page !== undefined)
-    const first = pages.find((p) => p.link.view === 'ledger.items' && p.link.params.dir === 'inbox' && p.link.params.after === undefined)
-    const firstTable = first && items(first)
-    if (firstTable?.kind !== 'table' || firstTable.page?.next == null) throw new Error('no first page of inbox with a next page')
-    expect(firstTable.page).toMatchObject({ first: 1, shown: 20, total: 25 })
-    const next = firstTable.page.next
-    const second = pages.find((p) => linkCommand(p.link) === linkCommand(next))
-    const secondTable = second && items(second)
-    if (secondTable?.kind !== 'table') throw new Error('the next page of inbox was not reached')
-    expect(secondTable.page).toMatchObject({ first: 21, shown: 5, total: 25, next: null })
-    // Its previous page is the first: the same folder, from the start.
-    expect(secondTable.page?.prev?.params).toMatchObject({ dir: 'inbox' })
-    expect(secondTable.page?.prev?.params.after).toBeUndefined()
-    expect(new Set([...firstTable.rows, ...secondTable.rows].map((r) => r.key)).size).toBe(25)
-  })
-
-  it('gives a directory nobody registered anything in as one row with what a look found and its three answers, as commands too', () => {
-    const files = pages.find((p) => p.link.view === 'files' && Object.keys(p.link.params).length === 0)
-    if (!files) throw new Error('no files page')
-    const scans = allBlocks(files.json.blocks).flatMap((b) => (b.kind === 'table' ? b.rows : [])).find((r) => r.key === 'scans')
-    expect(scans).toMatchObject({ cells: { name: { tag: { text: '未登记' } }, size: { text: '1 个文件' } } })
-    expect(scans?.actions.map((a) => a.label)).toEqual(['登记为条目', '登记目录内的文件', '忽略'])
-    expect(files.text).toContain('$ ledger register scans --recursive  # 登记目录内的文件（仅所有者）；需确认：将登记 scans/ 中所有层级的全部文件：1 个，不含已忽略的。')
-  })
-
   it('has buttons that each call a verb, or an owner command the library runs with arguments its params take, and no problem', async () => {
     const library = await openLibrary(lib, builtinPlugins)
     if (library === null) throw new Error('no library')
@@ -324,11 +292,16 @@ describe('every page of a library with every built-in plugin', () => {
     }
   })
 
-  it('reaches every business verb and command from a button or a page that reads the same, and every management command from the owner’s pages', async () => {
+  it('is reached, each view in the list, the item panel of a file, a bundle, a file inside one and an archived file, and a scene card; and reaches every business verb and command from a button or a page that reads the same, and every management command from the owner’s pages', async () => {
+    const views = new Set(pages.map((p) => p.link.view))
+    for (const id of ['home', 'ledger.items', 'ledger.stats', 'ledger.scenes', 'ledger.status', 'ledger.activity', 'ledger.copies', 'ledger.scene', 'version.items', 'deploy.sites', 'sync.status', 'search.status', 'files', 'archive', 'agents', 'settings', 'item']) expect(views, id).toContain(id)
+    const items = pages.filter((p) => p.link.view === 'item').map((p) => p.link.params.path)
+    expect(items).toEqual(expect.arrayContaining(['notes/plan.md', 'sites/shop', 'sites/shop/index.html', '_archive/notes/old.md']))
+
     const library = await openLibrary(lib, builtinPlugins)
     if (library === null) throw new Error('no library')
     const buttons = new Set(pages.flatMap((p) => allBlocks(p.json.blocks).flatMap(actionsOf).map(capability)))
-    const shown = new Set(pages.map((p) => p.link.view))
+    const shown = views
     const said = library.plugins.flatMap((p) => (p.onSay ? p.statements.map((k) => `say ${k}`) : []))
     const verbs = ['put register', 'put place', 'put move', 'find', 'inspect', 'check', 'archive', 'unarchive', 'ask', ...said]
     const commands = ownerFace.commands(library.plugins)

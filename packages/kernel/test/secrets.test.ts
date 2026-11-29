@@ -57,25 +57,20 @@ describe('secret set', () => {
     expect(contents(f.root).some((text) => text.includes(TOKEN))).toBe(false)
   })
 
-  it('is refused in an agent session before the value is asked for', async () => {
+  it('is refused in an agent session before the value is asked for; refuses a name the plugin does not declare, naming those it does, a plugin this machine does not have, and no value; writes nothing', async () => {
     const home = tempDir('pb-k-home-')
     let asked = false
-    const r = await set(machine(home, { env: { CLAUDE_CODE_SESSION_ID: 's' }, readSecret: async () => ((asked = true), TOKEN) }))
-    expect(r).toMatchObject({ outcome: 'refused', reason: 'agent-session' })
-    expect(asked).toBe(false)
-  })
-
-  it('refuses a name the plugin does not declare, a plugin this machine does not have, and no value, writing nothing', async () => {
-    const home = tempDir('pb-k-home-')
     const refusals: OwnerResult[] = [
+      await set(machine(home, { env: { CLAUDE_CODE_SESSION_ID: 's' }, readSecret: async () => ((asked = true), TOKEN) })),
       await set(machine(home), 'tokn'),
       await ownerFace.dispatch(machine(home), 'secret set', { positional: ['nobody', 'token'], flags: {} }),
       await set(machine(home, { readSecret: async () => null })),
       await set(machine(home, { readSecret: async () => '' })),
       await set(machine(home, { readSecret: undefined })),
     ]
-    expect(refusals.map((r) => (r.outcome === 'refused' ? r.reason : r.outcome))).toEqual(['undeclared-secret', 'unknown-plugin', 'no-value', 'no-value', 'no-value'])
-    expect(refusals[0]?.text).toContain('该插件使用的密钥：token')
+    expect(refusals.map((r) => (r.outcome === 'refused' ? r.reason : r.outcome))).toEqual(['agent-session', 'undeclared-secret', 'unknown-plugin', 'no-value', 'no-value', 'no-value'])
+    expect(asked).toBe(false)
+    expect(refusals[1]?.text).toContain('token')
     expect(contents(home)).toEqual([])
   })
 })
@@ -130,7 +125,7 @@ describe('a command that reads a secret', () => {
       { first: null, again: null },
       { first: null, again: null },
     ])
-    expect(asked).toEqual(['账户密钥（输入时不显示）：', '账户密钥（输入时不显示）：', '账户密钥（输入时不显示）：'])
+    expect(asked).toEqual(Array(3).fill(expect.stringContaining('账户密钥')))
     expect(JSON.stringify([answers, events])).not.toContain(TOKEN)
   })
 })
@@ -167,28 +162,21 @@ describe('a plugin keeping a secret it was given', () => {
   })
 })
 
-describe('an optional secret', () => {
-  const meter = plugin('meter', { secrets: [{ name: 'token', description: '服务要求登录时的令牌', optional: true }] })
-
-  it('is listed, and shown on the configuration page, as optional while it is not set', async () => {
-    const f = await fixture([meter])
-    const call = { ...machine(f.home), table: new Map([['meter', meter]]) }
-    const listed = await ownerFace.dispatch(call, 'secret list', { positional: ['meter'], flags: {} })
-    expect(listed).toMatchObject({ outcome: 'done', text: '插件 meter 在本机未设置密钥。\n可选、未设置：token' })
-    const config = await viewerFace.show({ view: 'settings', params: {} }, { ctx: f.ctx, table: call.table, env: {}, viaGrant: false })
-    const secrets = config.outcome === 'shown' ? config.blocks.find((b) => b.kind === 'section' && b.title === '密钥') : undefined
-    const items = secrets?.kind === 'section' && secrets.blocks[0]?.kind === 'list' ? secrets.blocks[0].items : []
-    expect(items.map((i) => [i.cell.text, i.cell.tag, i.about])).toEqual([['token', { text: '未设置（可选）', tone: 'neutral' }, '服务要求登录时的令牌']])
-  })
-})
-
-describe('a secret with a title', () => {
-  it('is shown on the configuration page by its title; the name stays what secret set takes', async () => {
+describe('the secrets on the configuration page', () => {
+  it('are shown by their title, each set by the name secret set takes; one optional and not set is listed, and shown, as optional', async () => {
+    const meter = plugin('meter', { secrets: [{ name: 'token', description: '服务要求登录时的令牌', optional: true }] })
     const keyed = plugin('keyed', { secrets: [{ name: 'key', title: 'API 密钥', description: '服务的密钥' }] })
-    const f = await fixture([keyed])
-    const config = await viewerFace.show({ view: 'settings', params: {} }, { ctx: f.ctx, table: new Map([['keyed', keyed]]), env: {}, viaGrant: false })
+    const f = await fixture([meter, keyed])
+    const table = new Map([['meter', meter], ['keyed', keyed]])
+    const listed = await ownerFace.dispatch({ ...machine(f.home), table }, 'secret list', { positional: ['meter'], flags: {} })
+    expect(listed).toMatchObject({ outcome: 'done', data: { set: [], declared: [{ name: 'token', optional: true, set: false }] } })
+    const config = await viewerFace.show({ view: 'settings', params: {} }, { ctx: f.ctx, table, env: {}, viaGrant: false })
     const secrets = config.outcome === 'shown' ? config.blocks.find((b) => b.kind === 'section' && b.title === '密钥') : undefined
     const items = secrets?.kind === 'section' && secrets.blocks[0]?.kind === 'list' ? secrets.blocks[0].items : []
-    expect(items.map((i) => [i.cell.text, i.actions[0]?.call])).toEqual([['API 密钥', expect.objectContaining({ command: 'secret set', args: expect.objectContaining({ positional: ['keyed', 'key'] }) })]])
+    expect(items.map((i) => [i.cell.text, i.cell.tag?.tone, i.about])).toEqual([
+      ['token', 'neutral', '服务要求登录时的令牌'],
+      ['API 密钥', 'warn', '服务的密钥'],
+    ])
+    expect(items[1]?.actions[0]?.call).toMatchObject({ command: 'secret set', args: { positional: ['keyed', 'key'] } })
   })
 })

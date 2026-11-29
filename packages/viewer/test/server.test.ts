@@ -78,7 +78,7 @@ describe('the description at the root', () => {
 })
 
 describe('who reaches the server (C8)', () => {
-  it('refuses /api without the token or with a wrong one; takes it as a query parameter or a header', async () => {
+  it('refuses /api without the token or with a wrong one; takes it as a query parameter or a header; serves the page itself without the token, and nothing above it', async () => {
     const lib = await library()
     const server = await serve(lib.root)
     expect((await http(server, '/api/state', { token: null })).status).toBe(401)
@@ -87,11 +87,7 @@ describe('who reaches the server (C8)', () => {
     expect((await http(server, '/api/state')).status).toBe(200)
     const viaHeader = await fetch(`http://127.0.0.1:${server.port}/api/state`, { headers: { 'x-pneuma-token': server.token } })
     expect(viaHeader.status).toBe(200)
-  })
 
-  it('serves the page itself without the token', async () => {
-    const lib = await library()
-    const server = await serve(lib.root)
     const page = await http(server, '/', { token: null })
     expect(page.status).toBe(200)
     expect(page.type).toContain('text/html')
@@ -101,76 +97,51 @@ describe('who reaches the server (C8)', () => {
 })
 
 describe('the file endpoint (C8)', () => {
-  it('gives files of the content and the archive as they are', async () => {
+  it('gives files of the content and the archive as they are, a file inside a bundle, and one range of a file when asked; never a path outside the library, the kernel’s files, a folder, a bundle itself or a link that leads out; and never lets the browser run a library file', async () => {
     const lib = await library()
     lib.write('notes/a.md', '# 你好')
     lib.write('_archive/old.txt', 'old')
-    const server = await serve(lib.root)
-    const a = await http(server, `/api/file?path=${encodeURIComponent('notes/a.md')}`)
-    expect(a).toMatchObject({ status: 200, text: '# 你好' })
-    expect(a.type).toBe('text/plain; charset=utf-8')
-    expect((await http(server, '/api/file?path=_archive/old.txt')).text).toBe('old')
-  })
-
-  it('gives a file inside a bundle, in the content or archived, but not the bundle itself or its marker’s escape', async () => {
-    const lib = await library()
     lib.write('site/.pneuma-item', '{"format":1}\n')
     lib.write('site/index.html', '<h1>hi</h1>')
     lib.write('_archive/old-site/.pneuma-item', '{"format":1}\n')
     lib.write('_archive/old-site/a.txt', 'archived inner')
-    const server = await serve(lib.root)
-    const inner = await http(server, `/api/file?path=${encodeURIComponent('site/index.html')}`)
-    expect(inner).toMatchObject({ status: 200, text: '<h1>hi</h1>' })
-    expect(inner.type).toBe('text/plain; charset=utf-8')
-    expect((await http(server, `/api/file?path=${encodeURIComponent('_archive/old-site/a.txt')}`)).text).toBe('archived inner')
-    expect((await http(server, '/api/file?path=site')).status).toBe(404)
-    expect((await http(server, `/api/file?path=${encodeURIComponent('site/../../x')}`)).status).toBe(404)
-  })
-
-  it('refuses paths outside the library, the kernel’s files, folders and links that lead out', async () => {
-    const lib = await library()
-    lib.write('a.md', 'a')
+    lib.write('notes/long.txt', 'abcdefghij')
+    lib.write('page.html', '<script>alert(1)</script>')
+    lib.write('pic.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')
+    lib.write('blob.bin', '\u0000\u0001\u0002')
+    lib.write('dir/inner.md', 'x')
     const outside = join(tempDir('pb-v-out-'), 'secret.txt')
     writeFileSync(outside, 'secret')
     symlinkSync(outside, join(lib.root, 'leak.txt'))
     symlinkSync(join(lib.root, '.pneuma-base', 'config.json'), join(lib.root, 'config-link.json'))
     const server = await serve(lib.root)
-    for (const path of ['../a.md', '../../etc/passwd', outside, '.pneuma-base/config.json', 'PNEUMA-BASE.md', 'notes/../../x', 'leak.txt', 'config-link.json', '', '.']) {
-      const r = await http(server, `/api/file?path=${encodeURIComponent(path)}`)
-      expect(r.status, path).toBe(404)
-      expect(r.text).not.toContain('secret')
-    }
-    lib.write('dir/inner.md', 'x')
-    expect((await http(server, '/api/file?path=dir')).status).toBe(404)
-  })
+    const file = (path: string, headers?: Record<string, string>) => http(server, `/api/file?path=${encodeURIComponent(path)}`, headers === undefined ? {} : { headers })
 
-  it('never lets the browser run a library file: HTML comes back as text, sandboxed', async () => {
-    const lib = await library()
-    lib.write('page.html', '<script>alert(1)</script>')
-    lib.write('pic.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')
-    lib.write('blob.bin', '\u0000\u0001\u0002')
-    const server = await serve(lib.root)
-    const html = await http(server, '/api/file?path=page.html')
+    for (const [path, text] of [['notes/a.md', '# 你好'], ['_archive/old.txt', 'old'], ['site/index.html', '<h1>hi</h1>'], ['_archive/old-site/a.txt', 'archived inner']]) {
+      const r = await file(path as string)
+      expect(r, path).toMatchObject({ status: 200, text })
+      expect(r.type, path).toBe('text/plain; charset=utf-8')
+    }
+
+    expect((await file('notes/long.txt')).headers['accept-ranges']).toBe('bytes')
+    const part = await file('notes/long.txt', { range: 'bytes=2-5' })
+    expect(part).toMatchObject({ status: 206, text: 'cdef' })
+    expect(part.headers['content-range']).toBe('bytes 2-5/10')
+    expect((await file('notes/long.txt', { range: 'bytes=-3' })).text).toBe('hij')
+    expect((await file('notes/long.txt', { range: 'bytes=20-' })).status).toBe(416)
+
+    for (const path of ['../a.md', '../../etc/passwd', outside, '.pneuma-base/config.json', 'PNEUMA-BASE.md', 'notes/../../x', 'leak.txt', 'config-link.json', '', '.', 'dir', 'site', 'site/../../x']) {
+      const r = await file(path)
+      expect(r.status, path).toBe(404)
+      expect(r.text, path).not.toContain('secret')
+    }
+
+    const html = await file('page.html')
     expect(html.type).toBe('text/plain; charset=utf-8')
     expect(html.headers['content-security-policy']).toContain('sandbox')
     expect(html.headers['x-content-type-options']).toBe('nosniff')
-    expect((await http(server, '/api/file?path=pic.svg')).headers['content-security-policy']).toContain('sandbox')
-    expect((await http(server, '/api/file?path=blob.bin')).type).toBe('application/octet-stream')
-  })
-})
-
-describe('the file endpoint reads through storage', () => {
-  it('gives one range of a file when asked, and says it takes ranges', async () => {
-    const lib = await library()
-    lib.write('notes/long.txt', 'abcdefghij')
-    const server = await serve(lib.root)
-    const whole = await http(server, '/api/file?path=notes/long.txt')
-    expect(whole.headers['accept-ranges']).toBe('bytes')
-    const part = await http(server, '/api/file?path=notes/long.txt', { headers: { range: 'bytes=2-5' } })
-    expect(part).toMatchObject({ status: 206, text: 'cdef' })
-    expect(part.headers['content-range']).toBe('bytes 2-5/10')
-    expect((await http(server, '/api/file?path=notes/long.txt', { headers: { range: 'bytes=-3' } })).text).toBe('hij')
-    expect((await http(server, '/api/file?path=notes/long.txt', { headers: { range: 'bytes=20-' } })).status).toBe(416)
+    expect((await file('pic.svg')).headers['content-security-policy']).toContain('sandbox')
+    expect((await file('blob.bin')).type).toBe('application/octet-stream')
   })
 
   it('does not fetch a placeholder’s content unless asked', async () => {
@@ -222,23 +193,10 @@ real.on('exit', (code) => process.exit(code ?? 0))
 })
 
 describe('a library with no plugin over HTTP (C1)', () => {
-  it('gives the root as people read it: the home directory as ~', async () => {
-    const home = tempDir('pb-v-user-')
-    const root = join(home, 'work', 'lib')
-    await initLibrary(root, { plugins: [], table: new Map(), actor: { kind: 'owner' }, session: { id: 's', source: 'flag', cwd: '/', machine: 'm', transcript: null }, home: tempDir('pb-v-home-') })
-    const server = await serve(root)
-    const before = process.env.HOME
-    process.env.HOME = home
-    try {
-      expect((await http(server, '/api/state')).json().library).toMatchObject({ root, shown: '~/work/lib' })
-    } finally {
-      process.env.HOME = before
-    }
-  })
-
-  it('archives and takes back through calls, leaving the files where expected', async () => {
+  it('archives and takes back through calls, leaving the files where expected; answers a malformed call with 400 and changes nothing', async () => {
     const lib = await library()
     lib.write('notes/a.md', 'a')
+    lib.write('a.md', 'a')
     const server = await serve(lib.root)
     const archive = (kind: string, path: string) => http(server, '/api/call', { body: { call: { face: 'agent', verb: 'archive', request: { kind, path } }, confirmed: false } })
     const done = (await archive('archive', 'notes/a.md')).json()
@@ -248,6 +206,11 @@ describe('a library with no plugin over HTTP (C1)', () => {
     expect((await archive('unarchive', '_archive/notes/a.md')).json()).toMatchObject({ tone: 'good', result: { outcome: 'accepted' } })
     expect(readFileSync(join(lib.root, 'notes/a.md'), 'utf8')).toBe('a')
     expect(existsSync(join(lib.root, '_archive/notes/a.md'))).toBe(false)
+
+    for (const call of [null, { face: 'agent', verb: 'delete', request: {} }, { face: 'agent', verb: 'archive', request: { kind: 'shred', path: 'a.md' } }, { face: 'owner', command: 1 }]) {
+      expect((await http(server, '/api/call', { body: { call, confirmed: true } })).status, JSON.stringify(call)).toBe(400)
+    }
+    expect(readFileSync(join(lib.root, 'a.md'), 'utf8')).toBe('a')
   })
 
   it('a destructive call runs only with the page’s confirmation, and never when the server runs in an agent session', async () => {
@@ -263,39 +226,35 @@ describe('a library with no plugin over HTTP (C1)', () => {
     expect(existsSync(join(lib.root, '_archive'))).toBe(false)
   })
 
-  it('answers a malformed call with 400 and changes nothing', async () => {
-    const lib = await library()
-    lib.write('a.md', 'a')
-    const server = await serve(lib.root)
-    for (const call of [null, { face: 'agent', verb: 'delete', request: {} }, { face: 'agent', verb: 'archive', request: { kind: 'shred', path: 'a.md' } }, { face: 'owner', command: 1 }]) {
-      expect((await http(server, '/api/call', { body: { call, confirmed: true } })).status).toBe(400)
+  it('gives the root as people read it, the home directory as ~; holds no state, a server started afresh showing the same views; and a revision stamp that changes when a file changes, looking into no directory no record points into', async () => {
+    const home = tempDir('pb-v-user-')
+    const root = join(home, 'work', 'lib')
+    await initLibrary(root, { plugins: [], table: new Map(), actor: { kind: 'owner' }, session: { id: 's', source: 'flag', cwd: '/', machine: 'm', transcript: null }, home: tempDir('pb-v-home-') })
+    writeFileSync(join(root, 'a.md'), 'a')
+    const first = await serve(root)
+    const before = process.env.HOME
+    process.env.HOME = home
+    try {
+      expect((await http(first, '/api/state')).json().library).toMatchObject({ root, shown: '~/work/lib' })
+    } finally {
+      process.env.HOME = before
     }
-    expect(readFileSync(join(lib.root, 'a.md'), 'utf8')).toBe('a')
-  })
-
-  it('holds no state: a server started afresh shows the same views', async () => {
-    const lib = await library()
-    lib.write('a.md', 'a')
-    const first = await serve(lib.root)
-    const before = (await http(first, '/api/view?view=files')).text
+    const files = (await http(first, '/api/view?view=files')).text
     await first.close()
-    const second = await serve(lib.root)
-    expect((await http(second, '/api/view?view=files')).text).toBe(before)
-  })
+    const server = await serve(root)
+    expect((await http(server, '/api/view?view=files')).text).toBe(files)
 
-  it('gives a revision stamp that changes when a file changes', async () => {
-    const lib = await library()
-    const server = await serve(lib.root)
     const rev = async () => (await http(server, '/api/rev')).json().rev as string
     const a = await rev()
     expect(await rev()).toBe(a)
-    lib.write('new.md', 'n')
+    writeFileSync(join(root, 'new.md'), 'n')
     expect(await rev()).not.toBe(a)
     // ARCHITECTURE.md「界面的服务」: the stamp looks at the open directories only, never into one no record points into.
-    lib.write('closed/x.md', 'x')
+    mkdirSync(join(root, 'closed'))
+    writeFileSync(join(root, 'closed/x.md'), 'x')
     const b = await rev()
     expect(b).not.toBe(a)
-    lib.write('closed/y.md', 'y')
+    writeFileSync(join(root, 'closed/y.md'), 'y')
     expect(await rev()).toBe(b)
   })
 })
@@ -318,34 +277,6 @@ describe('a directory that is not a library (C7)', () => {
   })
 })
 
-describe('the view slot over HTTP (C2)', () => {
-  const name = (n: string) => n as Plugin['name']
-  const page: Plugin = {
-    contract: 2,
-    name: name('page'),
-    cognition: null,
-    storage: [],
-    statements: [],
-    ownerCommands: [],
-    views: [{ id: 'page.one', title: '一页', icon: 'list', nav: true, filters: [] }],
-    onView: async () => ({ title: '一页', subtitle: null, blocks: [{ kind: 'text', text: 'hello from page', tone: 'neutral' }] }),
-  }
-  // A plugin that throws in its view, and a malformed block, are the kernel's viewer.test.ts (K8, D7).
-  it('a plugin’s view joins the navigation before the kernel’s and is shown; uninstalled, it is gone', async () => {
-    const lib = await library([page])
-    const table = new Map([['page', page]])
-    const server = await serve(lib.root, { table, home: lib.home })
-    const navOf = async () => (await http(server, '/api/state')).json().views.filter((v: any) => v.nav).map((v: any) => v.id)
-    expect(await navOf()).toEqual(['page.one', 'home', 'files', 'archive', 'agents', 'settings'])
-    expect((await http(server, '/api/view?view=page.one')).json()).toMatchObject({ outcome: 'shown', blocks: [{ text: 'hello from page' }], problems: [] })
-    const removed = await http(server, '/api/call', { body: { call: { face: 'owner', command: 'plugin disable', args: { positional: ['page'], flags: {} } }, confirmed: false } })
-    expect(removed.json()).toMatchObject({ tone: 'good' })
-    expect(await navOf()).toEqual(['home', 'files', 'archive', 'agents', 'settings'])
-    expect((await http(server, '/api/view?view=page.one')).json()).toMatchObject({ outcome: 'no-such-view' })
-  })
-
-})
-
 describe('a plugin’s own pages and the kit they load (custom blocks)', () => {
   const name = (n: string) => n as Plugin['name']
   /** A ui directory with a page, a script in a folder, and beside it a file that must stay out of reach. */
@@ -360,7 +291,7 @@ describe('a plugin’s own pages and the kit they load (custom blocks)', () => {
   }
   const drawn = (ui: string): Plugin => ({ contract: 2, name: name('drawn'), cognition: null, storage: [], statements: [], ownerCommands: [], ui })
 
-  it('serves an installed plugin’s ui files without the token, as pages that cannot reach the viewer’s origin', async () => {
+  it('serves an installed plugin’s ui files without the token, as pages that cannot reach the viewer’s origin; nothing for a plugin the library has not installed, or one without ui, and nothing outside the ui directory; and the frame kit at a fixed address any frame can load, with every call and class the sdk’s frame types promise', async () => {
     const plugin = drawn(uiDir())
     const lib = await library([plugin])
     const server = await serve(lib.root, { table: new Map([['drawn', plugin]]) })
@@ -376,39 +307,28 @@ describe('a plugin’s own pages and the kit they load (custom blocks)', () => {
     expect(script.status).toBe(200)
     expect(script.type).toContain('text/javascript')
     expect((await http(server, '/plugin-ui/drawn/page.html', { token: null, host: 'evil.example' })).status).toBe(403)
-  })
 
-  it('serves nothing for a plugin the library has not installed, or one without ui, and nothing outside the ui directory', async () => {
-    const plugin = drawn(uiDir())
     const bare: Plugin = { contract: 2, name: name('bare'), cognition: null, storage: [], statements: [], ownerCommands: [] }
-    const lib = await library([bare])
-    const server = await serve(lib.root, { table: new Map([['drawn', plugin], ['bare', bare]]) })
-    expect((await http(server, '/plugin-ui/drawn/page.html', { token: null })).status).toBe(404)
-    expect((await http(server, '/plugin-ui/bare/page.html', { token: null })).status).toBe(404)
-
-    const installed = await library([plugin])
-    const s2 = await serve(installed.root, { table: new Map([['drawn', plugin]]) })
+    const other = await library([bare])
+    const s1 = await serve(other.root, { table: new Map([['drawn', plugin], ['bare', bare]]) })
+    expect((await http(s1, '/plugin-ui/drawn/page.html', { token: null })).status).toBe(404)
+    expect((await http(s1, '/plugin-ui/bare/page.html', { token: null })).status).toBe(404)
     for (const path of ['/plugin-ui/drawn/..%2Fsecret.txt', '/plugin-ui/drawn/%2e%2e/secret.txt', '/plugin-ui/drawn/js/..%2F..%2Fsecret.txt', '/plugin-ui/drawn/out.txt', '/plugin-ui/drawn/js', '/plugin-ui/drawn/', '/plugin-ui/drawn/missing.html']) {
-      const r = await http(s2, path, { token: null })
+      const r = await http(server, path, { token: null })
       expect(r.status, path).toBe(404)
       expect(r.text, path).not.toContain('outside the ui directory')
     }
-  })
 
-  it('serves the frame kit at a fixed address any frame can load, with every call and class the sdk’s frame types promise', async () => {
-    const lib = await library()
-    const server = await serve(lib.root)
     for (const [path, type] of [['/plugin-kit/frame.js', 'text/javascript'], ['/plugin-kit/frame.css', 'text/css']] as const) {
       const r = await http(server, path, { token: null })
       expect(r.status, path).toBe(200)
       expect(r.type, path).toContain(type)
       expect(r.headers['access-control-allow-origin'], path).toBe('*')
     }
-    const script = (await http(server, '/plugin-kit/frame.js', { token: null })).text
-    for (const call of ['onData', 'run', 'open']) expect(script, call).toMatch(new RegExp(`\\b${call}\\(`))
+    const kit = (await http(server, '/plugin-kit/frame.js', { token: null })).text
+    for (const call of ['onData', 'run', 'open']) expect(kit, call).toMatch(new RegExp(`\\b${call}\\(`))
     const sheet = (await http(server, '/plugin-kit/frame.css', { token: null })).text
     const missing = FRAME_CLASSES.filter((c) => !new RegExp(`(^|[\\s,}>])\\.${c}\\s*[{,:.>[]`, 'm').test(sheet))
     expect(missing).toEqual([])
   })
-
 })

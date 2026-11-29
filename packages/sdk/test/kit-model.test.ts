@@ -94,7 +94,18 @@ describe('the state × operation table', () => {
   // One row per cell, so a failure's diff names the cells that went wrong: the state with a target
   // that answers and what it then holds (the current content under the current name when online,
   // nothing otherwise); the state with a target that fails and what it then holds (what it held).
-  it('ends each applicable cell in the state it names, with a target that answers and with one that fails', () => {
+  it('names each starting state as the table does, and ends each applicable cell in the state it names, with a target that answers and with one that fails', () => {
+    expect(Object.fromEntries(Object.entries(STATES).map(([name, make]) => [name, status(make())]))).toEqual({
+      未发布: 'unpublished',
+      已发布: 'published',
+      待发布: 'pending',
+      '已归档（开关已关闭）': 'archived',
+      '已归档（开关已开启）': 'archived',
+      '待取消发布（开关已关闭）': 'pending-unpublish',
+      '待取消发布（已归档）': 'pending-unpublish',
+      '待取消发布（条目缺失）': 'pending-unpublish',
+      条目缺失: 'missing',
+    })
     const held = (target: Map<SiteName, ContentId>) => Object.fromEntries(target)
     const got = CELLS.map(([state, op]) => {
       const after = OPS[op](STATES[state]())
@@ -107,30 +118,13 @@ describe('the state × operation table', () => {
     })
     expect(got).toEqual(expected)
   })
-
-  it('names each starting state as the table does', () => {
-    expect(Object.fromEntries(Object.entries(STATES).map(([name, make]) => [name, status(make())]))).toEqual({
-      未发布: 'unpublished',
-      已发布: 'published',
-      待发布: 'pending',
-      '已归档（开关已关闭）': 'archived',
-      '已归档（开关已开启）': 'archived',
-      '待取消发布（开关已关闭）': 'pending-unpublish',
-      '待取消发布（已归档）': 'pending-unpublish',
-      '待取消发布（条目缺失）': 'pending-unpublish',
-      条目缺失: 'missing',
-    })
-  })
 })
 
 describe('the plan', () => {
-  it('is empty once the target holds what is wanted, so a second run changes nothing', () => {
+  it('is empty once the target holds what is wanted, so a second run changes nothing; on a move, publishes under the new name before taking the old one down', () => {
     const w = world({ on: true, target: new Map([[S, OLD], [S2, F1]]) })
     const once = reconcile(w, false)
     expect(plan(want(siteName(once.path), once), once.target)).toEqual([])
-  })
-
-  it('on a move, publishes under the new name before taking the old one down', () => {
     expect(plan(want(S2, { on: true, archived: false, content: F1 }), new Map([[S, F1]]))).toEqual([
       { kind: 'publish', site: S2, content: F1 },
       { kind: 'unpublish', site: S },
@@ -141,19 +135,13 @@ describe('the plan', () => {
 describe('site names', () => {
   const DNS_LABEL = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
-  it('is the path with slashes as dashes when the path is already lower-case letters, digits and single dashes', () => {
+  it('are the path with slashes as dashes when it is already lower-case letters, digits and single dashes, else add six characters of its hash; within 58 characters, always a DNS label', () => {
     expect(siteName(p('sites/shop'))).toBe('sites-shop')
     expect(siteName(p('my-site'))).toBe('my-site')
-  })
-
-  it('adds six characters of the path’s hash when the slug would lose something', () => {
     expect(siteName(p('Sites/Shop'))).toMatch(/^sites-shop-[0-9a-f]{6}$/)
     expect(siteName(p('网站/首页'))).toMatch(/^site-[0-9a-f]{6}$/)
     expect(siteName(p('a--b'))).toMatch(/^a-b-[0-9a-f]{6}$/)
     expect(siteName(p('Sites/Shop'))).not.toBe(siteName(p('sites/SHOP')))
-  })
-
-  it('stays within 58 characters and is always a DNS label', () => {
     const long = siteName(p(`sites/${'x'.repeat(80)}`))
     expect(long.length).toBeLessThanOrEqual(58)
     expect(long).toMatch(/-[0-9a-f]{6}$/)

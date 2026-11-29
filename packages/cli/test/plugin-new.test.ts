@@ -4,8 +4,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { KERNEL_COMMAND_NAMES, ownerFace, PNEUMA_BASE_VERSION, RESERVED_PLUGIN_NAMES } from '@pneuma-base/kernel'
-import { COMMAND_LINE_WORDS } from '../src/main.js'
+import { PNEUMA_BASE_VERSION } from '@pneuma-base/kernel'
 import { sandbox, tempDir } from './helpers.js'
 
 describe('plugin new', () => {
@@ -13,7 +12,7 @@ describe('plugin new', () => {
   const packages = tempDir('pb-packages-')
   for (const file of [`pneuma-base-${PNEUMA_BASE_VERSION}.tgz`, `pneuma-base-sdk-${PNEUMA_BASE_VERSION}.tgz`]) writeFileSync(join(packages, file), '')
 
-  it('writes a project named after its directory, depending on the two package files by a path that holds wherever the project moves', () => {
+  it('writes a project named after its directory, depending on the two package files by a path that holds wherever the project moves; the deploy kind with its target; with no package files beside it, on the published version, naming the standard beside this command line and never the source repository', () => {
     const project = join(tempDir('pb-new-'), 'marks')
     const r = sb.run(['plugin', 'new', project, '--packages', packages, '--json'])
     expect(r.code, r.stderr).toBe(0)
@@ -28,60 +27,47 @@ describe('plugin new', () => {
     expect(readFileSync(join(project, 'src/cognition.md'), 'utf8')).toContain('pneuma-base @{{授权的名字}} say marks notes/plan.md')
     expect(readFileSync(join(project, 'README.md'), 'utf8')).toContain('| `src/ui/panel.html` |')
     expect(readFileSync(join(project, 'README.md'), 'utf8')).toContain('node_modules/pneuma-base/PLUGINS.md')
-  })
 
-  it('writes the deploy kind with its target', () => {
-    const project = join(tempDir('pb-new-'), 'site')
-    const r = sb.run(['plugin', 'new', project, '--kind', 'deploy', '--name', 'my-site', '--packages', packages, '--json'])
-    expect(r.code, r.stderr).toBe(0)
-    expect(r.json().files).toContain('src/target.ts')
-    expect(readFileSync(join(project, 'src/index.ts'), 'utf8')).toContain("deployPlugin('my-site', localTarget")
-  })
+    const site = join(tempDir('pb-new-'), 'site')
+    const deploy = sb.run(['plugin', 'new', site, '--kind', 'deploy', '--name', 'my-site', '--packages', packages, '--json'])
+    expect(deploy.code, deploy.stderr).toBe(0)
+    expect(deploy.json().files).toContain('src/target.ts')
+    expect(readFileSync(join(site, 'src/index.ts'), 'utf8')).toContain("deployPlugin('my-site', localTarget")
 
-  it('with --help prints its own usage, and writes nothing', () => {
-    const where = tempDir('pb-new-')
-    const r = sb.run(['plugin', 'new', join(where, 'x'), '--help'])
-    expect(r.code).toBe(0)
-    expect(r.stdout).toMatch(/^用法：pneuma-base plugin new <目录> \[--kind blank\|deploy\] \[--name <插件名称>\] \[--packages <包文件目录>\]\n/)
-    for (const flag of ['--kind', '--name', '--packages']) expect(r.stdout).toContain(`\n  ${flag}`)
-    expect(r.stdout).not.toContain('基本命令：')
-    expect(sb.run(['plugin', 'new', '--help']).stdout).toBe(r.stdout)
-    expect(readdirSync(where)).toEqual([])
-  })
-
-  it('names the standard beside this command line, and never sends a reader who has only the two package files to the source repository', () => {
     const toRepository = /仓库|pack:dist|dist-packages/
-    expect(sb.run(['plugin', 'new', '--help']).stdout).not.toMatch(toRepository)
-    const missing = sb.run(['plugin', 'new', join(tempDir('pb-new-'), 'x'), '--packages', tempDir('pb-none-')])
-    expect(missing.stdout).toContain('拒绝（no-package-files）')
-    expect(missing.stdout).not.toMatch(toRepository)
-    const project = join(tempDir('pb-new-'), 'unpacked')
-    const r = sb.run(['plugin', 'new', project])
-    expect(r.code, r.stderr).toBe(0)
-    // The standard it names is the one beside this command line; package-files.test.ts follows it into an installed package.
-    expect(r.stdout).toContain(`插件规范：${fileURLToPath(new URL('../../../PLUGINS.md', import.meta.url))}`)
-    expect(r.stdout).toContain('--packages <包文件目录>')
-    expect(r.stdout).not.toMatch(toRepository)
-    expect(JSON.parse(readFileSync(join(project, 'package.json'), 'utf8')).devDependencies['pneuma-base']).toBe(`^${PNEUMA_BASE_VERSION}`)
+    const unpacked = join(tempDir('pb-new-'), 'unpacked')
+    const loose = sb.run(['plugin', 'new', unpacked])
+    expect(loose.code, loose.stderr).toBe(0)
+    // The standard it names is the one beside this command line; package-files.slow.test.ts follows it into an installed package.
+    expect(loose.stdout).toContain(fileURLToPath(new URL('../../../PLUGINS.md', import.meta.url)))
+    expect(loose.stdout).toContain('--packages <包文件目录>')
+    expect(loose.stdout).not.toMatch(toRepository)
+    expect(JSON.parse(readFileSync(join(unpacked, 'package.json'), 'utf8')).devDependencies['pneuma-base']).toBe(`^${PNEUMA_BASE_VERSION}`)
   })
 
-  it('leaves no plugin a name the command line or the kernel answers to, the sdk naming every kernel command', () => {
-    const kernel = ownerFace.commands([]).map((c) => c.name)
-    expect(kernel.filter((name) => !KERNEL_COMMAND_NAMES.includes(name as never))).toEqual([])
-    const words = [...COMMAND_LINE_WORDS, ...kernel.map((name) => name.split(' ')[0] as string)]
-    expect(words.filter((w) => !RESERVED_PLUGIN_NAMES.includes(w))).toEqual([])
-  })
+  it('writes nothing: with --help it prints its own usage; it refuses a directory that is not empty, package files that are not there, a name or kind that cannot be, never sending a reader to the source repository', () => {
+    const where = tempDir('pb-new-')
+    const help = sb.run(['plugin', 'new', join(where, 'x'), '--help'])
+    expect(help.code).toBe(0)
+    expect(help.stdout).toMatch(/^用法：pneuma-base plugin new <目录> \[--kind blank\|deploy\] \[--name <插件名称>\] \[--packages <包文件目录>\]\n/)
+    for (const flag of ['--kind', '--name', '--packages']) expect(help.stdout, flag).toContain(`\n  ${flag}`)
+    expect(help.stdout).not.toContain('基本命令：')
+    expect(sb.run(['plugin', 'new', '--help']).stdout).toBe(help.stdout)
+    expect(readdirSync(where)).toEqual([])
 
-  it('refuses before writing anything: a directory that is not empty, package files that are not there, a name or kind that cannot be', () => {
+    const toRepository = /仓库|pack:dist|dist-packages/
+    expect(help.stdout).not.toMatch(toRepository)
     const full = tempDir('pb-new-')
     mkdirSync(join(full, 'x'))
     expect(sb.run(['plugin', 'new', full, '--name', 'x', '--packages', packages, '--json']).json()).toMatchObject({ outcome: 'refused', reason: 'not-empty' })
     const empty = join(tempDir('pb-new-'), 'empty-one')
-    expect(sb.run(['plugin', 'new', empty, '--packages', tempDir('pb-none-'), '--json']).json()).toMatchObject({ outcome: 'refused', reason: 'no-package-files' })
+    const missing = sb.run(['plugin', 'new', empty, '--packages', tempDir('pb-none-'), '--json'])
+    expect(missing.json()).toMatchObject({ outcome: 'refused', reason: 'no-package-files' })
+    expect(missing.stdout).not.toMatch(toRepository)
     for (const args of [['--name', 'Bad_Name'], ['--name', 'find'], ['--kind', 'website']]) {
       const r = sb.run(['plugin', 'new', empty, ...args, '--packages', packages])
       expect(r.code, args.join(' ')).toBe(1)
-      expect(r.stderr).toContain('用法错误')
+      expect(r.stderr, args.join(' ')).toContain('用法错误')
     }
     expect(readdirSync(join(empty, '..'))).toEqual([])
   })

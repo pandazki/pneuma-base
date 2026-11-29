@@ -1264,6 +1264,8 @@ ls ../site/src
 
 调用的环境从空的建起：从测试的环境只带 `PATH`、`TMPDIR`、`TEMP`、`TMP`、`SYSTEMROOT`、`LANG`、`LC_ALL`，再设置沙箱的 `HOME` 和 `USERPROFILE`（沙箱里的 `home/`）、`PNEUMA_BASE_HOME`（`home/.pneuma-base`）和 `PNEUMA_BASE_TOOL_LOG`，所以没有任何 agent 产品的会话变量：`owner` 就是所有者。没给 `input` 时，调用的标准输入是关着的。每次调用都有时限。
 
+调用在测试自己的进程里跑，不起新进程：命令行装在测试进程的一个单独的线程上，调用一个接一个，各带自己的参数、环境、工作目录和标准输入，和一个独立的进程看到的一样。两处不同：命令行答出结果，调用就结束，插件在答复之后才做完的事落在后面；插件用 `console.log` 打出的字不算调用的 `stdout`。`viewer()` 起的界面服务仍是一个独立的进程。比这个测试工具旧的 `pneuma-base` 包照旧按进程跑，插件的测试不用改。
+
 每个沙箱是一个新的临时目录，名字以 `pneuma-base-sandbox-` 开头，`cleanup()` 删掉它；`conformance` 建的沙箱查完就删。它建在环境变量 `PNEUMA_BASE_TEST_TMP` 指的目录里，未设置时在 Node 的 `os.tmpdir()` 里。要把沙箱留在项目里，先建好目录，再这样跑：`PNEUMA_BASE_TEST_TMP="$PWD/.tmp" npm test`。
 
 `conformance` 的选项：`setup({ sandbox, cwd, bin })` 是新资料库上要先做的，比如添加认知段示例要用的条目、所有者设置一个目标；`cwd` 是示例运行的目录，`bin` 在示例的 `PATH` 最前面，可以放资料库外命令的替身。`configuration` 是自己目录下整份替换的配置文件，相对自己的目录。还有 `env`、`timeout`、`cli`，同 `sandbox`。

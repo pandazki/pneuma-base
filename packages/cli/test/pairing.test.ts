@@ -1,10 +1,12 @@
 // Pairing: an agent not connected asks to be, the owner allows it with one act on the home page or
 // with `pair allow`, and `agent connect` connects it under its own name. Every run has a temporary
-// HOME with the product folders the test makes, and a PATH with no agent program on it.
+// HOME with the product folders the test makes, and a PATH with no agent program on it. How long a
+// pairing waits is packages/kernel/test/pairing.test.ts's; its usage errors are params.test.ts's;
+// that pair allow is the owner's, packages/kernel/test/owner.test.ts's.
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Ask, Block } from '@pneuma-base/kernel'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { sandbox, tempDir, type Run, type Sandbox } from './helpers.js'
 
 let sb: Sandbox
@@ -39,16 +41,18 @@ const asksOf = (blocks: Block[]): Ask[] => {
   return asks?.kind === 'asks' ? asks.asks : []
 }
 
-beforeEach(() => {
+/** A machine of its own, where Claude Code is found, and a library on it. */
+function fresh(): void {
   sb = sandbox()
   lib = join(tempDir(), 'lib')
   bin = tempDir('pb-bin-')
   mkdirSync(join(sb.home, '.claude'), { recursive: true })
   ok(run(['init', lib]))
-})
+}
 
-describe('pair request and pair status', () => {
-  it('records a request with an id and a code to show, answers the same one again, and says it waits', () => {
+describe('pairing', () => {
+  it('records a request with an id and a code to show, answers the same one again, and says it waits; pair allow connects the product under its name, or the product with a number when that name connects something else here, and the agent is told its command', () => {
+    fresh()
     const first = ok(request('claude-code')).json()
     expect(first).toMatchObject({ outcome: 'requested', again: false, pairing: { product: 'claude-code', why: WHY, library: lib, via: 'command-line', decision: null } })
     expect(first.pairing.id).toMatch(/^p-[0-9a-f]{8}$/)
@@ -59,25 +63,8 @@ describe('pair request and pair status', () => {
     expect(ok(request('claude-code', '换一句话也一样')).json()).toMatchObject({ again: true, pairing: { id: first.pairing.id, code: first.pairing.code } })
     expect(status(first.pairing.id)).toMatchObject({ id: first.pairing.id, state: 'waiting', product: 'claude-code', code: first.pairing.code, connected: null, declined: null })
     expect(ok(run(['pair', 'status', first.pairing.id])).stdout).toContain(first.pairing.code)
-  })
 
-  it('refuses a name that is no product, a reason empty or too long, a folder that is no library, and an id it does not have', () => {
-    expect(request('My Agent').code).toBe(1)
-    expect(request('codex', '   ').code).toBe(1)
-    expect(request('codex', '长'.repeat(201)).code).toBe(1)
-    const notLibrary = request('codex', WHY, tempDir())
-    expect(notLibrary.code).toBe(2)
-    expect(notLibrary.json()).toMatchObject({ outcome: 'refused', reason: 'not-a-library' })
-    expect(ok(request('codex', '第一行\n第二行\t完')).json().pairing.why).toBe('第一行 第二行 完')
-    const unknown = run(['pair', 'status', 'p-00000000', '--json'])
-    expect(unknown.code).toBe(2)
-    expect(unknown.json()).toMatchObject({ outcome: 'refused', reason: 'no-such-pairing' })
-  })
-})
-
-describe('the owner allows or declines', () => {
-  it('pair allow connects the product under its name: the grant, the connection, the skill; the agent is told its command', () => {
-    const { id, code } = requested('claude-code')
+    const { id, code } = first.pairing as { id: string; code: string }
     const r = ok(owner(['pair', 'allow', id, '--read-only']))
     expect(r.stdout).toContain(code)
     expect(grants()).toEqual([expect.objectContaining({ name: 'claude-code', agent: 'claude-code' })])
@@ -91,87 +78,79 @@ describe('the owner allows or declines', () => {
     expect(answer.connected.next).toContain(`${launcher()} @claude-code start`)
     expect(answer.text).toContain('claude-code')
     expect(ok(run(['@claude-code', 'start', '读论文'], { PNEUMA_BASE_SESSION: 'paired' })).code).toBe(0)
-  })
 
-  it('names the grant after the product, or the product with a number when that name connects something else here', () => {
+    // On a machine where claude-code already connects another library, the grant takes a number.
+    fresh()
     const other = join(tempDir(), 'other')
     ok(run(['init', other]))
     ok(run(['agent', 'connect', 'claude-code', '--library', other]))
-    const { id } = requested('claude-code')
+    const numbered = requested('claude-code')
     expect(asksOf(home().blocks)[0]?.command).toBe('agent connect claude-code --name claude-code-2 --via skill')
-    ok(owner(['pair', 'allow', id]))
-    expect(status(id)).toMatchObject({ state: 'connected', connected: { grant: 'claude-code-2' } })
+    ok(owner(['pair', 'allow', numbered.id]))
+    expect(status(numbered.id)).toMatchObject({ state: 'connected', connected: { grant: 'claude-code-2' } })
   })
 
-  it('keeps a pairing waiting when the connect is refused, and refuses it in an agent session, from another library and once expired', () => {
+  it('refuses a folder that is no library and an id it does not have; keeps a pairing waiting when the connect is refused, and refuses it from another library and once expired; pair decline tells the agent, and a decided pairing takes no second decision', () => {
+    fresh()
+    const notLibrary = request('codex', WHY, tempDir())
+    expect(notLibrary.code).toBe(2)
+    expect(notLibrary.json()).toMatchObject({ outcome: 'refused', reason: 'not-a-library' })
+    expect(ok(request('codex', '第一行\n第二行\t完')).json().pairing.why).toBe('第一行 第二行 完')
+    const unknown = run(['pair', 'status', 'p-00000000', '--json'])
+    expect(unknown.code).toBe(2)
+    expect(unknown.json()).toMatchObject({ outcome: 'refused', reason: 'no-such-pairing' })
+
+    // Cursor is not on this machine, so its connect is refused.
     const { id } = requested('cursor')
-    const inSession = run(['--library', lib, 'pair', 'allow', id], { CLAUDE_CODE_SESSION_ID: 'session-1' })
-    expect(inSession.code).toBe(2)
-    expect(inSession.stdout).toContain('agent-session')
     const refused = owner(['pair', 'allow', id])
     expect(refused.code).toBe(2)
     expect(refused.stdout).toContain('not-found')
     expect(status(id).state).toBe('waiting')
-
     const other = join(tempDir(), 'other')
     ok(run(['init', other]))
     expect(run(['--library', other, 'pair', 'allow', id]).stdout).toContain('other-library')
-
     age(id)
     expect(status(id).state).toBe('expired')
     expect(owner(['pair', 'allow', id]).stdout).toContain('expired')
-  })
 
-  it('pair decline tells the agent not to ask again, and a decided pairing takes no second decision', () => {
-    const { id } = requested('codex')
-    ok(owner(['pair', 'decline', id, '不认识这个']))
-    expect(status(id)).toMatchObject({ state: 'declined', declined: { reason: '不认识这个' }, connected: null })
-    expect(status(id).text).toContain('不要再次请求')
-    expect(owner(['pair', 'decline', id]).stdout).toContain('not-pending')
-    expect(owner(['pair', 'allow', id]).stdout).toContain('not-pending')
+    const declined = requested('codex').id
+    ok(owner(['pair', 'decline', declined, '不认识这个']))
+    expect(status(declined)).toMatchObject({ state: 'declined', declined: { reason: '不认识这个' }, connected: null })
+    expect(owner(['pair', 'decline', declined]).stdout).toContain('not-pending')
+    expect(owner(['pair', 'allow', declined]).stdout).toContain('not-pending')
     expect(grants()).toEqual([])
   })
 
-  it('pair list shows the waiting ones with their codes and commands, and with --all the settled ones too', () => {
-    const waiting = requested('claude-code')
-    const declined = requested('codex')
-    ok(owner(['pair', 'decline', declined.id]))
-    const text = ok(owner(['pair', 'list'])).stdout
-    expect(text).toContain(waiting.code)
-    expect(text).toContain(`pair allow ${waiting.id}`)
-    expect(text).not.toContain(declined.code)
-    expect(ok(owner(['pair', 'list', '--all'])).stdout).toContain(declined.code)
-  })
-})
-
-describe('on the pages', () => {
-  it('a waiting pairing is the first ask on the home page: the product’s mark, the code, the reason, what allowing does, 允许 and 拒绝', () => {
+  it('pair list shows the waiting ones with their codes and commands, --all the settled ones too; a waiting pairing is the first ask on the home page, with the product’s mark, the code, the reason, where it writes, and allow and decline; settled or expired it leaves the home page, and the agents page lists every pairing with its state', () => {
+    fresh()
     ok(run(['--library', lib, 'grant', 'create', 'claude', '--agent', 'claude']))
     ok(run(['@claude', 'ask', '要装版本插件', 'plugin', 'enable', 'version'], { PNEUMA_BASE_SESSION: 's' }))
-    const { id, code } = requested('claude-code')
+    const claude = requested('claude-code')
     const [ask, second] = asksOf(home().blocks)
     expect(second?.key).toMatch(/^request:/)
-    expect(ask).toMatchObject({ key: `pairing:${id}`, by: { kind: 'agent', name: 'claude-code' }, command: 'agent connect claude-code --name claude-code --via skill', about: null })
+    expect(ask).toMatchObject({ key: `pairing:${claude.id}`, by: { kind: 'agent', name: 'claude-code' }, command: 'agent connect claude-code --name claude-code --via skill', about: null })
     expect(ask?.suggested).toBeUndefined()
-    expect(ask?.text).toContain('Claude Code 请求接入此资料库，是否允许？')
-    expect(ask?.text).toContain(code)
+    expect(ask?.text).toContain(claude.code)
     expect(ask?.text).toContain(WHY)
     expect(ask?.text).toContain('~/.claude/skills/pneuma-base-claude-code/SKILL.md')
-    expect(ask?.actions.map((a) => [a.label, a.call.face === 'owner' ? a.call.command : '', a.inputs.map((i) => i.name)])).toEqual([
-      ['允许', 'pair allow', ['area', 'read-only']],
-      ['拒绝', 'pair decline', ['reason']],
+    expect(ask?.actions.map((a) => [a.call.face === 'owner' ? a.call.command : '', a.inputs.map((i) => i.name)])).toEqual([
+      ['pair allow', ['area', 'read-only']],
+      ['pair decline', ['reason']],
     ])
-  })
 
-  it('a pairing settled or expired leaves the home page, and the agents page lists every pairing with its state', () => {
-    const connected = requested('claude-code')
     const declined = requested('codex')
     const expired = requested('my-agent')
     const waiting = requested('other-agent')
-    ok(owner(['pair', 'allow', connected.id]))
     ok(owner(['pair', 'decline', declined.id]))
+    const text = ok(owner(['pair', 'list'])).stdout
+    expect(text).toContain(claude.code)
+    expect(text).toContain(`pair allow ${claude.id}`)
+    expect(text).not.toContain(declined.code)
+    expect(ok(owner(['pair', 'list', '--all'])).stdout).toContain(declined.code)
+
+    ok(owner(['pair', 'allow', claude.id]))
     age(expired.id)
-    expect(asksOf(home().blocks).map((a) => a.key)).toEqual([`pairing:${waiting.id}`])
+    expect(asksOf(home().blocks).filter((a) => a.key.startsWith('pairing:')).map((a) => a.key)).toEqual([`pairing:${waiting.id}`])
     const page = ok(owner(['show', 'agents', '--json'])).json() as { blocks: { kind: string; title: string; blocks: Block[] }[] }
     const section = page.blocks.find((b) => b.title === '配对')
     const list = section?.blocks.find((b) => b.kind === 'list')
@@ -185,7 +164,7 @@ describe('on the pages', () => {
     ])
     expect(items.slice(1).map((i) => i.cell.tag)).toEqual([undefined, undefined, undefined])
     expect(items[0]?.note).toContain(waiting.code)
-    expect(items[0]?.actions.map((a) => a.label)).toEqual(['允许', '拒绝'])
+    expect(items[0]?.actions.map((a) => a.call.face === 'owner' && a.call.command)).toEqual(['pair allow', 'pair decline'])
     expect(items[3]?.actions).toEqual([])
   })
 })

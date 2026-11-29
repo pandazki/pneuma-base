@@ -100,12 +100,13 @@ export const PARITY_CASES: [string, Record<string, unknown>, string[], string?][
 
 /** The case's tool answers what the command line answers in the same session: the same refusal flag, result object and text. */
 export async function expectParity(sb: Sandbox, client: Client, [tool, args, argv, input]: (typeof PARITY_CASES)[number]): Promise<void> {
+  const row = argv.join(' ')
   // start records that the agent looked; one look first, so the three starts all see what is newer than it.
-  if (tool === 'start') expect(sb.run(['@g', '--session', BOTH_FACES, 'check']).code).toBe(0)
+  if (tool === 'start') expect(sb.run(['@g', '--session', BOTH_FACES, 'check']).code, row).toBe(0)
   const text = sb.run(['@g', '--session', BOTH_FACES, ...argv], { input })
   const json = sb.run(['@g', '--session', BOTH_FACES, ...argv, '--json'], { input })
   const r = await call(client, tool, args)
-  expect(r.isError).toBe(json.code === 2)
-  expect(steady(JSON.stringify(r.structuredContent))).toBe(steady(JSON.stringify(json.json())))
-  expect(steady(textOf(r))).toBe(steady(text.stdout.trimEnd()))
+  expect(r.isError, row).toBe(json.code === 2)
+  expect(steady(JSON.stringify(r.structuredContent)), row).toBe(steady(JSON.stringify(json.json())))
+  expect(steady(textOf(r)), row).toBe(steady(text.stdout.trimEnd()))
 }

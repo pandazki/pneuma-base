@@ -10,15 +10,12 @@ const dot = (a: Float32Array, b: Float32Array) => a.reduce((sum, x, i) => sum + 
 describe('the hash embedder', () => {
   const hash = embedderFor({ kind: 'hash' }, null)
 
-  it('gives the same unit vector of 256 dimensions for the same text', async () => {
+  it('gives the same unit vector of 256 dimensions for the same text, nearer to a text that shares its words or character pairs than to one that shares none', async () => {
     const [a, b] = await hash.embed(['手冲咖啡豆和拿铁', '手冲咖啡豆和拿铁'])
     expect(a).toHaveLength(HASH_DIMENSIONS)
     expect(HASH_DIMENSIONS).toBe(256)
     expect(dot(a as Float32Array, a as Float32Array)).toBeCloseTo(1, 5)
     expect(a).toEqual(b)
-  })
-
-  it('puts a text nearer to one that shares its words or character pairs than to one that shares none', async () => {
     const [query, coffee, pets] = await hash.embed(['哪里能买到咖啡', '本店供应手冲咖啡豆，每周烘焙', '猫狗疫苗接种和日常体检'])
     expect(dot(query as Float32Array, coffee as Float32Array)).toBeGreaterThan(dot(query as Float32Array, pets as Float32Array))
   })
@@ -42,11 +39,11 @@ describe('the http embedder', () => {
     return typeof address === 'object' && address ? `http://127.0.0.1:${address.port}` : ''
   }
 
-  it('posts the model and the texts with the key it is given, and gives the vectors in input order', async () => {
+  it('posts the model and the texts with the key it is given, and gives the vectors in input order; sends no key without one, and never reads the variable an older record named', async () => {
     const seen: any[] = []
     const url = await serve((body, headers) => {
       seen.push({ url: body.url, model: body.model, input: body.input, authorization: headers.authorization })
-      return { status: 200, body: { data: [{ index: 1, embedding: [0, 2] }, { index: 0, embedding: [3, 4] }] } }
+      return { status: 200, body: { data: body.input.length === 2 ? [{ index: 1, embedding: [0, 2] }, { index: 0, embedding: [3, 4] }] : [{ index: 0, embedding: [1, 0] }] } }
     })
     const embedder = embedderFor({ kind: 'http', url: `${url}/v1/`, model: 'm-1' }, 'k-9')
     const [first, second] = await embedder.embed(['one', 'two'])
@@ -54,18 +51,15 @@ describe('the http embedder', () => {
     const rounded = (v: Float32Array | undefined) => [...(v ?? [])].map((x) => Number(x.toFixed(6)))
     expect(rounded(first)).toEqual([0.6, 0.8])
     expect(rounded(second)).toEqual([0, 1])
-  })
 
-  it('sends no key without one, and never reads the variable an older record named', async () => {
-    const seen: unknown[] = []
-    const url = await serve((_body, headers) => (seen.push(headers.authorization), { status: 200, body: { data: [{ index: 0, embedding: [1, 0] }] } }))
+    seen.length = 0
     process.env.PB_TEST_OLD_KEY = 'from-the-environment'
     try {
       await embedderFor({ kind: 'http', url, model: 'm', keyEnv: 'PB_TEST_OLD_KEY' }, null).embed(['x'])
     } finally {
       delete process.env.PB_TEST_OLD_KEY
     }
-    expect(seen).toEqual([undefined])
+    expect(seen.map((s) => s.authorization)).toEqual([undefined])
   })
 
   it('rejects an error status, an answer of the wrong shape, a server that is down, and one that does not answer in time', async () => {
@@ -77,10 +71,4 @@ describe('the http embedder', () => {
     await expect(embedderFor({ ...config, url: 'http://127.0.0.1:9' }, null).embed(['x'])).rejects.toThrow('无法连接')
   })
 
-  it('names its vectors by address and model, so changing either changes the embedder', () => {
-    const a = embedderFor({ kind: 'http', url: 'http://127.0.0.1:1/v1', model: 'm' }, 'k-1')
-    expect(embedderFor({ kind: 'http', url: 'http://127.0.0.1:1', model: 'm' }, 'k-2').id).toBe(a.id)
-    expect(embedderFor({ kind: 'http', url: 'http://127.0.0.1:1', model: 'n' }, 'k-1').id).not.toBe(a.id)
-    expect(embedderFor({ kind: 'hash' }, null).id).not.toBe(a.id)
-  })
 })

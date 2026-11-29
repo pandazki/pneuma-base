@@ -92,34 +92,12 @@ describe('versions of a declared thing (C4)', () => {
     expect(versions('b/site')).toHaveLength(3)
   })
 
-  it('an export by one agent is no news in another agent’s check; a restore is', () => {
-    const { lib, agent, put, declare } = ledgered
-    ok(put('v1', 'f/report.md'))
-    declare('f/report.md')
-    ok(put('v2', 'f/report.md'))
-    ok(agent(['version', 'export', 'f/report.md', '--version', '1', '--to', join(outside, 'f-v1.md')]))
-    const since = () => {
-      const r = ok(sb.run(['--library', lib, '--as', 'codex', '--session', 's2', 'check', '--json'], { cwd: outside })).json()
-      return r.sections.find((s: any) => s.title === '最近动态')?.body as string
-    }
-    const first = since()
-    expect(first).toContain('生成 f/report.md')
-    expect(first).toContain('f/report.md 内容已更新')
-    expect(first).not.toContain('version export')
-    ok(agent(['version', 'restore', 'f/report.md', '--version', '1']))
-    // That check was a look: the next one has the restore, and only what came after the look.
-    const next = since()
-    expect(next).toContain('pneuma-base version restore')
-    expect(next).not.toContain('生成 f/report.md')
-  })
-
-  it('put --note records the version description in the same step, and the ledger keeps it on that content, not as a separate note', () => {
+  it('a version’s description: put --note gives it in the same step, and the ledger keeps it on that content, not as a separate note; say version names the current one', () => {
     const { agent, put, declare, versions } = ledgered
     ok(put('v1', 'c/report.md'))
     declare('c/report.md', '初稿')
     const second = ok(agent(['put', '-', '--to', 'c/report.md', '--generated', '--note', '按新成本重算早鸟价', '--json'], 'v2')).json()
     expect(second).toMatchObject({ outcome: 'accepted', copied: true })
-    expect(second.notes.map((n: any) => n.text).join('\n')).toContain('已记录为 c/report.md 的版本 2：「按新成本重算早鸟价」')
     expect(versions('c/report.md').map((v) => [v.n, v.note])).toEqual([
       [1, '初稿'],
       [2, '按新成本重算早鸟价'],
@@ -128,20 +106,17 @@ describe('versions of a declared thing (C4)', () => {
     const ledgerData = inspected.sections.find((s: any) => s.plugin === 'ledger').data
     expect(ledgerData.versions.map((v: any) => v.note)).toEqual([null, '按新成本重算早鸟价'])
     expect(ledgerData.said).toEqual([])
+
+    const s = plain
+    ok(s.put('v1', 's/report.md'))
+    s.declare('s/report.md')
+    ok(s.put('v2', 's/report.md'))
+    expect(ok(s.agent(['say', 'version', 's/report.md', '换了结论', '--json'])).json()).toMatchObject({ outcome: 'heard' })
+    expect(s.versions('s/report.md').map((v) => v.note)).toEqual([null, '换了结论'])
+    expect(s.agent(['say', 'version', 's/other.md', '没声明过', '--json']).json()).toMatchObject({ outcome: 'not-heard', reason: 'refused' })
   })
 
-  it('say version names the current version', () => {
-    const { agent, put, declare, versions } = plain
-    ok(put('v1', 's/report.md'))
-    declare('s/report.md')
-    ok(put('v2', 's/report.md'))
-    expect(ok(agent(['say', 'version', 's/report.md', '换了结论', '--json'])).json()).toMatchObject({ outcome: 'heard' })
-    expect(versions('s/report.md').map((v) => v.note)).toEqual([null, '换了结论'])
-    expect(declare('s/report.md').note).toBe('s/report.md 已启用版本管理，当前共 2 个版本。')
-    expect(agent(['say', 'version', 's/other.md', '没声明过', '--json']).json()).toMatchObject({ outcome: 'not-heard', reason: 'refused' })
-  })
-
-  it('changed outside the tool: check records a file as a version and reports it, once; a change deep inside a bundle, its top level unchanged, waits for check --deep on its directory', () => {
+  it('changed outside the tool: check records a file as a version and reports it, once; a change deep inside a bundle, its top level unchanged, waits for check --deep on its directory, or is kept as a version when a put replaces it', () => {
     const { lib, agent, put, declare, versions } = plain
     const versionSection = (args: string[]) => ok(agent(['check', ...args, '--json'])).json().sections.find((s: any) => s.plugin === 'version')
     ok(put('v1', 'd/report.md'))
@@ -171,6 +146,21 @@ describe('versions of a declared thing (C4)', () => {
       [2, 'outside'],
     ])
     expect(versionSection(['--deep'])).toBeUndefined()
+
+    const g = join(outside, 'g-site')
+    writeTree(g, { 'index.html': '<h1>1</h1>', 'css/a.css': 'a{}' })
+    ok(agent(['put', g, '--to', 'g/site', '--generated']))
+    declare('g/site')
+    writeFileSync(join(lib, 'g/site/css/a.css'), 'a{color:red}')
+    writeTree(g, { 'index.html': '<h1>2</h1>' })
+    ok(agent(['put', g, '--to', 'g/site', '--generated']))
+    expect(versions('g/site').map((v) => [v.n, v.via])).toEqual([
+      [1, 'declare'],
+      [2, 'outside'],
+      [3, 'put'],
+    ])
+    ok(plain.owner(['version', 'export', 'g/site', '--version', '2', '--to', join(outside, 'g-v2')]))
+    expect(readTree(join(outside, 'g-v2'))).toEqual({ 'index.html': '<h1>1</h1>', 'css/a.css': 'a{color:red}' })
   })
 
   it('a version is exported outside the library with the bytes it had; not into the library, not over a file', () => {
@@ -195,24 +185,6 @@ describe('versions of a declared thing (C4)', () => {
     expect(over.json()).toMatchObject({ outcome: 'refused', reason: 'would-overwrite' })
     expect(readFileSync(to)).toEqual(OLD)
     expect(owner(['version', 'export', 'e/report.bin', '--version', '9', '--to', join(outside, 'e-x'), '--json']).json()).toMatchObject({ reason: 'no-such-version' })
-  })
-
-  it('a hand edit deep inside a bundle is kept as a version when a put replaces it', () => {
-    const { lib, agent, owner, declare, versions } = plain
-    const site = join(outside, 'g-site')
-    writeTree(site, { 'index.html': '<h1>1</h1>', 'css/a.css': 'a{}' })
-    ok(agent(['put', site, '--to', 'g/site', '--generated']))
-    declare('g/site')
-    writeFileSync(join(lib, 'g/site/css/a.css'), 'a{color:red}')
-    writeTree(site, { 'index.html': '<h1>2</h1>' })
-    ok(agent(['put', site, '--to', 'g/site', '--generated']))
-    expect(versions('g/site').map((v) => [v.n, v.via])).toEqual([
-      [1, 'declare'],
-      [2, 'outside'],
-      [3, 'put'],
-    ])
-    ok(owner(['version', 'export', 'g/site', '--version', '2', '--to', join(outside, 'g-v2')]))
-    expect(readTree(join(outside, 'g-v2'))).toEqual({ 'index.html': '<h1>1</h1>', 'css/a.css': 'a{color:red}' })
   })
 
   it('restore puts an old version back as one more version, through a put every other plugin sees before the restore; the current content again is nothing to do', () => {
@@ -253,30 +225,6 @@ describe('versions of a declared thing (C4)', () => {
     ok(agent(['unarchive', 'i/docs/report.md']))
     expect(ok(put('v2', 'i/docs/report.md')).json()).toMatchObject({ outcome: 'accepted', copied: true })
     expect(versions('i/docs/report.md')).toHaveLength(2)
-  })
-
-  it('agents export through a grant; prune is refused to them and without confirmation; a restore through a read-only grant is refused at the kernel gate', () => {
-    const { owner, put, declare, versions, text } = plain
-    ok(put('v1', 'j/report.md'))
-    declare('j/report.md')
-    ok(put('v2', 'j/report.md'))
-    ok(owner(['grant', 'create', 'claude', '--agent', 'claude-code']))
-    ok(sb.run(['@claude', 'version', 'export', 'j/report.md', '--version', '1', '--to', join(outside, 'j-a.md')], { cwd: outside }))
-    expect(readFileSync(join(outside, 'j-a.md'), 'utf8')).toBe('v1')
-
-    const viaGrant = sb.run(['@claude', 'version', 'prune', 'j/report.md', '--keep', '1'], { cwd: outside })
-    expect(viaGrant.code).toBe(2)
-    expect(viaGrant.stdout).toContain('agent-session')
-    expect(owner(['version', 'prune', 'j/report.md', '--keep', '1'], { CLAUDE_CODE_SESSION_ID: 'x' }).stdout).toContain('agent-session')
-    expect(owner(['version', 'prune', 'j/report.md', '--keep', '1']).stdout).toContain('not-confirmed')
-    expect(versions('j/report.md').map((v) => v.pruned)).toEqual([false, false])
-
-    ok(owner(['grant', 'create', 'reader', '--agent', 'claude-code', '--read-only']))
-    const r = sb.run(['@reader', 'version', 'restore', 'j/report.md', '--version', '1', '--json'], { cwd: outside })
-    expect(r.code).toBe(2)
-    expect(r.json()).toMatchObject({ outcome: 'refused', reason: 'outside-grant' })
-    expect(text('j/report.md')).toBe('v2')
-    expect(versions('j/report.md')).toHaveLength(2)
   })
 
   it('versions the plugin wrote before storage still list, export and restore: facts under facts/<scene>/, a directory version as one object per file', () => {

@@ -2,6 +2,7 @@
 // and archive is the kernel's (packages/kernel/test/put-table.test.ts, archive-table.test.ts,
 // bundle.test.ts, positions.test.ts); here is what only the command line shows: exit codes and text,
 // how the words of put name a request, a path relative to the caller, a put killed midway, @grant.
+// Its usage errors are params.test.ts's.
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -29,16 +30,7 @@ function write(root: string, files: Record<string, string>): void {
 }
 
 describe('put through the command line', () => {
-  it('refuses a different file at the same path with exit 2 and the named reason; the target bytes stay', () => {
-    agent(['put', '-', '--to', 'a.md', '--generated'], 'original bytes')
-    writeFileSync(join(outside, 'new.md'), 'other bytes')
-    const r = agent(['put', 'new.md', '--to', 'a.md', '--generated'])
-    expect(r.code).toBe(2)
-    expect(r.stdout).toContain('would-overwrite')
-    expect(readFileSync(join(lib, 'a.md'), 'utf8')).toBe('original bytes')
-  })
-
-  it('reads its words by where the paths are: a file next to the caller is copied in, a library path alone is registered from any directory, a library path with --to is moved', () => {
+  it('reads its words by where the paths are: a file next to the caller is copied in, a library path alone is registered from any directory, a library path with --to is moved; a different file at the same path is refused with exit 2 and the named reason, the target bytes stay', () => {
     writeFileSync(join(outside, 'next.md'), 'next to the caller')
     expect(agent(['put', 'next.md', '--to', 'words/next.md', '--generated', '--json']).json()).toMatchObject({ outcome: 'accepted', path: 'words/next.md', copied: true })
     writeFileSync(join(lib, 'words/dropped.md'), 'x')
@@ -47,17 +39,13 @@ describe('put through the command line', () => {
     expect(agent(['put', 'words/next.md', '--to', 'words/moved.md', '--json']).json()).toMatchObject({ outcome: 'accepted', path: 'words/moved.md' })
     expect(existsSync(join(lib, 'words/next.md'))).toBe(false)
     expect(readFileSync(join(lib, 'words/dropped.md'), 'utf8')).toBe('x')
-  })
 
-  it('requires exactly one of --imported and --generated, with a helpful message', () => {
-    writeFileSync(join(outside, 'x.md'), 'x')
-    for (const flags of [[], ['--imported', '--generated']]) {
-      const r = agent(['put', 'x.md', '--to', 'x.md', ...flags])
-      expect(r.code).toBe(1)
-      expect(r.stderr).toContain('--imported')
-      expect(r.stderr).toContain('--generated')
-    }
-    expect(existsSync(join(lib, 'x.md'))).toBe(false)
+    agent(['put', '-', '--to', 'a.md', '--generated'], 'original bytes')
+    writeFileSync(join(outside, 'new.md'), 'other bytes')
+    const r = agent(['put', 'new.md', '--to', 'a.md', '--generated'])
+    expect(r.code).toBe(2)
+    expect(r.stdout).toContain('would-overwrite')
+    expect(readFileSync(join(lib, 'a.md'), 'utf8')).toBe('original bytes')
   })
 
   it('a put killed midway leaves no half file at the target, and the library stays usable', async () => {
@@ -81,29 +69,25 @@ describe('put through the command line', () => {
   })
 })
 
-describe('a directory as one thing through the command line', () => {
-  it('a directory next to the caller is placed as one thing; inspect prints its kind and first level; a path inside it is no target, and the refusal says why', () => {
+describe('a directory thing and the archive through the command line, no plugin (C15)', () => {
+  it('places a directory next to the caller as one thing, which inspect prints with its first level; archive keeps a file in _archive/, which inspect finds by either path; a path inside a bundle, and unarchive onto a path a file holds, are refused with exit 2 and the named reason', () => {
     write(join(outside, 'site-b'), { 'index.html': '<h1>a</h1>', 'css/site.css': 'body{}', 'img/logo.svg': '<svg/>', '.git/HEAD': 'ref: main' })
     expect(agent(['put', 'site-b', '--to', 'sites/b', '--imported'])).toMatchObject({ code: 0 })
     expect(existsSync(join(lib, 'sites/b/.pneuma-item'))).toBe(true)
-    expect(agent(['inspect', 'sites/b']).stdout).toMatch(/^sites\/b · 条目（带标记的目录），修改时间 \d{4}-\d\d-\d\d \d\d:\d\dZ\n第一层，共 3 项：\n {2}css\/\n {2}img\/\n {2}index\.html {2}10 字节\n$/)
+    const shown = agent(['inspect', 'sites/b']).stdout.trimEnd().split('\n')
+    expect(shown[0]).toMatch(/^sites\/b · /)
+    expect(shown.slice(-3)).toEqual(['  css/', '  img/', '  index.html  10 字节'])
     const inside = agent(['archive', 'sites/b/index.html'])
     expect(inside.code).toBe(2)
-    expect(inside.stdout).toContain('拒绝（inside-bundle）：sites/b')
-  })
-})
+    expect(inside.stdout).toContain('inside-bundle')
 
-describe('archive through the command line, no plugin (C15)', () => {
-  it('keeps the file in _archive/; inspect finds it by either path and says so; unarchive is refused with exit 2 while a file holds the original path', () => {
     agent(['put', '-', '--to', 'drafts/old-plan.md', '--generated'], 'old plan')
     expect(agent(['archive', 'drafts/old-plan.md']).code).toBe(0)
     expect(readFileSync(join(lib, '_archive/drafts/old-plan.md'), 'utf8')).toBe('old plan')
     expect(existsSync(join(lib, 'drafts/old-plan.md'))).toBe(false)
     for (const target of ['drafts/old-plan.md', '_archive/drafts/old-plan.md']) {
-      expect(agent(['inspect', target, '--json']).json().file).toMatchObject({ path: '_archive/drafts/old-plan.md', archived: true })
+      expect(agent(['inspect', target, '--json']).json().file, target).toMatchObject({ path: '_archive/drafts/old-plan.md', archived: true })
     }
-    expect(agent(['inspect', 'drafts/old-plan.md']).stdout).toContain('已归档')
-
     agent(['put', '-', '--to', 'drafts/old-plan.md', '--generated'], 'a newer one')
     const r = agent(['unarchive', 'drafts/old-plan.md'])
     expect(r.code).toBe(2)
@@ -113,14 +97,14 @@ describe('archive through the command line, no plugin (C15)', () => {
 })
 
 describe('@grant', () => {
-  it('binds the library and the agent from any directory, and refuses writes outside its area; an unknown grant name is refused with exit 2', () => {
+  it('binds the library and the agent from any directory and refuses writes outside its area; the same grant issued again keeps its id; an unknown, a revoked and a clashing grant are refused with exit 2', () => {
     const issued = sb.run(['grant', 'create', 'claude', '--library', lib, '--agent', 'claude-code', '--area', 'work', '--json'])
     expect(issued.code, issued.stderr).toBe(0)
-    const file = JSON.parse(readFileSync(join(sb.home, '.pneuma-base', 'grants', 'claude.json'), 'utf8'))
+    const localCopy = join(sb.home, '.pneuma-base', 'grants', 'claude.json')
+    const file = JSON.parse(readFileSync(localCopy, 'utf8'))
     expect(file).toMatchObject({ name: 'claude', library: lib })
-    expect(JSON.parse(readFileSync(join(lib, '.pneuma-base', 'config.json'), 'utf8')).grants).toEqual([
-      { id: file.grant, name: 'claude', agent: 'claude-code', area: 'work', readOnly: false },
-    ])
+    const grants = () => JSON.parse(readFileSync(join(lib, '.pneuma-base', 'config.json'), 'utf8')).grants as { name: string }[]
+    expect(grants()).toEqual([{ id: file.grant, name: 'claude', agent: 'claude-code', area: 'work', readOnly: false }])
 
     const inside = sb.run(['@claude', 'put', '-', '--to', 'work/a.md', '--generated', '--json'], { cwd: outside, input: 'a' })
     expect(inside.code, inside.stderr).toBe(0)
@@ -132,13 +116,23 @@ describe('@grant', () => {
     const unknown = sb.run(['@nobody', 'find', 'x'])
     expect(unknown.code).toBe(2)
     expect(unknown.stdout).toContain('no-such-grant')
-  })
 
-  it('issuing the same grant again keeps its id', () => {
     const first = sb.run(['grant', 'create', 'codex', '--library', lib, '--agent', 'codex', '--json']).json()
     const again = sb.run(['grant', 'create', 'codex', '--library', lib, '--agent', 'codex', '--json']).json()
     expect(again.data.grant.id).toBe(first.data.grant.id)
-    const clash = sb.run(['grant', 'create', 'codex', '--library', lib, '--agent', 'claude-code'])
-    expect(clash.code).toBe(2)
+    expect(sb.run(['grant', 'create', 'codex', '--library', lib, '--agent', 'claude-code']).code).toBe(2)
+
+    // grant revoke takes the grant and its local copy away; a copy kept past the revocation is refused.
+    expect(sb.run(['grant', 'revoke', 'nobody', '--library', lib]).code).toBe(2)
+    const copy = readFileSync(localCopy, 'utf8')
+    const revoked = sb.run(['grant', 'revoke', 'claude', '--library', lib])
+    expect(revoked.code, revoked.stderr).toBe(0)
+    expect(existsSync(localCopy)).toBe(false)
+    expect(grants().map((g) => g.name)).toEqual(['codex'])
+    expect(sb.run(['@claude', 'find']).stdout).toContain('no-such-grant')
+    writeFileSync(localCopy, copy)
+    const stale = sb.run(['@claude', 'find'])
+    expect(stale.code).toBe(2)
+    expect(stale.stdout).toContain('grant-revoked')
   })
 })

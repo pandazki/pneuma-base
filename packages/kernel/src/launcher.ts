@@ -7,6 +7,7 @@ import { realpathSync } from 'node:fs'
 import { chmod, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { exists, scratchName } from './machine-files.js'
+import { machineProgram } from './providers.js'
 import { command, done, type KernelCommand } from './kernel-command.js'
 import type { Env } from './products.js'
 
@@ -85,7 +86,7 @@ export function thisCommandLine(env: Env): CommandLine {
   }
   const self = real(process.execPath)
   const linked = (env.PATH ?? '').split(delimiter).filter((dir) => dir !== '').map((dir) => join(dir, 'node')).find((path) => real(path) === self)
-  return { node: linked ?? process.execPath, entry: resolve(process.argv[1] ?? '') }
+  return { node: linked ?? process.execPath, entry: resolve(machineProgram()) }
 }
 
 export type Installed = { launcher: Launcher & { path: string }; changed: boolean }

@@ -4,7 +4,7 @@
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { identifyActor, identifySession, reopenOf, type GrantId } from '../src/index.js'
 
 const base = { cwd: '/w', machine: 'm' }
@@ -26,88 +26,70 @@ describe('identifySession', () => {
 })
 
 // The products' folders are faked under a temp HOME, with empty files: only names are looked at.
-describe('the conversation a session points back to', () => {
-  const id = '11111111-2222-4333-8444-555555555555'
-  let home: string
-  beforeEach(() => {
-    home = realpathSync(mkdtempSync(join(tmpdir(), 'pb-home-')))
-  })
-  const touch = (path: string) => {
-    mkdirSync(dirname(path), { recursive: true })
-    writeFileSync(path, '')
-  }
-  const folderOf = (dir: string) => dir.replace(/[^a-zA-Z0-9]/g, '-')
-  const transcript = (env: Record<string, string>, cwd: string, flag: string | null = null) => identifySession({ flag, env: { HOME: home, ...env }, cwd, machine: 'm' }).transcript
+const id = '11111111-2222-4333-8444-555555555555'
+const touch = (path: string) => {
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path, '')
+}
 
-  it('finds a Claude Code conversation in the folder named after the directory it started in, from below that directory too, and under CLAUDE_CONFIG_DIR when it is set', () => {
+describe('the conversation a session points back to', () => {
+  it('is a Claude Code one in the folder named after the directory it started in, from below that directory too, or under CLAUDE_CONFIG_DIR; a Codex one by its thread id in the dated folders, or under CODEX_HOME; nowhere without the file, for a product with no rule, an id that is no plain name, or one not from a product', () => {
+    const home = realpathSync(mkdtempSync(join(tmpdir(), 'pb-home-')))
+    const folderOf = (dir: string) => dir.replace(/[^a-zA-Z0-9]/g, '-')
+    const transcript = (env: Record<string, string>, cwd: string, flag: string | null = null) => identifySession({ flag, env: { HOME: home, ...env }, cwd, machine: 'm' }).transcript
+
+    const bare = join(home, 'w')
+    expect(transcript({ CLAUDE_CODE_SESSION_ID: id }, bare), 'no Claude Code file').toBeNull()
+    expect(transcript({ CODEX_THREAD_ID: id }, bare), 'no Codex file').toBeNull()
+
     const project = join(home, 'work', 'my.site v2')
     mkdirSync(join(project, 'src'), { recursive: true })
     touch(join(home, '.claude/projects', folderOf(project), `${id}.jsonl`))
     const expected = { path: `~/.claude/projects/${folderOf(project)}/${id}.jsonl`, resume: `cd ~/work/'my.site v2' && claude --resume ${id}` }
     expect(transcript({ CLAUDE_CODE_SESSION_ID: id }, project)).toEqual(expected)
     expect(transcript({ CLAUDE_CODE_SESSION_ID: id }, join(project, 'src'))).toEqual(expected)
-    const other = join(home, 'w')
+    const other = join(home, 'cfgw')
     touch(join(home, 'cfg/projects', folderOf(other), `${id}.jsonl`))
     expect(transcript({ CLAUDE_CODE_SESSION_ID: id, CLAUDE_CONFIG_DIR: join(home, 'cfg') }, other)?.path).toBe(`~/cfg/projects/${folderOf(other)}/${id}.jsonl`)
-  })
 
-  it('finds a Codex conversation by its thread id in the dated folders, and under CODEX_HOME when it is set', () => {
     touch(join(home, '.codex/sessions/2026/11/26', 'rollout-2026-11-26T01-00-00-01a2106d-fcb1-72c3-9aef-583c6bd555a2.jsonl'))
     touch(join(home, '.codex/sessions/2026/10/31', `rollout-2026-10-31T23-59-01-${id}.jsonl`))
     expect(transcript({ CODEX_THREAD_ID: id }, '/w')).toEqual({ path: `~/.codex/sessions/2026/10/31/rollout-2026-10-31T23-59-01-${id}.jsonl`, resume: `codex resume ${id}` })
     touch(join(home, 'cx/sessions/2026/11/25', `rollout-2026-11-25T04-42-24-${id}.jsonl`))
     expect(transcript({ CODEX_THREAD_ID: id, CODEX_HOME: join(home, 'cx') }, '/w')?.path).toBe(`~/cx/sessions/2026/11/25/rollout-2026-11-25T04-42-24-${id}.jsonl`)
-  })
 
-  it('points nowhere without the file, for a product with no rule, for an id that is no plain name, or for an id not from a product', () => {
-    const project = join(home, 'w')
-    expect(transcript({ CLAUDE_CODE_SESSION_ID: id }, project)).toBeNull()
-    expect(transcript({ CODEX_THREAD_ID: id }, project)).toBeNull()
-    touch(join(home, '.claude/projects', folderOf(project), `${id}.jsonl`))
-    expect(transcript({ ANTIGRAVITY_CONVERSATION_ID: id }, project)).toBeNull()
-    expect(transcript({ PNEUMA_BASE_SESSION: id }, project)).toBeNull()
-    expect(transcript({ CLAUDE_CODE_SESSION_ID: id }, project, id)).toBeNull()
+    touch(join(home, '.claude/projects', folderOf(bare), `${id}.jsonl`))
+    expect(transcript({ ANTIGRAVITY_CONVERSATION_ID: id }, bare), 'no rule').toBeNull()
+    expect(transcript({ PNEUMA_BASE_SESSION: id }, bare), 'not a product').toBeNull()
+    expect(transcript({ CLAUDE_CODE_SESSION_ID: id }, bare, id), 'given by flag').toBeNull()
     touch(join(home, '.claude/projects', `${id}.jsonl`))
-    expect(transcript({ CLAUDE_CODE_SESSION_ID: `../${id}` }, project)).toBeNull()
+    expect(transcript({ CLAUDE_CODE_SESSION_ID: `../${id}` }, bare), 'no plain name').toBeNull()
   })
 })
 
 // How the Mac app opens a scene's conversation again: the products' folders faked as above.
 describe('opening a conversation again', () => {
-  const id = '11111111-2222-4333-8444-555555555555'
-  let home: string
-  beforeEach(() => {
-    home = realpathSync(mkdtempSync(join(tmpdir(), 'pb-home-')))
-  })
-  const touch = (path: string) => {
-    mkdirSync(dirname(path), { recursive: true })
-    writeFileSync(path, '')
-  }
-
-  it('resumes a Claude Code conversation in the newest of its directories still here, or in the home folder when none is', () => {
-    const file = join(home, '.claude/projects/-w', `${id}.jsonl`)
-    touch(file)
+  it('resumes a Claude Code one in the newest of its directories still here, else in the home folder; opens a Codex one by its link, resuming it only in a directory still here; shows in Finder a file no product’s rule knows, and offers nothing once the file is gone', () => {
+    const home = realpathSync(mkdtempSync(join(tmpdir(), 'pb-home-')))
+    const claude = join(home, '.claude/projects/-w', `${id}.jsonl`)
+    touch(claude)
     const older = join(home, 'older')
     const newer = join(home, 'newer')
     mkdirSync(older)
     mkdirSync(newer)
-    expect(reopenOf(`~/.claude/projects/-w/${id}.jsonl`, [older, newer], home)).toEqual({ url: null, run: { command: `claude --resume ${id}`, cwd: newer }, reveal: file })
-    expect(reopenOf(file, [older, join(home, 'gone')], home)?.run?.cwd).toBe(older)
-    expect(reopenOf(file, [join(home, 'gone')], home)?.run).toEqual({ command: `claude --resume ${id}`, cwd: home })
-  })
+    expect(reopenOf(`~/.claude/projects/-w/${id}.jsonl`, [older, newer], home)).toEqual({ url: null, run: { command: `claude --resume ${id}`, cwd: newer }, reveal: claude })
+    expect(reopenOf(claude, [older, join(home, 'gone')], home)?.run?.cwd).toBe(older)
+    expect(reopenOf(claude, [join(home, 'gone')], home)?.run).toEqual({ command: `claude --resume ${id}`, cwd: home })
 
-  it('opens a Codex conversation by its link, and resumes it only in a directory of its still here', () => {
-    const file = join(home, '.codex/sessions/2026/11/26', `rollout-2026-11-26T01-00-00-${id}.jsonl`)
-    touch(file)
+    const codex = join(home, '.codex/sessions/2026/11/26', `rollout-2026-11-26T01-00-00-${id}.jsonl`)
+    touch(codex)
     mkdirSync(join(home, 'w'))
-    expect(reopenOf(file, [join(home, 'w')], home)).toEqual({ url: `codex://threads/${id}`, run: { command: `codex resume ${id}`, cwd: join(home, 'w') }, reveal: file })
-    expect(reopenOf(file, [join(home, 'gone')], home)).toEqual({ url: `codex://threads/${id}`, run: null, reveal: file })
-  })
+    expect(reopenOf(codex, [join(home, 'w')], home)).toEqual({ url: `codex://threads/${id}`, run: { command: `codex resume ${id}`, cwd: join(home, 'w') }, reveal: codex })
+    expect(reopenOf(codex, [join(home, 'gone')], home)).toEqual({ url: `codex://threads/${id}`, run: null, reveal: codex })
 
-  it('shows in Finder a conversation file no product’s rule knows, and offers nothing once the file is gone', () => {
-    const file = join(home, 'elsewhere', 'chat.jsonl')
-    touch(file)
-    expect(reopenOf(file, [], home)).toEqual({ url: null, run: null, reveal: file })
+    const unknown = join(home, 'elsewhere', 'chat.jsonl')
+    touch(unknown)
+    expect(reopenOf(unknown, [], home)).toEqual({ url: null, run: null, reveal: unknown })
     expect(reopenOf(join(home, '.claude/projects/-w/gone.jsonl'), [home], home)).toBeNull()
   })
 })

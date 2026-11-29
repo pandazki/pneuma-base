@@ -16,16 +16,15 @@ import { sandbox, tempDir, type Sandbox } from './helpers.js'
 import { BOTH_FACES, call, connect, expectParity, library, ok, PARITY_CASES, sameStart, sceneRows, textOf, VERBS } from './mcp-cases.js'
 
 describe('the tool list', () => {
-  let sb: Sandbox
   let client: Client
   beforeAll(async () => {
-    sb = sandbox()
+    const sb = sandbox()
     library(sb)
     client = await connect(sb, 'g', 'legacy')
   })
   afterAll(() => client?.close())
 
-  it('is every verb and every business command of the library, and no management command', async () => {
+  it('is every verb and every business command, each with its summary and an input schema made from its params, and no management command', async () => {
     const commands = ownerFace.commands([...builtinPlugins.values()])
     const business = commands.filter((c) => !c.destructive && !c.ownerOnly).map((c) => c.name.replaceAll(' ', '_'))
     const management = commands.filter((c) => c.destructive || c.ownerOnly).map((c) => c.name.replaceAll(' ', '_'))
@@ -33,25 +32,9 @@ describe('the tool list', () => {
     expect(tools.map((t) => t.name)).toEqual([...VERBS, ...business])
     expect(management.filter((m) => tools.some((t) => t.name === m))).toEqual([])
     for (const t of tools.slice(VERBS.length)) expect(t.description).toBe(commands.find((c) => c.name.replaceAll(' ', '_') === t.name)?.summary)
-  })
 
-  it('refuses a management command called by name with the reason and words of the command line: the kernel’s, a plugin’s, a destructive one', async () => {
-    const commands = ownerFace.commands([...builtinPlugins.values()])
-    const management = ['grant create', 'deploy publish', 'archive purge'].map((name) => commands.find((c) => c.name === name && (c.destructive || c.ownerOnly)))
-    for (const c of management) {
-      if (c === undefined) throw new Error('a sample is no longer a management command')
-      const r = await call(client, c.name.replaceAll(' ', '_'))
-      const cli = sb.run(['@g', ...c.name.split(' '), '--json'])
-      expect(cli.code, c.name).toBe(2)
-      expect(r.isError, c.name).toBe(true)
-      expect(r.structuredContent, c.name).toEqual(cli.json())
-      expect(textOf(r), c.name).toBe(sb.run(['@g', ...c.name.split(' ')]).stdout.trimEnd())
-    }
-  })
-
-  it('makes a command’s input schema from its params: names, kinds, required, pattern and hints', async () => {
-    const tool = (await client.listTools()).tools.find((t) => t.name === 'version_export')
-    expect(tool?.inputSchema).toEqual({
+    const tool = (name: string) => tools.find((t) => t.name === name)
+    expect(tool('version_export')?.inputSchema).toEqual({
       type: 'object',
       properties: {
         path: { type: 'string', description: '库内路径' },
@@ -61,13 +44,10 @@ describe('the tool list', () => {
       required: ['path', 'version', 'to'],
       additionalProperties: false,
     })
-    const put = (await client.listTools()).tools.find((t) => t.name === 'put')
-    expect(put?.inputSchema.required).toBeUndefined()
-    expect(Object.keys(put?.inputSchema.properties ?? {})).toEqual(['what', 'to', 'imported', 'generated', 'source', 'by', 'from', 'from-external', 'note', 'observed', 'text', 'base64'])
-    const inspect = (await client.listTools()).tools.find((t) => t.name === 'inspect')
-    expect(inspect?.inputSchema).toMatchObject({ properties: { target: { type: 'string' }, file: { type: 'string' }, content: { type: 'boolean' } }, required: ['target'] })
-    const ask = (await client.listTools()).tools.find((t) => t.name === 'ask')
-    expect(ask?.inputSchema).toMatchObject({ properties: { why: { type: 'string' }, command: { type: 'array', items: { type: 'string' } }, withdraw: { type: 'string' } } })
+    expect(tool('put')?.inputSchema.required).toBeUndefined()
+    expect(Object.keys(tool('put')?.inputSchema.properties ?? {})).toEqual(['what', 'to', 'imported', 'generated', 'source', 'by', 'from', 'from-external', 'note', 'observed', 'text', 'base64'])
+    expect(tool('inspect')?.inputSchema).toMatchObject({ properties: { target: { type: 'string' }, file: { type: 'string' }, content: { type: 'boolean' } }, required: ['target'] })
+    expect(tool('ask')?.inputSchema).toMatchObject({ properties: { why: { type: 'string' }, command: { type: 'array', items: { type: 'string' } }, withdraw: { type: 'string' } } })
   })
 })
 
@@ -87,24 +67,37 @@ describe('a tool and the command line with the same arguments', () => {
     await reader?.close()
   })
 
-  for (const c of PARITY_CASES) it(`${c[0]} ${JSON.stringify(c[1])} is ${c[2].join(' ')}`, () => expectParity(sb, client, c))
+  it('answer the same text and result object, for every case of mcp-cases.ts in order', async () => {
+    for (const c of PARITY_CASES) await expectParity(sb, client, c)
+  })
 
-  it('a usage error is the command line’s, as a refusal', async () => {
+  it('refuse the same: a management command called by name (the kernel’s, a plugin’s, a destructive one), a usage error, a put through a read-only grant', async () => {
+    const commands = ownerFace.commands([...builtinPlugins.values()])
+    for (const name of ['grant create', 'deploy publish', 'archive purge']) {
+      const c = commands.find((d) => d.name === name && (d.destructive || d.ownerOnly))
+      if (c === undefined) throw new Error(`${name} is no longer a management command`)
+      const r = await call(client, name.replaceAll(' ', '_'))
+      const cli = sb.run(['@g', ...name.split(' '), '--json'])
+      expect(cli.code, name).toBe(2)
+      expect(r.isError, name).toBe(true)
+      expect(r.structuredContent, name).toEqual(cli.json())
+      expect(textOf(r), name).toBe(sb.run(['@g', ...name.split(' ')]).stdout.trimEnd())
+    }
+
     for (const [tool, args, argv] of [
       ['version_list', {}, ['version', 'list']],
       ['put', { text: 'x' }, ['put', '-', '--generated']],
       ['show', { view: 'no-such-page' }, ['show', 'no-such-page']],
     ] as const) {
+      const row = argv.join(' ')
       const cli = sb.run(['@g', ...argv], { input: 'x' })
-      expect(cli.code).toBe(1)
+      expect(cli.code, row).toBe(1)
       const r = await call(client, tool, args)
-      expect(r.isError).toBe(true)
-      expect(r.structuredContent).toMatchObject({ outcome: 'refused', reason: 'usage' })
-      expect(cli.stderr.startsWith(`${textOf(r)}\n`), `${cli.stderr}\n${textOf(r)}`).toBe(true)
+      expect(r.isError, row).toBe(true)
+      expect(r.structuredContent, row).toMatchObject({ outcome: 'refused', reason: 'usage' })
+      expect(cli.stderr.startsWith(`${textOf(r)}\n`), `${row}: ${cli.stderr}\n${textOf(r)}`).toBe(true)
     }
-  })
 
-  it('a read-only grant is refused a put as on the command line', async () => {
     const cli = sb.run(['@ro', 'put', '-', '--to', 'r.md', '--generated', '--json'], { input: 'r' })
     const r = await call(reader, 'put', { text: 'r', to: 'r.md', generated: true })
     expect(cli.json()).toMatchObject({ outcome: 'refused', reason: 'outside-grant' })
@@ -124,11 +117,17 @@ describe.each(['legacy', 'modern'] as const)('a whole task through a real MCP cl
   })
   afterAll(() => client?.close())
 
-  it('reads the instructions, works the library, is refused management, and is one scene of the grant’s agent', async () => {
+  it('reads the instructions and the resources, works the library, is refused management, is one scene of the grant’s agent, and a second connection is another', async () => {
     const instructions = client.getInstructions() ?? ''
     expect(instructions.startsWith('此 MCP 连接对应一个 Pneuma Base 资料库')).toBe(true)
     expect(instructions.endsWith(readFileSync(join(lib, 'PNEUMA-BASE.md'), 'utf8'))).toBe(true)
     expect(client.getProtocolEra()).toBe(era)
+    const resources = (await client.listResources()).resources.map((r) => r.uri)
+    expect(resources).toContain('pneuma-base://library/description')
+    expect(resources).toContain('pneuma-base://library/show/files')
+    expect(resources).not.toContain('pneuma-base://library/show/settings')
+    expect((await client.readResource({ uri: 'pneuma-base://library/description' })).contents[0]).toMatchObject({ text: instructions })
+    expect((await client.readResource({ uri: 'pneuma-base://library/show/files' })).contents[0]).toMatchObject({ text: sb.run(['@g', 'show', 'files']).stdout.trimEnd() })
 
     expect(textOf(await call(client, 'start', { sentence: '写一份下单流程的说明' }))).toContain('【已记录】')
     const put = await call(client, 'put', { text: '# 下单流程说明\n', to: 'docs/flow.md', generated: true, from: ['notes/a.md'] })
@@ -149,60 +148,48 @@ describe.each(['legacy', 'modern'] as const)('a whole task through a real MCP cl
     expect(claude).toHaveLength(1)
     expect(claude[0].text).toBe('写一份下单流程的说明')
     expect(claude[0].meta[0].text).toBe('添加 2 个条目')
+
+    const other = await connect(sb, 'g', era)
+    try {
+      expect(textOf(await call(other, 'start', { sentence: '另一件事' }))).toContain('【已记录】')
+    } finally {
+      await other.close()
+    }
+    expect(sceneRows(sb, lib).filter((row) => row.actor.name === 'claude').map((row) => row.text).sort()).toEqual(['另一件事', '写一份下单流程的说明'].sort())
   })
-
-  // What does not depend on the era, once: the plugin added below reads a resource in the modern era.
-  if (era === 'legacy') {
-    it('a second connection on the same day is a scene of its own', async () => {
-      const other = await connect(sb, 'g', era)
-      try {
-        expect(textOf(await call(other, 'start', { sentence: '另一件事' }))).toContain('【已记录】')
-      } finally {
-        await other.close()
-      }
-      expect(sceneRows(sb, lib).filter((row) => row.actor.name === 'claude').map((row) => row.text).sort()).toEqual(['另一件事', '写一份下单流程的说明'].sort())
-    })
-
-    it('serves the description and the pages as resources', async () => {
-      const resources = (await client.listResources()).resources
-      expect(resources.map((r) => r.uri)).toContain('pneuma-base://library/description')
-      expect(resources.map((r) => r.uri)).toContain('pneuma-base://library/show/files')
-      expect(resources.map((r) => r.uri)).not.toContain('pneuma-base://library/show/settings')
-      const description = await client.readResource({ uri: 'pneuma-base://library/description' })
-      expect(description.contents[0]).toMatchObject({ text: client.getInstructions() })
-      const files = await client.readResource({ uri: 'pneuma-base://library/show/files' })
-      expect(files.contents[0]).toMatchObject({ text: sb.run(['@g', 'show', 'files']).stdout.trimEnd() })
-    })
-  }
 })
 
-describe.each(['legacy', 'modern'] as const)('a plugin added while connected (%s)', (era) => {
-  let sb: Sandbox
-  let lib: string
-  let client: Client
-  beforeAll(async () => {
-    sb = sandbox()
-    lib = join(tempDir(), 'lib')
+describe('a plugin added while connected', () => {
+  it('is told to a client of either era as a changed tool list, a changed resource list and an updated description', async () => {
+    const sb = sandbox()
+    const lib = join(tempDir(), 'lib')
     ok(sb.run(['init', lib]))
     ok(sb.run(['--library', lib, 'grant', 'create', 'g', '--agent', 'claude']))
-    client = await connect(sb, 'g', era)
-  })
-  afterAll(() => client?.close())
+    const clients = { legacy: await connect(sb, 'g', 'legacy'), modern: await connect(sb, 'g', 'modern') }
+    try {
+      const heard = { legacy: [] as string[], modern: [] as string[] }
+      for (const era of ['legacy', 'modern'] as const) {
+        const client = clients[era]
+        const hear = (what: string) => () => void heard[era].push(what)
+        client.setNotificationHandler('notifications/tools/list_changed', hear('tools'))
+        client.setNotificationHandler('notifications/resources/list_changed', hear('resources'))
+        client.setNotificationHandler('notifications/resources/updated', hear('description'))
+        if (era === 'modern') await client.listen({ toolsListChanged: true, resourcesListChanged: true, resourceSubscriptions: ['pneuma-base://library/description'] })
+        else await client.subscribeResource({ uri: 'pneuma-base://library/description' })
+        expect((await client.listTools()).tools.map((t) => t.name), era).not.toContain('version_list')
+      }
 
-  it('is told as a changed tool list, a changed resource list and an updated description', async () => {
-    const heard: string[] = []
-    const hear = (what: string) => () => void heard.push(what)
-    client.setNotificationHandler('notifications/tools/list_changed', hear('tools'))
-    client.setNotificationHandler('notifications/resources/list_changed', hear('resources'))
-    client.setNotificationHandler('notifications/resources/updated', hear('description'))
-    if (era === 'modern') await client.listen({ toolsListChanged: true, resourcesListChanged: true, resourceSubscriptions: ['pneuma-base://library/description'] })
-    else await client.subscribeResource({ uri: 'pneuma-base://library/description' })
-    expect((await client.listTools()).tools.map((t) => t.name)).not.toContain('version_list')
-
-    ok(sb.run(['--library', lib, 'plugin', 'enable', 'version']))
-    await expect.poll(() => [...new Set(heard)].sort(), { timeout: 15_000, interval: 200 }).toEqual(['description', 'resources', 'tools'])
-    expect((await client.listTools()).tools.map((t) => t.name)).toContain('version_list')
-    const description = await client.readResource({ uri: 'pneuma-base://library/description' })
-    expect((description.contents[0] as { text: string }).text).toContain('此资料库已启用**版本管理**插件')
+      ok(sb.run(['--library', lib, 'plugin', 'enable', 'version']))
+      for (const era of ['legacy', 'modern'] as const) {
+        const client = clients[era]
+        await expect.poll(() => ({ era, heard: [...new Set(heard[era])].sort() }), { timeout: 15_000, interval: 200 }).toEqual({ era, heard: ['description', 'resources', 'tools'] })
+        expect((await client.listTools()).tools.map((t) => t.name), era).toContain('version_list')
+        const description = await client.readResource({ uri: 'pneuma-base://library/description' })
+        expect((description.contents[0] as { text: string }).text, era).toContain('此资料库已启用**版本管理**插件')
+      }
+    } finally {
+      await clients.legacy.close()
+      await clients.modern.close()
+    }
   })
 })

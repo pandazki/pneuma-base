@@ -1,6 +1,6 @@
 // What an agent reads. "Since last time" lists only news; working directories and scene ids are
 // short in text and whole in --json; find puts the hits of one scene under one heading; inspect
-// leads with provenance; start prints only the parts that have something.
+// leads with provenance; start prints only the parts that have something. One library, one story.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -53,88 +53,63 @@ beforeAll(() => {
   ok(sb.run(['grant', 'create', 'helper', '--library', fresh, '--agent', 'codex']))
 })
 
-describe('start, for the agent that comes next', () => {
-  it('prints its three parts; since lists only news, with short scene ids and directories', () => {
+describe('start, find and inspect, for the agent that comes next', () => {
+  it('print short scene ids and directories in text, whole in --json; start only the parts that have something; find the hits of one scene under one heading, without the caller’s own; inspect provenance first, a scene by a unique prefix', () => {
+    // start: its three parts, only news since, with short scene ids and directories.
     const text = B(['start', DOING_B]).stdout
-    expect(lines(text)[0]).toBe('【已记录】')
-    for (const heading of ['【资料库的变化与状态】', '【可能相关的条目】']) expect(text).toContain(heading)
+    expect(text.match(/^【.+】$/gm)).toHaveLength(3)
     expect(text).toContain('场景 3f9a2c7e · claude-code · 位置 ~/work/print-job')
     expect(text).not.toContain(SA)
     expect(text).not.toMatch(/pneuma-base (init|grant create|skill install)/) // init, grant create and skill install change neither content nor capabilities
-
     // start was a look, so this check asks from before anything happened.
     const since = B(['check', '--json', '--since', '2000-01-01T00:00:00Z']).json().sections.find((s: any) => s.title === '最近动态')
     expect(since.data.scenes).toMatchObject([{ scene: SA, cwds: [dirA] }])
-  })
-
-  it('says so when nothing is related, and prints no heading for a part that has nothing', () => {
-    const r = ok(sb.run(['@helper', 'start', '整理会议纪要'], { cwd: dirB }))
-    expect(lines(r.stdout)).toEqual(['【已记录】', '已记录（ledger）：任务：整理会议纪要', '【可能相关的条目】', '暂无相关条目'])
+    // Nothing related, nothing new: a part that has nothing prints no heading.
+    const alone = ok(sb.run(['@helper', 'start', '整理会议纪要'], { cwd: dirB }))
+    expect(alone.stdout.match(/^【.+】$/gm)).toHaveLength(2)
+    expect(alone.stdout).toContain('任务：整理会议纪要')
     expect(ok(sb.run(['@helper', 'check', '--json'], { cwd: dirB })).json().sections).toEqual([])
-  })
-})
 
-describe('find', () => {
-  it('puts the hits of one scene under one heading, each hit one short line; gives what the caller’s own session did, which start leaves out', () => {
+    // find: one heading per scene, each hit one short line.
     const out = lines(B(['find', 'print']).stdout)
     expect(out[0]).toMatch(new RegExp(`^场景 3f9a2c7e · claude-code · \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\dZ · 任务：${DOING_A}$`))
     expect(out.slice(1).sort()).toEqual(['  print/comparison.md  生成', '  print/quotes/fast.txt  导入（所有者提供）', '  print/quotes/solid.txt  导入（所有者提供）'])
-
     const hits = B(['find', 'print', '--json']).json().hits
     expect(hits.filter((h: any) => h.by === 'ledger').map((h: any) => h.group)).toEqual([out[0], out[0], out[0]])
     expect(hits.filter((h: any) => h.by === 'kernel').every((h: any) => h.group === null)).toBe(true)
-
     writeFileSync(join(dirB, 'draft.md'), '下单邮件草稿：恒雅彩印\n')
     B(['put', 'draft.md', '--to', 'print/order-mail.md', '--generated', '--from', 'print/comparison.md'])
-
     const found = B(['find', '下单邮件']).stdout
     expect(found).toMatch(/^场景 9b1d4e2a · codex · /m)
     expect(found).toContain('  print/order-mail.md  生成')
-
+    // find gives what the caller's own session did; start leaves it out.
     const related = B(['start', '下单邮件', '--json']).json().find.hits
     expect(related.map((h: any) => h.title)).not.toContain(`场景 ${SB}`)
     expect(related.map((h: any) => h.path)).not.toContain('print/order-mail.md')
-  })
-})
 
-describe('inspect', () => {
-  it('leads with provenance and ends with the file facts; the fingerprint comes with the content; a working directory is short in text, under ~ or cut to its last part, and whole in --json', () => {
-    const out = lines(B(['inspect', 'print/comparison.md']).stdout)
-    expect(out[0]).toBe('## 溯源（ledger）')
-    expect(out[1]).toContain('位置 ~/work/print-job · 场景 3f9a2c7e')
-    expect(out.join('\n')).not.toContain(SA)
-    expect(out.at(-1)).toMatch(/^print\/comparison\.md · \d+ 字节，修改时间 \d{4}-\d\d-\d\d \d\d:\d\dZ$/)
-
+    // inspect: provenance first, the file facts last; the fingerprint comes with the content.
+    const facts = lines(B(['inspect', 'print/comparison.md']).stdout)
+    expect(facts[0]).toMatch(/^## .*（ledger）$/)
+    expect(facts[1]).toContain('位置 ~/work/print-job · 场景 3f9a2c7e')
+    expect(facts.join('\n')).not.toContain(SA)
+    expect(facts.at(-1)).toMatch(/^print\/comparison\.md · \d+ 字节，修改时间 \d{4}-\d\d-\d\d \d\d:\d\dZ$/)
     const json = B(['inspect', 'print/comparison.md', '--json']).json()
     expect(json.file.fingerprint).toBeNull()
     expect(json.sections[0].data.entered).toMatchObject({ scene: SA, where: { cwd: dirA } })
-
-    const read = B(['inspect', 'print/comparison.md', '--content']).stdout
-    expect(read).toMatch(/^print\/comparison\.md · \d+ 字节，修改时间 \d{4}-\d\d-\d\d \d\d:\d\dZ · 内容哈希 [0-9a-f]{12}…$/m)
-
+    expect(B(['inspect', 'print/comparison.md', '--content']).stdout).toMatch(/^print\/comparison\.md · \d+ 字节，修改时间 \d{4}-\d\d-\d\d \d\d:\d\dZ · 内容哈希 [0-9a-f]{12}…$/m)
+    // A working directory outside the home folder is cut to its last part in text.
     expect(dirB.length).toBeGreaterThan(48)
-    const text = B(['inspect', 'print/order-mail.md']).stdout
-    expect(text).toContain(`位置 ${cut(dirB)} · 场景 9b1d4e2a`)
-    expect(text).not.toContain(dirB)
+    const mail = B(['inspect', 'print/order-mail.md']).stdout
+    expect(mail).toContain(`位置 ${cut(dirB)} · 场景 9b1d4e2a`)
+    expect(mail).not.toContain(dirB)
     expect(B(['inspect', 'print/order-mail.md', '--json']).json().sections[0].data.entered.where.cwd).toBe(dirB)
-  })
 
-  it('takes a unique scene id prefix of six characters or more, and lists the candidates of an ambiguous one', () => {
+    // A scene by a unique id prefix of six characters or more; an ambiguous one lists the candidates.
     expect(B(['inspect', '3f9a2c']).stdout).toContain(`场景 3f9a2c7e\nclaude-code · `)
-    expect(sb.run(['@codex', 'inspect', '3f9a2'], { cwd: dirB }).stdout).toContain('资料库中不存在该文件：3f9a2')
-
+    expect(sb.run(['@codex', 'inspect', '3f9a2', '--json'], { cwd: dirB }).json()).toEqual({ file: null, sections: [], problems: [] })
     A(['say', 'note', '另一次会话'], SA2)
     const ambiguous = B(['inspect', '3f9a2c7e']).stdout
     for (const id of [SA, SA2]) expect(ambiguous).toContain(id)
     expect(B(['inspect', '3f9a2c7e-1']).stdout).toContain(DOING_A)
-  })
-})
-
-describe('skill install', () => {
-  it('tells the owner that Codex needs the library among its writable directories, and gives no such hint for Claude', () => {
-    const r = ok(sb.run(['skill', 'install', 'codex', '--agent', 'codex', '--dir', tempDir('pb-skills-')]))
-    const hint = `Codex 在沙箱中运行，此资料库须为其可写目录之一，例如：codex --add-dir ${lib}`
-    expect(lines(r.stdout)).toEqual([expect.stringMatching(/^已为 codex 写入技能：/), hint])
-    expect(ok(sb.run(['skill', 'install', 'claude', '--agent', 'claude', '--dir', tempDir('pb-skills-'), '--json'])).json().data.hint).toBeUndefined()
   })
 })

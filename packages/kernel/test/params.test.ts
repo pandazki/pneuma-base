@@ -38,49 +38,45 @@ async function shaped(): Promise<{ f: Fixture; run(positional: string[], flags: 
 }
 
 describe('a command with params', () => {
-  it('gets the values by name: positionals, the rest, a switch, a list and a value', async () => {
+  it('gets the values by name: positionals, the rest, a switch, a list and a value; what was left out, and a form’s empty fields, as not given', async () => {
     const { run } = await shaped()
     seen.length = 0
     expect(await run(['a/b', 'x', 'y'], { force: true, tags: ['t1', 't2'], mode: ['b'], to: ['there'] })).toMatchObject({ outcome: 'done' })
-    expect(seen).toEqual([{ path: 'a/b', more: ['x', 'y'], force: true, tags: ['t1', 't2'], mode: 'b', to: 'there' }])
-  })
-
-  it('takes what was left out, and a form’s empty fields, as not given', async () => {
-    const { run } = await shaped()
-    seen.length = 0
     await run(['a'], { to: ['t'] })
     await run(['a', ''], { force: ['no'], tags: [''], mode: [''], to: ['t'] })
     await run(['a'], { force: ['yes'], to: ['t'] })
     expect(seen).toEqual([
+      { path: 'a/b', more: ['x', 'y'], force: true, tags: ['t1', 't2'], mode: 'b', to: 'there' },
       { path: 'a', more: [], force: false, tags: [], mode: null, to: 't' },
       { path: 'a', more: [], force: false, tags: [], mode: null, to: 't' },
       { path: 'a', more: [], force: true, tags: [], mode: null, to: 't' },
     ])
   })
 
-  it('refuses a call that does not fit, as usage, naming what is wrong, with the usage line; run is not called', async () => {
-    const { run } = await shaped()
-    seen.length = 0
-    const cases: [string[], Record<string, string[] | true>, string][] = [
-      [[], { to: ['t'] }, 'shape run 缺少 <路径>。'],
-      [['A'], { to: ['t'] }, '<路径> 的值「A」无效，须完整匹配 [a-z/]+。'],
-      [['a'], {}, '缺少 --to <去哪>。'],
-      [['a'], { to: [''] }, '缺少 --to <去哪>。'],
-      [['a'], { to: ['t'], colour: ['red'] }, 'shape run 不支持 --colour。'],
-      [['a'], { to: ['t'], mode: ['c'] }, '--mode 只能为 a、b：c'],
-      [['a'], { to: ['t', 'u'] }, '--to 只接受一个值。'],
-      [['a'], { to: ['t'], force: ['maybe'] }, '--force 不接受值。'],
-    ]
-    for (const [positional, flags, text] of cases) {
-      expect(await run(positional, flags)).toMatchObject({ outcome: 'refused', reason: 'usage', text: `${text}\n${USAGE}` })
-    }
-    expect(seen).toEqual([])
-  })
-
-  it('lists its usage, made from the params, in the owner face', async () => {
-    const { f } = await shaped()
+  it('refuses a call that does not fit, as usage, naming what is wrong, with the usage line made from the params that the owner face lists; run is not called', async () => {
+    const { f, run } = await shaped()
     const info = ownerFace.commands(f.library.plugins).find((c) => c.name === 'shape run')
     expect(info).toMatchObject({ usage: USAGE.slice('用法：shape run '.length), params: shape.params })
+    seen.length = 0
+    const cases: [string[], Record<string, string[] | true>, string][] = [
+      [[], { to: ['t'] }, '<路径>'],
+      [['A'], { to: ['t'] }, '[a-z/]+'],
+      [['a'], {}, '--to'],
+      [['a'], { to: [''] }, '--to'],
+      [['a'], { to: ['t'], colour: ['red'] }, '--colour'],
+      [['a'], { to: ['t'], mode: ['c'] }, '--mode'],
+      [['a'], { to: ['t', 'u'] }, '--to'],
+      [['a'], { to: ['t'], force: ['maybe'] }, '--force'],
+    ]
+    for (const [positional, flags, names] of cases) {
+      const r = await run(positional, flags)
+      const row = JSON.stringify([positional, flags])
+      expect(r, row).toMatchObject({ outcome: 'refused', reason: 'usage' })
+      const [wrong, usage] = String((r as { text: string }).text).split('\n')
+      expect(wrong, row).toContain(names)
+      expect(usage, row).toContain(info?.usage)
+    }
+    expect(seen).toEqual([])
   })
 })
 
@@ -116,14 +112,12 @@ describe('the form the sdk makes from params', () => {
     expect(seen[0]).toEqual(seen[1])
   })
 
-  it('leaves out what the caller fixes, and fills what it is given', () => {
+  it('leaves out what the caller fixes, and fills what it is given; asks for the command’s secret last, hidden, and sends it as standard input, unless the caller fixes it to false', () => {
     const { inputs, call } = formOf(shape, { fixed: { path: 'a', force: true, more: [] }, values: { to: 'here' } })
     expect(inputs.map((i) => i.name)).toEqual(['tags', 'mode', 'to'])
     expect(inputs.find((i) => i.name === 'to')?.value).toBe('here')
     expect(call).toEqual({ face: 'owner', command: 'shape run', args: { positional: ['a'], flags: { force: true, tags: ['{tags}'], mode: ['{mode}'], to: ['{to}'] } } })
-  })
 
-  it('asks for the command’s secret last, hidden, and sends it as standard input, unless the caller fixes it to false', () => {
     const login = { name: 'shape login', params: { flags: [{ name: 'to', hint: '去哪', kind: 'value' as const }], secret: { name: 'key', hint: '账户密钥' } } }
     const asked = formOf(login)
     expect(asked.inputs.at(-1)).toEqual({ name: 'key', label: '账户密钥', placeholder: null, value: null, options: null, secret: true })

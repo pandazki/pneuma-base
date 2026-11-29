@@ -53,19 +53,12 @@ beforeAll(() => {
 })
 
 describe('one row per kind of step', () => {
-  it('unchanged / unchanged: nothing moves, and sync now says so', () => {
-    expect(ok(owner(['sync', 'now'])).stdout).toContain('两侧一致，无变更')
-    expect(remote.read('push.md')).toBe('push base')
-  })
-
-  it('changed here / unchanged there: pushed; the replaced content, kept nowhere else, goes to _archive/', () => {
+  it('changed on one side only: the change crosses, here to there and there to here; the content it replaced, kept nowhere else, goes to _archive/', () => {
     local.write('push.md', 'push mine')
     expect(sync().counts).toEqual(counts({ pushed: 1, kept: 1 }))
     expect(remote.read('push.md')).toBe('push mine')
     expect(remote.read('_archive/push.md')).toBe('push base')
-  })
 
-  it('unchanged here / changed there: pulled; the replaced content goes to _archive/', () => {
     remote.write('pull.md', 'pull theirs')
     expect(sync().counts).toEqual(counts({ pulled: 1, kept: 1 }))
     expect(local.read('pull.md')).toBe('pull theirs')

@@ -1,6 +1,7 @@
 // A change deep inside a directory registered as one thing, its first level untouched: the acts whose
 // correctness needs it (a sync, a version taken, a deployment) look at every file's state and see it;
-// check does not go deep, and with a listener learns of it from the change log.
+// check does not go deep, and with a listener learns of it from the change log. What each plugin reads
+// to see it is the plugin's cost, the conformance check `bounded`'s.
 import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -86,28 +87,15 @@ describe('a file three levels down in a directory thing, edited in place', () =>
     ;({ lib, synced, deployed } = library())
   })
 
-  it('is carried by sync now, kept by a version taken, and published by deploy sync', () => {
+  it('is carried by sync now, kept by a version taken, and published by deploy sync; check without a listener does not see it, and inspect says the last look went to the first level', () => {
     writeFileSync(join(lib, DEEP), 'second, longer\n')
-
     owner(lib, ['sync', 'now'])
     expect(readFileSync(join(synced, DEEP), 'utf8')).toBe('second, longer\n')
-    expect(run(lib, ['say', 'version', 'web/site', '深处改了'])).toContain('web/site 已被外部修改，已先记录为版本 2')
-    expect(owner(lib, ['deploy', 'sync'])).toContain('已发布 web/site')
-    expect(readFileSync(join(deployed, 'web-site/a/b/deep.txt'), 'utf8')).toBe('second, longer\n')
-  })
-
-  it('is not read again by deploy sync while every file in it is as it was', () => {
+    run(lib, ['say', 'version', 'web/site', '深处改了'])
+    expect(JSON.parse(run(lib, ['version', 'list', 'web/site', '--json'])).data.versions).toHaveLength(2)
     owner(lib, ['deploy', 'sync'])
-    const log = join(tempDir(), 'tools.jsonl')
-    writeFileSync(log, '')
-    owner(lib, ['deploy', 'sync'], { PNEUMA_BASE_TOOL_LOG: log })
-    const calls = readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l) as { plugin: string; area: string; tool: string; place?: string; deep?: true })
-    const deploy = calls.filter((c) => c.plugin === 'deploy')
-    expect(deploy.filter((c) => c.area === 'content' && (c.tool === 'content' || c.tool === 'read'))).toEqual([])
-    expect(deploy.filter((c) => c.tool === 'look' && c.deep)).toHaveLength(1)
-  })
+    expect(readFileSync(join(deployed, 'web-site/a/b/deep.txt'), 'utf8')).toBe('second, longer\n')
 
-  it('is not seen by check without a listener, and inspect says the last look went to the first level', () => {
     run(lib, ['check'])
     writeFileSync(join(lib, DEEP), 'third, longer still\n')
     expect(changedOutside(lib)).not.toContain('web/site')

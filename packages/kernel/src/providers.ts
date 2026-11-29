@@ -16,6 +16,7 @@ import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { writeAtomic } from './machine-files.js'
+import type { Env } from './products.js'
 import type { Instant } from '@pneuma-base/sdk'
 
 /** The version of STORAGE.md this kernel speaks. A provider that speaks another is not used. */
@@ -33,18 +34,27 @@ export function addressForm(address: string): string {
   return /^([a-z][a-z0-9+.-]*):\/\//.exec(address)?.[1] ?? 'path'
 }
 
-let chosenHome: string | null = null
+/**
+ * What the command line running now was given, for the parts of the kernel no call passes it to:
+ * the home whose machine state says which provider answers a library, the environment that names
+ * this installation's programs and the tool log, and the command line's own entry file, which a
+ * launcher runs. Set by whoever runs the command line, on each call; else this process's own.
+ */
+export type Machine = { home: string; env: Env; program: string }
 
-/** The machine state the door reads which provider answers a library from. Set by whoever knows the home (the command line); else `$PNEUMA_BASE_HOME`. */
-export const useMachineHome = (home: string): void => {
-  chosenHome = home
+let chosen: Machine | null = null
+
+export const useMachine = (machine: Machine): void => {
+  chosen = machine
 }
-export const machineHome = (): string => chosenHome ?? process.env.PNEUMA_BASE_HOME ?? join(homedir(), '.pneuma-base')
+export const machineEnv = (): Env => chosen?.env ?? process.env
+export const machineHome = (): string => chosen?.home ?? process.env.PNEUMA_BASE_HOME ?? join(homedir(), '.pneuma-base')
+export const machineProgram = (): string => chosen?.program ?? process.argv[1] ?? ''
 
 // ---- this installation's programs ----
 
 /** A program of this installation: `env[override]`; else the one a package file carries beside the kernel (scripts/pack-dist.mjs); else the one built in this repository, release before debug. */
-function programOf(name: string, override: string, env: NodeJS.ProcessEnv): string | null {
+function programOf(name: string, override: string, env: Env): string | null {
   if (env[override]) return env[override] as string
   for (const at of [`../bin/${name}`, `../../../core/target/release/${name}`, `../../../core/target/debug/${name}`]) {
     const path = fileURLToPath(new URL(at, import.meta.url))
@@ -54,14 +64,14 @@ function programOf(name: string, override: string, env: NodeJS.ProcessEnv): stri
 }
 
 /** The local folder's program, the provider this installation carries. */
-export function corePath(env: NodeJS.ProcessEnv = process.env): string {
+export function corePath(env: Env = machineEnv()): string {
   const path = programOf('pneuma-base-core', 'PNEUMA_BASE_CORE', env)
   if (path === null) throw new Error('存储程序 pneuma-base-core 不存在：请在 pneuma-base 仓库中运行 pnpm build，或用 PNEUMA_BASE_CORE 指定其位置')
   return path
 }
 
 /** The contract suite's program, which vets a provider before it is used. */
-export function contractPath(env: NodeJS.ProcessEnv = process.env): string {
+export function contractPath(env: Env = machineEnv()): string {
   const path = programOf('pneuma-base-contract', 'PNEUMA_BASE_CONTRACT', env)
   if (path === null) throw new Error('契约测试程序 pneuma-base-contract 不存在：请在 pneuma-base 仓库中运行 pnpm build，或用 PNEUMA_BASE_CONTRACT 指定其位置')
   return path
@@ -89,7 +99,7 @@ export function platformMismatch(): string | null {
 export type OfficialProvider = { name: string; summary: string; addresses: string[]; repository: string; version: string | null; builtIn: boolean; sha256: Record<string, string> }
 
 /** The official list: `official-providers.json` in the kernel's package, or the file `PNEUMA_BASE_OFFICIAL_PROVIDERS` names. */
-export function officialProviders(env: NodeJS.ProcessEnv = process.env): OfficialProvider[] {
+export function officialProviders(env: Env = machineEnv()): OfficialProvider[] {
   const file = env.PNEUMA_BASE_OFFICIAL_PROVIDERS ?? fileURLToPath(new URL('../official-providers.json', import.meta.url))
   const raw = JSON.parse(readFileSync(file, 'utf8')) as { providers?: unknown }
   return (Array.isArray(raw.providers) ? raw.providers : []).flatMap((p): OfficialProvider[] => {
@@ -285,7 +295,7 @@ export function chooseProvider(home: string, form: string, named: string | null)
 /** Runs `program args…` to its end: what it printed and how it ended. Killed after `ms`. */
 export function runProgram(program: string, args: readonly string[], ms: number): Promise<{ code: number | null; stdout: string; stderr: string }> {
   return new Promise((done) => {
-    const child = spawn(program, args, { stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn(program, args, { stdio: ['ignore', 'pipe', 'pipe'], env: machineEnv() })
     let stdout = ''
     let stderr = ''
     child.stdout.on('data', (chunk: Buffer) => (stdout += chunk.toString('utf8')))

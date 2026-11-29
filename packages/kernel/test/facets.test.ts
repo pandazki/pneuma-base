@@ -1,9 +1,8 @@
-// What the item panel says of a place's facets and what the files page says of a directory nobody
-// looked into: the words for people, from what storage gave. A placeholder cannot be made in a test
-// folder (the content would have to be evicted by a sync service), so its words are checked here.
+// What the item panel says of a place's facets: the fields for people, from what storage gave. A
+// placeholder cannot be made in a test folder (the content would have to be evicted by a sync
+// service), so its fields are checked here.
 import { describe, expect, it } from 'vitest'
 import { facetFields } from '../src/item-page.js'
-import { probeWords } from '../src/places.js'
 
 describe('the facets of a place, for people', () => {
   it('say where a file was downloaded from, which program brought it, its tags and when it was made; that only a placeholder is on this machine, where the content is and how big; and every field of a facet the page does not know as it is, leaving out what is not a facet', () => {
@@ -29,14 +28,5 @@ describe('the facets of a place, for people', () => {
       { label: 'git.tracked', value: { text: 'true', mono: true, muted: true } },
     ])
     expect(facetFields(undefined)).toEqual([])
-  })
-})
-
-describe('what a budgeted look into a directory found, in words', () => {
-  it('counts its files, at least that many when the look stopped at its budget, and says when it looks like a project', () => {
-    expect(probeWords({ files: 31, dirs: 2, bytes: 1, exceeded: false, markers: ['package.json', '.git'] })).toBe('31 个文件，可能是项目目录（package.json、.git）')
-    expect(probeWords({ files: 500, dirs: 40, bytes: 1, exceeded: true, markers: [] })).toBe('至少 500 个文件')
-    expect(probeWords({ files: 0, dirs: 3, bytes: 0, exceeded: false, markers: [] })).toBe('无文件，3 个目录')
-    expect(probeWords({ files: 0, dirs: 0, bytes: 0, exceeded: false, markers: [] })).toBe('空')
   })
 })

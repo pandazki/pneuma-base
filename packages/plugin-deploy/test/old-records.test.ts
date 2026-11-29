@@ -74,7 +74,7 @@ async function oldLibrary(config = CONFIG) {
   return { dir, www, cmd, approve, ctx }
 }
 
-it('loads the records and the target an earlier version wrote, the target stored as dir opening as folder', async () => {
+it('loads the records and the target an earlier version wrote, a target stored as dir opening as folder and one stored as machine as self-hosted; runs requests asked as deploy off and deploy on, and with the kinds dir and machine, under the names they have now', async () => {
   const { www, cmd, ctx } = await oldLibrary()
   expect(await cmd('deploy list')).toMatchObject({
     outcome: 'done',
@@ -86,23 +86,19 @@ it('loads the records and the target an earlier version wrote, the target stored
   expect(await cmd('deploy target list')).toMatchObject({ outcome: 'done', data: { connected: { kind: 'folder', label: www } } })
   expect(await cmd('deploy sync')).toMatchObject({ outcome: 'done', data: { changed: 0 } })
   expect((await agentFace.check({ since: null, includeArchived: false }, ctx)).sections.filter((s) => s.plugin === 'deploy')).toEqual([])
-})
 
-it('opens a self-hosted PneumaSpace stored as machine', async () => {
-  const { cmd } = await oldLibrary(MACHINE_CONFIG)
-  expect(await cmd('deploy target list')).toMatchObject({ outcome: 'done', data: { connected: { kind: 'self-hosted', label: '127.0.0.1:9' } } })
-})
+  const machine = await oldLibrary(MACHINE_CONFIG)
+  expect(await machine.cmd('deploy target list')).toMatchObject({ outcome: 'done', data: { connected: { kind: 'self-hosted', label: '127.0.0.1:9' } } })
 
-it('runs requests asked as deploy off and deploy on, and with the kinds dir and machine, under the names they have now', async () => {
-  const { dir, cmd, approve } = await oldLibrary()
-  const statusOf = async (path: string) => ((await cmd('deploy list')) as { data: { path: string; status: string }[] }).data.find((t) => t.path === path)?.status
-  expect(await approve('deploy off', { positional: ['sites/a'], flags: {} })).toMatchObject({ outcome: 'done' })
+  const asked = await oldLibrary()
+  const statusOf = async (path: string) => ((await asked.cmd('deploy list')) as { data: { path: string; status: string }[] }).data.find((t) => t.path === path)?.status
+  expect(await asked.approve('deploy off', { positional: ['sites/a'], flags: {} })).toMatchObject({ outcome: 'done' })
   expect(await statusOf('sites/a')).toBe('unpublished')
-  expect(await approve('deploy on', { positional: ['sites/a'], flags: {} })).toMatchObject({ outcome: 'done' })
+  expect(await asked.approve('deploy on', { positional: ['sites/a'], flags: {} })).toMatchObject({ outcome: 'done' })
   expect(await statusOf('sites/a')).toBe('published')
-  const www2 = join(dir, 'www2')
-  expect(await approve('deploy target set', { positional: [], flags: { kind: ['dir'], to: [www2] } })).toMatchObject({ outcome: 'done' })
-  expect(await cmd('deploy target list')).toMatchObject({ data: { connected: { kind: 'folder', label: www2 } } })
+  const www2 = join(asked.dir, 'www2')
+  expect(await asked.approve('deploy target set', { positional: [], flags: { kind: ['dir'], to: [www2] } })).toMatchObject({ outcome: 'done' })
+  expect(await asked.cmd('deploy target list')).toMatchObject({ data: { connected: { kind: 'folder', label: www2 } } })
   // Run as self-hosted, it asks the address, where nothing answers; under an unknown kind it would no longer fit.
-  expect(await approve('deploy target set', { positional: [], flags: { kind: ['machine'], admin: ['http://127.0.0.1:9'] } })).toMatchObject({ outcome: 'refused', reason: 'unreachable' })
+  expect(await asked.approve('deploy target set', { positional: [], flags: { kind: ['machine'], admin: ['http://127.0.0.1:9'] } })).toMatchObject({ outcome: 'refused', reason: 'unreachable' })
 })

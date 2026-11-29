@@ -43,60 +43,63 @@ describe.skipIf(why !== null)('the lifecycle on PneumaSpace on Cloudflare', () =
   const space_ = (...args: string[]) => sb.owner(['deploy', ...args, '--json'])
   let url = ''
 
-  it('target set reads the account from the credentials file, the key too, and stores no key', async () => {
-    const set = await space_('target', 'set', '--kind', 'cloudflare', '--credentials', CREDENTIALS as string, '--prefix', prefix)
-    assert.equal(set.json.outcome, 'done', set.stdout)
-    console.log(`target: ${set.json.text.split('。')[0]}`)
-  })
-
-  it('declared and switched on: release 1 answers at its address to a signed-in session', async () => {
-    assert.equal((await agent('put', await site(sb, 'v1', 'one'), '--to', 'sites/demo', '--generated')).json.outcome, 'accepted')
-    assert.equal((await agent('say', 'deployable', 'sites/demo')).json.outcome, 'heard')
-    const on = await space_('publish', 'sites/demo')
-    assert.equal(on.json.outcome, 'done', on.stdout)
-    url = on.json.data.url
-    assert.equal(url, `${space.origin}/apps/${app}/`)
-    assert.equal(await space.browse(url), '200 <h1>one</h1>')
-    const d = await space.detail(prefix, app)
-    assert.equal(d.current.number, 1)
-    assert.equal(d.manager.name, 'pneuma-base')
-    console.log(`on: ${url} answers "<h1>one</h1>", release ${d.current.number}, managed by ${d.manager.name} (${d.manager.url})`)
-  })
-
-  it('changed content gives release 2', async () => {
-    assert.equal((await agent('put', await site(sb, 'v2', 'two'), '--to', 'sites/demo', '--generated')).json.outcome, 'accepted')
-    assert.equal(await space.browse(url), '200 <h1>two</h1>')
-    assert.equal((await space.detail(prefix, app)).current.number, 2)
-    assert.equal(await space.tickets(prefix, app), 2)
-    console.log('changed: release 2, 2 upload tickets used')
-  })
-
-  it('on with unchanged content uploads nothing', async () => {
-    assert.equal((await space_('publish', 'sites/demo')).json.outcome, 'done')
-    assert.equal((await space.detail(prefix, app)).current.number, 2)
-    assert.equal(await space.tickets(prefix, app), 2)
-    console.log('unchanged: still release 2, still 2 tickets')
-  })
-
-  it('off: the app is removed, not purged, and its address says it is not active', async () => {
-    assert.equal((await space_('unpublish', 'sites/demo')).json.outcome, 'done')
-    assert.equal(await space.browse(url), '409 inactive')
-    assert.equal((await space.detail(prefix, app)).status, 'removed')
-    console.log('off: removed; the address answers 409 inactive')
-  })
-
-  it('on again resumes it: release 2 again, no upload', async () => {
-    assert.equal((await space_('publish', 'sites/demo')).json.outcome, 'done')
-    assert.equal(await space.browse(url), '200 <h1>two</h1>')
-    const d = await space.detail(prefix, app)
-    assert.deepEqual([d.status, d.current.number, await space.tickets(prefix, app)], ['registered', 2, 2])
-    console.log('on again: registered, release 2, still 2 tickets')
-  })
-
-  it('archive takes it down and keeps its releases', async () => {
-    assert.equal((await agent('archive', 'sites/demo')).json.outcome, 'accepted')
-    const d = await space.detail(prefix, app)
-    assert.deepEqual([d.status, d.releases.length], ['removed', 2])
-    console.log('archive: removed, 2 releases kept')
+  it('the whole lifecycle: target set from the credentials file, release 1 online, release 2 on a change, no upload for unchanged content, off removes and does not purge, on again resumes, archive keeps the releases', async () => {
+    // target set reads the account from the credentials file, the key too, and stores no key
+    {
+      const set = await space_('target', 'set', '--kind', 'cloudflare', '--credentials', CREDENTIALS as string, '--prefix', prefix)
+      assert.equal(set.json.outcome, 'done', set.stdout)
+      console.log(`target: ${set.json.text.split('。')[0]}`)
+    }
+    // declared and switched on: release 1 answers at its address to a signed-in session
+    {
+      assert.equal((await agent('put', await site(sb, 'v1', 'one'), '--to', 'sites/demo', '--generated')).json.outcome, 'accepted')
+      assert.equal((await agent('say', 'deployable', 'sites/demo')).json.outcome, 'heard')
+      const on = await space_('publish', 'sites/demo')
+      assert.equal(on.json.outcome, 'done', on.stdout)
+      url = on.json.data.url
+      assert.equal(url, `${space.origin}/apps/${app}/`)
+      assert.equal(await space.browse(url), '200 <h1>one</h1>')
+      const d = await space.detail(prefix, app)
+      assert.equal(d.current.number, 1)
+      assert.equal(d.manager.name, 'pneuma-base')
+      console.log(`on: ${url} answers "<h1>one</h1>", release ${d.current.number}, managed by ${d.manager.name} (${d.manager.url})`)
+    }
+    // changed content gives release 2
+    {
+      assert.equal((await agent('put', await site(sb, 'v2', 'two'), '--to', 'sites/demo', '--generated')).json.outcome, 'accepted')
+      assert.equal(await space.browse(url), '200 <h1>two</h1>')
+      assert.equal((await space.detail(prefix, app)).current.number, 2)
+      assert.equal(await space.tickets(prefix, app), 2)
+      console.log('changed: release 2, 2 upload tickets used')
+    }
+    // on with unchanged content uploads nothing
+    {
+      assert.equal((await space_('publish', 'sites/demo')).json.outcome, 'done')
+      assert.equal((await space.detail(prefix, app)).current.number, 2)
+      assert.equal(await space.tickets(prefix, app), 2)
+      console.log('unchanged: still release 2, still 2 tickets')
+    }
+    // off: the app is removed, not purged, and its address says it is not active
+    {
+      assert.equal((await space_('unpublish', 'sites/demo')).json.outcome, 'done')
+      assert.equal(await space.browse(url), '409 inactive')
+      assert.equal((await space.detail(prefix, app)).status, 'removed')
+      console.log('off: removed; the address answers 409 inactive')
+    }
+    // on again resumes it: release 2 again, no upload
+    {
+      assert.equal((await space_('publish', 'sites/demo')).json.outcome, 'done')
+      assert.equal(await space.browse(url), '200 <h1>two</h1>')
+      const d = await space.detail(prefix, app)
+      assert.deepEqual([d.status, d.current.number, await space.tickets(prefix, app)], ['registered', 2, 2])
+      console.log('on again: registered, release 2, still 2 tickets')
+    }
+    // archive takes it down and keeps its releases
+    {
+      assert.equal((await agent('archive', 'sites/demo')).json.outcome, 'accepted')
+      const d = await space.detail(prefix, app)
+      assert.deepEqual([d.status, d.releases.length], ['removed', 2])
+      console.log('archive: removed, 2 releases kept')
+    }
   })
 })

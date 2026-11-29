@@ -137,7 +137,7 @@ describe('an agent connects itself through the endpoint', () => {
     expect(facts).toContain('整理这次的调研')
   })
 
-  it('an application not in the products table: generic guide, pairing, then MCP over HTTP at the address the answer names', async () => {
+  it('an application not in the products table: generic guide, pairing, then MCP over HTTP at the address the answer names; pairing through HTTP and through the command line end in the same state', async () => {
     const { sb, lib } = setUp()
     const s = await started(sb, lib)
 
@@ -161,11 +161,7 @@ describe('an agent connects itself through the endpoint', () => {
     }
     const facts = sb.run(['--library', lib, 'inspect', 'notes/minutes.md']).stdout
     expect(facts).toContain('生成 · my-app')
-  })
 
-  it('pairing through HTTP and through the command line end in the same state', async () => {
-    const { sb, lib } = setUp()
-    const s = await started(sb, lib)
     const byHttp = (await (await postJson(`${s.origin}/pair`, { product: 'tool-a', why: '同一件事' })).json()) as { id: string }
     const byLine = sb.run(['pair', 'request', 'tool-b', '同一件事', '--library', lib, '--json'])
     expect(byLine.code, byLine.stderr).toBe(0)

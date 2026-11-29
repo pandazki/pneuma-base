@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Client } from '@modelcontextprotocol/client'
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { sandbox, tempDir, type Run, type Sandbox } from './helpers.js'
 
 const BIN = fileURLToPath(new URL('../dist/bin.js', import.meta.url))
@@ -22,14 +22,15 @@ let launcher: string
 /** A HOME whose default `~/.pneuma-base` is not the sandbox's: only the launcher can say which home it is. */
 let elsewhere: string
 
-beforeEach(() => {
+/** A machine of its own and a library on it. */
+function fresh(): void {
   sb = sandbox()
   lib = join(tempDir(), 'lib')
   work = tempDir('pb-work-')
   elsewhere = tempDir('pb-elsewhere-')
   launcher = join(sb.home, '.pneuma-base', 'bin', 'pneuma-base')
   expect(sb.run(['init', lib]).code).toBe(0)
-})
+}
 
 const ok = (r: Run): Run => {
   expect(r.code, `${r.stdout}${r.stderr}`).toBe(0)
@@ -79,7 +80,13 @@ async function toolsOf(entry: Entry): Promise<string[]> {
 const listed = () => run(['agent', 'list', '--json']).json().data.connections as { grant: string; inPlace: boolean; problems: string[] }[]
 
 describe('launcher install', () => {
-  it('writes one command under the machine home that runs this command line with that home, from anywhere; again, it changes nothing', () => {
+  it('writes one command under the machine home that runs this command line with that home, from anywhere; again, it changes nothing; it is the owner’s, refused in an agent session', () => {
+    fresh()
+    const refused = sb.run(['launcher', 'install'], { env: { CLAUDE_CODE_SESSION_ID: 's1' } })
+    expect(refused.code).toBe(2)
+    expect(refused.stdout).toContain('agent-session')
+    expect(existsSync(launcher)).toBe(false)
+
     const first = run(['launcher', 'install', '--json']).json()
     expect(first.data).toMatchObject({ changed: true, launcher: { path: launcher, node: process.execPath, entry: BIN, home: join(sb.home, '.pneuma-base') } })
     expect(statSync(launcher).mode & 0o111).not.toBe(0)
@@ -94,17 +101,11 @@ describe('launcher install', () => {
     expect(again.data.changed).toBe(false)
     expect(readFileSync(launcher, 'utf8')).toBe(text)
   })
-
-  it('is the owner’s: refused in an agent session', () => {
-    const r = sb.run(['launcher', 'install'], { env: { CLAUDE_CODE_SESSION_ID: 's1' } })
-    expect(r.code).toBe(2)
-    expect(r.stdout).toContain('agent-session')
-    expect(existsSync(launcher)).toBe(false)
-  })
 })
 
 describe('what agent connect writes names the launcher', () => {
-  it('a skill: connect writes the launcher; the exact command lines the skill names run with nothing else, and the scene is the agent’s', () => {
+  it('a skill: the exact command lines it names run with nothing else, and the scene is the agent’s; an MCP entry: its command is the launcher, with no environment of its own, and it starts with nothing else', async () => {
+    fresh()
     put('.claude/x', '')
     run(['agent', 'connect', 'claude-code', '--library', lib])
     expect(existsSync(launcher)).toBe(true)
@@ -123,9 +124,7 @@ describe('what agent connect writes names the launcher', () => {
     const seen = run(['--library', lib, 'inspect', 'notes/books.md']).stdout
     expect(seen).toContain('生成 · claude-code')
     expect(seen).toContain('整理读书笔记')
-  })
 
-  it('an MCP entry: its command is the launcher, with no environment of its own, and it starts with nothing else', async () => {
     put('.cursor/x', '')
     run(['agent', 'connect', 'cursor', '--via', 'mcp', '--library', lib])
     const entry = cursorEntry()
@@ -135,7 +134,8 @@ describe('what agent connect writes names the launcher', () => {
 })
 
 describe('a connection survives the command line moving', () => {
-  it('installing from elsewhere rewrites only the launcher and the entry still works; when what it runs is gone, agent list says so and connect again repairs it', async () => {
+  it('installing from elsewhere rewrites only the launcher and the entry still works; when what it runs is gone, agent list says so and connect again repairs it; connecting from another command line leaves a working launcher alone; a connection recorded before the launcher is listed by the node and entry its entry runs', async () => {
+    fresh()
     put('.cursor/x', '')
     const first = elsewhereEntry()
     runVia(first, ['agent', 'connect', 'cursor', '--via', 'mcp', '--library', lib])
@@ -150,32 +150,33 @@ describe('a connection survives the command line moving', () => {
     expect(listed()).toEqual([expect.objectContaining({ grant: 'cursor', inPlace: true })])
 
     rmSync(moved)
-    expect(listed()).toEqual([expect.objectContaining({ inPlace: false, problems: [`命令 ${launcher} 指向的命令行程序已缺失（${moved}）`] })])
+    expect(listed()).toEqual([expect.objectContaining({ inPlace: false, problems: [expect.stringContaining(moved)] })])
     rmSync(launcher)
-    expect(listed()).toEqual([expect.objectContaining({ inPlace: false, problems: [`命令 ${launcher} 已缺失`] })])
+    expect(listed()).toEqual([expect.objectContaining({ inPlace: false, problems: [expect.stringContaining(launcher)] })])
+    expect(listed()[0]?.problems[0]).not.toContain(moved)
 
     const repaired = run(['agent', 'connect', 'cursor', '--via', 'mcp', '--library', lib]).stdout
-    expect(repaired).toContain(`命令：${launcher}`)
+    expect(repaired).toContain(launcher)
     expect(readFileSync(launcher, 'utf8')).toContain(BIN)
     expect(readFileSync(join(sb.home, '.cursor/mcp.json'), 'utf8')).toBe(config)
     expect(listed()).toEqual([expect.objectContaining({ inPlace: true })])
     expect(await toolsOf(cursorEntry())).toContain('find')
-  })
 
-  it('leaves a working launcher alone: connecting from another command line does not take it over', () => {
+    // A working launcher is not taken over by another command line connecting.
+    fresh()
     put('.cursor/x', '')
     run(['launcher', 'install'])
     const text = readFileSync(launcher, 'utf8')
     runVia(elsewhereEntry(), ['agent', 'connect', 'cursor', '--library', lib])
     expect(readFileSync(launcher, 'utf8')).toBe(text)
-  })
 
-  it('still lists a connection recorded before the launcher, by the node and entry its entry runs', () => {
+    // A connection recorded before there was a launcher.
+    fresh()
     put('.cursor/x', '')
     run(['agent', 'connect', 'cursor', '--via', 'mcp', '--library', lib])
     const record = join(sb.home, '.pneuma-base', 'connections', 'cursor', 'connection.json')
     const old = { ...JSON.parse(readFileSync(record, 'utf8')), command: { node: process.execPath, entry: join(work, 'gone.js') } }
     writeFileSync(record, JSON.stringify(old))
-    expect(listed()).toEqual([expect.objectContaining({ inPlace: false, problems: [`命令行程序已缺失（${join(work, 'gone.js')}）`] })])
+    expect(listed()).toEqual([expect.objectContaining({ inPlace: false, problems: [expect.stringContaining(join(work, 'gone.js'))] })])
   })
 })

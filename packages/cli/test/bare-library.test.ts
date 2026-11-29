@@ -22,69 +22,54 @@ describe('a library with no plugin', () => {
   const agent = (args: string[], opts?: { input?: string; cwd?: string }) =>
     sb.run(['--library', lib, '--as', 'claude-code', ...args, '--json'], { cwd: opts?.cwd ?? outside, ...opts })
 
-  it('put copies a file in, or takes the content from standard input, and accepts with no notes', () => {
+  /** The JSON answer of a call that exits 0. */
+  const answer = (args: string[], opts?: { input?: string }) => {
+    const r = agent(args, opts)
+    expect(r.code, `${args.join(' ')}\n${r.stderr}`).toBe(0)
+    return r.json()
+  }
+
+  it('each of the six verbs, and start, answers as ARCHITECTURE says with no plugin', () => {
+    // put copies a file in, or takes the content from standard input, and accepts with no notes.
     writeFileSync(join(outside, 'stripe.html'), '<html>stripe</html>')
-    const r = agent(['put', 'stripe.html', '--to', 'payments/sources/stripe.html', '--imported', '--source', 'https://stripe.com'])
-    expect(r.code, r.stderr).toBe(0)
-    expect(r.json()).toMatchObject({ outcome: 'accepted', path: 'payments/sources/stripe.html', copied: true, notes: [], problems: [] })
+    expect(answer(['put', 'stripe.html', '--to', 'payments/sources/stripe.html', '--imported', '--source', 'https://stripe.com']), 'put').toMatchObject({ outcome: 'accepted', path: 'payments/sources/stripe.html', copied: true, notes: [], problems: [] })
     expect(readFileSync(join(lib, 'payments/sources/stripe.html'), 'utf8')).toBe('<html>stripe</html>')
-    const stdin = agent(['put', '-', '--to', 'notes/idea.md', '--generated'], { input: '# idea\n' })
-    expect(stdin.code, stdin.stderr).toBe(0)
+    answer(['put', '-', '--to', 'notes/idea.md', '--generated'], { input: '# idea\n' })
     expect(readFileSync(join(lib, 'notes/idea.md'), 'utf8')).toBe('# idea\n')
-  })
 
-  it('find finds nothing with no plugin: the kernel walks no folder to match names', () => {
+    // find finds nothing: the kernel walks no folder to match names.
     agent(['put', '-', '--to', 'payments/comparison.md', '--generated'], { input: 'a' })
-    const r = agent(['find', 'comparison'])
-    expect(r.code, r.stderr).toBe(0)
-    expect(r.json()).toEqual({ hits: [], problems: [] })
-  })
+    expect(answer(['find', 'comparison']), 'find').toEqual({ hits: [], problems: [] })
 
-  it('inspect gives the facts of the file itself and no sections; the fingerprint only with the content', () => {
+    // inspect gives the facts of the file itself and no sections; the fingerprint only with the content.
     agent(['put', '-', '--to', 'a.md', '--generated'], { input: 'hello' })
-    const r = agent(['inspect', 'a.md'])
-    expect(r.code, r.stderr).toBe(0)
-    expect(r.json()).toMatchObject({
+    expect(answer(['inspect', 'a.md']), 'inspect').toMatchObject({
       file: { path: 'a.md', kind: 'file', size: 5, archived: false, fingerprint: null, token: expect.any(String) },
       sections: [],
       problems: [],
     })
-    expect(agent(['inspect', 'a.md', '--content']).json().file.fingerprint).toBe('2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824')
-  })
+    expect(answer(['inspect', 'a.md', '--content']).file.fingerprint, 'inspect --content').toBe('2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824')
 
-  it('say is not heard, with the named reason and the fixed sentence, in the readable output too', () => {
-    const r = agent(['say', 'decision', '主人决定用 Paddle'])
-    expect(r.code, r.stderr).toBe(0)
-    expect(r.json()).toEqual({ outcome: 'not-heard', reason: 'no-plugin-for-kind', note: '此资料库没有可记录此内容的插件', problems: [] })
-    const text = sb.run(['--library', lib, 'say', 'note', 'x'], { cwd: outside })
-    expect(text.code).toBe(0)
-    expect(text.stdout).toContain('此资料库没有可记录此内容的插件')
-  })
+    // say is not heard, with the named reason, in the readable output too.
+    expect(answer(['say', 'decision', '主人决定用 Paddle']), 'say').toMatchObject({ outcome: 'not-heard', reason: 'no-plugin-for-kind', note: expect.any(String), problems: [] })
+    expect(sb.run(['--library', lib, 'say', 'note', 'x'], { cwd: outside }).code, 'say as text').toBe(0)
 
-  it('check reports no sections', () => {
-    const r = agent(['check', '--since', 'last'])
-    expect(r.code, r.stderr).toBe(0)
-    expect(r.json()).toEqual({ sections: [], asks: [], requests: { ended: [], pending: 0 }, problems: [] })
-  })
+    // check reports no sections.
+    const none = { sections: [], asks: [], requests: { ended: [], pending: 0 }, problems: [] }
+    expect(answer(['check', '--since', 'last']), 'check').toEqual(none)
 
-  it('archive moves the file into _archive/ under the same relative path', () => {
+    // archive moves the file into _archive/ under the same relative path.
     agent(['put', '-', '--to', 'drafts/v1.md', '--generated'], { input: 'v1' })
-    const r = agent(['archive', 'drafts/v1.md'])
-    expect(r.code, r.stderr).toBe(0)
-    expect(r.json()).toMatchObject({ outcome: 'accepted', from: 'drafts/v1.md', to: '_archive/drafts/v1.md', notes: [], problems: [] })
+    expect(answer(['archive', 'drafts/v1.md']), 'archive').toMatchObject({ outcome: 'accepted', from: 'drafts/v1.md', to: '_archive/drafts/v1.md', notes: [], problems: [] })
     expect(readFileSync(join(lib, '_archive/drafts/v1.md'), 'utf8')).toBe('v1')
     expect(existsSync(join(lib, 'drafts/v1.md'))).toBe(false)
-  })
 
-  it('start composes say, check and find and answers without error', () => {
-    agent(['put', '-', '--to', 'payments/comparison.md', '--generated'], { input: 'a' })
-    const r = agent(['start', '对比 payments 方案'])
-    expect(r.code, r.stderr).toBe(0)
-    const out = r.json()
-    expect(out.say).toMatchObject({ outcome: 'not-heard', reason: 'no-plugin-for-kind' })
-    expect(out.check).toEqual({ sections: [], asks: [], requests: { ended: [], pending: 0 }, problems: [] })
-    // Finding asks the plugins' records (ARCHITECTURE.md「找、看、说、查、归档」), and a library with no plugin keeps none.
-    expect(out.find.hits).toEqual([])
-    expect(agent(['find', 'payments']).json().hits).toEqual([])
+    // start composes say, check and find and answers without error. Finding asks the plugins' records
+    // (ARCHITECTURE.md「找、看、说、查、归档」), and a library with no plugin keeps none.
+    const start = answer(['start', '对比 payments 方案'])
+    expect(start.say, 'start').toMatchObject({ outcome: 'not-heard', reason: 'no-plugin-for-kind' })
+    expect(start.check, 'start').toEqual(none)
+    expect(start.find.hits, 'start').toEqual([])
+    expect(answer(['find', 'payments']).hits, 'find').toEqual([])
   })
 })

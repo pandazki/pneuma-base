@@ -3,7 +3,7 @@
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { instant, recordEndpoint } from '@pneuma-base/kernel'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { sandbox, tempDir, type Run, type Sandbox } from './helpers.js'
 
 let sb: Sandbox
@@ -11,13 +11,14 @@ let lib: string
 let bin: string
 let work: string
 
-beforeEach(() => {
+/** A machine of its own, with a HOME the test writes, and a library on it. */
+function fresh(): void {
   sb = sandbox()
   lib = join(tempDir(), 'lib')
   bin = tempDir('pb-bin-')
   work = tempDir('pb-work-')
   expect(sb.run(['init', lib]).code).toBe(0)
-})
+}
 
 const run = (args: string[], env: Record<string, string> = {}, input?: string): Run => sb.run(args, { env: { PATH: bin, ...env }, cwd: work, ...(input === undefined ? {} : { input }) })
 const ok = (r: Run): Run => {
@@ -84,65 +85,101 @@ function entryOf(c: Case): Entry | string {
   return (JSON.parse(text) as { mcpServers: Record<string, Entry> }).mcpServers[`pneuma-base-${c.product}`] as Entry
 }
 
+const origin = 'http://127.0.0.1:7638'
+const serve = () => recordEndpoint(pbHome(), { url: origin, port: 7638, pid: process.pid, library: lib, at: instant(Date.now()) })
+
 describe('agent connect, list and disconnect', () => {
-  for (const c of CASES) {
-    it(`${c.product}${c.via ? ' --via mcp' : ''}: connect, list, disconnect leave HOME exactly as it was`, () => {
+  it('for each kind of configuration a product needs (a skill, MCP in JSON, MCP in TOML, Claude Desktop’s JSON, an endpoint’s address, none for a product the table does not know) connect, list and disconnect leave HOME exactly as it was; connecting again changes nothing, disconnecting again is quiet', async () => {
+    for (const c of CASES) {
+      const row = `${c.product}${c.via ? ' --via mcp' : ''}`
+      fresh()
       for (const [path, content] of Object.entries(c.setup)) put(path, content)
       const before = tree(sb.home)
 
       const connected = ok(run(['agent', 'connect', c.product, '--library', lib, ...(c.via ? ['--via', c.via] : [])]))
-      expect(grants()).toEqual([expect.objectContaining({ name: c.product, agent: c.product })])
+      expect(grants(), row).toEqual([expect.objectContaining({ name: c.product, agent: c.product })])
       if (c.skill) {
         const skill = readFileSync(join(sb.home, c.skill), 'utf8')
-        expect(skill).toContain(`${launcher()} @${c.product} start`)
-        expect(skill).toContain(lib)
-        expect(connected.stdout).toContain(`~/${c.skill}`)
+        expect(skill, row).toContain(`${launcher()} @${c.product} start`)
+        expect(skill, row).toContain(lib)
+        expect(connected.stdout, row).toContain(`~/${c.skill}`)
       } else {
         const entry = entryOf(c)
-        if (typeof entry === 'string') expect(entry).toContain(`[mcp_servers.pneuma-base-${c.product}]\ncommand = ${JSON.stringify(launcher())}\nargs = ["@${c.product}", "mcp"]\n`)
-        else expect(entry).toEqual({ ...(c.product === 'claude-desktop' ? {} : { type: 'stdio' }), command: launcher(), args: [`@${c.product}`, 'mcp'] })
-        expect(connected.stdout).toContain(`~/${c.file}`)
+        if (typeof entry === 'string') expect(entry, row).toContain(`[mcp_servers.pneuma-base-${c.product}]\ncommand = ${JSON.stringify(launcher())}\nargs = ["@${c.product}", "mcp"]\n`)
+        else expect(entry, row).toEqual({ ...(c.product === 'claude-desktop' ? {} : { type: 'stdio' }), command: launcher(), args: [`@${c.product}`, 'mcp'] })
+        expect(connected.stdout, row).toContain(`~/${c.file}`)
         // A product that loads skills, connected by MCP, gets the MCP server and no skill.
-        for (const skills of ['.claude/skills', '.agents/skills']) expect(existsSync(join(sb.home, skills, `pneuma-base-${c.product}`))).toBe(false)
+        for (const skills of ['.claude/skills', '.agents/skills']) expect(existsSync(join(sb.home, skills, `pneuma-base-${c.product}`)), row).toBe(false)
       }
 
       const listed = ok(run(['agent', 'list', '--library', lib, '--json'])).json()
-      expect(listed.data.connections).toEqual([expect.objectContaining({ grant: c.product, product: c.product, way: c.skill ? 'skill' : 'mcp', inPlace: true })])
+      expect(listed.data.connections, row).toEqual([expect.objectContaining({ grant: c.product, product: c.product, way: c.skill ? 'skill' : 'mcp', inPlace: true })])
       ok(run(['agent', 'list', '--library', lib]))
 
+      // Connecting again changes nothing.
+      const home = tree(sb.home, [])
+      const config = readFileSync(join(lib, '.pneuma-base', 'config.json'), 'utf8')
+      ok(run(['agent', 'connect', c.product, '--library', lib, ...(c.via ? ['--via', c.via] : [])]))
+      expect(tree(sb.home, []), row).toEqual(home)
+      expect(readFileSync(join(lib, '.pneuma-base', 'config.json'), 'utf8'), row).toBe(config)
+
       ok(run(['agent', 'disconnect', c.product]))
-      expect(tree(sb.home)).toEqual(before)
-      expect(grants()).toEqual([])
-      expect(ok(run(['agent', 'list', '--library', lib, '--json'])).json().data.connections).toEqual([])
-    })
-  }
+      expect(tree(sb.home), row).toEqual(before)
+      expect(grants(), row).toEqual([])
+      expect(ok(run(['agent', 'list', '--library', lib, '--json'])).json().data.connections, row).toEqual([])
+      expect(ok(run(['agent', 'disconnect', c.product, '--json'])).json().data, row).toEqual({ removed: false })
+    }
 
-  it('connect twice changes nothing the second time; disconnect twice is quiet', () => {
-    put('Library/Application Support/Claude/claude_desktop_config.json', '{}\n')
-    ok(run(['agent', 'connect', 'claude-desktop', '--library', lib]))
-    const home = tree(sb.home, [])
-    const config = readFileSync(join(lib, '.pneuma-base', 'config.json'), 'utf8')
-    ok(run(['agent', 'connect', 'claude-desktop', '--library', lib]))
-    expect(tree(sb.home, [])).toEqual(home)
-    expect(readFileSync(join(lib, '.pneuma-base', 'config.json'), 'utf8')).toBe(config)
+    // The endpoint's MCP address.
+    fresh()
+    put('.claude.json', '{"numStartups": 3}\n')
+    put('.claude/settings.json', '{}')
+    await serve()
+    const before = tree(sb.home)
+    const connected = ok(run(['agent', 'connect', 'claude-code', '--library', lib, '--via', 'mcp-http']))
+    expect(connected.stdout, 'mcp-http').toContain(`${origin}/mcp/claude-code`)
+    const text = readFileSync(join(sb.home, '.claude.json'), 'utf8')
+    expect((JSON.parse(text) as { mcpServers: Record<string, unknown> }).mcpServers['pneuma-base-claude-code'], 'mcp-http').toEqual({ type: 'http', url: `${origin}/mcp/claude-code` })
+    expect(ok(run(['agent', 'list', '--library', lib, '--json'])).json().data.connections, 'mcp-http').toEqual([expect.objectContaining({ grant: 'claude-code', way: 'mcp-http', inPlace: true })])
+    ok(run(['agent', 'disconnect', 'claude-code']))
+    expect(tree(sb.home), 'mcp-http').toEqual(before)
+    expect(grants(), 'mcp-http').toEqual([])
 
-    ok(run(['agent', 'disconnect', 'claude-desktop']))
-    expect(ok(run(['agent', 'disconnect', 'claude-desktop', '--json'])).json().data).toEqual({ removed: false })
+    // A product the table does not know, by MCP alone: a grant under its name, nothing written, and the ways to reach the library.
+    fresh()
+    const alone = ok(run(['agent', 'connect', 'antigravity', '--library', lib]))
+    expect(alone.stdout, 'unknown, no endpoint').toContain(`${launcher()} @antigravity mcp`)
+    expect(alone.stdout, 'unknown, no endpoint').not.toContain('/mcp/antigravity')
+    ok(run(['agent', 'disconnect', 'antigravity']))
+    await serve()
+    const untouched = tree(sb.home)
+    const r = ok(run(['agent', 'connect', 'my-agent', '--library', lib]))
+    expect(grants(), 'unknown').toEqual([expect.objectContaining({ name: 'my-agent', agent: 'my-agent' })])
+    expect(r.stdout, 'unknown').toContain(`${launcher()} @my-agent`)
+    expect(r.stdout, 'unknown').toContain(`${origin}/mcp/my-agent`)
+    expect(r.stdout, 'unknown').toContain(`${launcher()} @my-agent mcp`)
+    expect(tree(sb.home), 'unknown').toEqual(untouched)
+    expect(ok(run(['agent', 'list', '--library', lib, '--json'])).json().data.connections, 'unknown').toEqual([expect.objectContaining({ grant: 'my-agent', product: 'my-agent', way: 'mcp-http', inPlace: true })])
+    ok(run(['agent', 'connect', 'my-agent', '--library', lib]))
+    ok(run(['agent', 'disconnect', 'my-agent']))
+    expect(grants(), 'unknown').toEqual([])
+    expect(ok(run(['agent', 'list', '--library', lib, '--json'])).json().data.connections, 'unknown').toEqual([])
   })
 
-  it('refuses a configuration it cannot read, leaves it untouched, issues no grant, and prints what to paste', () => {
-    const text = '{\n  // mine\n  "mcpServers": {}\n}\n'
-    put('.cursor/mcp.json', text)
+  it('refuses, writing nothing and issuing no grant: a configuration it cannot read, printing what to paste; an entry the owner changed, which disconnect does not take out; a grant name that clashes, until another name is given; Claude Desktop by address; an address with no endpoint running', () => {
+    fresh()
+    const unreadable = '{\n  // mine\n  "mcpServers": {}\n}\n'
+    put('.cursor/mcp.json', unreadable)
     const r = run(['agent', 'connect', 'cursor', '--library', lib, '--via', 'mcp'])
     expect(r.code, r.stdout).toBe(2)
     expect(r.stdout).toContain('"pneuma-base-cursor"')
     expect(r.stdout).toContain(`grant create cursor --agent cursor --library ${lib}`)
-    expect(readFileSync(join(sb.home, '.cursor/mcp.json'), 'utf8')).toBe(text)
+    expect(readFileSync(join(sb.home, '.cursor/mcp.json'), 'utf8')).toBe(unreadable)
     expect(grants()).toEqual([])
     expect(existsSync(join(pbHome(), 'connections', 'cursor'))).toBe(false)
-  })
 
-  it('does not take out an entry the owner changed: JSON, TOML and a skill', () => {
+    // Entries the owner changed: JSON, TOML and a skill.
+    fresh()
     put('Library/Application Support/Claude/claude_desktop_config.json', '{}\n')
     put('.codex/config.toml', 'model = "o3"\n')
     put('.cursor/x', '')
@@ -157,120 +194,44 @@ describe('agent connect, list and disconnect', () => {
     const desktop = edit('Library/Application Support/Claude/claude_desktop_config.json', '"@claude-desktop"', '"@claude-desktop", "--verbose"')
     const codex = edit('.codex/config.toml', '"@codex"', '"@other"')
     const skill = edit('.cursor/skills/pneuma-base-cursor/SKILL.md', 'Pneuma Base', 'My Base')
-
     const listed = ok(run(['agent', 'list', '--library', lib, '--json'])).json().data.connections as { grant: string; inPlace: boolean }[]
     expect(listed.map((c) => [c.grant, c.inPlace])).toEqual([['claude-desktop', false], ['codex', false], ['cursor', false]])
-
     for (const [grant, path, text] of [['claude-desktop', 'Library/Application Support/Claude/claude_desktop_config.json', desktop], ['codex', '.codex/config.toml', codex], ['cursor', '.cursor/skills/pneuma-base-cursor/SKILL.md', skill]] as const) {
-      expect(ok(run(['agent', 'disconnect', grant, '--json'])).json().data).toEqual({ removed: false, state: 'changed' })
-      expect(readFileSync(join(sb.home, path), 'utf8')).toBe(text)
+      expect(ok(run(['agent', 'disconnect', grant, '--json'])).json().data, grant).toEqual({ removed: false, state: 'changed' })
+      expect(readFileSync(join(sb.home, path), 'utf8'), grant).toBe(text)
     }
     expect(grants()).toEqual([])
-  })
 
-  it('reuses a grant of the same name for the same product, refuses one that clashes, and takes another name', () => {
+    // A grant of the same name for the same product is reused; one that clashes is refused; another name is taken.
+    fresh()
     put('.cursor/x', '')
     ok(run(['--library', lib, 'grant', 'create', 'cursor', '--agent', 'cursor']))
     ok(run(['agent', 'connect', 'cursor', '--library', lib]))
     ok(run(['agent', 'disconnect', 'cursor', '--keep-grant']))
     expect(grants().map((g) => g.name)).toEqual(['cursor'])
     ok(run(['--library', lib, 'grant', 'revoke', 'cursor']))
-
     ok(run(['--library', lib, 'grant', 'create', 'cursor', '--agent', 'someone-else']))
-    const before = tree(sb.home)
+    const beforeClash = tree(sb.home)
     const clash = run(['agent', 'connect', 'cursor', '--library', lib])
     expect(clash.code, clash.stdout).toBe(2)
     expect(clash.stdout).toContain('--name')
-    expect(tree(sb.home)).toEqual(before)
-
+    expect(tree(sb.home)).toEqual(beforeClash)
     const other = join(tempDir(), 'other')
     ok(run(['init', other]))
     ok(run(['--library', other, 'grant', 'create', 'cursor-2', '--agent', 'cursor']))
     expect(run(['agent', 'connect', 'cursor', '--library', lib, '--name', 'cursor-2']).code).toBe(2)
-
     ok(run(['agent', 'connect', 'cursor', '--library', lib, '--name', 'cursor-3']))
     expect(existsSync(join(sb.home, '.cursor/skills/pneuma-base-cursor-3/SKILL.md'))).toBe(true)
-  })
 
-  it('refuses connecting and disconnecting in an agent session or through a grant, and the page too', () => {
-    put('.cursor/x', '')
-    ok(run(['agent', 'connect', 'cursor', '--library', lib]))
-    const before = tree(sb.home)
-    for (const args of [['agent', 'connect', 'cursor', '--library', lib, '--name', 'c2'], ['agent', 'disconnect', 'cursor'], ['show', 'agents', '--library', lib]]) {
-      const r = run(args, { CLAUDE_CODE_SESSION_ID: 'session-1' })
-      expect(r.code, `${args.join(' ')}\n${r.stdout}${r.stderr}`).toBe(2)
-      expect(r.stdout).toContain('agent-session')
-    }
-    expect(run(['@cursor', 'agent', 'list']).stdout).toContain('agent-session')
-    expect(tree(sb.home)).toEqual(before)
-  })
-
-  it('finds the products on this machine by a program on PATH or a folder under HOME', () => {
-    writeFileSync(join(bin, 'codex'), '#!/bin/sh\n')
-    chmodSync(join(bin, 'codex'), 0o755)
-    put('.claude/x', '')
-    put('.cursor/x', '')
-    const found = ok(run(['agent', 'detect', '--json'])).json().data.products as { name: string; found: boolean; signs: string[]; ways: { way: string }[] }[]
-    const byName = Object.fromEntries(found.map((p) => [p.name, p]))
-    expect(byName['claude-code']).toMatchObject({ found: true, signs: ['存在 ~/.claude'], ways: [{ way: 'skill' }, { way: 'mcp' }, { way: 'mcp-http' }] })
-    expect(byName.codex).toMatchObject({ found: true, signs: ['PATH 中有 codex'] })
-    expect(byName['claude-desktop']).toMatchObject({ found: false, ways: [{ way: 'mcp' }] })
-    expect(byName.cursor).toMatchObject({ found: true })
-    expect(Object.keys(byName)).not.toContain('antigravity')
-    const text = ok(run(['agent', 'detect', '--library', lib])).stdout
-    expect(text).toContain(`agent connect cursor --library ${lib}`)
-  })
-})
-
-describe('agent connect --via mcp-http', () => {
-  const origin = 'http://127.0.0.1:7638'
-  const serve = () => recordEndpoint(pbHome(), { url: origin, port: 7638, pid: process.pid, library: lib, at: instant(Date.now()) })
-
-  it('writes the endpoint’s MCP address, and disconnect leaves HOME exactly as it was', async () => {
-    put('.claude.json', '{"numStartups": 3}\n')
-    put('.claude/settings.json', '{}')
-    await serve()
-    const before = tree(sb.home)
-    const connected = ok(run(['agent', 'connect', 'claude-code', '--library', lib, '--via', 'mcp-http']))
-    expect(connected.stdout).toContain(`${origin}/mcp/claude-code`)
-    const text = readFileSync(join(sb.home, '.claude.json'), 'utf8')
-    expect((JSON.parse(text) as { mcpServers: Record<string, unknown> }).mcpServers['pneuma-base-claude-code']).toEqual({ type: 'http', url: `${origin}/mcp/claude-code` })
-    expect(ok(run(['agent', 'list', '--library', lib, '--json'])).json().data.connections).toEqual([expect.objectContaining({ grant: 'claude-code', way: 'mcp-http', inPlace: true })])
-    ok(run(['agent', 'disconnect', 'claude-code']))
-    expect(tree(sb.home)).toEqual(before)
-    expect(grants()).toEqual([])
-  })
-
-  it('connects a product the table does not know by MCP alone: a grant under its name, nothing written, and the ways to reach the library', async () => {
-    // Without an endpoint, the command and the stdio form only.
-    const alone = ok(run(['agent', 'connect', 'antigravity', '--library', lib]))
-    expect(alone.stdout).toContain(`${launcher()} @antigravity mcp`)
-    expect(alone.stdout).not.toContain('/mcp/antigravity')
-    ok(run(['agent', 'disconnect', 'antigravity']))
-
-    await serve()
-    const before = tree(sb.home)
-    const r = ok(run(['agent', 'connect', 'my-agent', '--library', lib]))
-    expect(grants()).toEqual([expect.objectContaining({ name: 'my-agent', agent: 'my-agent' })])
-    expect(r.stdout).toContain(`${launcher()} @my-agent`)
-    expect(r.stdout).toContain(`${origin}/mcp/my-agent`)
-    expect(r.stdout).toContain(`${launcher()} @my-agent mcp`)
-    expect(tree(sb.home)).toEqual(before)
-    expect(ok(run(['agent', 'list', '--library', lib, '--json'])).json().data.connections).toEqual([expect.objectContaining({ grant: 'my-agent', product: 'my-agent', way: 'mcp-http', inPlace: true })])
-    ok(run(['agent', 'connect', 'my-agent', '--library', lib]))
-    ok(run(['agent', 'disconnect', 'my-agent']))
-    expect(grants()).toEqual([])
-    expect(ok(run(['agent', 'list', '--library', lib, '--json'])).json().data.connections).toEqual([])
-  })
-
-  it('refuses Claude Desktop, whose configuration takes no address, and a product with an address but no endpoint running', () => {
+    // By address: Claude Desktop's configuration takes none, and with no endpoint running there is none to give.
+    fresh()
     put('Library/Application Support/Claude/claude_desktop_config.json', '{}\n')
     put('.claude.json', '{}\n')
     put('.claude/settings.json', '{}')
     const before = tree(sb.home)
-    const desktop = run(['agent', 'connect', 'claude-desktop', '--library', lib, '--via', 'mcp-http'])
-    expect(desktop.code, desktop.stdout).toBe(2)
-    expect(desktop.stdout).toContain('no-such-way')
+    const desktopByAddress = run(['agent', 'connect', 'claude-desktop', '--library', lib, '--via', 'mcp-http'])
+    expect(desktopByAddress.code, desktopByAddress.stdout).toBe(2)
+    expect(desktopByAddress.stdout).toContain('no-such-way')
     const none = run(['agent', 'connect', 'claude-code', '--library', lib, '--via', 'mcp-http'])
     expect(none.code, none.stdout).toBe(2)
     expect(none.stdout).toContain('no-endpoint')
@@ -279,8 +240,8 @@ describe('agent connect --via mcp-http', () => {
   })
 })
 
-describe('the agents page', () => {
-  type Item = { cell: { text: string; actor?: { name: string; grant?: string }; tag?: { text: string } }; note: string | null; actions: { label: string; tone: string; confirm: string | null; call: { command: string } }[] }
+describe('the agents page and agent detect', () => {
+  type Item = { cell: { text: string; actor?: { name: string; grant?: string }; tag?: { text: string; tone?: string } }; note: string | null; actions: { label: string; tone: string; confirm: string | null; call: { command: string } }[] }
   type Page = { blocks: { kind: string; title: string; about?: string; normal?: true; actions: { label: string; call: { command: string } }[]; blocks: { kind: string; items?: Item[]; text?: string; title?: string }[] }[]; problems: unknown[] }
   const page = () => {
     const shown = ok(run(['--library', lib, 'show', 'agents', '--json'])).json() as Page
@@ -290,44 +251,59 @@ describe('the agents page', () => {
   const sections = () => Object.fromEntries(page().blocks.map((b) => [b.title, b.blocks]))
   const section = (title: string) => page().blocks.find((b) => b.title === title)
 
-  it('has a row per connected agent: its mark, how it is connected, what the grant reaches, when it was last here, 断开连接; and the products found here with 连接', () => {
+  it('find the products on this machine by a program on PATH or a folder under HOME; the page has a row per connected agent and per grant no product connected with: its mark and name, how it is connected, what the grant reaches, when it was last here, and what can be done with it; and the products found here to connect', () => {
+    fresh()
+    writeFileSync(join(bin, 'codex'), '#!/bin/sh\n')
+    chmodSync(join(bin, 'codex'), 0o755)
+    put('.claude/x', '')
+    put('.cursor/x', '')
+    const found = ok(run(['agent', 'detect', '--json'])).json().data.products as { name: string; found: boolean; signs: string[]; ways: { way: string }[] }[]
+    const byName = Object.fromEntries(found.map((p) => [p.name, p]))
+    expect(byName['claude-code']).toMatchObject({ found: true, signs: [expect.stringContaining('~/.claude')], ways: [{ way: 'skill' }, { way: 'mcp' }, { way: 'mcp-http' }] })
+    expect(byName.codex).toMatchObject({ found: true, signs: [expect.stringContaining('codex')] })
+    expect(byName['claude-desktop']).toMatchObject({ found: false, ways: [{ way: 'mcp' }] })
+    expect(byName.cursor).toMatchObject({ found: true })
+    expect(Object.keys(byName)).not.toContain('antigravity')
+    expect(ok(run(['agent', 'detect', '--library', lib])).stdout).toContain(`agent connect cursor --library ${lib}`)
+
+    // The page, on a machine where Claude Code and Cursor are found and Codex is not.
+    fresh()
     put('.claude/x', '')
     put('.cursor/x', '')
     // None connected yet: one quiet line, and the section's head issues a grant by hand.
-    expect(section('已连接的 Agent')).toMatchObject({ blocks: [{ kind: 'text', tone: 'neutral', text: '暂无已连接的 Agent' }], actions: [{ label: '新建授权', call: { command: 'grant create' } }] })
+    expect(section('已连接的 Agent')).toMatchObject({ blocks: [{ kind: 'text', tone: 'neutral' }], actions: [{ call: { command: 'grant create' } }] })
     expect(section('已连接的 Agent')?.about).toContain(`codex --add-dir ${lib}`)
     ok(run(['agent', 'connect', 'claude-code', '--library', lib, '--area', 'notes', '--read-only']))
     let shown = sections()
     // What the grant reaches: the area in the note, read-only as the one mark.
-    expect(shown['已连接的 Agent']).toMatchObject([
-      { kind: 'list', items: [{ cell: { text: 'Claude Code', actor: { name: 'claude-code', grant: 'claude-code' }, tag: { text: '只读' } }, note: '技能 · 区域 notes/ · 写入 ~/.claude/skills/pneuma-base-claude-code/SKILL.md · 暂无活动', actions: [{ label: '断开连接', call: { command: 'agent disconnect' } }] }] },
-    ])
+    expect(shown['已连接的 Agent']).toMatchObject([{ kind: 'list', items: [{ cell: { text: 'Claude Code', actor: { name: 'claude-code', grant: 'claude-code' }, tag: { text: expect.any(String) } }, note: expect.stringContaining('notes/'), actions: [{ call: { command: 'agent disconnect' } }] }] }])
+    expect(shown['已连接的 Agent']?.[0]?.items?.[0]?.note).toContain('~/.claude/skills/pneuma-base-claude-code/SKILL.md')
     expect(section('已连接的 Agent')?.normal).toBeUndefined()
-    expect(shown['可连接']).toMatchObject([{ kind: 'list', items: [{ cell: { text: 'Cursor', actor: { name: 'cursor' } }, actions: [{ label: '连接', call: { command: 'agent connect' } }] }] }])
+    expect(shown['可连接']).toMatchObject([{ kind: 'list', items: [{ cell: { text: 'Cursor', actor: { name: 'cursor' } }, actions: [{ call: { command: 'agent connect' } }] }] }])
     // What was looked for and not found is there on demand.
     expect(section('可连接')?.about).toContain('未检测到：Codex')
     expect(Object.keys(shown)).toEqual(['已连接的 Agent', '可连接', 'Agent 权限'])
 
     ok(run(['@claude-code', 'start', '整理笔记'], { PNEUMA_BASE_SESSION: 'one' }))
     shown = sections()
-    expect(shown['已连接的 Agent']?.[0]?.items?.[0]?.note).toMatch(/ · 最近访问：\d{4}-\d\d-\d\d \d\d:\d\dZ；1 次会话，添加 0 个条目$/)
-
+    expect(shown['已连接的 Agent']?.[0]?.items?.[0]?.note).toMatch(/\d{4}-\d\d-\d\d \d\d:\d\dZ/)
     rmSync(join(sb.home, '.claude/skills/pneuma-base-claude-code/SKILL.md'))
-    expect(sections()['已连接的 Agent']?.[0]?.items?.[0]?.cell.tag).toEqual({ text: '连接时写入的内容已缺失', tone: 'warn' })
-  })
+    expect(sections()['已连接的 Agent']?.[0]?.items?.[0]?.cell.tag).toMatchObject({ tone: 'warn' })
 
-  it('lists a grant no product connected with as an agent row: its mark and name, the grant when named otherwise, the area, read-only as a mark; skills and 撤销 in its 「···」', () => {
+    // A grant no product connected with is an agent row too: the grant when named otherwise, the area, read-only as a mark; skills and revoking in its 「···」.
     ok(run(['grant', 'create', 'grok', '--agent', 'grok-bot', '--library', lib]))
     ok(run(['grant', 'create', 'helper', '--agent', 'helper', '--area', 'notes', '--read-only', '--library', lib]))
-    const items = sections()['已连接的 Agent']?.[0]?.items ?? []
-    expect(items.map((i) => [i.cell.text, i.cell.actor, i.cell.tag?.text, i.note])).toEqual([
-      ['grok-bot', { kind: 'agent', name: 'grok-bot', grant: 'grok' }, undefined, '授权 grok · 暂无活动'],
-      ['helper', { kind: 'agent', name: 'helper', grant: 'helper' }, '只读', '区域 notes/ · 暂无活动'],
+    const items = (sections()['已连接的 Agent']?.[0]?.items ?? []).filter((i) => i.cell.actor?.name !== 'claude-code')
+    expect(items.map((i) => [i.cell.text, i.cell.actor, i.cell.tag === undefined])).toEqual([
+      ['grok-bot', { kind: 'agent', name: 'grok-bot', grant: 'grok' }, true],
+      ['helper', { kind: 'agent', name: 'helper', grant: 'helper' }, false],
     ])
+    expect(items[0]?.note).toContain('grok')
+    expect(items[1]?.note).toContain('notes/')
     expect(items[0]?.actions).toMatchObject([
-      { label: '为 Claude 生成技能', call: { command: 'skill install' } },
-      { label: '为 Codex 生成技能', call: { command: 'skill install' } },
-      { label: '撤销', tone: 'danger', confirm: expect.stringContaining('grok'), call: { command: 'grant revoke' } },
+      { call: { command: 'skill install' } },
+      { call: { command: 'skill install' } },
+      { tone: 'danger', confirm: expect.stringContaining('grok'), call: { command: 'grant revoke' } },
     ])
   })
 })

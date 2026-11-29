@@ -42,92 +42,93 @@ describe('decide', () => {
 
 const kinds = (r: Plan) => r.steps.map((s) => (s.kind === 'keep' ? `keep ${s.from}:${s.path} -> ${s.to} (${s.as})` : s.kind === 'copy' ? `copy ${s.from}:${s.path}` : `remove ${s.side}:${s.path}`))
 
-describe('plan: what would vanish is kept', () => {
-  it('a move on either side removes the old path on the other and copies the new one there', () => {
-    expect(kinds(planOf({ 'b.md': 'x' }, { 'a.md': 'x' }, { 'a.md': 'x' }))).toEqual(['copy local:b.md', 'remove target:a.md'])
-    expect(kinds(planOf({ 'a.md': 'x' }, { 'b.md': 'x' }, { 'a.md': 'x' }))).toEqual(['copy target:b.md', 'remove local:a.md'])
-  })
+type PlanRow = { name: string; local: Record<string, string>; target: Record<string, string>; base: Record<string, string>; deleted?: Deletion[]; kinds: string[]; as?: unknown[]; end?: [string, Fingerprint][]; conflicts?: { path: string; copy: string }[] }
 
-  it('deleted on either side with no other copy: the remaining copy goes to _archive/ on both sides', () => {
-    const r = planOf({}, { 'n/a.md': 'x' }, { 'n/a.md': 'x' })
-    expect(kinds(r)).toEqual(['keep target:n/a.md -> _archive/n/a.md (archive)', 'remove target:n/a.md'])
-    expect([...r.end]).toEqual([[p('_archive/n/a.md'), fp('x')]])
-    expect(kinds(planOf({ 'a.md': 'x' }, {}, { 'a.md': 'x' }))).toEqual(['keep local:a.md -> _archive/a.md (archive)', 'remove local:a.md'])
-  })
+/** Each row's plan: its steps, and where given, how each removal counts, what both sides end with and the conflicts it reports. */
+function planRows(rows: PlanRow[]) {
+  for (const row of rows) {
+    const r = planOf(row.local, row.target, row.base, row.deleted)
+    expect(kinds(r), row.name).toEqual(row.kinds)
+    if (row.as) expect(r.steps.map((s) => s.kind === 'remove' && s.as), row.name).toEqual(row.as)
+    if (row.end) expect([...r.end], row.name).toEqual(row.end)
+    if (row.conflicts) expect(r.conflicts, row.name).toEqual(row.conflicts)
+  }
+}
 
-  it('two deleted paths with the same content keep it once, not zero times', () => {
-    const r = planOf({}, { 'a.md': 'x', 'b.md': 'x' }, { 'a.md': 'x', 'b.md': 'x' })
-    expect(kinds(r)).toEqual(['keep target:a.md -> _archive/a.md (archive)', 'remove target:a.md', 'remove target:b.md'])
-  })
-
-  it('a push archives the overwritten content first when it survives nowhere else, and not when it is kept elsewhere (a held copy that goes along)', () => {
-    expect(kinds(planOf({ 'a.md': 'new' }, { 'a.md': 'old' }, { 'a.md': 'old' }))).toEqual(['keep target:a.md -> _archive/a.md (archive)', 'copy local:a.md'])
-    const r = planOf({ 'a.md': 'new', '.pneuma-base/ledger/held/i/a.md': 'old' }, { 'a.md': 'old' }, { 'a.md': 'old' })
-    expect(kinds(r)).toEqual(['copy local:.pneuma-base/ledger/held/i/a.md', 'copy local:a.md'])
-  })
-
-  it('a conflict keeps the local version in place and the target version as a conflict copy on both sides', () => {
-    const r = planOf({ 'n/plan.md': 'mine' }, { 'n/plan.md': 'theirs' }, { 'n/plan.md': 'base' })
-    expect(kinds(r)).toEqual(['keep target:n/plan.md -> n/plan.conflict-m1-20261125T080000Z.md (conflict)', 'copy local:n/plan.md'])
-    expect(r.conflicts).toEqual([{ path: 'n/plan.md', copy: 'n/plan.conflict-m1-20261125T080000Z.md' }])
-  })
-
-  it('a conflict whose target version is already kept (a rerun after a crash) makes no second copy', () => {
-    const copy = 'plan.conflict-m1-20261125T070000Z.md'
-    const r = planOf({ 'plan.md': 'mine', [copy]: 'theirs' }, { 'plan.md': 'theirs' }, { 'plan.md': 'base' })
-    expect(kinds(r)).toEqual([`copy local:${copy}`, 'copy local:plan.md'])
-    expect(r.conflicts).toEqual([{ path: 'plan.md', copy }])
-  })
-
-  it('an archive name already taken gets the first eight characters of the fingerprint', () => {
-    const r = planOf({ '_archive/a.md': 'older' }, { '_archive/a.md': 'older', 'a.md': 'x' }, { '_archive/a.md': 'older', 'a.md': 'x' })
-    expect(kinds(r)).toEqual([`keep target:a.md -> _archive/a.${fp('x').slice(0, 8)}.md (archive)`, 'remove target:a.md'])
-  })
-
-  it('archived or kernel files the other side deleted are restored in place, not archived again', () => {
-    const base = { '_archive/old.md': 'o', '.pneuma-base/ledger/held/i/f/a.md': 'h' }
-    expect(kinds(planOf({}, base, base))).toEqual([
-      'keep target:.pneuma-base/ledger/held/i/f/a.md -> .pneuma-base/ledger/held/i/f/a.md (restore)',
-      'keep target:_archive/old.md -> _archive/old.md (restore)',
+describe('plan', () => {
+  it('keeps what would vanish', () => {
+    planRows([
+      { name: 'a move here removes the old path there and copies the new one there', local: { 'b.md': 'x' }, target: { 'a.md': 'x' }, base: { 'a.md': 'x' }, kinds: ['copy local:b.md', 'remove target:a.md'] },
+      { name: 'a move there removes the old path here and copies the new one here', local: { 'a.md': 'x' }, target: { 'b.md': 'x' }, base: { 'a.md': 'x' }, kinds: ['copy target:b.md', 'remove local:a.md'] },
+      { name: 'deleted here with no other copy: the remaining copy goes to _archive/ on both sides', local: {}, target: { 'n/a.md': 'x' }, base: { 'n/a.md': 'x' }, kinds: ['keep target:n/a.md -> _archive/n/a.md (archive)', 'remove target:n/a.md'], end: [[p('_archive/n/a.md'), fp('x')]] },
+      { name: 'deleted there with no other copy', local: { 'a.md': 'x' }, target: {}, base: { 'a.md': 'x' }, kinds: ['keep local:a.md -> _archive/a.md (archive)', 'remove local:a.md'] },
+      { name: 'two deleted paths with the same content keep it once, not zero times', local: {}, target: { 'a.md': 'x', 'b.md': 'x' }, base: { 'a.md': 'x', 'b.md': 'x' }, kinds: ['keep target:a.md -> _archive/a.md (archive)', 'remove target:a.md', 'remove target:b.md'] },
+      { name: 'a push archives the overwritten content first when it survives nowhere else', local: { 'a.md': 'new' }, target: { 'a.md': 'old' }, base: { 'a.md': 'old' }, kinds: ['keep target:a.md -> _archive/a.md (archive)', 'copy local:a.md'] },
+      { name: 'and not when it is kept elsewhere (a held copy that goes along)', local: { 'a.md': 'new', '.pneuma-base/ledger/held/i/a.md': 'old' }, target: { 'a.md': 'old' }, base: { 'a.md': 'old' }, kinds: ['copy local:.pneuma-base/ledger/held/i/a.md', 'copy local:a.md'] },
+      {
+        name: 'a conflict keeps the local version in place and the target version as a conflict copy on both sides',
+        local: { 'n/plan.md': 'mine' },
+        target: { 'n/plan.md': 'theirs' },
+        base: { 'n/plan.md': 'base' },
+        kinds: ['keep target:n/plan.md -> n/plan.conflict-m1-20261125T080000Z.md (conflict)', 'copy local:n/plan.md'],
+        conflicts: [{ path: 'n/plan.md', copy: 'n/plan.conflict-m1-20261125T080000Z.md' }],
+      },
+      {
+        name: 'a conflict whose target version is already kept (a rerun after a crash) makes no second copy',
+        local: { 'plan.md': 'mine', 'plan.conflict-m1-20261125T070000Z.md': 'theirs' },
+        target: { 'plan.md': 'theirs' },
+        base: { 'plan.md': 'base' },
+        kinds: ['copy local:plan.conflict-m1-20261125T070000Z.md', 'copy local:plan.md'],
+        conflicts: [{ path: 'plan.md', copy: 'plan.conflict-m1-20261125T070000Z.md' }],
+      },
+      {
+        name: 'an archive name already taken gets the first eight characters of the fingerprint',
+        local: { '_archive/a.md': 'older' },
+        target: { '_archive/a.md': 'older', 'a.md': 'x' },
+        base: { '_archive/a.md': 'older', 'a.md': 'x' },
+        kinds: [`keep target:a.md -> _archive/a.${fp('x').slice(0, 8)}.md (archive)`, 'remove target:a.md'],
+      },
+      {
+        name: 'archived or kernel files the other side deleted are restored in place, not archived again',
+        local: {},
+        target: { '_archive/old.md': 'o', '.pneuma-base/ledger/held/i/f/a.md': 'h' },
+        base: { '_archive/old.md': 'o', '.pneuma-base/ledger/held/i/f/a.md': 'h' },
+        kinds: ['keep target:.pneuma-base/ledger/held/i/f/a.md -> .pneuma-base/ledger/held/i/f/a.md (restore)', 'keep target:_archive/old.md -> _archive/old.md (restore)'],
+      },
     ])
   })
-})
 
-describe('plan: what the owner deleted on purpose goes', () => {
-  const held = '.pneuma-base/ledger/held/i/f/a.md'
-  const base = { 'n/a.md': 'x', '_archive/old.md': 'o', [held]: 'h' }
-  const all = [gone('n/a.md', 'x'), gone('_archive/old.md', 'o'), gone(held, 'h')]
-
-  it('deleted on either side: the copies on the other are removed, in the content, the archive and the records alike, and nothing is kept', () => {
-    const r = planOf({}, base, base, all)
-    expect(kinds(r)).toEqual([`remove target:${held}`, 'remove target:_archive/old.md', 'remove target:n/a.md'])
-    expect(r.steps.map((s) => s.kind === 'remove' && s.as)).toEqual(['deleted', 'deleted', 'deleted'])
-    expect([...r.end]).toEqual([])
-    expect(kinds(planOf(base, {}, base, all))).toEqual([`remove local:${held}`, 'remove local:_archive/old.md', 'remove local:n/a.md'])
-  })
-
-  it('other content put at the path afterwards replaces the deleted content, which is not kept', () => {
-    expect(kinds(planOf({ '_archive/old.md': 'new' }, { '_archive/old.md': 'o' }, base, all))).toEqual(['copy local:_archive/old.md'])
-    expect(kinds(planOf({ '_archive/old.md': 'o' }, { '_archive/old.md': 'new' }, base, all))).toEqual(['copy target:_archive/old.md'])
-  })
-
-  it('reaching a side that changed the file: the change is not the deleted content and goes over', () => {
-    expect(kinds(planOf({ 'a.md': 'changed' }, {}, { 'a.md': 'x' }, [gone('a.md', 'x')]))).toEqual(['copy local:a.md'])
-  })
-
-  it('once the base no longer holds the deleted content, content put back follows the ordinary rules', () => {
-    expect(kinds(planOf({}, { 'a.md': 'x' }, {}, [gone('a.md', 'x')]))).toEqual(['copy target:a.md'])
-    const removedByHand = planOf({}, { 'a.md': 'y' }, { 'a.md': 'y' }, [gone('a.md', 'x')])
-    expect(kinds(removedByHand)).toEqual(['keep target:a.md -> _archive/a.md (archive)', 'remove target:a.md'])
-  })
-
-  it('without a base the deleted content cannot be told from content put back, so it is copied as new', () => {
-    expect(kinds(planOf({ 'a.md': 'x' }, {}, {}, [gone('a.md', 'x')]))).toEqual(['copy local:a.md'])
-  })
-
-  it('the same content at a path removed by hand, not on purpose, is still kept once', () => {
-    const both = { 'a.md': 'x', 'b.md': 'x' }
-    expect(kinds(planOf({}, both, both, [gone('a.md', 'x')]))).toEqual(['keep target:b.md -> _archive/b.md (archive)', 'remove target:a.md', 'remove target:b.md'])
+  it('lets go of what the owner deleted on purpose', () => {
+    const held = '.pneuma-base/ledger/held/i/f/a.md'
+    const base = { 'n/a.md': 'x', '_archive/old.md': 'o', [held]: 'h' }
+    const all = [gone('n/a.md', 'x'), gone('_archive/old.md', 'o'), gone(held, 'h')]
+    planRows([
+      {
+        name: 'deleted here: the copies there are removed, in the content, the archive and the records alike, and nothing is kept',
+        local: {},
+        target: base,
+        base,
+        deleted: all,
+        kinds: [`remove target:${held}`, 'remove target:_archive/old.md', 'remove target:n/a.md'],
+        as: ['deleted', 'deleted', 'deleted'],
+        end: [],
+      },
+      { name: 'deleted there: the copies here are removed', local: base, target: {}, base, deleted: all, kinds: [`remove local:${held}`, 'remove local:_archive/old.md', 'remove local:n/a.md'] },
+      { name: 'other content put here afterwards replaces the deleted content, which is not kept', local: { '_archive/old.md': 'new' }, target: { '_archive/old.md': 'o' }, base, deleted: all, kinds: ['copy local:_archive/old.md'] },
+      { name: 'other content put there afterwards', local: { '_archive/old.md': 'o' }, target: { '_archive/old.md': 'new' }, base, deleted: all, kinds: ['copy target:_archive/old.md'] },
+      { name: 'reaching a side that changed the file: the change is not the deleted content and goes over', local: { 'a.md': 'changed' }, target: {}, base: { 'a.md': 'x' }, deleted: [gone('a.md', 'x')], kinds: ['copy local:a.md'] },
+      { name: 'once the base no longer holds the deleted content, content put back follows the ordinary rules', local: {}, target: { 'a.md': 'x' }, base: {}, deleted: [gone('a.md', 'x')], kinds: ['copy target:a.md'] },
+      { name: 'a path removed by hand whose content is not the deleted one is kept', local: {}, target: { 'a.md': 'y' }, base: { 'a.md': 'y' }, deleted: [gone('a.md', 'x')], kinds: ['keep target:a.md -> _archive/a.md (archive)', 'remove target:a.md'] },
+      { name: 'without a base the deleted content cannot be told from content put back, so it is copied as new', local: { 'a.md': 'x' }, target: {}, base: {}, deleted: [gone('a.md', 'x')], kinds: ['copy local:a.md'] },
+      {
+        name: 'the same content at a path removed by hand, not on purpose, is still kept once',
+        local: {},
+        target: { 'a.md': 'x', 'b.md': 'x' },
+        base: { 'a.md': 'x', 'b.md': 'x' },
+        deleted: [gone('a.md', 'x')],
+        kinds: ['keep target:b.md -> _archive/b.md (archive)', 'remove target:a.md', 'remove target:b.md'],
+      },
+    ])
   })
 })
 
@@ -208,67 +209,35 @@ function* states(): Generator<[Record<string, string>, Record<string, string>, R
 }
 
 describe('the executor', () => {
-  it('in every combination, ends with both sides equal to the plan, loses no content, and a second plan does nothing', async () => {
-    let count = 0
-    for (const [l, t, b] of states()) {
-      const local = new Memory(l)
-      const target = new Memory(t)
-      const before = new Set([...Object.values(l), ...Object.values(t)])
-      const r = plan({ local: await local.list(), target: await target.list(), base: files(b), deleted: [] }, namer)
-      const done = await execute(r, sides(local, target))
-      const label = JSON.stringify({ l, t, b })
-      expect(done.failure, label).toBeNull()
-      expect(done.skipped, label).toEqual([])
-      expect(sorted(await local.list()), label).toEqual(sorted(r.end))
-      expect(sorted(await target.list()), label).toEqual(sorted(r.end))
-      for (const content of before) expect(contents(local).has(content), `${label} lost ${content}`).toBe(true)
-      const again = plan({ local: await local.list(), target: await target.list(), base: baselineAfter(r, files(b), done.done), deleted: [] }, namer)
-      expect(again.steps, label).toEqual([])
-      count++
-    }
-    expect(count).toBe(3 ** 9)
-  })
-
-  it('in every combination, with x deleted on purpose at every path, loses only x where it was the base, and a second plan does nothing', async () => {
+  it('in every combination, with nothing or x deleted on purpose at every path, ends with both sides equal to the plan, loses only x where it was the base, and a second plan does nothing', async () => {
     const paths = ['a.md', '_archive/a.md', '.pneuma-base/k/f.json']
-    const deleted = paths.map((path) => gone(path, 'x'))
-    for (const [l, t, b] of states()) {
-      const local = new Memory(l)
-      const target = new Memory(t)
-      const r = plan({ local: await local.list(), target: await target.list(), base: files(b), deleted }, namer)
-      const done = await execute(r, sides(local, target))
-      const label = JSON.stringify({ l, t, b })
-      expect(done.failure, label).toBeNull()
-      expect(done.skipped, label).toEqual([])
-      expect(sorted(await local.list()), label).toEqual(sorted(r.end))
-      expect(sorted(await target.list()), label).toEqual(sorted(r.end))
-      // A content may go only when every copy of it sat at a path whose base it was.
-      for (const content of new Set([...Object.values(l), ...Object.values(t)])) {
-        if (contents(local).has(content)) continue
-        const at = paths.filter((path) => l[path] === content || t[path] === content)
-        expect(content === 'x' && at.every((path) => b[path] === 'x'), `${label} lost ${content}`).toBe(true)
+    for (const deleted of [[], paths.map((path) => gone(path, 'x'))]) {
+      let count = 0
+      for (const [l, t, b] of states()) {
+        const local = new Memory(l)
+        const target = new Memory(t)
+        const r = plan({ local: await local.list(), target: await target.list(), base: files(b), deleted }, namer)
+        const done = await execute(r, sides(local, target))
+        const label = JSON.stringify({ l, t, b, deleted: deleted.length })
+        expect(done.failure, label).toBeNull()
+        expect(done.skipped, label).toEqual([])
+        expect(sorted(await local.list()), label).toEqual(sorted(r.end))
+        expect(sorted(await target.list()), label).toEqual(sorted(r.end))
+        // A content may go only when it was deleted on purpose and every copy of it sat at a path whose base it was.
+        for (const content of new Set([...Object.values(l), ...Object.values(t)])) {
+          if (contents(local).has(content)) continue
+          const at = paths.filter((path) => l[path] === content || t[path] === content)
+          expect(deleted.length > 0 && content === 'x' && at.every((path) => b[path] === 'x'), `${label} lost ${content}`).toBe(true)
+        }
+        const again = plan({ local: await local.list(), target: await target.list(), base: baselineAfter(r, files(b), done.done), deleted }, namer)
+        expect(again.steps, label).toEqual([])
+        count++
       }
-      const again = plan({ local: await local.list(), target: await target.list(), base: baselineAfter(r, files(b), done.done), deleted }, namer)
-      expect(again.steps, label).toEqual([])
+      expect(count).toBe(3 ** 9)
     }
   })
 
-  it('a run settles the deletion records whose steps all ran, and leaves one with a skipped step open', async () => {
-    const local = new Memory({})
-    const target = new Memory({ 'a.md': 'x', 'b.md': 'y' })
-    const records = [
-      { id: 'ran', deleted: [gone('a.md', 'x')] },
-      { id: 'skipped', deleted: [gone('b.md', 'y')] },
-      { id: 'nothing to do', deleted: [gone('c.md', 'z')] },
-    ]
-    const r = plan({ local: await local.list(), target: await target.list(), base: files({ 'a.md': 'x', 'b.md': 'y' }), deleted: records.flatMap((d) => d.deleted) }, namer)
-    target.files.set('b.md', Buffer.from('changed meanwhile'))
-    const done = await execute(r, sides(local, target))
-    expect(settledBy(r, done.done, records)).toEqual(['ran', 'nothing to do'])
-    expect(Buffer.from(target.files.get('b.md') as Uint8Array).toString()).toBe('changed meanwhile')
-  })
-
-  it('skips a step whose file changed after the plan, and leaves that path out of the new baseline', async () => {
+  it('skips a step whose file changed after the plan, leaving that path out of the new baseline and its deletion record open; settles the records whose steps all ran', async () => {
     const local = new Memory({ 'a.md': 'new' })
     const target = new Memory({ 'a.md': 'old' })
     const r = plan({ local: await local.list(), target: await target.list(), base: files({ 'a.md': 'old' }), deleted: [] }, namer)
@@ -277,6 +246,19 @@ describe('the executor', () => {
     expect(Buffer.from(target.files.get('a.md') as Uint8Array).toString()).toBe('edited meanwhile')
     expect(done.skipped.map((s) => s.kind)).toEqual(['keep', 'copy'])
     expect(baselineAfter(r, files({ 'a.md': 'old' }), done.done).get(p('a.md'))).toBe(fp('old'))
+
+    const emptied = new Memory({})
+    const holding = new Memory({ 'a.md': 'x', 'b.md': 'y' })
+    const records = [
+      { id: 'ran', deleted: [gone('a.md', 'x')] },
+      { id: 'skipped', deleted: [gone('b.md', 'y')] },
+      { id: 'nothing to do', deleted: [gone('c.md', 'z')] },
+    ]
+    const purge = plan({ local: await emptied.list(), target: await holding.list(), base: files({ 'a.md': 'x', 'b.md': 'y' }), deleted: records.flatMap((d) => d.deleted) }, namer)
+    holding.files.set('b.md', Buffer.from('changed meanwhile'))
+    const purged = await execute(purge, sides(emptied, holding))
+    expect(settledBy(purge, purged.done, records)).toEqual(['ran', 'nothing to do'])
+    expect(Buffer.from(holding.files.get('b.md') as Uint8Array).toString()).toBe('changed meanwhile')
   })
 
   it('stops at the first failure and keeps what was done', async () => {

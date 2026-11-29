@@ -1,5 +1,6 @@
-// What the end-to-end tests stand on: temporary folders, the real command line, and its view server.
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
+// What the end-to-end tests stand on: temporary folders, the real command line (run in this process),
+// and its view server (a process of its own).
+import { spawn, type ChildProcess } from 'node:child_process'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
@@ -8,9 +9,12 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { deflateSync, crc32 } from 'node:zlib'
 import { test as base, expect, type Locator, type Page } from '@playwright/test'
+import { commandLine } from '../../sdk/dist/testkit/run.js'
 
 const BIN = fileURLToPath(new URL('../../cli/dist/bin.js', import.meta.url))
 const BIN_WITH_TEST_PLUGINS = fileURLToPath(new URL('../../cli/test/fixtures/bin-with-test-plugins.ts', import.meta.url))
+const CLI = commandLine(BIN)
+const CLI_WITH_TEST_PLUGINS = commandLine(BIN, { module: new URL('../../cli/test/fixtures/with-test-plugins.ts', import.meta.url).href, name: 'table' })
 
 export function tempDir(prefix = 'pb-e2e-'): string {
   return realpathSync(mkdtempSync(join(tmpdir(), prefix)))
@@ -42,7 +46,7 @@ export function png(width: number, height: number, [r, g, b]: [number, number, n
 
 export type Cli = {
   home: string
-  /** Runs the built `pneuma-base`, or with `testPlugins` the same command line with the test-only plugins added. */
+  /** Runs the built `pneuma-base` in this process, or with `testPlugins` the same command line with the test-only plugins added. */
   run(args: string[], opts?: { cwd?: string; env?: Record<string, string>; input?: string; testPlugins?: boolean; codes?: number[] }): { code: number; stdout: string; stderr: string }
   /** Starts `pneuma-base view <dir> --no-open` and resolves with its address once it printed it. `env` adds to its environment. */
   view(dir: string, opts?: { testPlugins?: boolean; env?: Record<string, string> }): Promise<{ url: string; stop(): Promise<void> }>
@@ -55,10 +59,10 @@ export function cli(): Cli {
   return {
     home,
     run(args, opts = {}) {
-      const r = spawnSync(process.execPath, [opts.testPlugins ? BIN_WITH_TEST_PLUGINS : BIN, ...args], { cwd: opts.cwd ?? home, env: env(opts.env), input: opts.input ?? '', encoding: 'utf8' })
-      if (r.error) throw r.error
-      if (!(opts.codes ?? [0]).includes(r.status ?? -1)) throw new Error(`pneuma-base ${args.join(' ')} exited ${r.status}\n${r.stdout}\n${r.stderr}`)
-      return { code: r.status ?? -1, stdout: r.stdout, stderr: r.stderr }
+      const r = (opts.testPlugins ? CLI_WITH_TEST_PLUGINS : CLI).runSync(args, { cwd: opts.cwd ?? home, env: env(opts.env), input: opts.input ?? '', timeout: 60_000 })
+      if (r === null) throw new Error('the built command line cannot run in this process: run pnpm build')
+      if (!(opts.codes ?? [0]).includes(r.code)) throw new Error(`pneuma-base ${args.join(' ')} exited ${r.code}\n${r.stdout}\n${r.stderr}`)
+      return { code: r.code, stdout: r.stdout, stderr: r.stderr }
     },
     view(dir, opts = {}) {
       const child = spawn(process.execPath, [opts.testPlugins ? BIN_WITH_TEST_PLUGINS : BIN, 'view', dir, '--no-open', '--port', '0'], { cwd: home, env: env(opts.env) })
@@ -195,9 +199,9 @@ export async function shoot(page: Page, name: string, dir = join(tmpdir(), 'pneu
 
 // ---- the relay of packages/cli/test/relay.test.ts, as a library to look at ----
 
-export const DOING = '给电子书小店选支付服务'
-export const DECIDED = '主人决定用 Paddle，因为它替他处理欧洲的税'
-export const SOURCES = {
+const DOING = '给电子书小店选支付服务'
+const DECIDED = '主人决定用 Paddle，因为它替他处理欧洲的税'
+const SOURCES = {
   'payments/sources/stripe-pricing.html': 'https://stripe.com/pricing',
   'payments/sources/paddle-pricing.html': 'https://www.paddle.com/pricing',
   'payments/sources/lemonsqueezy-pricing.html': 'https://www.lemonsqueezy.com/pricing',

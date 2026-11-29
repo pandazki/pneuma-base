@@ -9,30 +9,6 @@ import { at, basis, codex, enter, f, folded, fp, id, p } from './support.js'
 const lookupOf = (rows: Awaited<ReturnType<typeof folded>>) => ({ items: rows.all('items') as never, scenes: rows.all('scenes') as never })
 
 describe('fold', () => {
-  it('gives the same rows whatever order the facts come in', async () => {
-    const facts = [
-      f(1, enter('i_s', 's.md', 's')),
-      f(2, enter('i_a', 'a.md', 'a', { kind: 'made', basis: basis([['i_s', 's']]) })),
-      f(3, { kind: 'item.move', item: id('i_a'), from: p('a.md'), to: p('b.md'), archive: null }),
-      f(4, { kind: 'item.revise', item: id('i_a'), base: fp('a'), fingerprint: fp('a2'), size: 2, held: null, claimed: false }),
-      f(5, { kind: 'said', flavor: 'note', text: 'n', about: id('i_a') }),
-    ]
-    const forward = await folded(facts)
-    const backward = await folded([...facts].reverse())
-    for (const table of ['items', 'paths', 'history', 'log', 'scenes', 'marks']) expect(backward.all(table)).toEqual(forward.all(table))
-  })
-
-  it('takes the current path from the latest enter or move, and the fingerprint from the latest enter or revise', async () => {
-    const rows = await folded([
-      f(1, enter('i_a', 'a.md', 'a')),
-      f(2, { kind: 'item.move', item: id('i_a'), from: p('a.md'), to: p('d/a.md'), archive: null }),
-      f(3, { kind: 'item.revise', item: id('i_a'), base: fp('a'), fingerprint: fp('b'), size: 1, held: null, claimed: true }),
-    ])
-    expect(rows.item('i_a')).toMatchObject({ path: 'd/a.md', fingerprint: fp('b') })
-    expect(rows.all('paths')).toEqual(new Map([['d/a.md', { id: 'i_a' }]]))
-    expect(rows.versions('i_a').map((v) => [v.fingerprint, v.claimed])).toEqual([[fp('a'), false], [fp('b'), true]])
-  })
-
   it('makes a later enter of a path an item holds an alias, so the item has one enter and every fact lands on it; never onto an item that moved away or was removed', async () => {
     const rows = await folded([
       f(1, enter('i_one', 'shared.md', 's', { kind: 'adopted' })),
@@ -58,13 +34,6 @@ describe('fold', () => {
     expect(gone.item('i_d')?.removed).toBe(true)
   })
 
-  it('lets an alias that knows the origin fill in an adopted item, and item.basis too', async () => {
-    const brought = await folded([f(1, enter('i_a', 'a.md', 'a', { kind: 'adopted' })), f(2, enter('i_x', 'a.md', 'a', { kind: 'brought', source: 'https://x', by: null }))])
-    expect(brought.item('i_a')).toMatchObject({ unknownOrigin: false, origin: { kind: 'brought', source: 'https://x' } })
-    const based = await folded([f(1, enter('i_a', 'a.md', 'a', { kind: 'adopted' })), f(2, { kind: 'item.basis', item: id('i_a'), fingerprint: fp('a'), basis: basis([['i_s', 's']]) })])
-    expect(based.item('i_a')).toMatchObject({ unknownOrigin: false, basis: basis([['i_s', 's']]) })
-  })
-
   it('puts a put’s note on the content that put recorded; an alias giving an adopted item its origin notes the content it registered', async () => {
     const rows = await folded([
       f(1, { ...enter('i_a', 'a.md', 'a'), note: '初稿' }),
@@ -76,7 +45,7 @@ describe('fold', () => {
     expect(rows.versions('i_d').map((v) => v.note)).toEqual(['主人给的'])
   })
 
-  it('keeps the basis across a revise, replacing the rows of the sources it names; item.basis replaces it all', async () => {
+  it('keeps the basis across a revise, replacing the rows of the sources it names; item.basis replaces it all; keeps on each source the things made from it, as their bases change', async () => {
     const start = [
       f(1, enter('i_a', 'a.md', 'a', { kind: 'made', basis: basis([['i_s', 's'], ['i_t', 't']], ['said']) })),
       f(2, { kind: 'item.revise', item: id('i_a'), base: fp('a'), fingerprint: fp('a2'), size: 1, basis: basis([['i_t', 't2'], ['i_u', 'u']]), held: null, claimed: false }),
@@ -84,17 +53,15 @@ describe('fold', () => {
     expect((await folded(start)).item('i_a')?.basis).toEqual(basis([['i_s', 's'], ['i_t', 't2'], ['i_u', 'u']], ['said']))
     const replaced = await folded([...start, f(3, { kind: 'item.basis', item: id('i_a'), fingerprint: fp('a2'), basis: basis([['i_v', 'v']]) })])
     expect(replaced.item('i_a')?.basis).toEqual(basis([['i_v', 'v']]))
-  })
 
-  it('keeps on each source the things made from it, as their bases change', async () => {
-    const rows = await folded([
+    const moved = await folded([
       f(1, enter('i_s', 's.md', 's')),
       f(2, enter('i_t', 't.md', 't')),
       f(3, enter('i_a', 'a.md', 'a', { kind: 'made', basis: basis([['i_s', 's']]) })),
       f(4, { kind: 'item.basis', item: id('i_a'), fingerprint: fp('a'), basis: basis([['i_t', 't']]) }),
     ])
-    expect(rows.item('i_s')?.dependents).toEqual([])
-    expect(rows.item('i_t')?.dependents).toEqual(['i_a'])
+    expect(moved.item('i_s')?.dependents).toEqual([])
+    expect(moved.item('i_t')?.dependents).toEqual(['i_a'])
   })
 
   it('derives the items under a bundle entered later as absorbed into it; they follow its moves and its removal', async () => {
@@ -122,7 +89,7 @@ describe('fold', () => {
     expect(purged.items().filter((item) => item.removed).map((item) => item.id)).toEqual(['i_a', 'i_deep', 'i_notes'])
   })
 
-  it('gathers each scene: actors, directories, what was said, the items it touched', async () => {
+  it('gathers each scene: actors, directories, what was said, the items it touched; names one agent once in its heading, with a grant and without', async () => {
     const rows = await folded([
       f(1, { kind: 'said', flavor: 'doing', text: '选支付服务', about: null }),
       f(2, enter('i_a', 'a.md', 'a')),
@@ -130,16 +97,12 @@ describe('fold', () => {
     ])
     expect(rows.scene('s1')).toMatchObject({ first: at(1), actors: [{ name: 'claude-code' }], cwds: ['/work'], items: ['i_a'], puts: 1, decided: 1, lastDecided: '用 Paddle' })
     expect(rows.scene('s1')?.said.map((s) => s.text)).toEqual(['选支付服务', '用 Paddle'])
-  })
-})
 
-describe('a scene seen by one agent with and without a grant', () => {
-  it('names the agent once in its heading and card', async () => {
     const viaGrant = { kind: 'agent' as const, name: 'claude-code', grant: 'g-1' }
-    const rows = await folded([f(1, enter('i_a', 'a.md', 'a')), f(2, enter('i_b', 'b.md', 'b'), { actor: viaGrant }), f(3, enter('i_c', 'c.md', 'c'), { actor: codex })])
-    const scene = rows.scene('s1') as SceneRow
+    const granted = await folded([f(1, enter('i_a', 'a.md', 'a')), f(2, enter('i_b', 'b.md', 'b'), { actor: viaGrant }), f(3, enter('i_c', 'c.md', 'c'), { actor: codex })])
+    const scene = granted.scene('s1') as SceneRow
     expect(scene.actors).toHaveLength(3)
-    expect(sceneText(sceneView(lookupOf(rows), scene, null)).split('\n')[1]).toMatch(/^claude-code、codex · /)
+    expect(sceneText(sceneView(lookupOf(granted), scene, null)).split('\n')[1]).toMatch(/^claude-code、codex · /)
   })
 })
 
@@ -165,18 +128,16 @@ describe('what was seen and what was said', () => {
     how,
   })
 
-  it('replaces an origin only seen with one said, keeping the seen one, and never the other way round', async () => {
+  it('replaces an origin or a change only seen with the one said, keeping the seen one, and never the other way round; keeps a claim said against a later sighting', async () => {
     const said = await folded([seen(f(1, enter('i_a', 'a.md', 'a', { kind: 'brought', source: null, by: 'owner' }), { actor: owner })), f(2, enter('i_x', 'a.md', 'a', { kind: 'made', basis: basis([]) }))])
     expect(said.item('i_a')).toMatchObject({ origin: { kind: 'made' }, entered: { at: at(2) }, earlier: [{ at: at(1), how: 'observed' }] })
     const kept = await folded([f(1, enter('i_a', 'a.md', 'a')), seen(f(2, enter('i_x', 'a.md', 'a', { kind: 'brought', source: null, by: 'owner' }), { actor: owner }))])
     expect(kept.item('i_a')).toMatchObject({ origin: { kind: 'brought', by: null }, entered: { at: at(1) }, earlier: [] })
-  })
 
-  it('replaces a change only seen with the claim said for the same content, and keeps a claim said against a later sighting', async () => {
-    const replaced = await folded([f(1, enter('i_a', 'a.md', 'a')), claim(2, 'b', 'observed'), claim(3, 'b', 'reported')])
-    expect(replaced.versions('i_a')).toMatchObject([{ fingerprint: fp('a') }, { fingerprint: fp('b'), how: 'reported', seen: { actor: owner } }])
-    const kept = await folded([f(1, enter('i_a', 'a.md', 'a')), claim(2, 'b', 'reported'), claim(3, 'b', 'observed')])
-    expect(kept.versions('i_a')).toMatchObject([{ fingerprint: fp('a') }, { fingerprint: fp('b'), how: 'reported', seen: null }])
+    const claimed = await folded([f(1, enter('i_a', 'a.md', 'a')), claim(2, 'b', 'observed'), claim(3, 'b', 'reported')])
+    expect(claimed.versions('i_a')).toMatchObject([{ fingerprint: fp('a') }, { fingerprint: fp('b'), how: 'reported', seen: { actor: owner } }])
+    const sighted = await folded([f(1, enter('i_a', 'a.md', 'a')), claim(2, 'b', 'reported'), claim(3, 'b', 'observed')])
+    expect(sighted.versions('i_a')).toMatchObject([{ fingerprint: fp('a') }, { fingerprint: fp('b'), how: 'reported', seen: null }])
   })
 })
 

@@ -54,41 +54,32 @@ const transpile = (source: string) =>
   ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, verbatimModuleSyntax: true } }).outputText
 
 describe('PLUGINS.md', () => {
-  it('names every conformance check on the rules it enforces and no other, and lists them in section 7 in their order, each with the rule its report states word for word', () => {
-    const named = [...text.matchAll(/（检查：([^）]+)）/g)].flatMap((m) => [...(m[1] as string).matchAll(/`([^`]+)`/g)].map((n) => n[1] as string))
-    expect(named.filter((n) => !(CHECKS as readonly string[]).includes(n))).toEqual([])
-    expect([...new Set(named)].sort()).toEqual([...CHECKS].sort())
-    const rows = [...section('## 7. ').matchAll(/^\| `([a-z]+)` \| (.+?) \| .+ \|$/gm)].map((m) => [m[1], m[2]])
-    expect(rows).toEqual(CHECKS.map((name) => [name, RULES[name]]))
-  })
-
   /** The backticked names in the table row whose first cell is `cell`. */
   const rowNames = (cell: string, name: RegExp) => {
     const row = text.split('\n').find((l) => l.startsWith(`| ${cell} |`)) ?? ''
     return [...row.matchAll(name)].map((m) => m[1])
   }
 
-  it('lists every icon name a view or a cell may use, and every class and token the frame kit gives, as the sdk gives them', () => {
+  it('says what the sdk and plugin new give: every conformance check on the rules it enforces, listed in section 7 in order with the rule its report states; every icon, frame class and frame token; this version and contract; the conformance test plugin new writes; and it points into no source file of this repository, and has no shell block that no test runs', () => {
+    const named = [...text.matchAll(/（检查：([^）]+)）/g)].flatMap((m) => [...(m[1] as string).matchAll(/`([^`]+)`/g)].map((n) => n[1] as string))
+    expect(named.filter((n) => !(CHECKS as readonly string[]).includes(n))).toEqual([])
+    expect([...new Set(named)].sort()).toEqual([...CHECKS].sort())
+    const rows = [...section('## 7. ').matchAll(/^\| `([a-z]+)` \| (.+?) \| .+ \|$/gm)].map((m) => [m[1], m[2]])
+    expect(rows).toEqual(CHECKS.map((name) => [name, RULES[name]]))
+
     expect(rowNames('`IconName`', /`([a-z][a-z0-9-]*)`/g)).toEqual([...ICON_NAMES])
     expect(rowNames('`frame.css` 的类（`FRAME_CLASSES`）', /`([a-z][a-z-]*)`/g)).toEqual([...FRAME_CLASSES])
     expect(rowNames('`frame.css` 的变量（`FRAME_TOKENS`）', /`(--[a-z0-9-]+)`/g)).toEqual([...FRAME_TOKENS])
-  })
 
-  it('names this version and contract, and points into no source file of this repository, nor to it for the package files', () => {
     expect(text).toContain(`契约第 ${CONTRACT} 版`)
     expect(text).toContain(`pneuma-base ${PNEUMA_BASE_VERSION}`)
     expect(text).toContain(`pneuma-base-${PNEUMA_BASE_VERSION}.tgz`)
     expect(text.match(/(?<!dist-)packages\/[\w./-]*|\w+\.ts:\d+/g)).toBeNull()
     expect(text.match(/pack:dist|dist-packages/g)).toBeNull()
-  })
 
-  it('shows the conformance test plugin new writes, word for word', () => {
     const line = text.slice(0, text.indexOf('生成的 `test/conformance.test.ts` 就是这样用它的')).split('\n').length
-    const shown = ts_.find((b) => b.line > line)
-    expect(shown?.body).toBe(readFileSync(SCAFFOLD_CONFORMANCE, 'utf8').trimEnd())
-  })
+    expect(ts_.find((b) => b.line > line)?.body).toBe(readFileSync(SCAFFOLD_CONFORMANCE, 'utf8').trimEnd())
 
-  it('has no shell block that no test runs: each is plain or marked to run with the registry, and each output follows a block', () => {
     expect(blocks.filter((b) => ['bash', 'shell', 'console', 'zsh'].includes(b.lang))).toEqual([])
     expect(sh.filter((b) => b.marker !== null && b.marker !== SLOW)).toEqual([])
     expect(sh.filter((b) => b.marker === SLOW).length).toBeGreaterThan(0)
@@ -97,7 +88,7 @@ describe('PLUGINS.md', () => {
     expect(outputs.filter(({ b, before }) => b.lang !== 'text' || before?.lang !== 'sh').map(({ b }) => b.line)).toEqual([])
   })
 
-  it('compiles every TypeScript example against the sdk with the compiler options plugin new writes', () => {
+  it('compiles every TypeScript example against the sdk with the compiler options plugin new writes, and installs every example plugin: each passes the checks the loader makes', () => {
     expect(ts_.length).toBeGreaterThanOrEqual(10)
     const dir = tempDir('pb-doc-ts-')
     write(join(dir, 'package.json'), '{ "type": "module" }\n')
@@ -117,9 +108,7 @@ describe('PLUGINS.md', () => {
     const host = { getCanonicalFileName: (f: string) => f, getCurrentDirectory: () => dir, getNewLine: () => '\n' }
     const diagnostics = ts.getPreEmitDiagnostics(program).map((d) => ts.formatDiagnostic(d, host).replace(`${dir}/`, 'PLUGINS.md, '))
     expect(diagnostics).toEqual([])
-  }, 120_000)
 
-  it('installs every example plugin: each passes the checks the loader makes', () => {
     const plugins = ts_.filter((b) => /^export default /m.test(b.body))
     expect(plugins.length).toBeGreaterThanOrEqual(8)
     const root = tempDir('pb-doc-plugins-')
@@ -163,15 +152,13 @@ describe('PLUGINS.md', () => {
       sh(marks, 'pneuma-base --library ../lib --as claude-code say marks notes/plan.md "第三节的数字还没核对"')
     }, 120_000)
 
-    it('shows the cognition section plugin new writes for marks, word for word', () => {
+    // Each block in a copy of the scene of its own, all at once.
+    it('shows the cognition section plugin new writes for marks, word for word; runs every shell block as written, printing what its output block shows, and opens no browser', async () => {
       const written = readFileSync(join(base, 'packages/marks/src/cognition.md'), 'utf8')
         .replace(/<!--[\s\S]*?-->\n*/g, '')
         .trim()
       expect(blocks.find((b) => b.lang === 'md')?.body).toBe(written)
-    })
 
-    // Each block in a copy of the scene of its own, all at once.
-    it('runs every shell block as written, printing what its output block shows, and opens no browser', async () => {
       const runnable = sh.filter((b) => b.marker === null)
       expect(runnable.length).toBeGreaterThan(0)
       const failures = await Promise.all(

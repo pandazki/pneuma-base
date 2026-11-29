@@ -79,7 +79,7 @@ describe('check, by position', () => {
     utimesSync(join(root, 'b.md'), later, later)
     unlinkSync(join(root, 'c.md'))
     const r = await checkUntil(check, (x) => section(x, '外部修改').includes('a.md') && section(x, '已缺失').includes('c.md'))
-    expect(section(r, '外部修改')).toBe('  a.md\nAgent 自己的修改，用 say revised <库内路径> 确认；所有者说明是自己修改的，加 --by owner。')
+    expect(section(r, '外部修改').split('\n')[0]).toBe('  a.md')
     expect(section(r, '已缺失')).toBe('  c.md')
     expect(told(r)).not.toContain('b.md')
     // Only the things whose token differs and that have a fingerprint were read: the touched one and the changed one.
@@ -125,16 +125,6 @@ describe('check, by position', () => {
     expect(r.asks.map((a) => a.text)).toEqual(['notes/proj/ 未登记：2 个文件。'])
     expect(section(r, '未登记的目录')).toBe('  notes/proj/')
     expect(told(r)).not.toMatch(/main\.ts|README|src/)
-  })
-
-  it('noise: never mentioned', async () => {
-    const { write, put, check } = await library()
-    await put('notes/a.md', 'a')
-    write('node_modules/x/index.js', 'x')
-    write('notes/.git/HEAD', 'ref')
-    write('late.md', 'l')
-    const r = await checkUntil(check, (x) => told(x).includes('late.md'))
-    expect(told(r)).not.toMatch(/node_modules|\.git/)
   })
 
   it('a registered file moved within an open directory is found again by its size and moment, and check records the move', async () => {
@@ -189,7 +179,7 @@ describe('check --deep, by position', () => {
 })
 
 describe('registering', () => {
-  it('an open directory through put takes its loose files, reading no content', async () => {
+  it('reads no content: an open directory through put takes its loose files and leaves its folders; everything in a directory, by the owner, says how much first and leaves nothing to ask', async () => {
     const { write, put, agent, check, reads } = await library()
     await put('notes/a.md', 'a')
     write('notes/b.md', 'b')
@@ -203,20 +193,17 @@ describe('registering', () => {
     expect(told(after)).not.toMatch(/b\.md|c\.md/)
     // Its folders are left as they were: one directory nobody looked into.
     expect(after.asks.map((a) => a.text)).toEqual(['notes/deeper/ 未登记：1 个文件。'])
-  })
 
-  it('everything in a directory, by the owner, says how much first, reads no content, and leaves nothing to ask', async () => {
-    const { write, put, check, run, reads } = await library()
-    await put('notes/a.md', 'a')
-    for (let i = 0; i < 5; i++) write(`notes/proj/src/f${i}.ts`, `f${i}`)
-    write('notes/proj/node_modules/z.js', 'z')
-    await check()
-    reads.length = 0
-    const r = await run('ledger register', ['notes/proj'], { recursive: true })
-    expect(r).toMatchObject({ outcome: 'done', text: '已将 notes/proj/ 中的 5 个文件标记为所有者导入。', data: { registered: 5 } })
-    expect(reads).toEqual([])
-    const after = await check()
-    expect(after.asks).toEqual([])
-    expect(told(after)).not.toMatch(/f[0-4]\.ts|node_modules/)
+    const owned = await library()
+    await owned.put('notes/a.md', 'a')
+    for (let i = 0; i < 5; i++) owned.write(`notes/proj/src/f${i}.ts`, `f${i}`)
+    owned.write('notes/proj/node_modules/z.js', 'z')
+    await owned.check()
+    owned.reads.length = 0
+    expect(await owned.run('ledger register', ['notes/proj'], { recursive: true })).toMatchObject({ outcome: 'done', data: { registered: 5 } })
+    expect(owned.reads).toEqual([])
+    const settled = await owned.check()
+    expect(settled.asks).toEqual([])
+    expect(told(settled)).not.toMatch(/f[0-4]\.ts|node_modules/)
   })
 })

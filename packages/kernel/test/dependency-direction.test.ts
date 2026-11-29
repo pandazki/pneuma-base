@@ -15,93 +15,55 @@ async function restrictedImports(code: string, file: string): Promise<string[]> 
   return (result?.messages ?? []).filter((m) => m.ruleId === 'no-restricted-imports' || m.ruleId === '@typescript-eslint/no-restricted-imports').map((m) => m.message)
 }
 
+const dependencies = (pkg: string): Record<string, Record<string, string> | undefined> => JSON.parse(readFileSync(join(root, 'packages', pkg, 'package.json'), 'utf8'))
+
+/** [who imports, the import, the file it is in, whether the rule flags it]. */
+const IMPORTS: [name: string, code: string, file: string, flagged: boolean][] = [
+  ['kernel → plugin package', `import { ledger } from '@pneuma-base/plugin-ledger'\nexport { ledger }\n`, 'packages/kernel/src/violation.ts', true],
+  ['kernel → command line by path', `export * from '../../cli/src/main.js'\n`, 'packages/kernel/src/violation.ts', true],
+  ['kernel → viewer package', `export { startServer } from '@pneuma-base/viewer'\n`, 'packages/kernel/src/violation.ts', true],
+  ['kernel → viewer by path', `export * from '../../viewer/src/server/index.js'\n`, 'packages/kernel/src/violation.ts', true],
+  ['plugin → kernel files', `export * from '../../kernel/src/types.js'\n`, 'packages/plugin-ledger/src/violation.ts', true],
+  ['plugin → another plugin package', `export * from '@pneuma-base/plugin-other'\n`, 'packages/plugin-ledger/src/violation.ts', true],
+  ['plugin → another plugin by path', `export * from '../../plugin-ledger/src/index.js'\n`, 'packages/plugin-version/src/violation.ts', true],
+  ['plugin → viewer', `export { startServer } from '@pneuma-base/viewer'\n`, 'packages/plugin-ledger/src/violation.ts', true],
+  ['plugin → command line', `export * from '@pneuma-base/cli'\n`, 'packages/plugin-version/src/violation.ts', true],
+  ['plugin → kernel package', `export type { Plugin } from '@pneuma-base/kernel'\n`, 'packages/plugin-ledger/src/ok.ts', false],
+  ['viewer → plugin package', `export { ledger } from '@pneuma-base/plugin-ledger'\n`, 'packages/viewer/src/server/violation.ts', true],
+  ['viewer → plugin by path', `export * from '../../../plugin-ledger/src/index.js'\n`, 'packages/viewer/src/server/violation.ts', true],
+  ['viewer → kernel by path', `export * from '../../../kernel/src/types.js'\n`, 'packages/viewer/src/server/violation.ts', true],
+  ['page → plugin types', `import type { Plugin } from '@pneuma-base/plugin-ledger'\nexport type P = Plugin\n`, 'packages/viewer/web/src/violation.tsx', true],
+  ['page → kernel code', `import { agentFace } from '@pneuma-base/kernel'\nexport const f = agentFace\n`, 'packages/viewer/web/src/violation.tsx', true],
+  ['page → kernel types', `import type { Block } from '@pneuma-base/kernel'\nexport type B = Block\n`, 'packages/viewer/web/src/ok.tsx', false],
+  ['sdk → kernel package', `export * from '@pneuma-base/kernel'\n`, 'packages/sdk/src/violation.ts', true],
+  ['sdk → kernel by path', `export * from '../../kernel/src/paths.js'\n`, 'packages/sdk/src/violation.ts', true],
+  ['sdk → command line', `export * from '@pneuma-base/cli'\n`, 'packages/sdk/src/violation.ts', true],
+  ['sdk → viewer', `export * from '@pneuma-base/viewer'\n`, 'packages/sdk/src/violation.ts', true],
+  ['sdk → plugin package', `export * from '@pneuma-base/plugin-ledger'\n`, 'packages/sdk/src/violation.ts', true],
+  ['sdk → plugin by path', `export * from '../../plugin-ledger/src/index.js'\n`, 'packages/sdk/src/violation.ts', true],
+  ['sdk → its own files', `export * from './types.js'\n`, 'packages/sdk/src/ok.ts', false],
+]
+
 describe('dependency direction', () => {
-  it('flags the kernel importing a plugin package', async () => {
-    const messages = await restrictedImports(`import { ledger } from '@pneuma-base/plugin-ledger'\nexport { ledger }\n`, 'packages/kernel/src/violation.ts')
-    expect(messages).toHaveLength(1)
-    expect(messages[0]).toContain('K4')
-  })
-
-  it('flags the kernel importing the command line by a relative path', async () => {
-    const messages = await restrictedImports(`export * from '../../cli/src/main.js'\n`, 'packages/kernel/src/violation.ts')
-    expect(messages).toHaveLength(1)
-  })
-
-  it('flags a plugin importing kernel files instead of the kernel package', async () => {
-    const messages = await restrictedImports(`export * from '../../kernel/src/types.js'\n`, 'packages/plugin-ledger/src/violation.ts')
-    expect(messages).toHaveLength(1)
-  })
-
-  it('flags a plugin importing another plugin', async () => {
-    const messages = await restrictedImports(`export * from '@pneuma-base/plugin-other'\n`, 'packages/plugin-ledger/src/violation.ts')
-    expect(messages).toHaveLength(1)
-  })
-
-  it('allows a plugin to import the kernel package', async () => {
-    const messages = await restrictedImports(`export type { Plugin } from '@pneuma-base/kernel'\n`, 'packages/plugin-ledger/src/ok.ts')
-    expect(messages).toEqual([])
-  })
-
-  it('flags the kernel importing the viewer, by package or by path', async () => {
-    expect(await restrictedImports(`export { startServer } from '@pneuma-base/viewer'\n`, 'packages/kernel/src/violation.ts')).toHaveLength(1)
-    expect(await restrictedImports(`export * from '../../viewer/src/server/index.js'\n`, 'packages/kernel/src/violation.ts')).toHaveLength(1)
-  })
-
-  it('flags the viewer importing a plugin, by package or by path, or the kernel by path', async () => {
-    expect(await restrictedImports(`export { ledger } from '@pneuma-base/plugin-ledger'\n`, 'packages/viewer/src/server/violation.ts')).toHaveLength(1)
-    expect(await restrictedImports(`export * from '../../../plugin-ledger/src/index.js'\n`, 'packages/viewer/src/server/violation.ts')).toHaveLength(1)
-    expect(await restrictedImports(`export * from '../../../kernel/src/types.js'\n`, 'packages/viewer/src/server/violation.ts')).toHaveLength(1)
-    expect(await restrictedImports(`import type { Plugin } from '@pneuma-base/plugin-ledger'\nexport type P = Plugin\n`, 'packages/viewer/web/src/violation.tsx')).toHaveLength(1)
-  })
-
-  it('flags the page importing the kernel’s code, and allows its types', async () => {
-    expect(await restrictedImports(`import { agentFace } from '@pneuma-base/kernel'\nexport const f = agentFace\n`, 'packages/viewer/web/src/violation.tsx')).toHaveLength(1)
-    expect(await restrictedImports(`import type { Block } from '@pneuma-base/kernel'\nexport type B = Block\n`, 'packages/viewer/web/src/ok.tsx')).toEqual([])
-  })
-
-  it('flags the sdk importing the kernel, the command line, the viewer or a plugin, by package or by path', async () => {
-    for (const code of [
-      `export * from '@pneuma-base/kernel'\n`,
-      `export * from '../../kernel/src/paths.js'\n`,
-      `export * from '@pneuma-base/cli'\n`,
-      `export * from '@pneuma-base/viewer'\n`,
-      `export * from '@pneuma-base/plugin-ledger'\n`,
-      `export * from '../../plugin-ledger/src/index.js'\n`,
-    ]) {
-      expect(await restrictedImports(code, 'packages/sdk/src/violation.ts'), code).toHaveLength(1)
+  it('flags each import against the direction, once, and leaves the allowed ones alone', async () => {
+    for (const [name, code, file, flagged] of IMPORTS) {
+      const messages = await restrictedImports(code, file)
+      expect(messages, name).toHaveLength(flagged ? 1 : 0)
+      if (name === 'kernel → plugin package') expect(messages[0], name).toContain('K4')
     }
-    expect(await restrictedImports(`export * from './types.js'\n`, 'packages/sdk/src/ok.ts')).toEqual([])
   })
 
-  it('flags a plugin importing the viewer', async () => {
-    expect(await restrictedImports(`export { startServer } from '@pneuma-base/viewer'\n`, 'packages/plugin-ledger/src/violation.ts')).toHaveLength(1)
-  })
-
-  it('flags a plugin importing the command line, or another plugin by a relative path', async () => {
-    expect(await restrictedImports(`export * from '@pneuma-base/cli'\n`, 'packages/plugin-version/src/violation.ts')).toHaveLength(1)
-    expect(await restrictedImports(`export * from '../../plugin-ledger/src/index.js'\n`, 'packages/plugin-version/src/violation.ts')).toHaveLength(1)
-  })
-
-  it('every plugin package depends on the kernel, or the sdk for its kit, and on no other package of this repository', () => {
+  it('in the packages’ dependencies: each plugin on the kernel or the sdk alone, the viewer on the kernel and no plugin, the kernel on the sdk, the sdk on nothing', () => {
     for (const dir of readdirSync(join(root, 'packages')).filter((d) => d.startsWith('plugin-'))) {
-      const pkg = JSON.parse(readFileSync(join(root, 'packages', dir, 'package.json'), 'utf8'))
-      const ours = Object.keys(pkg.dependencies ?? {}).filter((d) => d.startsWith('@pneuma-base/'))
+      const ours = Object.keys(dependencies(dir).dependencies ?? {}).filter((d) => d.startsWith('@pneuma-base/'))
       expect(ours.length, dir).toBe(1)
       expect(['@pneuma-base/kernel', '@pneuma-base/sdk'], dir).toContain(ours[0])
     }
-  })
-
-  it('the viewer package depends on the kernel and on no plugin', () => {
-    const pkg = JSON.parse(readFileSync(join(root, 'packages/viewer/package.json'), 'utf8'))
-    expect(Object.keys(pkg.dependencies ?? {})).toEqual(['@pneuma-base/kernel'])
+    const viewer = dependencies('viewer')
+    expect(Object.keys(viewer.dependencies ?? {}), 'viewer').toEqual(['@pneuma-base/kernel'])
     // The page builds with the sdk, the contract alone, for the frame kit's list of tokens.
-    expect(Object.keys(pkg.devDependencies ?? {}).filter((d) => d.startsWith('@pneuma-base/'))).toEqual(['@pneuma-base/sdk'])
-  })
-
-  it('the kernel package depends on the sdk and nothing else; the sdk on nothing', () => {
-    const pkg = JSON.parse(readFileSync(join(root, 'packages/kernel/package.json'), 'utf8'))
-    expect(Object.keys(pkg.dependencies ?? {})).toEqual(['@pneuma-base/sdk'])
-    const sdk = JSON.parse(readFileSync(join(root, 'packages/sdk/package.json'), 'utf8'))
-    expect(sdk.dependencies ?? {}).toEqual({})
+    expect(Object.keys(viewer.devDependencies ?? {}).filter((d) => d.startsWith('@pneuma-base/')), 'viewer dev').toEqual(['@pneuma-base/sdk'])
+    expect(Object.keys(dependencies('kernel').dependencies ?? {}), 'kernel').toEqual(['@pneuma-base/sdk'])
+    expect(dependencies('sdk').dependencies ?? {}, 'sdk').toEqual({})
   })
 })

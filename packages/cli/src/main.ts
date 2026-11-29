@@ -20,11 +20,12 @@ import {
   ownerFace,
   pairingAnswer,
   PNEUMA_BASE_VERSION,
+  releaseStorage,
   requestPairing,
   resolveGrant,
   sentenceFor,
   typedAddress,
-  useMachineHome,
+  useMachine,
   type Env,
   type Grant,
   type Instant,
@@ -47,6 +48,8 @@ import { view } from './view.js'
 export type Io = {
   env: Env
   cwd: string
+  /** The command line's entry file as it was started, which a launcher this call writes runs. */
+  program: string
   out(text: string): void
   err(text: string): void
   readStdin(): Promise<Uint8Array>
@@ -62,8 +65,8 @@ export type Io = {
   pass?(): Pass
 }
 
-/** Each report on its own line of standard error, the first with how to stop; Ctrl+C is heard only once a pass has reported. */
-function terminalPass(): Pass {
+/** Each report on its own line of standard error, the first with how to stop; Ctrl+C (`interrupted`) is heard only once a pass has reported. */
+function terminalPass(err: (text: string) => void, interrupted: (stop: () => void) => void): Pass {
   let stop = false
   let heard = false
   return {
@@ -71,15 +74,18 @@ function terminalPass(): Pass {
       const first = !heard
       if (first) {
         heard = true
-        process.once('SIGINT', () => {
+        interrupted(() => {
           stop = true
         })
       }
-      process.stderr.write(`${p.text}${first ? '（按 Ctrl-C 停止）' : ''}\n`)
+      err(`${p.text}${first ? '（按 Ctrl-C 停止）' : ''}`)
     },
     stopped: () => stop,
   }
 }
+
+/** A secret given on standard input that is not a terminal: all of it, less one final newline. */
+const secretOf = (input: Uint8Array): string => Buffer.from(input).toString('utf8').replace(/\r?\n$/, '')
 
 async function readStdin(): Promise<Uint8Array> {
   const chunks: Buffer[] = []
@@ -115,18 +121,20 @@ function hiddenAnswer(question: string): Promise<string | null> {
 }
 
 export function processIo(): Io {
+  const err = (text: string) => void process.stderr.write(`${text}\n`)
   return {
     env: process.env,
     cwd: process.cwd(),
+    program: process.argv[1] ?? '',
     out: (text) => void process.stdout.write(`${text}\n`),
-    err: (text) => void process.stderr.write(`${text}\n`),
+    err,
     readStdin,
     // Iterated from the start: readline's iterator, made later, would miss the lines and the end that came before.
     readLines: () => {
       const lines = createInterface({ input: process.stdin, crlfDelay: Infinity })[Symbol.asyncIterator]()
       return { [Symbol.asyncIterator]: () => lines }
     },
-    readSecret: async (question) => (process.stdin.isTTY ? hiddenAnswer(question) : Buffer.from(await readStdin()).toString('utf8').replace(/\r?\n$/, '')),
+    readSecret: async (question) => (process.stdin.isTTY ? hiddenAnswer(question) : secretOf(await readStdin())),
     // Input that ends before an answer (Ctrl+D) is no confirmation, as any answer but yes is.
     confirm: async (question) => {
       if (!process.stdin.isTTY) return false
@@ -147,9 +155,52 @@ export function processIo(): Io {
       const [command, args] = process.platform === 'darwin' ? ['open', [url]] : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]] : ['xdg-open', [url]]
       spawn(command as string, args as string[], { detached: true, stdio: 'ignore' }).on('error', () => undefined).unref()
     },
-    pass: terminalPass,
+    pass: () => terminalPass(err, (stop) => process.once('SIGINT', stop)),
   }
 }
+
+/**
+ * A process's channels in memory, to run the command line inside another program, such as a test,
+ * without starting a process: `env`, `cwd` and `input` stand for the environment, the working
+ * directory and standard input. Standard input is not a terminal, so nothing is confirmed in person
+ * and a secret is read from it, as in a process given a pipe. No page is opened, and nobody presses
+ * Ctrl+C. `printed()` is what the call wrote to standard output and standard error.
+ */
+export function memoryIo(opts: { env: Env; cwd: string; program: string; input?: string | Uint8Array }): { io: Io; printed(): { stdout: string; stderr: string } } {
+  const stdout: string[] = []
+  const stderr: string[] = []
+  const input = typeof opts.input === 'string' ? Buffer.from(opts.input) : (opts.input ?? new Uint8Array())
+  const err = (text: string) => void stderr.push(`${text}\n`)
+  const io: Io = {
+    env: opts.env,
+    cwd: opts.cwd,
+    program: opts.program,
+    out: (text) => void stdout.push(`${text}\n`),
+    err,
+    readStdin: async () => input,
+    // As readline gives them: split at each newline, a last line without one included.
+    readLines: () => {
+      const text = Buffer.from(input).toString('utf8')
+      const lines = text === '' ? [] : text.replace(/\r?\n$/, '').split(/\r?\n/)
+      return (async function* () {
+        yield* lines
+      })()
+    },
+    readSecret: async () => secretOf(input),
+    confirm: async () => false,
+    untilStopped: () => new Promise(() => undefined),
+    openBrowser: () => undefined,
+    pass: () => terminalPass(err, () => undefined),
+  }
+  return { io, printed: () => ({ stdout: stdout.join(''), stderr: stderr.join('') }) }
+}
+
+/**
+ * What the end of a process does to what a call left behind, for a program that runs one call after
+ * another in its own process with memoryIo: the storage programs the call started end, so the next
+ * call starts them afresh and reads again which provider answers each library.
+ */
+export const endCall = (): void => releaseStorage()
 
 const USAGE = `用法：
   pneuma-base @<授权名称> <命令> …
@@ -517,7 +568,7 @@ function impliedView(line: Line, cwd: string): Line {
 export async function main(argv: readonly string[], builtins: PluginTable, io: Io): Promise<number> {
   try {
     const home = io.env.PNEUMA_BASE_HOME ?? join(homedir(), '.pneuma-base')
-    useMachineHome(home)
+    useMachine({ home, env: io.env, program: io.program })
     const table = await loadPlugins(home, builtins)
     if (argv.length === 0 || argv.includes('--help') || argv[0] === 'help') {
       io.out(await help(argv, io, table, home))

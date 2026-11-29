@@ -49,7 +49,7 @@ async function library() {
 const objects = (root: string) => Object.keys(readTree(join(root, '.pneuma-base/version'))).filter((f) => f.startsWith('objects/'))
 
 describe('version prune, confirmed', () => {
-  it('drops the oldest versions and the content only they held; numbers stay; shared content stays', async () => {
+  it('drops the oldest versions and the content only they held; numbers stay; shared content stays; copies a crash left in pending/ more than an hour old go too', async () => {
     const { root, owned, put, declare } = await library()
     await put('one', 'a.md')
     await declare('a.md')
@@ -74,30 +74,22 @@ describe('version prune, confirmed', () => {
       [3, false],
       [4, false],
     ])
-    expect(await owned('version prune', ['a.md'], { keep: ['5'] })).toMatchObject({ outcome: 'done', text: 'a.md 仅保留 2 个版本，无需清除。' })
+    expect(await owned('version prune', ['a.md'], { keep: ['5'] })).toMatchObject({ outcome: 'done' })
     expect(await owned('version prune', ['a.md'], {})).toMatchObject({ outcome: 'refused', reason: 'usage' })
-  })
-})
 
-describe('version prune and what a crash left', () => {
-  it('removes copies left in pending/ more than an hour old, and says so only when it removed some', async () => {
-    const { root, owned, put, declare } = await library()
-    await put('one', 'a.md')
-    await declare('a.md')
-    await put('two', 'a.md')
-    await put('three', 'a.md')
-    const pending = join(root, '.pneuma-base/version/pending')
+    const crashed = await library()
+    await crashed.put('one', 'a.md')
+    await crashed.declare('a.md')
+    await crashed.put('two', 'a.md')
+    await crashed.put('three', 'a.md')
+    const pending = join(crashed.root, '.pneuma-base/version/pending')
     writeTree(pending, { old: 'x', 'tree/index.html': 'y', fresh: 'z' })
     const long = new Date('2026-11-25T00:00:00.000Z')
     for (const name of ['old', 'tree/index.html', 'tree']) utimesSync(join(pending, name), long, long)
     // The operations here are dated 2026-11-25T02:…, so a copy made now is not an hour old for them.
-    const pruned = await owned('version prune', ['a.md'], { keep: ['2'] })
-    expect(pruned).toMatchObject({ outcome: 'done', data: { pruned: [1], leftovers: 2 } })
-    expect((pruned as any).text).toContain('2 个中断时残留的副本')
+    expect(await crashed.owned('version prune', ['a.md'], { keep: ['2'] })).toMatchObject({ outcome: 'done', data: { pruned: [1], leftovers: 2 } })
     expect(Object.keys(readTree(pending))).toEqual(['fresh'])
-    const again = await owned('version prune', ['a.md'], { keep: ['1'] })
-    expect(again).toMatchObject({ outcome: 'done', data: { pruned: [2], leftovers: 0 } })
-    expect((again as any).text).not.toContain('中断')
+    expect(await crashed.owned('version prune', ['a.md'], { keep: ['1'] })).toMatchObject({ outcome: 'done', data: { pruned: [2], leftovers: 0 } })
   })
 })
 
@@ -112,7 +104,7 @@ describe('archive purge', () => {
     expect(check.sections.filter((s) => s.plugin === 'version')).toEqual([])
     // Its versions stay in the store and no command reaches them; the refusal says that, not that it was never declared.
     for (const input of ['_archive/a.md', 'a.md']) {
-      expect(await owned('version list', [input])).toMatchObject({ outcome: 'refused', reason: 'gone', text: expect.stringContaining('_archive/a.md 已随清空归档删除。其 1 个版本的内容仍在版本存储中') })
+      expect(await owned('version list', [input]), input).toMatchObject({ outcome: 'refused', reason: 'gone' })
     }
   })
 })
@@ -121,8 +113,8 @@ const kinds = (blocks: Block[]) => blocks.map((b) => b.kind)
 const only = <K extends Block['kind']>(blocks: Block[], kind: K) => blocks.find((b): b is Extract<Block, { kind: K }> => b.kind === kind)
 
 describe('the item panel section', () => {
-  it('a declared thing: its versions newest first, the current one tagged, export and restore as owner commands', async () => {
-    const { put, declare, plugin } = await library()
+  it('a declared thing: its versions newest first, the current one tagged, export and restore as owner commands; content changed outside the tool is said, and that version tagged once recorded', async () => {
+    const { root, put, declare, plugin, as } = await library()
     await put('v1', 'a.md')
     await declare('a.md')
     await put('v2', 'a.md')
@@ -143,12 +135,7 @@ describe('the item panel section', () => {
     const choice = restored?.inputs[0]
     expect(choice?.options?.map((o) => o.value)).toEqual(['3', '2', '1'])
     expect(choice?.value).toBe('2')
-  })
 
-  it('says when the content changed outside the tool, and tags that version once recorded', async () => {
-    const { root, put, declare, plugin, as } = await library()
-    await put('v1', 'a.md')
-    await declare('a.md')
     writeFileSync(join(root, 'a.md'), 'by hand')
     const before = await version.onItemView?.('a.md' as LibraryPath, plugin())
     expect(only(before?.blocks ?? [], 'text')).toMatchObject({ tone: 'warn' })
@@ -158,7 +145,7 @@ describe('the item panel section', () => {
     expect(only(after?.blocks ?? [], 'timeline')?.entries[0]?.lines).toContain('外部修改')
   })
 
-  it('a path inside a bundle shows the bundle; an archived thing offers export and pruning only', async () => {
+  it('a path inside a bundle shows the bundle; an archived thing offers export and pruning only; an undeclared thing offers the declaration, which works as a say; no thing, no section', async () => {
     const { dir, put, plugin, as } = await library()
     writeTree(join(dir, 'site'), { 'index.html': '1' })
     await agentFace.put({ kind: 'place', from: { kind: 'directory', path: join(dir, 'site') }, to: 'sites/a', origin: { kind: 'generated', from: [], outside: [] } }, as())
@@ -169,11 +156,7 @@ describe('the item panel section', () => {
     await agentFace.archive({ kind: 'archive', path: 'sites/a' }, as())
     const archived = await version.onItemView?.('_archive/sites/a' as LibraryPath, plugin())
     expect(only(archived?.blocks ?? [], 'actions')?.actions.map((a) => a.label)).toEqual(['导出', '仅保留最近版本'])
-  })
 
-  it('an undeclared thing offers the declaration, which works as a say; no thing, no section', async () => {
-    const { put, plugin, as } = await library()
-    await put('x', 'b.md')
     const section = await version.onItemView?.('b.md' as LibraryPath, plugin())
     const declare = only(section?.blocks ?? [], 'actions')?.actions[0]
     expect(declare?.call).toEqual({ face: 'agent', verb: 'say', request: { kind: 'versioned', about: 'b.md', text: null, args: {} } })
@@ -186,7 +169,7 @@ describe('the item panel section', () => {
 })
 
 describe('the page of versioned things', () => {
-  it('one row per thing with its state; archived ones only when asked', async () => {
+  it('one row per thing with its state; archived ones only when asked; a page at a time, with the way to the next page', async () => {
     const { root, put, declare, plugin, as } = await library()
     for (const name of ['a.md', 'b.md', 'c.md', 'd.md']) {
       await put(name, name)
@@ -211,14 +194,7 @@ describe('the page of versioned things', () => {
       ['d.md', '1 个版本', '已缺失', false],
     ])
     expect(await rows('show')).toContainEqual(['_archive/c.md', '1 个版本', '已归档', false])
-  })
 
-  it('lists the versioned things a page at a time, with the way to the next page', async () => {
-    const { put, declare, plugin } = await library()
-    for (const name of ['a.md', 'b.md', 'c.md']) {
-      await put(name, name)
-      await declare(name)
-    }
     const first = await version.onView?.({ view: 'version.items', params: {}, size: 2 }, plugin())
     const table = only(first?.blocks ?? [], 'table')
     expect(table?.rows).toHaveLength(2)

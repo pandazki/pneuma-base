@@ -54,7 +54,7 @@ function actions(blocks: Block[]): Action[] {
 }
 
 describe('the search.status view', () => {
-  it('says there is no index yet, and offers the owner commands as actions', async () => {
+  it('says there is no index yet, and offers the owner commands as actions; then counts what is indexed, what is left to read, and the vectors of the embedder that is set', async () => {
     const lib = await library()
     const view = await lib.status()
     expect(fields(view?.blocks ?? [])).toMatchObject({ 文件: '暂无索引', 'embedding 服务': '未配置 embedding，find 仅进行全文检索' })
@@ -68,10 +68,8 @@ describe('the search.status view', () => {
 
     expect((await lib.owner('search embedding set', { kind: ['hash'] })).outcome).toBe('done')
     expect(actions((await lib.status())?.blocks ?? []).map((a) => a.call)).toContainEqual({ face: 'owner', command: 'search embedding clear', args: { positional: [], flags: {} } })
-  })
+    expect((await lib.owner('search embedding clear')).outcome).toBe('done')
 
-  it('counts what is indexed, what is left to read, and the vectors of the embedder that is set', async () => {
-    const lib = await library()
     lib.write('a.md', '退款在七天内处理。\n')
     lib.write('logo.png', Buffer.from([0x89, 0x00, 0xff]))
     await lib.register('a.md')

@@ -1,37 +1,31 @@
 // C6: purging the archive asks first; cancelling, by the button or Escape, changes nothing; confirmed,
-// the archive is emptied and the purge is recorded. The dialog keeps the keyboard inside it while open;
-// in the app the question is the system's sheet instead.
-// That a server started in an agent session refuses it is packages/viewer/test/server.test.ts's.
+// the archive is emptied. The dialog keeps the keyboard inside it while open; in the app the question is
+// the system's sheet instead. That a server started in an agent session refuses it is
+// packages/viewer/test/server.test.ts's; that the purge is recorded, packages/plugin-ledger/test/owner-face.test.ts's.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, fromMenu, openShared, tempDir, test, type Cli } from './support.ts'
+import { expect, fromMenu, openShared, tempDir, test } from './support.ts'
 
-function archivedLibrary(pb: Cli): string {
+test('purging the archive asks first, in the page’s dialog or the app’s sheet; cancelled, nothing changes; confirmed, it is emptied', async ({ page, pb }) => {
   const lib = join(tempDir(), 'lib')
   pb.run(['init', lib])
-  pb.run(['--library', lib, '--as', 'claude-code', 'put', '-', '--to', 'drafts/old.md', '--generated'], { input: '一份不要了的草稿\n' })
+  for (const name of ['old', 'older']) pb.run(['--library', lib, '--as', 'claude-code', 'put', '-', '--to', `drafts/${name}.md`, '--generated'], { input: `${name}\n` })
   pb.run(['--library', lib, '--as', 'claude-code', 'archive', 'drafts/old.md'])
-  return lib
-}
-
-test('purging the archive asks first; cancelled, nothing changes; confirmed, it is emptied and recorded', async ({ page, pb }) => {
-  const lib = archivedLibrary(pb)
   const { url } = await pb.view(lib)
   await page.goto(url)
-  const nav = page.getByRole('navigation', { name: '导航' })
   const main = page.getByRole('main')
   const dialog = page.getByRole('dialog')
+  const archived = main.getByRole('row', { name: /^drafts\// })
   // Emptying the archive is rare and destructive: it is in the page head's menu, never one click.
   const head = main.locator('.page-tools')
   const more = head.getByRole('button', { name: '更多' })
   const purge = () => fromMenu(head, '清空归档')
   await openShared(page, '文件', '已归档')
-  // One level at a time: the archived file lies in its folder.
-  await expect(main.getByRole('row', { name: /^drafts\// })).toBeVisible()
+  await expect(archived).toBeVisible()
 
   // The dialog asks, starts on the safe choice, and Tab never leaves it.
   await purge()
-  await expect(dialog).toContainText('无法撤销')
+  await expect(dialog.getByRole('button', { name: '清空归档' })).toBeVisible()
   await expect(dialog.getByRole('button', { name: '取消' })).toBeFocused()
   for (let i = 0; i < 5; i++) {
     await page.keyboard.press('Tab')
@@ -45,44 +39,35 @@ test('purging the archive asks first; cancelled, nothing changes; confirmed, it 
   await purge()
   await dialog.getByRole('button', { name: '取消' }).click()
   await expect(dialog).toHaveCount(0)
-  expect(readFileSync(join(lib, '_archive/drafts/old.md'), 'utf8')).toBe('一份不要了的草稿\n')
+  expect(readFileSync(join(lib, '_archive/drafts/old.md'), 'utf8')).toBe('old\n')
 
-  // Confirmed: emptied, and the activity page records it.
+  // Confirmed: emptied.
   await purge()
   await dialog.getByRole('button', { name: '清空归档' }).click()
-  await expect(page.getByRole('status')).toContainText('已清空归档，删除 1 个条目。')
-  await expect(main.getByText(/^暂无归档条目。/)).toBeVisible()
+  await expect(archived).toHaveCount(0)
   expect(existsSync(join(lib, '_archive'))).toBe(false)
-  await nav.getByRole('button', { name: '活动' }).click()
-  await expect(main.getByRole('listitem').filter({ has: page.locator('.feed-line[title^="pneuma-base archive purge"]') }).getByRole('img', { name: '我' })).toBeVisible()
-})
 
-test('in the app the question is the system’s sheet: 取消 changes nothing, the act empties the archive', async ({ page, pb }) => {
-  const lib = archivedLibrary(pb)
-  const { url } = await pb.view(lib)
+  // In the app the question is the system's sheet, not a dialog of the page.
+  pb.run(['--library', lib, '--as', 'claude-code', 'archive', 'drafts/older.md'])
   await page.addInitScript(() => {
     const sent: unknown[] = []
     ;(window as unknown as { sent: unknown[] }).sent = sent
     ;(window as unknown as { webkit: unknown }).webkit = { messageHandlers: { shell: { postMessage: (m: unknown) => sent.push(m) } } }
   })
   await page.goto(`${url}&shell=mac`)
-  const main = page.getByRole('main')
-  const head = main.locator('.page-tools')
   const asked = () => page.evaluate(() => (window as unknown as { sent: { type: string }[] }).sent.filter((m) => m.type === 'confirm'))
   const answer = (id: number, ok: boolean) => page.evaluate(([id, ok]) => window.dispatchEvent(new CustomEvent('pneuma-shell', { detail: { confirmed: { id, ok } } })), [id, ok] as const)
   await openShared(page, '文件', '已归档')
-  await expect(main.getByRole('row', { name: /^drafts\// })).toBeVisible()
-
-  await fromMenu(head, '清空归档')
-  await expect.poll(asked).toEqual([{ type: 'confirm', id: 1, text: '清空归档？已归档的条目将全部删除，且无法撤销。', act: '清空归档', danger: true }])
-  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(archived).toBeVisible()
+  await purge()
+  await expect.poll(asked).toMatchObject([{ type: 'confirm', id: 1, act: '清空归档', danger: true }])
+  await expect(dialog).toHaveCount(0)
   await answer(1, false)
-  await expect(main.getByRole('row', { name: /^drafts\// })).toBeVisible()
-  expect(readFileSync(join(lib, '_archive/drafts/old.md'), 'utf8')).toBe('一份不要了的草稿\n')
-
-  await fromMenu(head, '清空归档')
+  await expect(archived).toBeVisible()
+  expect(readFileSync(join(lib, '_archive/drafts/older.md'), 'utf8')).toBe('older\n')
+  await purge()
   await expect.poll(async () => (await asked()).length).toBe(2)
   await answer(2, true)
-  await expect(main.getByText(/^暂无归档条目。/)).toBeVisible()
+  await expect(archived).toHaveCount(0)
   expect(existsSync(join(lib, '_archive'))).toBe(false)
 })

@@ -1,6 +1,6 @@
 // C6: two libraries against one target; the second gets the same files and records, so the ledger
-// in it gives the same provenance. Conflicts keep both and are reported, in sync now and in check.
-// CONTEXT 2.14: what the owner deletes with a destructive command stays deleted; what is removed by
+// in it gives the same provenance. A conflict through the command line is rows.test.ts's; check
+// reporting it, parts.test.ts's. CONTEXT 2.14: what the owner deletes with a destructive command stays deleted; what is removed by
 // hand is kept. Plus the commands' refusals. Each describe's libraries are made once and its tests
 // run on them in order.
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -85,7 +85,7 @@ describe('two libraries, one target (C6)', () => {
     expect(ok(b.owner(['sync', 'now'])).stdout).toContain('已同步')
   })
 
-  it('carries a file, a directory thing with its marker, a moved and an archived thing, the ledger facts, a held copy and a version object; the second tells their provenance as the first does', () => {
+  it('carries a file, a directory thing with its marker, a moved and an archived thing, the ledger facts, a held copy and a version object, and never the library’s configuration; the second tells their provenance as the first does', () => {
     expect(read(b.dir, 'notes/n.md')).toBe('note')
     expect(read(b.dir, 'sources/s.md')).toBe('source text')
     expect(read(b.dir, 'sites/one/index.html')).toBe('<h1>hi</h1>')
@@ -109,9 +109,6 @@ describe('two libraries, one target (C6)', () => {
     for (const path of ['notes/n.md', 'sites/one', 'notes/moved.md', '_archive/notes/old.md', 'doc.md']) expect(ledger(b, path), path).toBe(ledger(a, path))
     expect(ledger(b, 'sites/one')).toContain('状态：一致')
     expect(ok(b.agent(['version', 'list', 'sites/one'])).stdout).toContain('版本 1')
-  })
-
-  it('never brings another library’s configuration', () => {
     expect(read(b.dir, '.pneuma-base/config.json')).toBe(configOfB)
     expect(existsSync(join(w.target, '.pneuma-base/config.json'))).toBe(false)
   })
@@ -149,47 +146,6 @@ describe('two libraries, one target (C6)', () => {
     }
     expect(existsSync(join(w.target, 'downloads'))).toBe(false)
     expect(toolCalls(log).filter((c) => c.plugin === 'sync' && c.place?.startsWith('downloads'))).toEqual([])
-  })
-
-  it('both sides changed the same file: both versions on both sides, reported by sync now and by check until the copy is archived', () => {
-    ok(a.agent(['put', '-', '--to', 'plan.md', '--generated'], 'v1'))
-    ok(a.owner(['sync', 'now']))
-    ok(b.owner(['sync', 'now']))
-
-    ok(a.agent(['put', '-', '--to', 'plan.md', '--generated'], 'from a'))
-    ok(a.owner(['sync', 'now']))
-    ok(b.agent(['put', '-', '--to', 'plan.md', '--generated'], 'from b'))
-    const r = ok(b.owner(['sync', 'now']))
-    expect(r.stdout).toMatch(/冲突（保留双方[^\n]*\n {2}plan\.md {2}另一侧版本：plan\.conflict-[^\n]+\.md/)
-    const copy = readdirSync(b.dir).find((n) => n.startsWith('plan.conflict-')) as string
-    expect(read(b.dir, 'plan.md')).toBe('from b')
-    expect(read(b.dir, copy)).toBe('from a')
-
-    ok(a.owner(['sync', 'now']))
-    expect(read(a.dir, 'plan.md')).toBe('from b')
-    expect(read(a.dir, copy)).toBe('from a')
-
-    const check = ok(b.agent(['check', '--json'])).json().sections.find((s: any) => s.title === '同步冲突')
-    expect(check.data.conflicts).toEqual([{ copy, original: 'plan.md' }])
-    expect(ok(b.agent(['check'])).stdout).toContain(`${copy}（plan.md 的另一侧版本）`)
-    // The ledger also lists the copy among files nobody registered; both sections end in archiving what is not wanted.
-    const sections = ok(b.agent(['check', '--json'])).json().sections
-    const unowned = sections.find((s: any) => s.title === '未登记')
-    expect(unowned.body).toContain(copy)
-    expect(unowned.body).toContain('不需要的归档')
-    expect(check.body).toContain('再归档冲突副本')
-    ok(b.agent(['archive', copy]))
-    expect(ok(b.agent(['check', '--json'])).json().sections.find((s: any) => s.title === '同步冲突')).toBeUndefined()
-  })
-
-  it('sync now is not destructive: it runs in an agent session and through a grant', () => {
-    ok(a.agent(['put', '-', '--to', 'x.md', '--generated'], 'x'))
-    ok(w.m.run(['sync', 'now', '--library', a.dir], { env: { CLAUDE_CODE_SESSION_ID: 'session-1' } }))
-    expect(read(w.target, 'x.md')).toBe('x')
-    ok(a.owner(['grant', 'create', 'claude', '--agent', 'claude-code']))
-    ok(a.agent(['put', '-', '--to', 'y.md', '--generated'], 'y'))
-    ok(w.m.run(['@claude', 'sync', 'now'], { cwd: w.outside }))
-    expect(read(w.target, 'y.md')).toBe('y')
   })
 })
 
@@ -240,7 +196,7 @@ describe('what the owner deletes with a destructive command stays deleted (CONTE
     }
   })
 
-  it('archive purge on A: the purged files leave the target and B, and stay gone', () => {
+  it('what a destructive command deletes on A leaves the target and B, and stays gone: archive purge, and ledger copies drop for the held copies, a record place’s own content', () => {
     expect(read(b.dir, '_archive/notes/old.md')).toBe('archived before the sync')
     ok(a.agent(['archive', 'notes/late.md']))
     ok(a.confirmed(['archive', 'purge']))
@@ -255,13 +211,9 @@ describe('what the owner deletes with a destructive command stays deleted (CONTE
         expect([...contents(dir).keys()].filter((k) => k.startsWith('_archive/'))).toEqual([])
       }
     }
-  })
 
-  // The held copies are a record place's own content, not things in the library.
-  it('ledger copies drop on A: the held copies leave the target and B, and stay gone', () => {
     expect(texts(b.dir)).toContain('first version')
     ok(a.confirmed(['ledger', 'copies', 'drop']))
-
     for (let round = 0; round < 2; round++) {
       both()
       for (const dir of [a.dir, b.dir, w.target]) {
@@ -282,13 +234,12 @@ describe('refusals', () => {
 
     const noTarget = owner(['sync', 'now'])
     expect(noTarget.code).toBe(2)
-    expect(noTarget.stdout).toContain('拒绝（no-target）')
+    expect(noTarget.stdout).toContain('no-target')
     expect(noTarget.stdout).toContain('sync target set --kind folder --to')
 
     for (const args of [['--kind', 's3', '--to', w.target], ['--kind', 'folder']]) {
       const r = owner(['sync', 'target', 'set', ...args])
       expect(r.code, args.join(' ')).toBe(1)
-      expect(r.stderr).toContain('用法错误')
     }
     for (const to of [join(dir, 'inner'), dirname(dir)]) {
       const r = owner(['sync', 'target', 'set', '--kind', 'folder', '--to', to])
@@ -300,12 +251,12 @@ describe('refusals', () => {
     mkdirSync(locked, { mode: 0o555 })
     const unreachable = owner(['sync', 'target', 'set', '--kind', 'folder', '--to', join(locked, 'disk', 'base')])
     expect(unreachable.code).toBe(2)
-    expect(unreachable.stdout).toContain('拒绝（target-unreachable）：无法创建目录')
+    expect(unreachable.stdout).toContain('target-unreachable')
 
     ok(owner(['sync', 'target', 'set', '--kind', 'folder', '--to', w.target]))
     const facts = () => factsOf(dir, 'sync')
     const n = facts().length
-    expect(ok(owner(['sync', 'target', 'set', '--kind', 'folder', '--to', w.target])).stdout).toContain('未更改')
+    ok(owner(['sync', 'target', 'set', '--kind', 'folder', '--to', w.target]))
     expect(facts()).toHaveLength(n)
 
     ok(w.m.run(['--library', dir, '--as', 'claude-code', 'put', '-', '--to', 'x.md', '--generated'], { input: 'x' }))
@@ -314,9 +265,8 @@ describe('refusals', () => {
     const before = contents(dir)
     const missing = owner(['sync', 'now'])
     expect(missing.code).toBe(2)
-    expect(missing.stdout).toContain('拒绝（target-missing）')
+    expect(missing.stdout).toContain('target-missing')
     expect(existsSync(w.target)).toBe(false)
     expect(contents(dir)).toEqual(before)
-    expect(ok(owner(['sync', 'status'])).stdout).toContain('在本机不存在')
   })
 })

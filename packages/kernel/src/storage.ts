@@ -4,7 +4,7 @@
 // process (`serve`) and speaks to one JSON line at a time. STORAGE.md is the contract; core/README.md
 // is the wire form, and PROVIDERS.md how a provider is run.
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
-import { providerOf, type Runnable } from './providers.js'
+import { machineEnv, providerOf, type Runnable } from './providers.js'
 import {
   isFailure,
   type ContentAnswer,
@@ -88,7 +88,7 @@ class Served {
 
   private start(): ChildProcessWithoutNullStreams {
     this.provider ??= providerOf(this.root)
-    const child = spawn(this.provider.executable, ['serve', '--root', this.root], { stdio: ['pipe', 'pipe', 'pipe'] })
+    const child = spawn(this.provider.executable, ['serve', '--root', this.root], { stdio: ['pipe', 'pipe', 'pipe'], env: machineEnv() })
     this.child = child
     child.stdout.on('data', (chunk: Buffer) => this.read(chunk))
     child.stderr.on('data', (chunk: Buffer) => {
@@ -143,6 +143,11 @@ class Served {
     this.hold(this.waiting.size > 0)
   }
 
+  /** Closes our side of the program's input, so it ends; a request still waiting fails as when it stops. */
+  release(): void {
+    this.child?.stdin.end()
+  }
+
   /** While nothing waits, the program must not keep this process alive; it ends when our side of its input closes. */
   private hold(busy: boolean): void {
     const child = this.child
@@ -162,6 +167,15 @@ const servedFor = (root: string): Served => {
   const fresh = new Served(root)
   served.set(root, fresh)
   return fresh
+}
+
+/**
+ * Lets go of every storage program this process started, as the end of the process does: each ends,
+ * and the next request starts one afresh, choosing its provider again from machine state.
+ */
+export function releaseStorage(): void {
+  for (const s of served.values()) s.release()
+  served.clear()
 }
 
 /** Makes this process speak to the library at `root` through `provider`: init, which chooses it before machine state records it. */

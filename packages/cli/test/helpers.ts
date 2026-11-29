@@ -1,11 +1,14 @@
-import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { mkdtempSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { commandLine, type CommandLine, type Result } from '../../sdk/dist/testkit/run.js'
 
 const BIN = fileURLToPath(new URL('../dist/bin.js', import.meta.url))
-const BIN_WITH_TEST_PLUGINS = fileURLToPath(new URL('./fixtures/bin-with-test-plugins.ts', import.meta.url))
+/** The command line, run in this process as `node bin.js` runs it in its own; with the test-only plugins `recorder`, `thrower`, `pager` and `asker` added to its table. */
+export const CLI = commandLine(BIN)
+export const CLI_WITH_TEST_PLUGINS = commandLine(BIN, { module: new URL('./fixtures/with-test-plugins.ts', import.meta.url).href, name: 'table' })
 
 /** A feed's groups and the groups under them, such as the activity page's days and each day's scenes. */
 export const feedGroupsIn = (groups: readonly any[]): any[] => groups.flatMap((g) => [g, ...feedGroupsIn(g.groups ?? [])])
@@ -32,32 +35,30 @@ export type Run = { code: number; stdout: string; stderr: string; json: () => an
 
 export type Sandbox = {
   home: string
-  /** Runs the real built `pneuma-base`. The environment holds no agent session variable unless `env` adds one. */
+  /** Runs the built `pneuma-base` in this process. The environment holds no agent session variable unless `env` adds one. */
   run(args: string[], opts?: { cwd?: string; env?: Record<string, string>; input?: string | Buffer }): Run
-  /** Same as `run`, with the test-only plugins `recorder` and `thrower` added to the built-in table. */
+  /** Same as `run`, with the test-only plugins added to the built-in table. */
   runWithTestPlugins(args: string[], opts?: { cwd?: string; env?: Record<string, string>; input?: string | Buffer }): Run
-  /** Starts the real built `pneuma-base` without waiting for it. */
+  /** Same as `run`, without holding up this thread: for a test that runs it beside processes it started. */
+  runBeside(args: string[]): Promise<Run>
+  /** Starts the built `pneuma-base` as a process of its own without waiting for it. */
   start(args: string[]): ChildProcessWithoutNullStreams
 }
 
 export function sandbox(): Sandbox {
   const home = tempDir('pb-home-')
   const env = (extra: Record<string, string> = {}) => ({ PATH: process.env.PATH ?? '', HOME: home, PNEUMA_BASE_HOME: join(home, '.pneuma-base'), ...extra })
-  const runSync = (entry: string, args: string[], opts: { cwd?: string; env?: Record<string, string>; input?: string | Buffer } = {}): Run => {
-    const r = spawnSync(process.execPath, [entry, ...args], {
-      cwd: opts.cwd ?? home,
-      env: env(opts.env),
-      input: opts.input ?? '',
-      encoding: 'utf8',
-    })
-    if (r.error) throw r.error
-    const stdout = r.stdout
-    return { code: r.status ?? -1, stdout, stderr: r.stderr, json: () => JSON.parse(stdout) }
+  const ran = (r: Result | null): Run => {
+    if (r === null) throw new Error('the built command line cannot run in this process: run pnpm build')
+    return { code: r.code, stdout: r.stdout, stderr: r.stderr, json: () => JSON.parse(r.stdout) }
   }
+  const runSync = (cli: CommandLine, args: string[], opts: { cwd?: string; env?: Record<string, string>; input?: string | Buffer } = {}): Run =>
+    ran(cli.runSync(args, { cwd: opts.cwd ?? home, env: env(opts.env), input: opts.input ?? '', timeout: 60_000 }))
   return {
     home,
-    run: (args, opts) => runSync(BIN, args, opts),
-    runWithTestPlugins: (args, opts) => runSync(BIN_WITH_TEST_PLUGINS, args, opts),
+    run: (args, opts) => runSync(CLI, args, opts),
+    runWithTestPlugins: (args, opts) => runSync(CLI_WITH_TEST_PLUGINS, args, opts),
+    runBeside: async (args) => ran(await CLI.run(args, { cwd: home, env: env(), timeout: 60_000 })),
     start: (args) => spawn(process.execPath, [BIN, ...args], { cwd: home, env: env() }),
   }
 }

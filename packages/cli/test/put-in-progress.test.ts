@@ -1,7 +1,8 @@
 // A put lands its file before its record. The kernel marks the path while the put runs, and check
 // leaves a path being put out of 未登记 and 外部修改. Sampled the way
 // app/experiments/put-race.mjs measured the gap: check runs over and over while an agent puts files
-// one after another, new ones and new content over ones it put before.
+// one after another, new ones and new content over ones it put before. The puts are processes of
+// their own; the checks run in this one, beside them.
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
@@ -44,9 +45,9 @@ it('check never reports a path being put as nobody’s or as changed directly', 
   let samples = 0
   const sampler = async () => {
     while (putting) {
-      const r = await run(sb, ['--library', lib, 'check', '--json'])
+      const r = await sb.runBeside(['--library', lib, 'check', '--json'])
       samples++
-      for (const s of JSON.parse(r.stdout).sections as { title: string; data: { shown: unknown[] } }[]) {
+      for (const s of r.json().sections as { title: string; data: { shown: unknown[] } }[]) {
         if (STRAYS.includes(s.title)) reported.push(...s.data.shown.map((row) => `${s.title} ${JSON.stringify(row)}`))
       }
     }
@@ -65,6 +66,6 @@ it('check never reports a path being put as nobody’s or as changed directly', 
   }
   const moves = rows.filter((row: any) => row.act === 'moved')
   expect(moves.map((row: any) => row.actor.name)).toEqual(Array(puts / 4).fill('race-agent'))
-}, 180_000)
+})
 
 const STRAYS = ['未登记', '外部修改', '已缺失', '已移动']

@@ -55,8 +55,28 @@ async function shown(sb: Sandbox, args: string[]): Promise<{ actions: Action[]; 
 
 const labels = (actions: Action[]) => actions.map((a) => a.label)
 
-it('every button of 部署, connecting, publishing, waiting and unpublished, and of the panel of a site nobody declared, is in show as its command', async () => {
+it('every button of 部署, connecting, publishing, waiting and unpublished, and of the panel of a site nobody declared, is in show as its command; reading the destinations changes nothing', async () => {
   const { sb, fake } = await library()
+
+  // Reading the destinations, before and once connected, changes no file of the library or its records, and signs in nowhere.
+  const info = ownerFace.commands((await openLibrary(sb.library, builtinPlugins))?.plugins ?? []).find((c) => c.name === 'deploy target list')
+  expect(info).toMatchObject({ readOnly: true, ownerOnly: false })
+  const state = async () => {
+    const entries = await readdir(sb.library, { recursive: true, withFileTypes: true })
+    // The rows cache is not the library: opening it touches its files.
+    const files = entries.filter((e) => e.isFile() && !e.parentPath.startsWith(join(sb.library, '.pneuma-base', 'cache'))).map((e) => join(e.parentPath, e.name)).sort()
+    return Promise.all(files.map(async (f) => `${f.slice(sb.library.length)} ${(await stat(f)).mtimeMs} ${(await readFile(f)).toString('utf8').slice(0, 200)}`))
+  }
+  const readTargets = async (connected: boolean) => {
+    const before = await state()
+    const logins = fake.state.logins
+    const read = await sb.owner(['deploy', 'target', 'list'])
+    expect(read.code).toBe(0)
+    expect(read.stdout).toContain(connected ? '已连接 space.example.com' : '本机检测到 space.example.com')
+    expect(await state(), `connected: ${connected}`).toEqual(before)
+    expect(fake.state.logins, `connected: ${connected}`).toBe(logins)
+  }
+  await readTargets(false)
 
   // Nothing connected: what this machine has, another PneumaSpace, and the loose kinds in the menu.
   const none = await shown(sb, ['deploy.sites'])
@@ -65,6 +85,7 @@ it('every button of 部署, connecting, publishing, waiting and unpublished, and
 
   // Connected and empty: put one online, and the destination's menu.
   expect((await sb.owner(['deploy', 'target', 'set', '--kind', 'cloudflare', '--host', 'space.example.com'])).code).toBe(0)
+  await readTargets(true)
   const empty = await shown(sb, ['deploy.sites'])
   expect(labels(empty.actions)).toEqual(['发布条目', '更换部署目标…', '应用名称前缀…', '断开连接'])
 
@@ -86,26 +107,4 @@ it('every button of 部署, connecting, publishing, waiting and unpublished, and
   const panel = await shown(sb, ['item', '--path', 'sites/new'])
   expect(labels(panel.actions)).toContain('发布…')
   expect(panel.text).toContain('$ deploy publish sites/new  # 发布…（仅所有者）；需确认：发布 new 到 space.example.com？')
-})
-
-it('reading the destinations changes nothing: no file of the library or its records, no sign-in', async () => {
-  const { sb, fake } = await library()
-  const info = ownerFace.commands((await openLibrary(sb.library, builtinPlugins))?.plugins ?? []).find((c) => c.name === 'deploy target list')
-  expect(info).toMatchObject({ readOnly: true, ownerOnly: false })
-  const state = async () => {
-    const entries = await readdir(sb.library, { recursive: true, withFileTypes: true })
-    // The rows cache is not the library: opening it touches its files.
-    const files = entries.filter((e) => e.isFile() && !e.parentPath.startsWith(join(sb.library, '.pneuma-base', 'cache'))).map((e) => join(e.parentPath, e.name)).sort()
-    return Promise.all(files.map(async (f) => `${f.slice(sb.library.length)} ${(await stat(f)).mtimeMs} ${(await readFile(f)).toString('utf8').slice(0, 200)}`))
-  }
-  for (const connected of [false, true]) {
-    if (connected) expect((await sb.owner(['deploy', 'target', 'set', '--kind', 'cloudflare', '--host', 'space.example.com'])).code).toBe(0)
-    const before = await state()
-    const logins = fake.state.logins
-    const read = await sb.owner(['deploy', 'target', 'list'])
-    expect(read.code).toBe(0)
-    expect(read.stdout).toContain(connected ? '已连接 space.example.com' : '本机检测到 space.example.com')
-    expect(await state()).toEqual(before)
-    expect(fake.state.logins).toBe(logins)
-  }
 })

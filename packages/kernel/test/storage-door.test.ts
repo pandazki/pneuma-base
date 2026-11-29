@@ -40,61 +40,54 @@ const EVERY_PACKAGE = [
   'packages/cli/templates/deploy/src/index.ts',
 ]
 
+const WRITES = `import { writeFileSync } from 'node:fs'\nexport const f = writeFileSync\n`
+const STAT = `import { stat } from 'node:fs/promises'\nexport const f = stat\n`
+const tool = (name: string) => `export const f = (ctx: { tools: Record<string, () => unknown> }) => ctx.tools.${name}()\n`
+
+/** [what, code, file, how many faults]. */
+const CASES: [what: string, code: string, file: string, faults: 0 | 1][] = [
+  ...EVERY_PACKAGE.flatMap((file): [string, string, string, 0 | 1][] => [
+    ['writes files itself', WRITES, file, 1],
+    ['lists files itself', `import { readdir } from 'node:fs/promises'\nexport const f = readdir\n`, file, 1],
+    ['takes the whole fs', `import * as fs from 'node:fs'\nexport const f = fs\n`, file, 1],
+    ['reads its own file', `import { readFileSync } from 'node:fs'\nexport const text = readFileSync(new URL('./cognition.md', import.meta.url), 'utf8')\n`, file, 0],
+    ['reads a library file', `import { readFileSync } from 'node:fs'\nexport const f = (ctx: { library: { root: string } }) => readFileSync(ctx.library.root + '/a.md')\n`, file, 1],
+  ]),
+  ...['packages/plugin-sync/src/index.ts', 'plugins/links/src/links.js', 'packages/cli/templates/blank/src/index.ts'].flatMap((file): [string, string, string, 0 | 1][] => [
+    ['starts a program', `import { spawn } from 'node:child_process'\nexport const f = spawn\n`, file, 1],
+    ['imports fs dynamically', `export const f = await import('node:fs')\n`, file, 1],
+    ['takes fs as a builtin module', `export const f = process.getBuiltinModule('node:fs')\n`, file, 1],
+  ]),
+  ...['things', 'files', 'fingerprint', 'copyOut', 'abs', 'putting', 'manifest'].map((name): [string, string, string, 0 | 1] => [`contract 1 tool ${name}`, tool(name), 'plugins/links/src/scan.js', 1]),
+  ['the context’s dir', `export const f = (ctx: { dir: string }) => ctx.dir\n`, 'packages/plugin-search/src/config.ts', 1],
+  ['thingAt from the kernel', `import { thingAt } from '@pneuma-base/kernel'\nexport const f = thingAt\n`, 'packages/plugin-ledger/src/state.ts', 1],
+  ['abs from the kernel', `import { abs } from '@pneuma-base/kernel'\nexport const f = abs\n`, 'packages/plugin-version/src/views.ts', 1],
+  ['the kernel’s machine files', `import { writeAtomic } from './machine-files.js'\nexport const f = writeAtomic\n`, 'packages/kernel/src/library.ts', 1],
+  ['the kernel’s abs', `import { abs } from './paths.js'\nexport const f = abs\n`, 'packages/kernel/src/viewer.ts', 1],
+  ['a plugin importing another', `export * from '@pneuma-base/plugin-other'\n`, 'packages/plugin-ledger/src/views.ts', 1],
+  ['the kernel importing a plugin', `export { ledger } from '@pneuma-base/plugin-ledger'\n`, 'packages/kernel/src/places.ts', 1],
+  ['the sdk importing the kernel', `export { kernel } from '@pneuma-base/kernel'\n`, 'packages/sdk/src/kit/records.ts', 1],
+  ['the server importing the kernel’s code', `import { ownerFace } from '@pneuma-base/kernel'\nexport const f = ownerFace\n`, 'packages/viewer/src/server/agent.ts', 1],
+  ['the door itself', `import { spawn } from 'node:child_process'\nimport { existsSync } from 'node:fs'\nexport const f = [spawn, existsSync]\n`, 'packages/kernel/src/storage.ts', 0],
+  ...[
+    'packages/kernel/src/address.ts',
+    'packages/kernel/src/secrets.ts',
+    'packages/plugin-ledger/src/conversation.ts',
+    'packages/sdk/src/kit/deploy/content.ts',
+    'packages/plugin-deploy/src/targets.ts',
+    'packages/sdk/src/testkit/sandbox.ts',
+    'packages/viewer/src/server/files.ts',
+    'packages/plugin-deploy/src/cloudflare.ts',
+  ].map((file): [string, string, string, 0 | 1] => ['a listed file', STAT, file, 0]),
+  ...['packages/cli/test/a.test.ts', 'packages/plugin-sync/test/story.test.ts', 'plugins/pulse/scripts/build.mjs', 'scripts/bench-line.mjs'].map((file): [string, string, string, 0 | 1] => ['a test or script', STAT, file, 0]),
+]
+
 describe('the storage door', () => {
-  it('flags a runtime file of any package that writes or lists files itself', async () => {
-    for (const file of EVERY_PACKAGE) {
-      const faults = await doorFaults(`import { writeFileSync } from 'node:fs'\nexport const f = writeFileSync\n`, file)
-      expect(faults, file).toHaveLength(1)
-      expect(faults[0]).toContain('storage door')
-      expect(await doorFaults(`import { readdir } from 'node:fs/promises'\nexport const f = readdir\n`, file), file).toHaveLength(1)
-      expect(await doorFaults(`import * as fs from 'node:fs'\nexport const f = fs\n`, file), file).toHaveLength(1)
-    }
-  })
-
-  it('flags one that starts a program, or reaches the file system another way', async () => {
-    for (const file of ['packages/plugin-sync/src/index.ts', 'plugins/links/src/links.js', 'packages/cli/templates/blank/src/index.ts']) {
-      expect(await doorFaults(`import { spawn } from 'node:child_process'\nexport const f = spawn\n`, file), file).toHaveLength(1)
-      expect(await doorFaults(`export const f = await import('node:fs')\n`, file), file).toHaveLength(1)
-      expect(await doorFaults(`export const f = process.getBuiltinModule('node:fs')\n`, file), file).toHaveLength(1)
-    }
-  })
-
-  it('lets a package read its own files, and nothing else, with readFileSync', async () => {
-    for (const file of EVERY_PACKAGE) {
-      expect(await doorFaults(`import { readFileSync } from 'node:fs'\nexport const text = readFileSync(new URL('./cognition.md', import.meta.url), 'utf8')\n`, file), file).toEqual([])
-      expect(await doorFaults(`import { readFileSync } from 'node:fs'\nexport const f = (ctx: { library: { root: string } }) => readFileSync(ctx.library.root + '/a.md')\n`, file), file).toHaveLength(1)
-    }
-  })
-
-  it('flags the tools of contract 1 and the context’s dir, which contract 2 has not', async () => {
-    for (const tool of ['things', 'files', 'fingerprint', 'copyOut', 'abs', 'putting', 'manifest']) {
-      expect(await doorFaults(`export const f = (ctx: { tools: Record<string, () => unknown> }) => ctx.tools.${tool}()\n`, 'plugins/links/src/scan.js'), tool).toHaveLength(1)
-    }
-    expect(await doorFaults(`export const f = (ctx: { dir: string }) => ctx.dir\n`, 'packages/plugin-search/src/config.ts')).toHaveLength(1)
-  })
-
-  it('flags a file using the kernel’s helpers that touched the folder', async () => {
-    expect(await doorFaults(`import { thingAt } from '@pneuma-base/kernel'\nexport const f = thingAt\n`, 'packages/plugin-ledger/src/state.ts')).toHaveLength(1)
-    expect(await doorFaults(`import { abs } from '@pneuma-base/kernel'\nexport const f = abs\n`, 'packages/plugin-version/src/views.ts')).toHaveLength(1)
-    expect(await doorFaults(`import { writeAtomic } from './machine-files.js'\nexport const f = writeAtomic\n`, 'packages/kernel/src/library.ts')).toHaveLength(1)
-    expect(await doorFaults(`import { abs } from './paths.js'\nexport const f = abs\n`, 'packages/kernel/src/viewer.ts')).toHaveLength(1)
-  })
-
-  it('keeps the package boundaries', async () => {
-    expect(await doorFaults(`export * from '@pneuma-base/plugin-other'\n`, 'packages/plugin-ledger/src/views.ts')).toHaveLength(1)
-    expect(await doorFaults(`export { ledger } from '@pneuma-base/plugin-ledger'\n`, 'packages/kernel/src/places.ts')).toHaveLength(1)
-    expect(await doorFaults(`export { kernel } from '@pneuma-base/kernel'\n`, 'packages/sdk/src/kit/records.ts')).toHaveLength(1)
-    expect(await doorFaults(`import { ownerFace } from '@pneuma-base/kernel'\nexport const f = ownerFace\n`, 'packages/viewer/src/server/agent.ts')).toHaveLength(1)
-  })
-
-  it('allows the door, the files that touch only what is no library’s, tests and scripts', async () => {
-    const stat = `import { stat } from 'node:fs/promises'\nexport const f = stat\n`
-    expect(await doorFaults(`import { spawn } from 'node:child_process'\nimport { existsSync } from 'node:fs'\nexport const f = [spawn, existsSync]\n`, 'packages/kernel/src/storage.ts')).toEqual([])
-    for (const file of ['packages/kernel/src/address.ts', 'packages/kernel/src/secrets.ts', 'packages/plugin-ledger/src/conversation.ts', 'packages/sdk/src/kit/deploy/content.ts', 'packages/plugin-deploy/src/targets.ts', 'packages/sdk/src/testkit/sandbox.ts', 'packages/viewer/src/server/files.ts', 'packages/plugin-deploy/src/cloudflare.ts']) {
-      expect(await doorFaults(stat, file), file).toEqual([])
-    }
-    for (const file of ['packages/cli/test/a.test.ts', 'packages/plugin-sync/test/story.test.ts', 'plugins/pulse/scripts/build.mjs', 'scripts/bench-line.mjs']) {
-      expect(await doorFaults(stat, file), file).toEqual([])
+  it('flags a runtime file of any package that reaches the file system or a program itself, or the helpers that did, and allows the door, the listed files, a package’s own files, tests and scripts', async () => {
+    for (const [what, code, file, faults] of CASES) {
+      const found = await doorFaults(code, file)
+      expect(found, `${what}: ${file}`).toHaveLength(faults)
+      if (code === WRITES) expect(found[0], file).toContain('storage door')
     }
   })
 

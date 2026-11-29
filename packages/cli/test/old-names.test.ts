@@ -5,8 +5,8 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { factsOf, feedRowsIn, sandbox, tempDir } from './helpers.js'
 
-describe('a fact written under an old command name', () => {
-  it('reads under the new name, its renamed flags too, in the activity, the scene and the export', () => {
+describe('a fact or a request written under an old command name', () => {
+  it('reads under the new name, its renamed flags too, in the activity, the scene and the export; a pending request lists and runs under it', () => {
     const sb = sandbox()
     const lib = join(tempDir(), 'lib')
     expect(sb.run(['init', lib]).code).toBe(0)
@@ -37,20 +37,14 @@ describe('a fact written under an old command name', () => {
     const exported = readFileSync(out, 'utf8')
     for (const now of ['plugin enable', 'grant create', 'plugin disable deploy --force']) expect(exported).toContain(now)
     for (const before of ['plugin add', 'grant issue', 'plugin remove']) expect(exported).not.toContain(before)
-  })
-})
 
-describe('a request pending under an old command name', () => {
-  it('lists and runs under the new name and its renamed flags', () => {
-    const sb = sandbox()
-    const lib = join(tempDir(), 'lib')
-    expect(sb.run(['init', lib]).code).toBe(0)
+    // A request pending under an old command name lists and runs under the new name and its renamed flags.
     expect(sb.run(['--library', lib, 'plugin', 'enable', 'version']).code).toBe(0)
     // Asked before the rename, arriving by sync: the command and its flag under the names they had then.
     const asked = { request: 'r-0ed0ed01', kind: 'asked', at: new Date().toISOString(), by: { name: 'claude', grant: null }, session: 's1', why: '不用了', command: 'plugin remove', args: { positional: ['version'], flags: { anyway: true } } }
-    const day = join(lib, '.pneuma-base/requests/facts', asked.at.slice(0, 10))
-    mkdirSync(day, { recursive: true })
-    writeFileSync(join(day, `${asked.at.replace(/[^0-9]/g, '').slice(0, 17)}-othermachine-000001.jsonl`), `${JSON.stringify(asked)}\n`)
+    const requestsDay = join(lib, '.pneuma-base/requests/facts', asked.at.slice(0, 10))
+    mkdirSync(requestsDay, { recursive: true })
+    writeFileSync(join(requestsDay, `${asked.at.replace(/[^0-9]/g, '').slice(0, 17)}-othermachine-000001.jsonl`), `${JSON.stringify(asked)}\n`)
     expect(sb.run(['--library', lib, 'request', 'list']).stdout).toContain('plugin disable version --force')
     const approved = sb.run(['--library', lib, 'request', 'approve', asked.request])
     expect(approved.code, approved.stdout + approved.stderr).toBe(0)

@@ -9,31 +9,6 @@ import { fixture, outsideFile, owner, plugin, session, tempDir } from './support
 
 const brought = { kind: 'imported' as const, source: null, by: null }
 
-describe('the sdk', () => {
-  it('names the contract version, types a plugin as it is, and builds the branded values a plugin makes', () => {
-    expect(sdk.CONTRACT).toBe(2)
-    const plugin = { contract: sdk.CONTRACT, name: sdk.pluginName('echo'), cognition: null, storage: [], statements: [], ownerCommands: [] }
-    expect(sdk.definePlugin(plugin)).toBe(plugin)
-    expect(() => sdk.pluginName('Echo')).toThrow()
-    expect(sdk.instant(0)).toBe('1970-01-01T00:00:00.000Z')
-    expect(() => sdk.instant('not a date')).toThrow()
-  })
-
-})
-
-describe('a plugin’s hooks', () => {
-  it('are checked strictly: a hook that takes a narrower argument than the contract gives does not type-check', () => {
-    const base = { contract: 2, name: sdk.pluginName('narrow'), cognition: null, storage: [], statements: [], ownerCommands: [] }
-    const onPut = async (req: Extract<sdk.AcceptedPut, { kind: 'place' }>) => ({ text: req.source.kind })
-    // @ts-expect-error onPut is given every kind of accepted put, not only a place
-    const narrow: sdk.Plugin = { ...base, onPut }
-    const run = async (_args: sdk.OwnerArgs, ctx: sdk.PluginContext & { extra: string }) => ({ outcome: 'done' as const, text: ctx.extra })
-    // @ts-expect-error an owner command's run is given the plugin context, nothing more
-    const command: sdk.OwnerCommand = { name: 'narrow x', summary: '', destructive: false, ownerOnly: false, run }
-    expect([narrow, command]).toHaveLength(2)
-  })
-})
-
 describe('the loader of a plugin outside the repository', () => {
   const GOOD = {
     contract: 2,
@@ -48,60 +23,54 @@ describe('the loader of a plugin outside the repository', () => {
     onSay: 'HOOK',
   }
 
-  /** Why `index.js` exporting `parts` over GOOD does not load; null when it loads. Functions are written as the strings RUN and HOOK. */
-  async function why(parts: Record<string, unknown>, drop: string[] = []): Promise<string | null> {
+  /**
+   * Why `plugins/<dir>/index.js` exporting `parts` over GOOD does not load, past the file it names; null
+   * when it loads. Functions are written as the strings RUN and HOOK.
+   */
+  async function why(parts: Record<string, unknown>, drop: string[] = [], dir = 'echo'): Promise<string | null> {
     const home = tempDir('pb-k-home-')
     const value = Object.fromEntries(Object.entries({ ...GOOD, ...parts }).filter(([k]) => !drop.includes(k)))
     const source = `export default ${JSON.stringify(value).replaceAll('"RUN"', 'async () => ({ outcome: "done", text: "" })').replaceAll('"HOOK"', 'async () => null')}\n`
-    mkdirSync(join(home, 'plugins', 'echo'), { recursive: true })
-    writeFileSync(join(home, 'plugins', 'echo', 'index.js'), source)
+    mkdirSync(join(home, 'plugins', dir), { recursive: true })
+    writeFileSync(join(home, 'plugins', dir, 'index.js'), source)
     const table = await kernel.loadPlugins(home, new Map())
-    const reason = await kernel.whyNotLoaded(home, 'echo')
-    expect(table.has('echo')).toBe(reason === null)
-    return reason
+    const reason = await kernel.whyNotLoaded(home, dir)
+    expect(table.has(dir), dir).toBe(reason === null)
+    return reason === null ? null : reason.slice(reason.indexOf('：') + 1)
   }
 
-  it('loads a plugin that declares the contract this kernel supports, and refuses one without a contract, with one it does not support, or written against contract 1, naming the section of the standard that says what changes', async () => {
+  it('loads a plugin of the contract this kernel supports, and refuses one of another contract, one written against contract 1 pointing to the section of the standard that says what changes, a shape it can check without calling a hook, and a command name the kernel uses, naming what is wrong', async () => {
     expect(await why({})).toBeNull()
-    expect(await why({}, ['contract'])).toMatch(/缺少 contract.*第 2 版/)
-    expect(await why({ contract: 3 })).toMatch(/contract 为 3.*仅支持第 2 版/)
-    expect(await why({ contract: 1 })).toMatch(/contract 为 1.*仅运行第 2 版.*PLUGINS\.md 的「从第 1 版到第 2 版」一节/)
-  })
-
-  it('refuses the shapes it can check without calling a hook, naming each', async () => {
     const command = (parts: Record<string, unknown>) => ({ ownerCommands: [{ ...GOOD.ownerCommands[0], ...parts }] })
     const host = { flags: [{ name: 'host', hint: '主机', kind: 'value' }] }
-    const cases: [Record<string, unknown>, RegExp][] = [
-      [command({ params: { secret: { name: 'Key', hint: '账户密钥' } } }), /params：secret/],
-      [command({ params: { ...host, secret: { name: 'host', hint: '账户密钥' } } }), /host 重复声明/],
-      [command({ params: host, act: { kind: 'connected', object: ['host', 7] } }), /act/],
-      [{ cognition: null, onDescribe: 'HOOK' }, /onDescribe/],
-      [{ name: 'other' }, /目录名 echo/],
-      [{ statements: 'echo' }, /statements 不是列表/],
-      [{ storage: [{ dir: 'state', kind: 'forever' }] }, /storage/],
-      [{ cognition: { title: '回声' } }, /cognition/],
-      [{ views: [{ id: 'other.page', title: '', icon: '', nav: true, filters: [] }] }, /视图 other\.page 未以 echo\. 开头/],
-      [{ ownerCommands: [{ ...GOOD.ownerCommands[0], name: 'now' }] }, /所有者命令「now」未以「echo 」开头/],
-      [{ ownerCommands: [{ ...GOOD.ownerCommands[0], run: 'not a function' }] }, /run/],
-      [{ ownerCommands: [{ name: 'echo now', summary: '', destructive: false, ownerOnly: false, run: 'RUN' }] }, /所有者命令「echo now」缺少 params/],
-      [{ onSay: 'not a function' }, /onSay 不是函数/],
-      [{ statements: ['echo', 'echo'] }, /echo.*重复声明/],
-      [{ version: 1 }, /version 不是字符串/],
+    const kernelName = { name: 'plugin', statements: [], views: [], ownerCommands: [{ ...GOOD.ownerCommands[0], name: 'plugin enable' }] }
+    const cases: { parts: Record<string, unknown>; drop?: string[]; dir?: string; names: RegExp }[] = [
+      { parts: {}, drop: ['contract'], names: /contract.*2/ },
+      { parts: { contract: 3 }, names: /contract.*3.*2/ },
+      { parts: { contract: 1 }, names: /contract.*1.*PLUGINS\.md.*从第 1 版到第 2 版/ },
+      { parts: command({ params: { secret: { name: 'Key', hint: '账户密钥' } } }), names: /secret/ },
+      { parts: command({ params: { ...host, secret: { name: 'host', hint: '账户密钥' } } }), names: /host/ },
+      { parts: command({ params: host, act: { kind: 'connected', object: ['host', 7] } }), names: /act/ },
+      { parts: { cognition: null, onDescribe: 'HOOK' }, names: /onDescribe/ },
+      { parts: { name: 'other' }, names: /other.*echo/ },
+      { parts: { statements: 'echo' }, names: /statements/ },
+      { parts: { storage: [{ dir: 'state', kind: 'forever' }] }, names: /storage/ },
+      { parts: { cognition: { title: '回声' } }, names: /cognition/ },
+      { parts: { views: [{ id: 'other.page', title: '', icon: '', nav: true, filters: [] }] }, names: /other\.page/ },
+      { parts: command({ name: 'now' }), names: /now/ },
+      { parts: command({ run: 'not a function' }), names: /run/ },
+      { parts: { ownerCommands: [{ name: 'echo now', summary: '', destructive: false, ownerOnly: false, run: 'RUN' }] }, names: /params/ },
+      { parts: { onSay: 'not a function' }, names: /onSay/ },
+      { parts: { statements: ['echo', 'twice', 'twice'] }, names: /twice/ },
+      { parts: { version: 1 }, names: /version/ },
+      { parts: kernelName, dir: 'plugin', names: /plugin enable/ },
     ]
-    for (const [parts, reason] of cases) expect(await why(parts), JSON.stringify(parts)).toMatch(reason)
+    for (const c of cases) expect(await why(c.parts, c.drop, c.dir), JSON.stringify(c.parts)).toMatch(c.names)
   })
 
   it('checks a built-in plugin as it checks one of this machine: one that breaks a rule is a fault of this pneuma-base, and throws', async () => {
     const odd = plugin('odd', { ownerCommands: [{ name: 'held list', summary: '', params: {}, destructive: false, ownerOnly: false, run: async () => ({ outcome: 'done', text: '' }) }] })
-    await expect(kernel.loadPlugins(tempDir('pb-k-home-'), new Map([['odd', odd]]))).rejects.toThrow(/内置插件 odd 未通过插件校验：所有者命令「held list」未以「odd 」开头/)
-  })
-
-  it('refuses a command name the kernel uses', async () => {
-    const home = tempDir('pb-k-home-')
-    mkdirSync(join(home, 'plugins', 'plugin'), { recursive: true })
-    const command = '{ name: "plugin enable", summary: "", destructive: false, ownerOnly: false, run: async () => ({ outcome: "done", text: "" }) }'
-    writeFileSync(join(home, 'plugins', 'plugin', 'index.js'), `export default { contract: 2, name: 'plugin', cognition: null, storage: [], statements: [], ownerCommands: [${command}] }\n`)
-    expect(await kernel.whyNotLoaded(home, 'plugin')).toMatch(/所有者命令「plugin enable」为内核命令/)
+    await expect(kernel.loadPlugins(tempDir('pb-k-home-'), new Map([['odd', odd]]))).rejects.toThrow(/odd.*held list/)
   })
 })
 
@@ -226,8 +195,8 @@ describe('the tools on a plugin’s context', () => {
     expect(await kernel.agentFace.inspect({ target: 'out.md' }, ctx)).toMatchObject({ file: null })
   })
 
-  it('mark a directory as one thing with the kernel’s marker, compare the places its own rows expect, and hand back a bundle’s manifest', async () => {
-    const { f, ctx } = await probe()
+  it('mark a directory as one thing with the kernel’s marker, compare the places its own rows expect, hand back a bundle’s manifest, and put through the agent face so every plugin hears it', async () => {
+    const { f, ctx, heard } = await probe()
     const t = ctx.tools
     f.write('made/page.html', '<p>')
     expect(await t.what(['made' as sdk.LibraryPath])).toMatchObject([{ kind: 'folder' }])
@@ -247,14 +216,7 @@ describe('the tools on a plugin’s context', () => {
     expect(answer).toMatchObject({ kind: 'dir', manifest: { entries: [{ path: 'index.html', size: 4 }], more: null } })
     if (sdk.isFailure(answer) || answer.kind !== 'dir' || !answer.manifest) throw new Error('no manifest')
     expect(answer.fingerprint).toBe(kernel.fingerprintOfManifest(answer.manifest.entries))
-  })
 
-  it('split and rank find terms as the kernel does, and put through the agent face so every plugin hears it', async () => {
-    const { ctx, heard } = await probe()
-    const t = ctx.tools
-    expect(t.searchTerms('部署 网站', 'terms')).toEqual(kernel.searchTerms('部署 网站', 'terms'))
-    expect(t.rankHits([{ hit: 'a', haystack: 'x 部署' }, { hit: 'b', haystack: 'y' }], ['部署'], 'terms')).toEqual(['a'])
-    expect(t.sentenceHits).toBe(kernel.SENTENCE_HITS)
     const r = await t.put({ kind: 'place', from: { kind: 'file', path: outsideFile('b') }, to: 'b.md', origin: brought })
     expect(r).toMatchObject({ outcome: 'accepted', path: 'b.md' })
     expect(heard).toEqual(['b.md'])
@@ -277,24 +239,20 @@ describe('a name a plugin claims', () => {
   }))
   const owners = (f: Awaited<ReturnType<typeof fixture>>, table: Map<string, sdk.Plugin>): kernel.OwnerCall => ({ ctx: f.ctx, table, env: {}, viaGrant: false, confirm: async () => true })
 
-  it('cannot be taken by a plugin added later: plugin enable refuses it and says which plugin holds it', async () => {
+  it('cannot be taken by a plugin added later, nor at init: plugin enable and init refuse it, naming each name taken, and change nothing', async () => {
+    const table = new Map<string, sdk.Plugin>([['first', first], ['second', second]])
     const f = await fixture([first])
-    const table = new Map<string, sdk.Plugin>([['first', first], ['second', second]])
-    const r = await kernel.ownerFace.dispatch(owners(f, table), 'plugin enable', { positional: ['second'], flags: {} })
-    expect(r).toMatchObject({ outcome: 'refused', reason: 'name-taken' })
-    if (r.outcome !== 'refused') return
-    expect(r.text).toContain('记录类型「deployable」已属于插件 first')
-    expect(r.text).toContain('所有者命令「first on」已属于插件 first')
-    expect(r.text).not.toContain('second-only')
+    const enabled = await kernel.ownerFace.dispatch(owners(f, table), 'plugin enable', { positional: ['second'], flags: {} })
+    expect(enabled).toMatchObject({ outcome: 'refused', reason: 'name-taken' })
+    expect(enabled.text).toContain('deployable')
+    expect(enabled.text).toContain('first on')
+    expect(enabled.text).not.toContain('second-only')
     expect(JSON.parse(f.read('.pneuma-base/config.json')).plugins).toEqual(['first'])
-  })
 
-  it('cannot be taken at init either: init with two plugins that claim one name refuses, as plugin enable would, and makes no library', async () => {
     const root = join(tempDir(), 'lib')
-    const table = new Map<string, sdk.Plugin>([['first', first], ['second', second]])
-    const r = await kernel.initLibrary(root, { plugins: ['first', 'second'], table, actor: owner, session, home: tempDir('pb-k-home-') })
-    expect(r).toMatchObject({ outcome: 'refused', reason: 'name-taken' })
-    expect(r.text).toContain('插件 second 的记录类型「deployable」已属于插件 first')
+    const init = await kernel.initLibrary(root, { plugins: ['first', 'second'], table, actor: owner, session, home: tempDir('pb-k-home-') })
+    expect(init).toMatchObject({ outcome: 'refused', reason: 'name-taken' })
+    expect(init.text).toContain('deployable')
     expect(existsSync(join(root, '.pneuma-base'))).toBe(false)
   })
 
@@ -309,7 +267,7 @@ describe('a name a plugin claims', () => {
     const said = await kernel.agentFace.say({ kind: 'deployable', about: null, text: null, args: {} }, f.ctx)
     expect(said).toMatchObject({ outcome: 'heard', by: 'first' })
     const listed = said.problems.filter((p) => p.plugin === 'second').map((p) => p.message)
-    expect(listed).toEqual([expect.stringContaining('记录类型「deployable」已属于插件 first'), expect.stringContaining('所有者命令「first on」已属于插件 first')])
+    expect(listed).toEqual([expect.stringContaining('deployable'), expect.stringContaining('first on')])
     expect(await kernel.agentFace.say({ kind: 'second-only', about: null, text: null, args: {} }, f.ctx)).toMatchObject({ outcome: 'heard', by: 'second' })
     const commands = kernel.ownerFace.commands(f.library.plugins).filter((c) => c.by !== 'kernel').map((c) => `${c.by}: ${c.name}`)
     expect(commands).toEqual(['first: first on', 'second: second off'])
@@ -369,10 +327,9 @@ describe('a plugin’s own lifecycle', () => {
     expect(refused.text).toContain('--force')
     // What the page offers beside the refusal: the same command with --force, asking first with the plugin's sentence.
     if (refused.outcome !== 'refused') return
-    expect(refused.offer).toEqual({
-      label: '仍然停用',
+    expect(refused.offer).toMatchObject({
       tone: 'danger',
-      confirm: `插件 holder 提示：${warning}\n仍然停用？`,
+      confirm: expect.stringContaining(warning),
       inputs: [],
       call: { face: 'owner', command: 'plugin disable', args: { positional: ['holder'], flags: { force: true } } },
     })

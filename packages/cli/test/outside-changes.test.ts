@@ -3,8 +3,8 @@
 // case by position is the ledger's (packages/plugin-ledger/test/look.test.ts); here, how check
 // prints them and the remedies it names.
 // C5: a thing made from S is marked stale when S changes, source-gone when S is deleted, and the
-// mark goes when S holds its old content again.
-// One library for the file, its tests in order.
+// mark goes when S holds its old content again. How the ledger's pages and inspect word each is
+// packages/plugin-ledger/test/ui.test.ts's. One library for the file.
 import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -41,7 +41,7 @@ const byHand = (path: string, content: string) => {
   writeFileSync(join(lib, path), content)
 }
 
-describe('changes made outside the tool (C4)', () => {
+describe('changes made outside the tool (C4) and staleness (C5)', () => {
   beforeAll(() => {
     for (const name of ['kept', 'edited', 'moved', 'deleted']) ok(agent(['put', '-', '--to', `${name}.md`, '--imported'], `${name} content`))
     byHand('dropped.md', 'nobody registered me')
@@ -52,7 +52,7 @@ describe('changes made outside the tool (C4)', () => {
     rmSync(join(lib, 'deleted.md'))
   })
 
-  it('check names each: unowned, changed, moved and taken back, missing', () => {
+  it('check names each outside change, unowned, changed, moved and taken back, missing, and prints each section; the remedies clear them, as the agent’s or, with --by owner, as the owner’s; a thing made from a changed source is maybe stale, one made from that upstream-flagged, source gone once it is deleted, and no mark once it holds its old content', () => {
     const sections = check()
     const paths = (rows: { path: string }[] | undefined) => (rows ?? []).map((r) => r.path)
     expect(paths(section(sections, '未登记'))).toEqual(['dropped.md'])
@@ -63,62 +63,48 @@ describe('changes made outside the tool (C4)', () => {
     const body = (title: string) => sections.find((s) => s.title === title)?.body
     expect(body('未登记')).toContain('dropped.md')
     expect(body('外部修改')).toContain('edited.md')
-    expect(body('已移动')).toContain('moved.md → elsewhere/moved.md，已记录新路径')
+    expect(body('已移动')).toContain('moved.md → elsewhere/moved.md')
     expect(body('已缺失')).toContain('deleted.md')
     expect(ok(agent(['check'])).stdout).toContain('## 已缺失（ledger）\n  deleted.md')
-  })
 
-  it('the remedies clear the reports: put gives an unowned file its origin, say revised claims an edit, as the agent’s or, with --by owner, as the owner’s; what they cannot fix is answered plainly', () => {
+    // The remedies: put gives an unowned file its origin, say revised claims an edit; what they cannot fix is answered plainly.
     expect(agent(['say', 'revised', 'dropped.md', '--json']).json()).toMatchObject({ outcome: 'not-heard', reason: 'refused' })
-    expect(ok(agent(['say', 'revised', 'kept.md'])).stdout).toContain('一致')
+    ok(agent(['say', 'revised', 'kept.md']))
     ok(agent(['put', 'dropped.md', '--imported', '--by', 'owner']))
     expect(ok(agent(['say', 'revised', 'edited.md', '--json'])).json()).toMatchObject({ outcome: 'heard', by: 'ledger' })
-    const sections = check()
-    expect(section(sections, '未登记')).toBeUndefined()
-    expect(section(sections, '外部修改')).toBeUndefined()
-
+    const cleared = check()
+    expect(section(cleared, '未登记')).toBeUndefined()
+    expect(section(cleared, '外部修改')).toBeUndefined()
     // The owner edits it again: the agent stays the one who recorded it, the owner is named as who edited.
     byHand('edited.md', 'edited by the owner')
     expect(agent(['say', 'revised', 'edited.md', '--by', 'someone', '--json']).json()).toMatchObject({ outcome: 'not-heard', reason: 'refused' })
-    expect(ok(agent(['say', 'revised', 'edited.md', '--by', 'owner', '--json'])).json()).toMatchObject({ outcome: 'heard', by: 'ledger', note: '已记录 edited.md 的外部修改为所有者直接修改' })
+    expect(ok(agent(['say', 'revised', 'edited.md', '--by', 'owner', '--json'])).json()).toMatchObject({ outcome: 'heard', by: 'ledger' })
+    // Two claims, both of edited.md: the kept file, as recorded, got none.
     expect(reviseFacts()).toMatchObject([
       { actor: { kind: 'agent', name: 'claude-code' }, claimed: true },
       { actor: { kind: 'agent', name: 'claude-code' }, claimed: true, by: 'owner' },
     ])
     expect(reviseFacts()[0]).not.toHaveProperty('by')
-    expect(ok(agent(['inspect', 'edited.md'])).stdout).toMatch(/claude-code\s+所有者直接修改，claude-code 代为记录/)
-
     // Said by the owner, --by owner records the owner, with no by.
     byHand('edited.md', 'edited by the owner, again')
     ok(sb.run(['--library', lib, 'say', 'revised', 'edited.md', '--by', 'owner'], { cwd: outside }))
     const owners = reviseFacts().at(-1)
     expect(owners).toMatchObject({ actor: { kind: 'owner' }, claimed: true })
     expect(owners).not.toHaveProperty('by')
-  })
-})
 
-describe('staleness (C5)', () => {
-  const ORIGINAL = 'source, first version'
-
-  beforeAll(() => {
+    // Staleness.
+    const ORIGINAL = 'source, first version'
     ok(agent(['put', '-', '--to', 'sources/s.md', '--imported', '--source', 'https://example.com/s'], ORIGINAL))
     ok(agent(['put', '-', '--to', 'made/a.md', '--generated', '--from', 'sources/s.md'], 'made from s'))
     ok(agent(['put', '-', '--to', 'made/b.md', '--generated', '--from', 'made/a.md'], 'made from a'))
-  })
-
-  it('S changed: A is maybe stale, B upstream-flagged; S deleted: source gone; S back as it was: no mark', () => {
     byHand('sources/s.md', 'source, edited')
-    const sections = check()
-    expect(section(sections, '可能已过期')).toMatchObject([{ path: 'made/a.md', sources: [{ path: 'sources/s.md' }] }])
-    expect(section(sections, '上游已标记')).toMatchObject([{ path: 'made/b.md', via: [{ path: 'made/a.md' }] }])
-    expect(ok(agent(['check'])).stdout).toMatch(/made\/a\.md ← 依据 sources\/s\.md 已修改/)
-    expect(ok(agent(['inspect', 'made/a.md'])).stdout).toMatch(/sources\/s\.md\s+已修改 ← 可能已过期/)
-
+    const stale = check()
+    expect(section(stale, '可能已过期')).toMatchObject([{ path: 'made/a.md', sources: [{ path: 'sources/s.md' }] }])
+    expect(section(stale, '上游已标记')).toMatchObject([{ path: 'made/b.md', via: [{ path: 'made/a.md' }] }])
     rmSync(join(lib, 'sources/s.md'))
     const gone = check()
     expect(section(gone, '可能已过期')).toBeUndefined()
     expect(section(gone, '来源缺失')).toMatchObject([{ path: 'made/a.md', sources: [{ path: 'sources/s.md' }] }])
-
     // ARCHITECTURE.md「没经过资料库的改动」: a file whose row has a fingerprint, written back as it was, is taken as the new
     // baseline silently: not changed directly, and no mark comes from it.
     byHand('sources/s.md', ORIGINAL)

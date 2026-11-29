@@ -54,66 +54,69 @@ describe.skipIf(down !== null)('the page, the item section and the board page', 
     return table
   }
 
-  it('the page has the release, requests and last access columns', async () => {
-    assert.equal(page.outcome, 'shown')
-    if (page.outcome !== 'shown') return
-    assert.deepEqual(page.problems, [])
-    assert.deepEqual((await viewer.state()).problems, [])
-    assert.equal(page.refresh, 30)
-    const table = tableOf()
-    assert.deepEqual(table.columns.map((c) => c.key).slice(3), ['release', 'requests', 'lastAccess'])
-    const liveRow = table.rows.find((r) => r.cells.path?.text === 'sites/live')
-    assert.equal(liveRow?.cells.release?.text, '版本 1')
-  })
-
-  it('the item section has the fields, a live preview and the release history', async () => {
-    const item = await viewer.item('sites/live', { plugin: 'deploy' })
-    assert.equal(item.outcome, 'shown')
-    if (item.outcome !== 'shown') return
-    assert.deepEqual(item.problems, [])
-    const embed = blocks(item).find((b) => b.kind === 'embed')
-    assert.ok(embed?.kind === 'embed' && embed.url === url)
-    const timeline = blocks(item).find((b) => b.kind === 'timeline')
-    assert.ok(timeline?.kind === 'timeline')
-    assert.deepEqual(timeline.entries.map((e) => [e.title.text, e.tag?.text ?? null, e.actions ?? []]), [['版本 1', '当前', []]])
-  })
-
-  it('the board page is a page of its own', async () => {
-    assert.equal(boardPage.outcome === 'shown' && boardPage.refresh, 30)
-    assert.ok((await viewer.state()).views.some((v) => v.id === 'deploy.board' && v.title === '看板'))
-  })
-
-  it('the board draws a card per site that is on and lists the one that is off', async () => {
-    const board = blocks(boardPage).find((b) => b.kind === 'custom')
-    assert.ok(board?.kind === 'custom')
-    assert.equal((await viewer.get(`/plugin-ui/deploy/${board.entry}`)).status, 200)
-    const data = board.data as BoardData
-    assert.deepEqual(data.cards.map((c) => [c.path, c.url, c.release, c.spark?.length]), [['sites/live', url, 1, 24]])
-    assert.deepEqual(data.off.map((o) => o.path), ['sites/idle'])
-    // The same board in words, for the command line and screen readers: each card, then what is switched off.
-    const lines = board.text.split('\n')
-    assert.ok(lines[0]?.startsWith(`sites/live：已发布 · ${url} · 版本 1 · `), board.text)
-    assert.match(lines[0] as string, /过去 24 小时每小时请求数 (\d+ ){23}\d+$/)
-    assert.equal(lines.at(-1), '开关已关闭：sites/idle（未发布）')
-    const rowAction = (path: string) => tableOf().rows.find((r) => r.cells.path?.text === path)?.actions[0]
-    assert.deepEqual(board.actions[data.cards[0]!.key], rowAction('sites/live'), 'the board’s switch is the page’s')
-    assert.deepEqual(board.actions[data.off[0]!.key], rowAction('sites/idle'))
-  })
-
-  it('the board’s switches go through the viewer as any button does', async () => {
-    const board = blocks(boardPage).find((b) => b.kind === 'custom')
-    assert.ok(board?.kind === 'custom')
-    const data = board.data as BoardData
-    const off = await viewer.act(board.actions[data.cards[0]!.key] as Action)
-    assert.equal(off.tone, 'good', off.text)
-    assert.equal(await status(url), 404)
-    const on = await viewer.act(board.actions[data.off[0]!.key] as Action)
-    assert.equal(on.tone, 'good', on.text)
-    const again = await viewer.view('deploy.board')
-    const after = blocks(again).find((b) => b.kind === 'custom')
-    assert.ok(after?.kind === 'custom')
-    const cards = (after.data as BoardData).cards
-    assert.deepEqual(cards.map((c) => c.path), ['sites/idle'])
-    assert.equal(await status(cards[0]!.url!), 200)
+  it('the page has the release, requests and last access columns; the item section the fields, a live preview and the release history; the board is a page of its own, a card per site that is on and the one that is off listed, its switches going through the viewer as any button does', async () => {
+    // the page has the release, requests and last access columns
+    {
+      assert.equal(page.outcome, 'shown')
+      if (page.outcome !== 'shown') return
+      assert.deepEqual(page.problems, [])
+      assert.deepEqual((await viewer.state()).problems, [])
+      assert.equal(page.refresh, 30)
+      const table = tableOf()
+      assert.deepEqual(table.columns.map((c) => c.key).slice(3), ['release', 'requests', 'lastAccess'])
+      const liveRow = table.rows.find((r) => r.cells.path?.text === 'sites/live')
+      assert.equal(liveRow?.cells.release?.text, '版本 1')
+    }
+    // the item section has the fields, a live preview and the release history
+    {
+      const item = await viewer.item('sites/live', { plugin: 'deploy' })
+      assert.equal(item.outcome, 'shown')
+      if (item.outcome !== 'shown') return
+      assert.deepEqual(item.problems, [])
+      const embed = blocks(item).find((b) => b.kind === 'embed')
+      assert.ok(embed?.kind === 'embed' && embed.url === url)
+      const timeline = blocks(item).find((b) => b.kind === 'timeline')
+      assert.ok(timeline?.kind === 'timeline')
+      assert.deepEqual(timeline.entries.map((e) => [e.title.text, e.tag?.text ?? null, e.actions ?? []]), [['版本 1', '当前', []]])
+    }
+    // the board page is a page of its own
+    {
+      assert.equal(boardPage.outcome === 'shown' && boardPage.refresh, 30)
+      assert.ok((await viewer.state()).views.some((v) => v.id === 'deploy.board' && v.title === '看板'))
+    }
+    // the board draws a card per site that is on and lists the one that is off
+    {
+      const board = blocks(boardPage).find((b) => b.kind === 'custom')
+      assert.ok(board?.kind === 'custom')
+      assert.equal((await viewer.get(`/plugin-ui/deploy/${board.entry}`)).status, 200)
+      const data = board.data as BoardData
+      assert.deepEqual(data.cards.map((c) => [c.path, c.url, c.release, c.spark?.length]), [['sites/live', url, 1, 24]])
+      assert.deepEqual(data.off.map((o) => o.path), ['sites/idle'])
+      // The same board in words, for the command line and screen readers: each card, then what is switched off.
+      const lines = board.text.split('\n')
+      assert.ok(lines[0]?.startsWith(`sites/live：已发布 · ${url} · 版本 1 · `), board.text)
+      assert.match(lines[0] as string, /过去 24 小时每小时请求数 (\d+ ){23}\d+$/)
+      assert.equal(lines.at(-1), '开关已关闭：sites/idle（未发布）')
+      const rowAction = (path: string) => tableOf().rows.find((r) => r.cells.path?.text === path)?.actions[0]
+      assert.deepEqual(board.actions[data.cards[0]!.key], rowAction('sites/live'), 'the board’s switch is the page’s')
+      assert.deepEqual(board.actions[data.off[0]!.key], rowAction('sites/idle'))
+    }
+    // the board’s switches go through the viewer as any button does
+    {
+      const board = blocks(boardPage).find((b) => b.kind === 'custom')
+      assert.ok(board?.kind === 'custom')
+      const data = board.data as BoardData
+      const off = await viewer.act(board.actions[data.cards[0]!.key] as Action)
+      assert.equal(off.tone, 'good', off.text)
+      assert.equal(await status(url), 404)
+      const on = await viewer.act(board.actions[data.off[0]!.key] as Action)
+      assert.equal(on.tone, 'good', on.text)
+      const again = await viewer.view('deploy.board')
+      const after = blocks(again).find((b) => b.kind === 'custom')
+      assert.ok(after?.kind === 'custom')
+      const cards = (after.data as BoardData).cards
+      assert.deepEqual(cards.map((c) => c.path), ['sites/idle'])
+      assert.equal(await status(cards[0]!.url!), 200)
+    }
   })
 })

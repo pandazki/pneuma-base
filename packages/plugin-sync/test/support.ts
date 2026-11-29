@@ -1,18 +1,11 @@
-// Drives the real built command line, as packages/cli/test does: temp libraries, temp home.
-import { spawnSync } from 'node:child_process'
+// Drives the real built command line in this process, as packages/cli/test does: temp libraries, temp home.
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { commandLine } from '../../sdk/dist/testkit/run.js'
 
-const BIN = fileURLToPath(new URL('../../cli/dist/bin.js', import.meta.url))
-
-/** The command line as bin.js runs it, with a person who answers yes when it asks to confirm a destructive command. */
-const CONFIRMING = `
-import { main, processIo } from ${JSON.stringify(new URL('../../cli/dist/main.js', import.meta.url).href)}
-import { builtinPlugins } from ${JSON.stringify(new URL('../../cli/dist/plugins.js', import.meta.url).href)}
-process.exitCode = await main(process.argv.slice(1), builtinPlugins, { ...processIo(), confirm: async () => true })
-`
+const CLI = commandLine(fileURLToPath(new URL('../../cli/dist/bin.js', import.meta.url)))
 
 export function tempDir(prefix = 'pb-sync-'): string {
   return realpathSync(mkdtempSync(join(process.env.PNEUMA_BASE_TEST_TMP ?? tmpdir(), prefix)))
@@ -27,14 +20,10 @@ export type Run = { code: number; stdout: string; stderr: string; json: () => an
 export function machine() {
   const home = tempDir('pb-sync-home-')
   const run = (args: string[], opts: { env?: Record<string, string>; input?: string; cwd?: string; confirm?: boolean } = {}): Run => {
-    const r = spawnSync(process.execPath, opts.confirm ? ['--input-type=module', '-e', CONFIRMING, ...args] : [BIN, ...args], {
-      cwd: opts.cwd ?? home,
-      env: { PATH: process.env.PATH ?? '', HOME: home, PNEUMA_BASE_HOME: join(home, '.pneuma-base'), ...opts.env },
-      input: opts.input ?? '',
-      encoding: 'utf8',
-    })
-    if (r.error) throw r.error
-    return { code: r.status ?? -1, stdout: r.stdout, stderr: r.stderr, json: () => JSON.parse(r.stdout) }
+    const env = { PATH: process.env.PATH ?? '', HOME: home, PNEUMA_BASE_HOME: join(home, '.pneuma-base'), ...opts.env }
+    const r = CLI.runSync(args, { cwd: opts.cwd ?? home, env, input: opts.input ?? '', confirm: opts.confirm ?? false, timeout: 60_000 })
+    if (r === null) throw new Error('the built command line cannot run in this process: run pnpm build')
+    return { code: r.code, stdout: r.stdout, stderr: r.stderr, json: () => JSON.parse(r.stdout) }
   }
   return { home, run }
 }
