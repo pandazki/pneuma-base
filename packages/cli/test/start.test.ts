@@ -1,5 +1,5 @@
 // The home page's 「快速开始」 through its states, as the command line prints it and as the page gets it:
-// connect an agent, put the first thing in, have an agent work here. Every run has a temporary HOME
+// connect an agent, put the first item in, have an agent work here. Every run has a temporary HOME
 // with the product folders the test makes, and a PATH with no agent program on it.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -60,7 +60,7 @@ describe('「快速开始」 on the home page', () => {
     run(['@claude-code', 'start', '看看库里有什么'])
     expect(stepsOf(home())).toBeNull()
 
-    // A grant issued by hand is an agent connected, as the agents page lists it.
+    // A grant created by hand is an agent connected, as the agents page lists it.
     const byHand = join(tempDir(), 'by-hand')
     run(['init', byHand])
     run(['grant', 'create', 'grok', '--library', byHand, '--agent', 'grok-bot'])
@@ -68,7 +68,7 @@ describe('「快速开始」 on the home page', () => {
     expect(states(handSteps)).toEqual(['connect:done', 'first:todo', 'say:todo'])
     expect(summaryOf(handSteps, 'connect')).toContain('grok-bot')
 
-    // Without the ledger, on a machine of its own: the kernel's two steps, and a hidden file put there by Finder is not the first thing.
+    // Without the ledger, on a machine of its own: the kernel's two steps, and a hidden file put there by Finder is not the first item.
     sb = sandbox()
     mkdirSync(join(sb.home, '.claude'), { recursive: true })
     const bare = join(tempDir(), 'bare')

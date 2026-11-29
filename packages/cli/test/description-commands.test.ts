@@ -1,4 +1,4 @@
-// K6 and C8 over the whole description: with every plugin installed, PNEUMA-BASE.md reads as one
+// K6 over the whole description: with every plugin enabled, PNEUMA-BASE.md reads as one
 // text, and every command example in it runs as written, in order, for an agent with a grant in
 // an agent session. The examples are read from the assembled file, so no section can drift.
 import { spawnSync } from 'node:child_process'
@@ -31,7 +31,7 @@ const write = (path: string, content: string) => {
   writeFileSync(path, content)
 }
 
-describe('the assembled description with every plugin installed', () => {
+describe('the assembled description with every plugin enabled', () => {
   const sb = sandbox()
   const lib = join(tempDir(), 'lib')
   const cwd = tempDir('pb-agent-')
@@ -74,7 +74,7 @@ describe('the assembled description with every plugin installed', () => {
     owner(['sync', 'target', 'set', '--kind', 'folder', '--to', target.sync])
     owner(['search', 'embedding', 'set', '--kind', 'hash'])
 
-    // What the examples build on: a pricing page brought in earlier, a site and a support note in the
+    // What the examples build on: a pricing page imported earlier, a site and a support note in the
     // library, and a comparison and the site's next version written next to the agent.
     const shim = tempDir('pb-bin-')
     write(join(shim, 'pneuma-base'), `#!/bin/sh\nexec "${process.execPath}" "${BIN}" "$@"\n`)

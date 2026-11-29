@@ -1,13 +1,13 @@
 // What a deploy plugin shows: its page, in two states (the deploy targets, while nothing is connected;
-// the destination and the things, once it is), and its part of the item panel, as the kernel's
+// the destination and the items, once it is), and its part of the item panel, as the kernel's
 // blocks, with the places a target adds marks, fields and blocks of its own.
 import { posix } from 'node:path'
 import type { IconName } from '../../icons.js'
 import { formOf } from '../../params.js'
-import type { Action, Block, Call, Cell, ItemSection, LibraryPath, ListItem, Tag, ViewAnswer, ViewDecl } from '../../types.js'
+import type { Action, Block, Cell, ItemSection, LibraryPath, ListItem, Tag, ViewAnswer, ViewDecl } from '../../types.js'
 import { SWITCH_PARAMS, switchName } from './commands.js'
-import { connectAction, connectFound, disconnectAction, foundAll, settingAction, type FoundOf } from './connect.js'
-import { look, looks, thingPath, thingsAt, type Kit, type Run } from './reconcile.js'
+import { connectAction, connectFound, disconnectAction, foundAll, plain, settingAction, type FoundOf } from './connect.js'
+import { look, looks, itemPath, itemsAt, type Kit, type Run } from './reconcile.js'
 import type { Look, TargetAdapter, TargetPage } from './target.js'
 import { MEANING, STATUS } from './words.js'
 
@@ -25,18 +25,16 @@ export const viewDecls = (kit: Kit, icon: IconName): ViewDecl[] => [
   ...targetPages(kit).map((p) => ({ id: p.id, title: p.title, icon: p.icon, nav: true, filters: [], with: sitesView(kit) })),
 ]
 
-const action = (label: string, call: Call, inputs: Action['inputs'] = []): Action => ({ label, tone: 'default', confirm: null, inputs, call })
-
 /**
- * The owner's switch for a thing, as the plugin `plugin`'s page offers it: 取消发布 a thing switched on,
- * 发布 one switched off. Null for an archived thing switched off: it is unpublished whatever its switch
+ * The owner's switch for an item, as the plugin `plugin`'s page offers it: 取消发布 an item switched on,
+ * 发布 one switched off. Null for an archived item switched off: it is unpublished whatever its switch
  * says, so it offers no 发布.
  */
 export function switchAction(plugin: string, l: Look): Action | null {
   if (!l.thing.on && l.standing.archived) return null
   const on = !l.thing.on
   const { inputs, call } = formOf({ name: switchName(plugin, on), params: SWITCH_PARAMS }, { fixed: { path: l.thing.path } })
-  return { ...action(on ? '发布' : '取消发布', call, inputs), as: 'icon', icon: 'power' }
+  return { ...plain(on ? '发布' : '取消发布', call, inputs), as: 'icon', icon: 'power' }
 }
 
 const switchActions = (kit: Kit, l: Look): Action[] => [switchAction(kit.name, l)].filter((a) => a !== null)
@@ -58,7 +56,7 @@ const subtitleOf = (all: readonly Look[]) => {
 const addressOf = (url: string): Cell => ({ text: url, mono: true, ...(/^https?:\/\//.test(url) ? { href: url } : {}), copy: true })
 const addressCell = (l: Look): Cell => (l.url ? addressOf(l.url) : { text: '—', muted: true, normal: true })
 
-/** A thing's mark on its row, when it is not as it should be: the target's own first, then the kit's, each with why. Published and unpublished show nothing. */
+/** An item's mark on its row, when it is not as it should be: the target's own first, then the kit's, each with why. Published and unpublished show nothing. */
 function markOf(run: Run, l: Look & { refused?: string | null }): Tag | null {
   const own = run.target?.view?.mark?.(l) ?? null
   if (own !== null) return own
@@ -118,7 +116,7 @@ function destination(run: Run, all: readonly Look[], found: readonly FoundOf[]):
 }
 
 /**
- * The library's directory things nobody declared, as the choice of what to publish: from the first
+ * The library's directory items nobody declared, as the choice of what to publish: from the first
  * page of the register, in the content, newest first, at most 200. Nothing walks the library.
  */
 async function undeclaredDirs(run: Run): Promise<{ value: string; label: string }[]> {
@@ -133,17 +131,17 @@ async function undeclaredDirs(run: Run): Promise<{ value: string; label: string 
     .map((p) => ({ value: p, label: p }))
 }
 
-/** 发布条目: one of the library's directory things, chosen, declared in the owner's name and switched on in one act; a typed path when there is none to choose. */
-async function publishThing(run: Run): Promise<Action> {
+/** 发布条目: one of the library's directory items, chosen, declared in the owner's name and switched on in one act; a typed path when there is none to choose. */
+async function publishItem(run: Run): Promise<Action> {
   const options = await undeclaredDirs(run)
   const { inputs, call } = formOf({ name: switchName(run.kit.name, true), params: SWITCH_PARAMS }, options.length === 0 ? {} : { choices: { path: options }, values: { path: options[0]?.value ?? '' } })
   // The paths say what they are: the choice has no label, its filter field a word for what it finds by.
   const chosen = options.length === 0 ? inputs : inputs.map((i) => ({ ...i, label: '', placeholder: '名称' }))
-  return { ...action('发布条目', call, chosen), icon: 'plus', as: 'primary' }
+  return { ...plain('发布条目', call, chosen), icon: 'plus', as: 'primary' }
 }
 
-/** A thing as a row: its name, its folder in grey, its mark, its address at the end, and its switch. */
-function thingItem(run: Run, l: Look & { refused?: string | null }): ListItem {
+/** An item as a row: its name, its folder in grey, its mark, its address at the end, and its switch. */
+function listItemOf(run: Run, l: Look & { refused?: string | null }): ListItem {
   const { path } = l.thing
   const folder = posix.dirname(path)
   const mark = markOf(run, l)
@@ -162,14 +160,14 @@ export async function sitesPage(run: Run): Promise<ViewAnswer> {
   if (target === null) return { title: kit.title, subtitle: null, blocks: [await whereTo(run)] }
   const all = await looks(run)
   const view = target.view
-  // The things in the content, and an archived one only while something of it is still published.
+  // The items in the content, and an archived one only while something of it is still published.
   const shown = all.filter((l) => run.ctx.tools.regionOf(l.thing.path) === 'content' || l.status === 'pending-unpublish')
   const waiting = all.some((l) => l.status === 'pending' || l.status === 'pending-unpublish')
-  const retry: Action = { ...action('重试', { face: 'owner', command: `${kit.name} sync`, args: { positional: [], flags: {} } }), icon: 'refresh-cw', as: 'icon' }
-  const head: Block = { kind: 'actions', head: true, actions: [await publishThing(run), ...(waiting ? [retry] : [])] }
-  const things: Block = shown.length === 0 ? { kind: 'empty', title: '暂无可部署的条目', hint: null } : { kind: 'list', items: shown.map((l) => thingItem(run, l)) }
+  const retry: Action = { ...plain('重试', { face: 'owner', command: `${kit.name} sync`, args: { positional: [], flags: {} } }), icon: 'refresh-cw', as: 'icon' }
+  const head: Block = { kind: 'actions', head: true, actions: [await publishItem(run), ...(waiting ? [retry] : [])] }
+  const items: Block = shown.length === 0 ? { kind: 'empty', title: '暂无可部署的条目', hint: null } : { kind: 'list', items: shown.map((l) => listItemOf(run, l)) }
   const found = await foundAll(kit, run.ctx)
-  return { title: kit.title, subtitle: subtitleOf(all), blocks: [head, ...(view?.before?.(all) ?? []), destination(run, all, found), things, ...(view?.page?.(all) ?? [])], ...refreshOf(run) }
+  return { title: kit.title, subtitle: subtitleOf(all), blocks: [head, ...(view?.before?.(all) ?? []), destination(run, all, found), items, ...(view?.page?.(all) ?? [])], ...refreshOf(run) }
 }
 
 /** One of the target's own pages, from the same looks as the kit's page; it says so when the configured target does not draw it. */
@@ -190,8 +188,8 @@ type Fields = Extract<Block, { kind: 'fields' }>['fields']
 const shownOnly = (fields: Fields): Fields => fields.filter((f) => f.value.normal !== true)
 
 /**
- * The item panel's section for a thing at `path`: a declared one's mark and address, what its target
- * shows of it, and its switch in the panel's menu; a directory thing in the content nobody declared,
+ * The item panel's section for `path`: a declared one's mark and address, what its target
+ * shows of it, and its switch in the panel's menu; a directory item in the content nobody declared,
  * while a destination is connected, publishing it from the panel's menu; null for anything else.
  */
 export async function itemSection(run: Run, path: LibraryPath): Promise<ItemSection | null> {
@@ -208,7 +206,7 @@ export async function itemSection(run: Run, path: LibraryPath): Promise<ItemSect
   ])
   const fields = shownOnly(view?.fields?.(l) ?? [])
   const meaning = l.status === 'archived' ? MEANING.archived(l) : null
-  // A thing that says nothing has no part in the panel; its switch is still in the panel's menu.
+  // An item that says nothing has no part in the panel; its switch is still in the panel's menu.
   const blocks: Block[] = [
     ...(line.length > 0 ? [{ kind: 'fields' as const, fields: line, line: true as const }] : []),
     ...(fields.length > 0 ? [{ kind: 'fields' as const, fields }] : []),
@@ -218,10 +216,10 @@ export async function itemSection(run: Run, path: LibraryPath): Promise<ItemSect
   return { title: run.kit.title, blocks, actions: switchActions(run.kit, l).map((a) => ({ ...a, as: 'menu' as const })) }
 }
 
-/** A directory thing of the content nobody declared, as the panel of the thing itself shows it: 发布… in its menu, while there is somewhere to publish it. */
+/** A directory item of the content nobody declared, as the panel of the item itself shows it: 发布… in its menu, while there is somewhere to publish it. */
 async function undeclaredSection(run: Run, path: LibraryPath): Promise<ItemSection | null> {
   const { tools } = run.ctx
-  if (run.target === null || tools.regionOf(path) !== 'content' || (await thingPath(tools, path)) !== path || (await thingsAt(tools, [path]))[0] !== 'bundle') return null
+  if (run.target === null || tools.regionOf(path) !== 'content' || (await itemPath(tools, path)) !== path || (await itemsAt(tools, [path]))[0] !== 'bundle') return null
   const { inputs, call } = formOf({ name: switchName(run.kit.name, true), params: SWITCH_PARAMS }, { fixed: { path } })
-  return { title: run.kit.title, blocks: [], actions: [{ ...action('发布…', call, inputs), as: 'menu', confirm: `发布 ${posix.basename(path)} 到 ${run.target.label}？` }] }
+  return { title: run.kit.title, blocks: [], actions: [{ ...plain('发布…', call, inputs), as: 'menu', confirm: `发布 ${posix.basename(path)} 到 ${run.target.label}？` }] }
 }

@@ -270,7 +270,7 @@ describe('the agents page and agent detect', () => {
     fresh()
     put('.claude/x', '')
     put('.cursor/x', '')
-    // None connected yet: one quiet line, and the section's head issues a grant by hand.
+    // None connected yet: one quiet line, and the section's head creates a grant by hand.
     expect(section('已连接的 Agent')).toMatchObject({ blocks: [{ kind: 'text', tone: 'neutral' }], actions: [{ call: { command: 'grant create' } }] })
     expect(section('已连接的 Agent')?.about).toContain(`codex --add-dir ${lib}`)
     ok(run(['agent', 'connect', 'claude-code', '--library', lib, '--area', 'notes', '--read-only']))

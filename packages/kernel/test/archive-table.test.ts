@@ -1,4 +1,4 @@
-// C2, C15, K1, K9: the archive totalization table (ARCHITECTURE "归档"), one row per cell.
+// K1, K9: the archive totalization table (ARCHITECTURE.md「归档」), one row per cell.
 // The kernel distinguishes four states of a path: in neither area, only in the main area, only in
 // _archive/, and in both. "已在归档区" in the architecture table splits into the last two.
 import { existsSync } from 'node:fs'

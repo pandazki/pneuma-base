@@ -67,25 +67,25 @@ beforeAll(async () => {
 afterAll(() => sb.cleanup())
 
 describe('the buttons that give each verb and command a place', () => {
-  it('each does what its call does: bring in a file of this machine, move, record a decision, a note and a basis, publish, note and prune versions, take back and drop held copies, install and uninstall a plugin', async () => {
-    // The files page brings in a file of this machine as brought in, with where it came from, or none when left empty.
+  it('each does what its call does: import a file of this machine, move, record a decision, a note and a basis, publish, note and prune versions, restore and drop copies, install and uninstall a plugin', async () => {
+    // The files page adds a file of this machine as imported, with where it came from, or none when left empty.
     await press(await viewer.view('files'), '从本机添加', { from: join(sb.work, 'paper.txt'), to: 'sources/paper.txt', source: 'https://example.org/paper' })
     expect(await originOf('sources/paper.txt'), '从本机添加').toMatchObject({ kind: 'imported', source: 'https://example.org/paper' })
     await press(await viewer.view('files'), '从本机添加', { from: join(sb.work, 'paper.txt'), to: 'sources/copy.txt' })
     expect(await originOf('sources/copy.txt'), '从本机添加 with no source').toMatchObject({ kind: 'imported', source: null })
 
-    // The item panel moves a thing.
+    // The item panel moves an item.
     await press(await viewer.item('notes/a.md'), '移动', { to: 'notes/b.md' })
     expect([existsSync(join(sb.library, 'notes/a.md')), existsSync(join(sb.library, 'notes/b.md'))], '移动').toEqual([false, true])
 
-    // The ledger’s section records a decision, a note and what a thing was made from.
+    // The ledger’s section records a decision, a note and what an item was made from.
     await press(await viewer.item('notes/b.md'), '添加决策', { text: '用 Paddle' })
     await press(await viewer.item('notes/b.md'), '添加备注', { text: '下周再看' })
     await press(await viewer.item('notes/b.md'), '补充依据', { from: 'sources/paper.txt', outside: '主人在对话里说的' })
     const panel = words(await viewer.item('notes/b.md', { plugin: 'ledger' }))
     for (const said of ['用 Paddle', '下周再看', 'sources/paper.txt', '主人在对话里说的']) expect(panel, said).toContain(said)
 
-    // The panel of a directory thing nobody declared publishes it.
+    // The panel of a directory item nobody declared publishes it.
     await press(await viewer.item('sites/shop'), '发布…')
     expect(words(await viewer.item('sites/shop', { plugin: 'deploy' })), '发布…').toContain('sites-shop')
 
@@ -96,7 +96,7 @@ describe('the buttons that give each verb and command a place', () => {
     const versions = (await sb.owner(['version', 'list', 'notes/plan.md', '--json'])).json.data.versions as { pruned: boolean }[]
     expect(versions.filter((v) => !v.pruned), '仅保留最近版本').toHaveLength(1)
 
-    // The held page takes a held copy back to a new path, and drops them all.
+    // The copies page takes a copy back to a new path, and drops them all.
     const held = await viewer.view('ledger.copies')
     expect(words(held), 'ledger.copies').toContain('notes/plan.md')
     const [restore] = held.outcome === 'shown' ? actionsIn(held.blocks).filter((a) => a.label === '恢复到新路径') : []
@@ -106,7 +106,7 @@ describe('the buttons that give each verb and command a place', () => {
     await press(held, '清除全部历史副本')
     expect(await viewer.view('ledger.copies'), '清除全部历史副本').toMatchObject({ blocks: [{ kind: 'section', title: '历史副本', count: 0 }] })
 
-    // The config page installs a plugin on this machine from a directory, and uninstalls it.
+    // The settings page installs a plugin on this machine from a directory, and uninstalls it.
     const dir = join(sb.work, 'extra')
     mkdirSync(dir)
     writeFileSync(join(dir, 'index.js'), "export default { contract: 2, name: 'extra', cognition: null, storage: [], statements: [], ownerCommands: [] }\n")

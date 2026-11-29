@@ -1,21 +1,21 @@
-// Embedders turn pieces of text into vectors for finding by meaning. Two kinds: `hash`, feature
+// Embeddings turn pieces of text into vectors for finding by meaning. Two kinds: `hash`, feature
 // hashing with no model, and `http`, an OpenAI-compatible /v1/embeddings the owner configures.
 import { createHash } from 'node:crypto'
 import { searchTerms } from '@pneuma-base/kernel'
 
 /**
- * What the owner sets. An http embedder's key is the plugin's secret `key`, on this machine and never
- * in the library. `keyEnv`: the environment variable a record written before named for the key; it is
- * read only to tell the owner the key now lives in the secret.
+ * What the owner sets. An http embedding's key is the plugin's secret `key`, on this machine and never
+ * in the library. `keyEnv`: the environment variable an older record names for the key; it is
+ * read only to tell the owner the key is the secret.
  */
-export type EmbedderConfig = { kind: 'hash' } | { kind: 'http'; url: string; model: string; keyEnv?: string | null }
+export type EmbeddingConfig = { kind: 'hash' } | { kind: 'http'; url: string; model: string; keyEnv?: string | null }
 
-/** The secret an http embedder sends as its bearer token, when the owner set it. */
+/** The secret an http embedding sends as its bearer token, when the owner set it. */
 export const KEY_SECRET = 'key'
 export const SET_KEY = `pneuma-base secret set search ${KEY_SECRET}`
 
-export interface Embedder {
-  /** Vectors from embedders with different ids are not compared; changing the embedder makes all vectors anew. */
+export interface Embedding {
+  /** Vectors made under embeddings with different ids are not compared; changing the embedding makes all vectors anew. */
   readonly id: string
   /** One unit vector per text, in order. Rejects with a message that names what went wrong. */
   embed(texts: readonly string[]): Promise<Float32Array[]>
@@ -57,7 +57,7 @@ function hashVector(text: string): Float32Array {
   return unit(v)
 }
 
-const hashEmbedder: Embedder = { id: `hash-${HASH_DIMENSIONS}-1`, embed: async (texts) => texts.map(hashVector) }
+const hashEmbedding: Embedding = { id: `hash-${HASH_DIMENSIONS}-1`, embed: async (texts) => texts.map(hashVector) }
 
 /** The base address without a trailing slash or /v1, so both `http://host:11434` and `…/v1` work. */
 function baseUrl(url: string): string {
@@ -87,7 +87,7 @@ function vectorsOf(body: unknown, count: number): Float32Array[] {
 }
 
 /** `key`: the secret sent as the bearer token; null sends none. */
-export function httpEmbedder(config: Extract<EmbedderConfig, { kind: 'http' }>, key: string | null, timeoutMs = HTTP_TIMEOUT_MS): Embedder {
+export function httpEmbedding(config: Extract<EmbeddingConfig, { kind: 'http' }>, key: string | null, timeoutMs = HTTP_TIMEOUT_MS): Embedding {
   const base = baseUrl(config.url)
   return {
     id: `http-${createHash('sha256').update(`${base}\n${config.model}`).digest('hex').slice(0, 16)}`,
@@ -111,18 +111,18 @@ export function httpEmbedder(config: Extract<EmbedderConfig, { kind: 'http' }>, 
   }
 }
 
-export function embedderFor(config: EmbedderConfig, key: string | null): Embedder {
-  return config.kind === 'hash' ? hashEmbedder : httpEmbedder(config, key)
+export function embeddingFor(config: EmbeddingConfig, key: string | null): Embedding {
+  return config.kind === 'hash' ? hashEmbedding : httpEmbedding(config, key)
 }
 
-/** For a record that named an environment variable for the key while the secret is not set: where the key lives now. */
-export function movedKey(config: EmbedderConfig | null, key: boolean): string | null {
+/** For a record that named an environment variable for the key while the secret is not set: where the key lives. */
+export function movedKey(config: EmbeddingConfig | null, key: boolean): string | null {
   if (key || config?.kind !== 'http' || !config.keyEnv) return null
   return `密钥之前取自环境变量 ${config.keyEnv}，现改为保存在此插件的密钥中，不再读取环境变量：用 ${SET_KEY} 设置，值从标准输入读取`
 }
 
-/** How the owner reads the embedder; `key`: whether its secret is set on this machine. */
-export function embedderLabel(config: EmbedderConfig | null, key: boolean): string {
+/** How the owner reads the embedding; `key`: whether its secret is set on this machine. */
+export function embeddingLabel(config: EmbeddingConfig | null, key: boolean): string {
   if (config === null) return '未配置 embedding，find 仅进行全文检索'
   if (config.kind === 'hash') return 'hash：特征哈希，无需模型'
   const moved = movedKey(config, key)

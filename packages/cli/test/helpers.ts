@@ -8,7 +8,7 @@ import { commandLine, type CommandLine, type Result } from '../../sdk/dist/testk
 const BIN = fileURLToPath(new URL('../dist/bin.js', import.meta.url))
 /** The command line, run in this process as `node bin.js` runs it in its own; with the test-only plugins `recorder`, `thrower`, `pager` and `asker` added to its table. */
 export const CLI = commandLine(BIN)
-export const CLI_WITH_TEST_PLUGINS = commandLine(BIN, { module: new URL('./fixtures/with-test-plugins.ts', import.meta.url).href, name: 'table' })
+const CLI_WITH_TEST_PLUGINS = commandLine(BIN, { module: new URL('./fixtures/with-test-plugins.ts', import.meta.url).href, name: 'table' })
 
 /** A feed's groups and the groups under them, such as the activity page's days and each day's scenes. */
 export const feedGroupsIn = (groups: readonly any[]): any[] => groups.flatMap((g) => [g, ...feedGroupsIn(g.groups ?? [])])
@@ -18,7 +18,7 @@ export const feedRowsIn = (groups: readonly any[]): any[] => feedGroupsIn(groups
 
 /**
  * Every fact a plugin's records hold, as written: every .jsonl file under its facts/, in the dated
- * layout storage writes (STORAGE.md「放记录的地方：操作」) and the layout by scene it still reads.
+ * layout storage writes (STORAGE.md「放记录的地方：操作」) and the layout by scene, which it reads as well.
  */
 export function factsOf(lib: string, plugin = 'ledger'): any[] {
   const dir = join(lib, '.pneuma-base', plugin, 'facts')

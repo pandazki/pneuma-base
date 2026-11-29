@@ -12,7 +12,7 @@ type Kept = { value: unknown; fields?: Record<string, string> } | null
 /** How many keys one read of storage asks for. */
 const GET_PAGE = 1000
 /** How many rows one page of a range read brings. */
-export const RANGE_PAGE = 1000
+const RANGE_PAGE = 1000
 
 /** The rows of a range read page by page, `limit` at a time. */
 export async function* pagesOf<V>(records: Pick<RecordPlace, 'under'>, table: string, prefix: string, limit = RANGE_PAGE, after?: string): AsyncGenerator<Row<V>[]> {

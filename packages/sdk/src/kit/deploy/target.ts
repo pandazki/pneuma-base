@@ -96,7 +96,7 @@ export interface TargetAdapter<D = unknown, S extends SecretDecl = SecretDecl> {
    * several kinds, a required flag is required once its kind is chosen.
    */
   readonly params: readonly FlagParam[]
-  /** The secrets it reads through `TargetEnv.secret`. The plugin declares them, so `secret set` and the configuration page know them. */
+  /** The secrets it reads through `TargetEnv.secret`. The plugin declares them, so `secret set` and the settings page know them. */
   readonly secrets?: readonly S[]
   /**
    * The secret `target set` takes typed hidden, never as a flag: `name` is one of `secrets`. `configure`
@@ -106,7 +106,7 @@ export interface TargetAdapter<D = unknown, S extends SecretDecl = SecretDecl> {
   readonly asked?: { readonly name: string; readonly hint: string }
   /** Destinations of this kind on this machine, each connected by `target set --kind <kind>` with its `values`. Reads only what finding them needs. */
   readonly found?: (ctx: PluginContext) => Promise<readonly Found[]>
-  /** A paragraph the plugin's cognition section carries while this kind is connected: what it asks of what goes online. */
+  /** A paragraph the plugin's cognition section carries while this kind is connected: what it asks of what is published. */
   readonly cognition?: string
   /** Its own pages, each a navigation entry beside the kit's page. Names are lower-case letters, digits and dashes, and not `sites`. */
   readonly views?: readonly TargetPage[]
@@ -152,7 +152,7 @@ export interface Target<D = unknown> {
   readonly settings?: readonly { readonly flag: string; readonly hint: string; readonly value: string }[]
   /** The site name of a library path. Without it, the kit's `siteName`. */
   readonly siteName?: (path: LibraryPath) => SiteName
-  /** The content id of a thing's files. Without it, the kernel fingerprint. */
+  /** The content id of an item's files. Without it, the kernel fingerprint. */
   readonly identify?: (files: readonly SiteFile[]) => Promise<ContentId>
   /** Publishes the directory under the site name, replacing what the site served; answers its address. */
   readonly publish: (site: SiteName, dir: string, meta: PublishMeta) => Promise<{ url: string | null }>
@@ -165,8 +165,8 @@ export interface Target<D = unknown> {
    * published or removed, so a target that remembers answers must forget what changed.
    *
    * When it is asked, against the views: a page (the kit's or one of the target's own) asks once, for
-   * the sites of every declared thing, and only then calls the view functions; the item panel asks for
-   * its thing's sites, then calls `fields` and `item`. Every view function gets the look the answer
+   * the sites of every declared item, and only then calls the view functions; the item panel asks for
+   * its item's sites, then calls `fields` and `item`. Every view function gets the look the answer
    * made, with that answer's `detail`, so none runs before the answer it draws. Hooks and commands ask
    * with `detail` false and call no view function.
    */
@@ -187,7 +187,7 @@ export interface TargetView<D = unknown> {
   readonly before?: (all: readonly Look<D>[]) => Block[]
   /** Blocks after the kit's sections on its page; a `custom` one needs the plugin's `ui`. */
   readonly page?: (all: readonly Look<D>[]) => Block[]
-  /** The blocks of each of the adapter's `views`, by name, from every declared thing as it stands. */
+  /** The blocks of each of the adapter's `views`, by name, from every declared item as it stands. */
   readonly pages?: Readonly<Record<string, (all: readonly Look<D>[]) => Block[]>>
   /** Blocks at the end of the item panel's section. */
   readonly item?: (l: Look<D>) => Block[]
@@ -201,11 +201,11 @@ export interface TargetView<D = unknown> {
 export type Status = State | 'unknown'
 
 /**
- * A declared thing as it stands: the decision's inputs, what the target holds for it, and the state
+ * A declared item as it stands: the decision's inputs, what the target holds for it, and the state
  * they make. `site` is the name it has or would have, null while archived; `url` is where the target
  * serves it, preferring that name; `unreachable` says why the target could not tell what it serves.
  * `detail` is what `serving` told of its site: the one it is served under (preferring its name), else
- * the name its path has, or for an archived thing had; null without one, and outside a page or panel.
+ * the name its path has, or for an archived item had; null without one, and outside a page or panel.
  */
 export type Look<D = unknown> = {
   readonly thing: Declared

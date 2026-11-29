@@ -1,13 +1,13 @@
-// What the search plugin knows of the library: the things it heard registered, from facts in its record
+// What the search plugin knows of the library: the items it heard registered, from facts in its record
 // place, and what it read of each, in rows derived from them. The facts are the body; the rows are a
 // cache storage keeps, derived from the facts after a cursor and saved with it in one commit (STORAGE.md
-// section 5). What was registered before the plugin was added it learns by catching up, from the register.
+// section 5). What was registered before the plugin was enabled it learns by backfilling, from the register.
 //
-//   things   each registered thing by its path: a file, or a directory thing (`bundle`)
-//   pending  the things to read: heard of, or changed, and not read since
+//   items   each registered item by its path: a file, or a directory item (`bundle`)
+//   pending  the items to read: heard of, or changed, and not read since
 //   tokens   what the index read: a row per place, its key the place and its field `token` the state
-//            storage gave when it was read (`empty` where nothing was), the value the thing it belongs
-//            to. A directory thing has a row for itself, each directory inside and each file. Storage
+//            storage gave when it was read (`empty` where nothing was), the value the item it belongs
+//            to. A directory item has a row for itself, each directory inside and each file. Storage
 //            compares them (`look`, `lookRows`); the plugin never reads a token.
 //   meta     `index`: the index the rows describe; `mark`: storage's change mark, kept from its last answer
 import { type AcceptedPut, type LibraryPath, type Looked, type Place, type PluginContext, type RecordPlace, type Row } from '@pneuma-base/kernel'
@@ -18,13 +18,13 @@ export type Fact =
   | { kind: 'moved'; from: LibraryPath; to: LibraryPath; bundle: boolean }
   | { kind: 'gone'; paths: LibraryPath[] }
 
-export type Thing = { bundle: boolean }
-/** How a read of a thing ended, kept on its own place's row. */
+export type Item = { bundle: boolean }
+/** How a read of an item ended, kept on its own place's row. */
 export type Outcome = { state: 'read' } | { state: 'gone' } | { state: 'too_many'; atLeast: number } | { state: 'unreadable'; reason: string }
-/** A row of `tokens`: the thing the place belongs to, and on the thing's own place how its read ended. */
+/** A row of `tokens`: the item the place belongs to, and on the item's own place how its read ended. */
 export type Observed = { thing: LibraryPath; outcome?: Outcome }
 
-export const THINGS = 'things'
+export const ITEMS = 'things'
 export const PENDING = 'pending'
 export const TOKENS = 'tokens'
 const META = 'meta'
@@ -42,23 +42,23 @@ const isPath = (v: unknown): v is LibraryPath => typeof v === 'string' && v !== 
 function factOf(raw: unknown): Fact | null {
   if (!isObject(raw)) return null
   if (raw.kind === 'seen' && Array.isArray(raw.things)) {
-    const things = raw.things.flatMap((t) => (isObject(t) && isPath(t.path) && typeof t.bundle === 'boolean' ? [{ path: t.path, bundle: t.bundle }] : []))
-    return { kind: 'seen', things }
+    const items = raw.things.flatMap((t) => (isObject(t) && isPath(t.path) && typeof t.bundle === 'boolean' ? [{ path: t.path, bundle: t.bundle }] : []))
+    return { kind: 'seen', things: items }
   }
   if (raw.kind === 'moved' && isPath(raw.from) && isPath(raw.to) && typeof raw.bundle === 'boolean') return { kind: 'moved', from: raw.from, to: raw.to, bundle: raw.bundle }
   if (raw.kind === 'gone' && Array.isArray(raw.paths)) return { kind: 'gone', paths: raw.paths.filter(isPath) }
   return null
 }
 
-/** The fact a put makes: what it registered or placed, or where it moved a thing. `known`: the paths of a register-files already registered. */
+/** The fact a put makes: what it registered or placed, or where it moved an item. `known`: the paths of a register-files already registered. */
 export function factOfPut(req: AcceptedPut, known: ReadonlySet<string> = new Set()): Fact | null {
   switch (req.kind) {
     case 'register':
     case 'place':
       return { kind: 'seen', things: [{ path: req.path, bundle: req.now.kind === 'bundle' }] }
     case 'register-files': {
-      const things = req.files.filter((f) => !known.has(f.path)).map((f) => ({ path: f.path, bundle: f.now.kind === 'bundle' }))
-      return things.length === 0 ? null : { kind: 'seen', things }
+      const items = req.files.filter((f) => !known.has(f.path)).map((f) => ({ path: f.path, bundle: f.now.kind === 'bundle' }))
+      return items.length === 0 ? null : { kind: 'seen', things: items }
     }
     case 'move':
       return { kind: 'moved', from: req.from, to: req.path, bundle: req.now.kind === 'bundle' }
@@ -113,36 +113,36 @@ export class Writes {
   }
 }
 
-export const putPending = (w: Writes, path: LibraryPath, thing: Thing) => w.set(PENDING, path, thing, { kind: thing.bundle ? 'bundle' : 'file' })
-/** A row of `tokens`; the thing's own place carries how the read ended, which `state` lets be counted. */
+const putPending = (w: Writes, path: LibraryPath, item: Item) => w.set(PENDING, path, item, { kind: item.bundle ? 'bundle' : 'file' })
+/** A row of `tokens`; the item's own place carries how the read ended, which `state` lets be counted. */
 export const putToken = (w: Writes, place: Place, token: string, value: Observed) =>
   w.set(TOKENS, place, value, { token, ...(value.outcome ? { state: value.outcome.state } : {}) })
 
 const identityOf = (index: SearchIndex) => `${ROWS}:${index.id}`
 
-/** Folds one page of facts: the row writes and what the index is to do, in order. A directory thing registered swallows the things inside it. */
+/** Folds one page of facts: the row writes and what the index is to do, in order. A directory item registered swallows the items inside it. */
 async function folded(records: RecordPlace, facts: readonly Fact[]): Promise<{ writes: Writes; ops: IndexOp[] }> {
   const writes = new Writes()
   const ops: IndexOp[] = []
   const forget = (path: LibraryPath) => {
-    for (const table of [THINGS, PENDING, TOKENS]) writes.set(table, path, null)
+    for (const table of [ITEMS, PENDING, TOKENS]) writes.set(table, path, null)
     ops.push({ op: 'forget', path })
   }
-  const learn = (path: LibraryPath, thing: Thing) => {
-    writes.set(THINGS, path, thing)
-    putPending(writes, path, thing)
+  const learn = (path: LibraryPath, item: Item) => {
+    writes.set(ITEMS, path, item)
+    putPending(writes, path, item)
   }
   for (const f of facts) {
     if (f.kind === 'gone') for (const p of f.paths) forget(p)
     else if (f.kind === 'moved') {
-      for (const table of [THINGS, PENDING, TOKENS]) for (const p of [f.from, f.to]) writes.set(table, p, null)
+      for (const table of [ITEMS, PENDING, TOKENS]) for (const p of [f.from, f.to]) writes.set(table, p, null)
       ops.push({ op: 'move', from: f.from, to: f.to })
       learn(f.to, { bundle: f.bundle })
     } else
       for (const t of f.things) {
         if (t.bundle) {
-          for await (const page of pagesUnder<Thing>(records, THINGS, `${t.path}/`)) for (const r of page) forget(r.key as LibraryPath)
-          for (const key of writes.keysUnder(THINGS, `${t.path}/`)) forget(key as LibraryPath)
+          for await (const page of pagesUnder<Item>(records, ITEMS, `${t.path}/`)) for (const r of page) forget(r.key as LibraryPath)
+          for (const key of writes.keysUnder(ITEMS, `${t.path}/`)) forget(key as LibraryPath)
         }
         learn(t.path, { bundle: t.bundle })
       }
@@ -153,7 +153,7 @@ async function folded(records: RecordPlace, facts: readonly Fact[]): Promise<{ w
 /**
  * Brings the rows up to the facts, a page at a time, each saved with its cursor while nobody saved
  * first; the index moves and forgets with them, before the rows say so. Rows of another index or of an
- * older shape are dropped first, and every registered thing is read again.
+ * older shape are dropped first, and every registered item is read again.
  */
 export async function fold(ctx: PluginContext, index: SearchIndex): Promise<void> {
   const records = ctx.tools.storage.records
@@ -214,7 +214,7 @@ async function differingEverywhere(store: Store): Promise<Place[]> {
 
 /**
  * The places storage named as changed, compared with the rows that expect something at them: the row
- * at each place and above it (a file new in a directory thing changes its directory), and the things
+ * at each place and above it (a file new in a directory item changes its directory), and the items
  * below a place that stands for its directory.
  */
 async function differingAt(store: Store, places: readonly Place[]): Promise<Place[]> {
@@ -222,7 +222,7 @@ async function differingAt(store: Store, places: readonly Place[]): Promise<Plac
   for (const p of places) for (const k of [p, ...ancestors(p)]) keys.add(k)
   const rows = await rowsOf<Observed>(store.records, TOKENS, keys)
   const below = new Set<Place>()
-  for (const p of places.filter((p) => !rows.has(p))) for await (const page of pagesUnder<Thing>(store.records, THINGS, `${p}/`)) for (const r of page) below.add(r.key)
+  for (const p of places.filter((p) => !rows.has(p))) for await (const page of pagesUnder<Item>(store.records, ITEMS, `${p}/`)) for (const r of page) below.add(r.key)
   for (const [key, row] of await rowsOf<Observed>(store.records, TOKENS, below)) rows.set(key, row)
   const expected = [...rows.values()].flatMap((r) => (r.fields?.token === undefined ? [] : [{ place: r.key, token: r.fields.token }]))
   const out: Place[] = []
@@ -231,9 +231,9 @@ async function differingAt(store: Store, places: readonly Place[]): Promise<Plac
 }
 
 /**
- * Learns what changed since the kept mark and makes the things there pending: from the places storage
+ * Learns what changed since the kept mark and makes the items there pending: from the places storage
  * names, or, when it cannot say, from every row of `tokens` compared inside storage. A row of a place
- * no registered thing expects any more is dropped.
+ * no registered item expects any more is dropped.
  */
 export async function noticeChanges(ctx: PluginContext): Promise<void> {
   const store = ctx.tools.storage
@@ -242,18 +242,18 @@ export async function noticeChanges(ctx: PluginContext): Promise<void> {
   const places = changes.places !== null && changes.places.length <= PLACES_MAX ? await differingAt(store, changes.places) : await differingEverywhere(store)
   const writes = new Writes()
   const rows = await rowsOf<Observed>(store.records, TOKENS, places)
-  const things = await rowsOf<Thing>(store.records, THINGS, [...rows.values()].map((r) => r.value.thing))
+  const items = await rowsOf<Item>(store.records, ITEMS, [...rows.values()].map((r) => r.value.thing))
   for (const [place, row] of rows) {
-    const thing = things.get(row.value.thing)?.value
-    if (thing === undefined || (!thing.bundle && place !== row.value.thing)) writes.set(TOKENS, place, null)
-    else putPending(writes, row.value.thing, thing)
+    const item = items.get(row.value.thing)?.value
+    if (item === undefined || (!item.bundle && place !== row.value.thing)) writes.set(TOKENS, place, null)
+    else putPending(writes, row.value.thing, item)
   }
   if (writes.size === 0 && changes.mark === mark) return
   writes.set(META, 'mark', changes.mark)
   await store.records.put(writes.rows())
 }
 
-/** How many things are to be read, and how many directory things have more files than one thing takes. */
+/** How many items are to be read, and how many directory items have more files than one item takes. */
 export async function counts(ctx: PluginContext): Promise<{ pending: number; tooMany: number }> {
   const records = ctx.tools.storage.records
   const [files, bundles, tooMany] = await Promise.all([records.count(PENDING, 'kind', 'file'), records.count(PENDING, 'kind', 'bundle'), records.count(TOKENS, 'state', 'too_many')])

@@ -181,7 +181,7 @@ test('the context menu: the library’s archive, move and rename in place; a tim
   await page.keyboard.press('Enter')
   await expect(row(/notes\.md/)).toBeVisible()
   await expect(row(/b-notes\.md/)).toHaveCount(0)
-  // The library's move: the thing keeps where it came from.
+  // The library's move: the item keeps where it came from.
   expect(pb.run(['--library', lib, 'inspect', 'inbox/notes.md']).stdout).toContain('导入 · 所有者')
 
   // F2 renames too; Escape leaves the name as it was. Several selected: only what applies to all.

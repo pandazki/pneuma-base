@@ -34,7 +34,7 @@ export function takenBy(plugin: Plugin, holders: readonly Plugin[]): { claim: Cl
 }
 
 /**
- * The installed plugins in configuration order, each without the names an earlier one claims, as a
+ * The enabled plugins in configuration order, each without the names an earlier one claims, as a
  * configuration edited by hand or synced can have them. Each name left out is a problem of the later
  * plugin, listed in every answer as a broken plugin is (K8).
  */

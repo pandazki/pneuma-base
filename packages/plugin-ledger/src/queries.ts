@@ -1,12 +1,12 @@
-// What the views and commands ask of the rows, each a few asks bounded by what it shows: a thing by
+// What the views and commands ask of the rows, each a few asks bounded by what it shows: an item by
 // its id or path, the items and scenes a page names, one kind of what needs looking at, the news since
 // an actor was last here. Nothing here folds or looks; the caller brought the rows up first.
-import type { Instant, LibraryPath, PluginContext, Row } from '@pneuma-base/kernel'
+import { TEXT_ROWS, type Instant, type LibraryPath, type PluginContext, type Row } from '@pneuma-base/kernel'
 import { actorKey, inOrder, type Fact, type FactActor, type ItemId, type SceneId } from './facts.js'
-import { archived, stateOfRow, type ActorRow, type HeldRow, type HistoryRow, type ItemRow, type MarkRow, type SceneRow, type SeenRow } from './model.js'
+import { archived, stateOfRow, type ActorRow, type CopyRow, type HistoryRow, type ItemRow, type MarkRow, type SceneRow, type SeenRow } from './model.js'
 import { pagesOf, wherePages, type Records } from './rows.js'
 import { basisMarks } from './settle.js'
-import { doingAt, itemsOf, LIST_LIMIT, SINCE_LIMIT, STANDING_ORDER, type BasisView, type ItemView, type LastLook, type Lookup, type StandingKind, type StandingList, type Version } from './views.js'
+import { taskAt, itemsOf, LIST_LIMIT, STATUS_ORDER, type BasisView, type ItemView, type LastLook, type Lookup, type StatusKind, type StatusList, type Version } from './views.js'
 
 type Read = Pick<Records, 'get' | 'under' | 'where' | 'count'>
 
@@ -61,12 +61,12 @@ export async function scenesNamed(records: Read, input: string, limit = 10): Pro
   return { scenes: page.rows.map((r) => r.value), more: page.more !== null }
 }
 
-// ---- one thing ----
+// ---- one item ----
 
 /** How many rows of an item's history inspect and the panel read at most. */
 const HISTORY = 1000
 
-/** An item as inspect and the item panel show it, from its rows: its sources with their marks, what was made from it, its versions and what was said, its held copies. */
+/** An item as inspect and the item panel show it, from its rows: its sources with their marks, what was generated from it, its versions and what was said, its copies. */
 export async function itemViewOf(records: Read, item: ItemRow): Promise<ItemView> {
   const tx = { get: async <V>(table: string, key: string) => (await getAll<V>(records, table, [key])).get(key) }
   const bundle = item.absorbedInto === null ? undefined : await tx.get<ItemRow>('items', item.absorbedInto)
@@ -90,7 +90,7 @@ export async function itemViewOf(records: Read, item: ItemRow): Promise<ItemView
     history.push(...page.map((r) => r.value))
     if (history.length >= HISTORY) break
   }
-  const held = await heldOf(records, item.id)
+  const copies = await copiesOf(records, item.id)
   const absorbedInto = bundle?.path ?? null
   const scene = await tx.get<SceneRow>('scenes', item.entered.scene)
   const looked = item.bundle ? ((await tx.get<LastLook>('meta', 'looked')) ?? null) : null
@@ -101,7 +101,7 @@ export async function itemViewOf(records: Read, item: ItemRow): Promise<ItemView
     origin: item.origin,
     entered: item.entered,
     earlier: item.earlier,
-    doing: doingAt(scene, item.entered.at),
+    doing: taskAt(scene, item.entered.at),
     basis,
     outside: item.basis.outside,
     dependents,
@@ -109,7 +109,7 @@ export async function itemViewOf(records: Read, item: ItemRow): Promise<ItemView
     state: stateOfRow(item, bundle),
     fingerprint: item.fingerprint,
     versions: history.filter((h): h is Version => h.kind === 'version'),
-    held: held.map((h) => h.path),
+    held: copies.map((h) => h.path),
     archived: archived(item),
     absorbedInto,
     unknownOrigin: item.unknownOrigin,
@@ -126,10 +126,10 @@ function saidOf(item: ItemRow, history: readonly HistoryRow[], scene: SceneRow |
   return merged.map((x) => ({ flavor: x.flavor, text: x.text, at: x.at, scene: x.scene, actor: x.actor, about: x.about === null ? null : x.about === item.id ? item.path : x.about }))
 }
 
-/** The held copies of one item, from their rows. */
-export async function heldOf(records: Pick<Records, 'under'>, item: ItemId): Promise<HeldRow[]> {
-  const out: HeldRow[] = []
-  for await (const page of pagesOf<HeldRow>(records, 'held', `${item}|`)) out.push(...page.map((r) => r.value))
+/** The copies of one item, from their rows. */
+export async function copiesOf(records: Pick<Records, 'under'>, item: ItemId): Promise<CopyRow[]> {
+  const out: CopyRow[] = []
+  for await (const page of pagesOf<CopyRow>(records, 'held', `${item}|`)) out.push(...page.map((r) => r.value))
   return out
 }
 
@@ -143,7 +143,7 @@ const COUNT_CAP = 10_000
  * One kind of what needs looking at: `limit` rows by key after `after` (from an earlier answer), how
  * many there are in all, and where the next ones start; archived ones only when asked.
  */
-export async function standingList(records: Read, kind: StandingKind, includeArchived: boolean, limit = LIST_LIMIT, after?: string): Promise<StandingList & { after: string | null }> {
+export async function statusList(records: Read, kind: StatusKind, includeArchived: boolean, limit = LIST_LIMIT, after?: string): Promise<StatusList & { after: string | null }> {
   const fields = (includeArchived ? ['-', 'a'] : ['-']).map((flag) => `${kind}:${flag}`)
   const rows: MarkRow[] = []
   let count = 0
@@ -161,8 +161,8 @@ export async function standingList(records: Read, kind: StandingKind, includeArc
 }
 
 /** Every kind of what needs looking at, each with its first rows and how many. */
-export async function standingLists(records: Read, includeArchived: boolean, limit = LIST_LIMIT, kinds: readonly StandingKind[] = STANDING_ORDER): Promise<(StandingList & { after: string | null })[]> {
-  return Promise.all(kinds.map((k) => standingList(records, k, includeArchived, limit)))
+export async function statusLists(records: Read, includeArchived: boolean, limit = LIST_LIMIT, kinds: readonly StatusKind[] = STATUS_ORDER): Promise<(StatusList & { after: string | null })[]> {
+  return Promise.all(kinds.map((k) => statusList(records, k, includeArchived, limit)))
 }
 
 /** The open directories with more entries than one look lists, and at least how many more. */
@@ -171,7 +171,7 @@ export async function partialDirs(records: Read): Promise<{ dir: string; atLeast
   return page.rows.map((r) => ({ dir: r.key, atLeast: r.value.more }))
 }
 
-/** The open directories with loose files nobody registered or left, page by page. */
+/** The open directories with loose files nobody registered or dismissed, page by page. */
 export async function* looseDirs(records: Read): AsyncGenerator<Row<SeenRow>[]> {
   yield* wherePages<SeenRow>(records, 'seen', 'loose', 'y', 200)
 }
@@ -183,10 +183,10 @@ const SCAN_LIMIT = 2000
 const NEWS_PAGE = 200
 
 /**
- * When this actor was last here: its latest look (a check, or the owner's 都看过了), else, before it
+ * When this actor was last here: its latest look (a check, or the owner's 全部标为已读), else, before it
  * ever looked, its latest fact in another scene; null when it never was.
  */
-export function lastHereOf(row: ActorRow | undefined, current: SceneId): Instant | null {
+function lastHereOf(row: ActorRow | undefined, current: SceneId): Instant | null {
   if (row === undefined) return null
   if (row.checked !== null) return row.checked
   if (row.last.scene !== current) return row.last.at
@@ -213,7 +213,7 @@ export async function newsSince(records: Read, me: FactActor, current: SceneId, 
       if (actorKey(f.actor) === mine || f.scene === current) continue
       if (!explicit && f.kind === 'owner.op' && f.setup && (firstSeen === null || f.at <= firstSeen)) continue
       found.push(f)
-      if (found.length >= SINCE_LIMIT) break scan
+      if (found.length >= TEXT_ROWS) break scan
     }
     if (read >= SCAN_LIMIT) break
   }

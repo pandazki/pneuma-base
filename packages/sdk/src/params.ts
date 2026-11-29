@@ -42,7 +42,7 @@ export type FixedValue = string | readonly string[] | boolean
  * The inputs and call of a form for an owner command. Each argument not in `fixed` is one input,
  * labelled with its hint, with its pattern and options; a list or `many` one takes a value per line,
  * a boolean is a choice of 否 or 是. `values` fills inputs before the person sees them; `choices`
- * makes an input a choice of the values that make sense on this page, such as the versions a thing has.
+ * makes an input a choice of the values that make sense on this page, such as the versions an item has.
  * The command's `secret` is a last, hidden input, sent as the call's standard input, unless `fixed`
  * gives its name `false`.
  */

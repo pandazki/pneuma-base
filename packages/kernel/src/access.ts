@@ -1,7 +1,7 @@
 import { isWithin, originalPath, parseLibraryPath, regionOf } from './paths.js'
 import type { Context, LibraryPath } from '@pneuma-base/sdk'
 
-export type Writable = { ok: true; path: LibraryPath } | { ok: false; reason: 'outside-library' | 'outside-grant' }
+type Writable = { ok: true; path: LibraryPath } | { ok: false; reason: 'outside-library' | 'outside-grant' }
 
 /**
  * The gate for agent-face writes. A path must lie in the library's content (not the kernel's files,
@@ -23,8 +23,8 @@ export function mayWrite(ctx: Context, path: LibraryPath): boolean {
 }
 
 /**
- * Whether the caller may read a thing's content: inside its grant's area, read-only or not; an
- * archived thing by the path it came from. Facts are no content: every verb gives them as before.
+ * Whether the caller may read an item's content: inside its grant's area, read-only or not; an
+ * archived item by the path it came from. Facts are no content: every verb gives them, whatever the grant's area.
  */
 export function mayRead(ctx: Context, path: LibraryPath): boolean {
   const { actor } = ctx

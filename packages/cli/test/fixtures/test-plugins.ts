@@ -21,7 +21,7 @@ async function writeOwn(ctx: PluginContext, place: string, text: string): Promis
 }
 
 /** One line per event it observes, in `.pneuma-base/recorder/events.jsonl`. */
-export function describeEvent(event: Event): string {
+function describeEvent(event: Event): string {
   const what = event.face === 'agent' ? event.verb : event.command
   return JSON.stringify({ face: event.face, what, outcome: 'outcome' in event.result ? event.result.outcome : undefined })
 }
@@ -82,13 +82,13 @@ const owner = (command: string, positional: string[] = [], flags: Record<string,
 const count = async (ctx: PluginContext) => Number((await readOwn(ctx, 'count')) ?? '0')
 
 /** A long outside address, for a cell that has to be cut. */
-export const LONG_URL = 'http://127.0.0.1:18080/apps/a-rather-long-application-name-for-the-demo-site/index.html'
+const LONG_URL = 'http://127.0.0.1:18080/apps/a-rather-long-application-name-for-the-demo-site/index.html'
 
 const bump: Action = { label: '加一', tone: 'default', confirm: '把计数加一？', inputs: [], call: owner('pager bump') }
 const counter = (data: unknown, entry = 'counter.html'): Block => ({ kind: 'custom', entry, height: 140, text: `计数：${JSON.stringify(data)}`, data, actions: { bump } })
 
-/** The view with each thing the first tier added, and the second tier's own page. */
-async function newThings(ctx: PluginContext): Promise<Block[]> {
+/** Links, an outside page, a timeline with actions, an input with a pattern, and the plugin's own page, found and missing. */
+async function newItems(ctx: PluginContext): Promise<Block[]> {
   const toFile = { view: 'item', params: { path: 'pager.md' }, target: 'panel' as const }
   const site = (key: string, url: string, link: typeof toFile | null = null) => ({ key, cells: { name: { text: key }, address: { text: url, mono: true, href: url, copy: true as const } }, link, actions: [] })
   return [
@@ -145,7 +145,7 @@ const pick: OwnerCommand = {
   run: async (args) => ({ outcome: 'done', text: `选了 ${JSON.stringify(args.values)}，密钥 ${((await args.secret()) ?? '').length} 个字` }),
 }
 
-/** The newest marks: a tag that says why, a row's second cell, and a form whose fields follow a choice. */
+/** Marks: a tag that says why, a row's second cell, and a form whose fields follow a choice. */
 function marks(): Block[] {
   const address = (path: string) => ({ text: `https://space.example.com/apps/${path}/`, href: `https://space.example.com/apps/${path}/`, copy: true as const, mono: true as const })
   const sites = Array.from({ length: 30 }, (_, i) => ({ value: `sites/site-${i + 1}`, label: `sites/site-${i + 1}` }))
@@ -164,7 +164,7 @@ function marks(): Block[] {
   ]
 }
 
-/** Declares one view that uses every kind of block, and one kind no page knows; one with each newer thing; and two for how often a view is asked. */
+/** Declares one view that uses every kind of block, and one kind no page knows; one of links and its own page; one of marks; and two for how often a view is asked. */
 export const pager: Plugin = {
   contract: 2,
   name: pluginName('pager'),
@@ -199,7 +199,7 @@ export const pager: Plugin = {
   ],
   onItemView: async (path) => ({ title: '插件 pager 画的', blocks: [counter({ count: 0, note: `面板里的 ${path}` })] }),
   onView: async (req, ctx) => {
-    if (req.view === 'pager.new') return { title: '新的块', subtitle: '链接、外部页面、带动作的时间线、带校验的输入、插件自己画的页', blocks: await newThings(ctx) }
+    if (req.view === 'pager.new') return { title: '新的块', subtitle: '链接、外部页面、带动作的时间线、带校验的输入、插件自己画的页', blocks: await newItems(ctx) }
     if (req.view === 'pager.still') return { title: '不自己更新的页', subtitle: null, blocks: [{ kind: 'text', text: '只在库变了或做了操作之后才重取。', tone: 'neutral' }] }
     if (req.view === 'pager.marks') return { title: '标记和第二格', subtitle: null, blocks: marks() }
     if (req.view === 'pager.ticking') return { title: '自己更新的页', subtitle: null, blocks: [{ kind: 'text', text: '每 5 秒重取一次。', tone: 'neutral' }], refresh: 5 }
@@ -258,7 +258,7 @@ const yes: Action = { label: '上线', tone: 'default', confirm: null, inputs: [
 const no: Action = { label: '不上线', tone: 'default', confirm: null, inputs: [], call: owner('asker no') }
 const undo: Action = { label: '取回', tone: 'default', confirm: null, inputs: [], call: { face: 'agent', verb: 'archive', request: { kind: 'unarchive', path: '_archive/old.md' } } }
 
-/** Asks the owner one thing until answered, adds a line to the home page, and has one page of the newer blocks with counted filter options. */
+/** Asks the owner one thing until answered, adds a line to the home page, and has one page of stats, a tree, feeds, asks and a chart, with counted filter options. */
 export const asker: Plugin = {
   contract: 2,
   name: pluginName('asker'),

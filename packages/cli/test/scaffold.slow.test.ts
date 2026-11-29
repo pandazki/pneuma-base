@@ -1,9 +1,9 @@
-// B1, B5, B6: a third party's whole loop, from nothing to a plugin in a library. The command line
+// A third party's whole loop, from nothing to a plugin in a library. The command line
 // comes from its package file, installed with no registry, so nothing reaches into this repository.
 // For each kind, its `plugin new` writes a project, which is moved elsewhere before anything else; it
 // installs its dependencies (the two package files, and the bundler, the type checker and Node's types
 // from the registry), builds, passes its own tests, and installs into a temporary home, where a library
-// adds it, calls its command and opens its view.
+// enables it, calls its command and opens its view.
 // Slow and needs the registry, so it runs with `pnpm test:slow`, not `pnpm test`.
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'

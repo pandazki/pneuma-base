@@ -135,8 +135,6 @@ html[data-window='inactive'] .path-crumbs h1 {
   -webkit-user-select: none;
 }
 
-/* ---- the icons ---- */
-
 .icons-card {
   padding: 4px 0 0;
 }
@@ -287,8 +285,6 @@ html[data-window='inactive'] .tile[aria-selected='true'] .tile-name {
   pointer-events: none;
 }
 
-/* ---- renaming in place ---- */
-
 .rename-field {
   width: 100%;
   min-width: 80px;
@@ -304,25 +300,6 @@ html[data-window='inactive'] .tile[aria-selected='true'] .tile-name {
 }
 .tile .rename-field {
   text-align: center;
-}
-
-/* ---- opening a conversation again: an icon after what names the scene ---- */
-
-.reopen.icon-btn {
-  width: 22px;
-  height: 22px;
-  margin: -3px 0 -3px 2px;
-  vertical-align: middle;
-}
-.reopen.icon-btn > svg {
-  width: 14px;
-  height: 14px;
-}
-.feed-row .reopen {
-  opacity: 0;
-}
-.feed-row:is(:hover, :focus-within) .reopen {
-  opacity: 1;
 }
 
 /* ---- the browser's own preview: the file in front, on a scrim, Space or Escape to close ---- */

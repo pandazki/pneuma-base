@@ -5,9 +5,9 @@
 import { defineCommand } from '../../params.js'
 import type { FlagParam, LibraryPath, OwnerAnswer, OwnerCommand, OwnerValues, PluginTools, SecretDecl, SecretParam } from '../../types.js'
 import { foundAll, setCommand, targetRemoveName, targetSetName } from './connect.js'
-import { newThingId, type TargetKey } from './facts.js'
+import { newItemId, type TargetKey } from './facts.js'
 import { siteName } from './model.js'
-import { closeTarget, declaredAt, looks, onlyTarget, openTarget, record, setSecret, settle, sweep, targetFile, thingPath, withRun, type Done, type Given, type Kit, type Run, type Settled } from './reconcile.js'
+import { closeTarget, declaredAt, looks, onlyTarget, openTarget, record, setSecret, settle, sweep, targetFile, itemPath, withRun, type Done, type Given, type Kit, type Run, type Settled } from './reconcile.js'
 import type { Target, TargetAdapter } from './target.js'
 import { kindUsage, lookText, noTarget, STATUS } from './words.js'
 
@@ -18,38 +18,38 @@ function doneText(path: string, d: Done): string {
   return d.kind === 'publish' ? `已发布 ${path}${d.url ? ` → ${d.url}` : ''}` : `已取消发布 ${path} 的站点 ${d.site}`
 }
 
-/** `<plugin> publish` switches a thing on, `<plugin> unpublish` off. */
-export const switchName = (plugin: string, on: boolean) => `${plugin} ${on ? 'publish' : 'unpublish'}`
+/** `<plugin> publish` switches an item on, `<plugin> unpublish` off. */
+export const switchName = (plugin: string, publish: boolean) => `${plugin} ${publish ? 'publish' : 'unpublish'}`
 export const SWITCH_PARAMS = { positional: [{ name: 'path', hint: '库内路径', required: true }] } as const
 
-/** The thing an input names, as one that can be declared deployable: in the content, there now. `then`: what may follow once it is unarchived. */
+/** The item an input names, as one that can be declared deployable: in the content, there now. `then`: what may follow once it is unarchived. */
 export async function declarable(tools: PluginTools, input: string, then: string): Promise<{ path: LibraryPath } | { refused: string }> {
-  const path = await thingPath(tools, input)
+  const path = await itemPath(tools, input)
   if (path === null) return { refused: `${input} 不在资料库中` }
   const archivedText = { refused: `${path} 已归档；取消归档后再${then}` }
   if (tools.regionOf(path) === 'archive') return archivedText
   const [here, archived] = await tools.what([path, tools.archivedPath(path)])
-  const thing = (at: typeof here) => at?.kind === 'file' || at?.kind === 'bundle'
-  if (!thing(here) && thing(archived)) return archivedText
-  // Something there that is no thing, such as a folder without the marker, is in the folder and not registered.
-  if (!thing(here)) return { refused: here === undefined || here.kind === 'none' ? `${input} 不存在` : `${input} 未登记` }
+  const item = (at: typeof here) => at?.kind === 'file' || at?.kind === 'bundle'
+  if (!item(here) && item(archived)) return archivedText
+  // Something there that is no item, such as a folder without the marker, is in the folder and not registered.
+  if (!item(here)) return { refused: here === undefined || here.kind === 'none' ? `${input} 不存在` : `${input} 未登记` }
   return { path }
 }
 
 /** What the owner is told after the switch: the address once published, the fact once unpublished, else the state. */
-function switchedText(r: Settled, on: boolean): string {
+function switchedText(r: Settled, publish: boolean): string {
   const { path } = r.thing
-  if (on && r.status === 'published') return `已发布 ${path}${r.url ? ` → ${r.url}` : ''}`
-  if (!on && r.status === 'unpublished') return `已取消发布 ${path}。`
-  return `已${on ? '开启' : '关闭'} ${path} 的开关：${lookText(r)}`
+  if (publish && r.status === 'published') return `已发布 ${path}${r.url ? ` → ${r.url}` : ''}`
+  if (!publish && r.status === 'unpublished') return `已取消发布 ${path}。`
+  return `已${publish ? '开启' : '关闭'} ${path} 的开关：${lookText(r)}`
 }
 
-function switchCommand(kit: Kit, on: boolean): OwnerCommand {
-  const [verb, effect] = on ? ['开启', '发布'] : ['关闭', '取消发布']
+function switchCommand(kit: Kit, publish: boolean): OwnerCommand {
+  const [verb, effect] = publish ? ['开启', '发布'] : ['关闭', '取消发布']
   return defineCommand({
-    name: switchName(kit.name, on),
-    act: { kind: on ? 'on' : 'off', object: 'path' },
-    summary: on ? '发布条目，之后部署目标随其内容更新；未声明的条目，所有者发布即声明' : '取消发布条目',
+    name: switchName(kit.name, publish),
+    act: { kind: publish ? 'on' : 'off', object: 'path' },
+    summary: publish ? '发布条目，之后部署目标随其内容更新；未声明的条目，所有者发布即声明' : '取消发布条目',
     params: SWITCH_PARAMS,
     destructive: false,
     ownerOnly: true,
@@ -57,21 +57,21 @@ function switchCommand(kit: Kit, on: boolean): OwnerCommand {
       return withRun(kit, ctx, async (run) => {
         let id = await declaredAt(run, input)
         if (id === null) {
-          if (!on) return refused('not-declared', `${input} 未声明可部署。`)
-          // The owner publishing a thing declares it: one act, in the owner's name.
-          const thing = await declarable(ctx.tools, input, '发布')
-          if ('refused' in thing) return refused('not-declared', thing.refused)
-          id = newThingId()
-          record(run, { kind: 'declare', thing: id, path: thing.path, note: null })
+          if (!publish) return refused('not-declared', `${input} 未声明可部署。`)
+          // The owner publishing an item declares it: one act, in the owner's name.
+          const item = await declarable(ctx.tools, input, '发布')
+          if ('refused' in item) return refused('not-declared', item.refused)
+          id = newItemId()
+          record(run, { kind: 'declare', thing: id, path: item.path, note: null })
         }
         // Switching off what was never switched still records the owner's decision, so nobody asks again.
-        const thing = run.d.things.get(id)
-        if (thing?.on !== on || !thing.decided) record(run, { kind: 'switch', thing: id, on })
+        const item = run.d.things.get(id)
+        if (item?.on !== publish || !item.decided) record(run, { kind: 'switch', thing: id, on: publish })
         const r = await settle(run, id)
         const path = r.thing.path
         if (r.problem?.kind === 'no-target') return refused('no-target', `已${verb} ${path} 的开关；未连接部署目标，未${effect}。`)
-        if (r.problem?.kind === 'failed') return refused(on ? 'publish-failed' : 'unpublish-failed', `已${verb} ${path} 的开关，${effect}失败：${r.problem.message}。`)
-        return done(switchedText(r, on), { path, status: r.status, site: r.site, url: r.url })
+        if (r.problem?.kind === 'failed') return refused(publish ? 'publish-failed' : 'unpublish-failed', `已${verb} ${path} 的开关，${effect}失败：${r.problem.message}。`)
+        return done(switchedText(r, publish), { path, status: r.status, site: r.site, url: r.url })
       })
     },
   })
@@ -88,7 +88,7 @@ function syncCommand(kit: Kit): OwnerCommand {
     async run(_values, ctx) {
       return withRun(kit, ctx, async (run) => {
         const results: Settled[] = []
-        for (const thing of [...run.d.things.values()].sort((x, y) => (x.path < y.path ? -1 : 1))) results.push(await settle(run, thing.id))
+        for (const item of [...run.d.things.values()].sort((x, y) => (x.path < y.path ? -1 : 1))) results.push(await settle(run, item.id))
         const swept = await sweep(run)
         const changed = results.reduce((n, r) => n + r.done.length, 0) + swept.done.length
         const counts = (Object.keys(STATUS) as (keyof typeof STATUS)[]).flatMap((s) => {
@@ -133,7 +133,7 @@ function listCommand(kit: Kit): OwnerCommand {
 }
 
 /** `--kind`, a choice of the kit's kinds; required unless it has only one. */
-export function kindFlag(kit: Kit): FlagParam {
+function kindFlag(kit: Kit): FlagParam {
   return { name: 'kind', hint: '类型', kind: 'value', ...(onlyTarget(kit) ? {} : { required: true }), options: kit.targets.map((t) => ({ value: t.kind, label: t.label })) }
 }
 
@@ -196,16 +196,16 @@ function secretNote(kit: Kit, unset: readonly SecretDecl[]): string[] {
   return required.length === 0 ? [] : [`该部署目标需要密钥 ${required.join('、')}，未设置：${required.map((name) => setSecret(kit, name)).join('；')}。`]
 }
 
-/** How many things switched on in the content the target `t` does not hold under the name it gives them, by the records. */
+/** How many items switched on in the content the target `t` does not hold under the name it gives them, by the records. */
 function notHere(run: Run, t: Target): number {
   const sites = run.d.sites.get(t.key as TargetKey)
-  return [...run.d.things.values()].filter((thing) => {
-    if (!thing.on || run.ctx.tools.regionOf(thing.path) !== 'content') return false
-    return sites?.get(t.siteName?.(thing.path) ?? siteName(thing.path))?.thing !== thing.id
+  return [...run.d.things.values()].filter((item) => {
+    if (!item.on || run.ctx.tools.regionOf(item.path) !== 'content') return false
+    return sites?.get(t.siteName?.(item.path) ?? siteName(item.path))?.thing !== item.id
   }).length
 }
 
-/** How many things a target holds sites of, by the records. */
+/** How many items a target holds sites of, by the records. */
 const heldOn = (run: Run, t: Target) => new Set([...(run.d.sites.get(t.key as TargetKey)?.values() ?? [])].map((s) => s.thing)).size
 
 function targetSetCommand(kit: Kit): OwnerCommand {

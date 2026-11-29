@@ -1,4 +1,4 @@
-// inspect --content: an agent that cannot read files (over MCP) reads a thing through inspect. A
+// inspect --content: an agent that cannot read files (over MCP) reads an item through inspect. A
 // file's text when it is UTF-8 within the limit, else its size and kind; a bundle's files, or one of
 // them. A grant limited to an area reads no content outside it; the facts are given as before.
 // One library for the file. A second path without --content is params.test.ts's usage error.
@@ -31,7 +31,7 @@ beforeAll(() => {
   writeFileSync(join(site, 'index.html'), '<h1>店</h1>\n')
   writeFileSync(join(site, 'css/a.css'), 'h1{}\n')
   ok(owner(['put', site, '--to', 'site', '--generated']))
-  // A read-only grant on notes/, and things outside it and archived inside it.
+  // A read-only grant on notes/, and items outside it and archived inside it.
   ok(owner(['put', '-', '--to', 'other.md', '--generated'], 'outside'))
   ok(owner(['put', '-', '--to', 'notes/old.md', '--generated'], 'archived inside'))
   ok(owner(['archive', 'notes/old.md']))

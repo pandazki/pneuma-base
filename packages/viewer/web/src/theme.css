@@ -3,6 +3,7 @@
 @import 'tailwindcss';
 @import './components.css' layer(components);
 @import './shell.css' layer(components);
+@import './tray.css' layer(components);
 @import './blocks.css' layer(components);
 @import './overlays.css' layer(components);
 @import './pieces/pieces.css' layer(components);
@@ -74,7 +75,7 @@
   --info-soft: rgba(1, 144, 254, 0.1);
   /* A chart's line or a heat map's shade. */
   --chart: #0190fe;
-  /* A chart block's series, in this order: four hues kept apart under colour blindness (the dataviz validator, on --surface). */
+  /* A chart block's series, in this order: four hues kept apart under colour blindness, on --surface. */
   --series-1: #2a78d6;
   --series-2: #eb6834;
   --series-3: #1baf7a;
@@ -167,30 +168,8 @@ html[data-shell] {
 }
 
 @theme inline {
-  --color-ink-strong: var(--ink-strong);
-  --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
   --color-ink-3: var(--ink-3);
-  --color-ink-4: var(--ink-4);
-  --color-page: var(--page);
-  --color-panel: var(--panel);
-  --color-surface: var(--surface);
-  --color-overlay: var(--overlay);
-  --color-tray: var(--tray);
-  --color-wash: var(--wash);
-  --color-chip: var(--chip);
-  --color-select: var(--select);
-  --color-line: var(--line);
-  --color-line-strong: var(--line-strong);
-  --color-good: var(--good);
-  --color-good-soft: var(--good-soft);
-  --color-warn: var(--warn);
-  --color-warn-soft: var(--warn-soft);
-  --color-bad: var(--bad);
-  --color-bad-soft: var(--bad-soft);
-  --color-info: var(--info);
-  --color-info-soft: var(--info-soft);
-
   --default-transition-duration: 140ms;
   --default-transition-timing-function: ease;
 }

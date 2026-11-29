@@ -7,7 +7,7 @@ import type { Env } from './products.js'
 import { machineEnv } from './providers.js'
 
 /** One call: the plugin, the area (`content`, `own`, or the record place it named), the tool, the place, how many entries it answered, and whether a look went deep. */
-export type ToolCall = { plugin: string; area: string; tool: string; place?: string; entries?: number; reason?: string; deep?: true }
+type ToolCall = { plugin: string; area: string; tool: string; place?: string; entries?: number; reason?: string; deep?: true }
 
 const write = (file: string, call: ToolCall) => appendFileSync(file, `${JSON.stringify(call)}\n`)
 

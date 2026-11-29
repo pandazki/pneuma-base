@@ -8,13 +8,13 @@ type Kind = FlagKind | 'greedy'
 
 /** Flags every command takes, wherever they are written. */
 const GLOBAL: Record<string, FlagKind> = { library: 'value', as: 'value', session: 'value', json: 'boolean' }
-export const GLOBAL_FLAGS = Object.keys(GLOBAL)
+const GLOBAL_FLAGS = Object.keys(GLOBAL)
 
 /**
  * How flags take values for `say`, whose arguments are the plugins', and for a flag written ahead of
  * the command's words. A flag this table does not know takes what follows it up to the next flag.
  */
-export const UNDECLARED_FLAGS: Readonly<Record<string, FlagKind>> = {
+const UNDECLARED_FLAGS: Readonly<Record<string, FlagKind>> = {
   to: 'value',
   imported: 'boolean',
   generated: 'boolean',

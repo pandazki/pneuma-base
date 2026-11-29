@@ -23,7 +23,7 @@ import {
   type SayResult,
   type Section,
 } from '@pneuma-base/kernel'
-import { commandOf, minute } from './page.js'
+import { commandOf, minute, problemLines } from './page.js'
 
 const REFUSAL: Record<string, (subject: string) => string> = {
   'outside-library': (s) => `${s} 不在资料库内容范围内。库内路径相对于资料库根目录，不能是 .pneuma-base/ 或 PNEUMA-BASE.md；_archive/ 仅通过 archive 和 unarchive 存取。`,
@@ -36,7 +36,7 @@ const REFUSAL: Record<string, (subject: string) => string> = {
 }
 
 function tail(notes: { plugin: string; text: string }[], problems: PluginProblem[]): string[] {
-  return [...notes.map((n) => `  ${n.plugin}：${n.text}`), ...problems.map((p) => `  插件 ${p.plugin} 出错：${p.message}`)]
+  return [...notes.map((n) => `  ${n.plugin}：${n.text}`), ...problemLines({ problems })]
 }
 
 function refusal(reason: string, subject: string): string {
@@ -45,7 +45,7 @@ function refusal(reason: string, subject: string): string {
 
 export function putText(req: PutRequest, r: PutResult): string[] {
   if (r.outcome === 'refused') {
-    // Plugins that could have held the replaced content say why they did not, and what would let them.
+    // Plugins that could have kept a copy of the replaced content say why they did not, and what would let them.
     const head = r.notes.length > 0 ? `拒绝（${r.reason}）：${r.subject} 已存在内容不同的条目，且没有插件可保留旧内容，未作修改。` : refusal(r.reason, r.subject)
     return [head, ...tail(r.notes, r.problems)]
   }
@@ -117,7 +117,7 @@ function levelText(dir: string, level: Level): string[] {
   return [`第一层，${count}：`, ...named, ...rest]
 }
 
-/** A directory that is no thing, or an ignored place. */
+/** A directory that is no item, or an ignored place. */
 function placeText(p: PlaceFacts): string[] {
   switch (p.kind) {
     case 'open':
@@ -203,7 +203,7 @@ export const AGENT_TEXT_LIMIT = 8 * 1024
 export const AGENT_JSON_LIMIT = 32 * 1024
 
 /** What a bounded answer left out, by kind, and where all of it is. */
-export type Cut = { sections?: number; requests?: number; asks?: number; hits?: number; where: string }
+type Cut = { sections?: number; requests?: number; asks?: number; hits?: number; where: string }
 type PartKind = Exclude<keyof Cut, 'where'>
 type Part<T> = { kind: PartKind; value: T }
 type Shaped<J> = { json: J; lines: string[] }
@@ -248,7 +248,7 @@ function fitted<J>(parts: number, shape: (kept: number) => Shaped<J>): Shaped<J>
   return best
 }
 
-const STANDING_REST = '完整状态：show ledger.status；需所有者处理的事项：首页的「待处理」。'
+const STATUS_REST = '完整状态：show ledger.status；需所有者处理的事项：首页的「待处理」。'
 
 /** check's parts in the order its text prints them: each section, the caller's requests, each ask. */
 function checkParts(r: CheckResult): Part<unknown>[] {
@@ -273,7 +273,7 @@ export function checkAnswer(r: CheckResult, commands: readonly OwnerCommandInfo[
   const parts = checkParts(r)
   return fitted(parts.length, (n) => {
     const kept = keptCheck(r, parts.slice(0, n))
-    const cut = cutOf(parts.slice(n), STANDING_REST)
+    const cut = cutOf(parts.slice(n), STATUS_REST)
     const own = checkLines(kept, commands, root)
     const lines = [...(own.length === 0 && cut === null ? ['无可报告内容'] : own), ...tail([], r.problems), ...(cut === null ? [] : [cutLine(cut)])]
     return { json: { ...kept, ...(cut === null ? {} : { cut }) }, lines }
@@ -299,7 +299,7 @@ export function startAnswer(
   const heading = (title: string, lines: string[]) => (lines.length > 0 ? [title, ...lines] : [])
   const entries = entriesOf(find.hits)
   const parts: Part<unknown>[] = [...checkParts(check), ...entries.map((value) => ({ kind: 'hits' as const, value }))]
-  const where = `${STANDING_REST}全部可能相关的条目：find ${quote(sentence)}`
+  const where = `${STATUS_REST}全部可能相关的条目：find ${quote(sentence)}`
   return fitted(parts.length, (n) => {
     const kept = parts.slice(0, n)
     const c = keptCheck(check, kept)

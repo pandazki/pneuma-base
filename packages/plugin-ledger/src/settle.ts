@@ -1,18 +1,18 @@
 // What needs looking at, kept as rows and settled after every change: the strays of an open directory
-// (loose files and directories nobody looked into), each thing's state and the marks on what was made
-// from it (stale, source gone, marked upstream), things nobody knows the origin of, and a missing thing
-// found again where exactly one stray of its kind, size and moment is. Only the things a change touched
-// and what was made from them are worked out again. ARCHITECTURE.md「怎么看资料库」.
+// (loose files and directories nobody looked into), each item's state and the marks on what was generated
+// from it (stale, source gone, marked upstream), items nobody knows the origin of, and a missing item
+// found again where exactly one stray of its kind, size and moment is. Only the items a change touched
+// and what was generated from them are worked out again. ARCHITECTURE.md「怎么看资料库」.
 import { KERNEL_ENTRIES, placeIn, type LibraryPath, type Place } from '@pneuma-base/kernel'
 import type { Basis, ItemId } from './facts.js'
 import { live, markKey, putItem, putMark, putSeen, sigOf, versionNow, type ItemRow, type MarkKind, type MarkRow, type Ref, type SeenRow } from './model.js'
 import type { Tx } from './rows.js'
 
-/** What a change touched: the things whose marks to settle, the open directories whose strays to work out again, and the places the tool emptied. */
+/** What a change touched: the items whose marks to settle, the open directories whose strays to work out again, and the places the tool emptied. */
 export type Settling = { remark: Set<ItemId>; restray: Set<Place>; released: Set<LibraryPath> }
 export const settling = (): Settling => ({ remark: new Set(), restray: new Set(), released: new Set() })
 
-/** Settles what the change touched: strays first, since a thing found again takes one; then the marks. */
+/** Settles what the change touched: strays first, since an item found again takes one; then the marks. */
 export async function settle(tx: Tx, touched: Settling): Promise<void> {
   const strays: Stray[] = []
   for (const dir of touched.restray) await restray(tx, dir, strays, touched.released)
@@ -25,7 +25,7 @@ export async function settle(tx: Tx, touched: Settling): Promise<void> {
 
 type Stray = { key: string; place: LibraryPath; sig: string | null }
 
-/** Deletes a row of `marks` only while it is still the one `owner` wrote: a thing's mark and a stray may come to share a key. */
+/** Deletes a row of `marks` only while it is still the one `owner` wrote: an item's mark and a stray may come to share a key. */
 async function dropMark(tx: Tx, key: string, owner: ItemId | null): Promise<void> {
   const mark = await tx.get<MarkRow>('marks', key)
   if (mark && mark.item === owner) putMark(tx, key, null)
@@ -33,7 +33,7 @@ async function dropMark(tx: Tx, key: string, owner: ItemId | null): Promise<void
 
 /**
  * The strays of an open directory from its last listing: what nobody registered and is not open, and
- * the loose files the owner did not leave. A place the tool moved a thing away from since is no longer
+ * the loose files the owner did not dismiss. A place the tool moved an item away from since is no longer
  * as the listing says: it is dropped from the listing until the directory is listed again.
  */
 async function restray(tx: Tx, dir: Place, found: Stray[], released: ReadonlySet<LibraryPath>): Promise<void> {
@@ -75,7 +75,7 @@ async function sourcesOf(tx: Tx, rows: Iterable<ItemRow>): Promise<void> {
  * by fingerprint when both are known, unknown when only its token says it changed); null when it holds
  * the version the row recorded.
  */
-export function rowMark(row: Basis['items'][number], source: ItemRow | undefined, bundle: ItemRow | undefined): 'gone' | 'stale' | null {
+function rowMark(row: Basis['items'][number], source: ItemRow | undefined, bundle: ItemRow | undefined): 'gone' | 'stale' | null {
   const now = versionNow(source, bundle)
   if (now === null) return 'gone'
   if (now === 'unknown') return 'stale'
@@ -99,8 +99,8 @@ export async function basisMarks(tx: Pick<Tx, 'get'>, item: ItemRow): Promise<{ 
 const refOf = (id: ItemId, row: ItemRow | undefined): Ref => ({ item: id, path: row?.path ?? id })
 
 /**
- * Settles the marks of these items and of what was made from them: each one's state, its stale and gone
- * sources, its origin nobody knows; then, where whether a thing carries a mark changed, what lies
+ * Settles the marks of these items and of what was generated from them: each one's state, its stale and gone
+ * sources, its origin nobody knows; then, where whether an item carries a mark changed, what lies
  * downstream of it, marked upstream. Answers the rows it settled.
  */
 async function remark(tx: Tx, ids: ReadonlySet<ItemId>): Promise<ItemRow[]> {
@@ -122,7 +122,7 @@ async function remark(tx: Tx, ids: ReadonlySet<ItemId>): Promise<ItemRow[]> {
     if (marked !== item.marked) roots.push(item)
     item.marked = marked
   }
-  // Downstream of a thing whose being marked changed, the marks upstream change too.
+  // Downstream of an item whose being marked changed, the marks upstream change too.
   const all = new Map(rows)
   for (let frontier = roots.flatMap((r) => r.dependents); frontier.length > 0; ) {
     const next = await tx.getMany<ItemRow>('items', frontier.filter((id) => !all.has(id)))
@@ -136,7 +136,7 @@ async function remark(tx: Tx, ids: ReadonlySet<ItemId>): Promise<ItemRow[]> {
   return [...all.values()]
 }
 
-/** The things above `item` in its basis, at any depth, that carry a mark of their own. */
+/** The items above `item` in its basis, at any depth, that carry a mark of their own. */
 async function upstreamOf(tx: Tx, item: ItemRow): Promise<Ref[]> {
   const seen = new Set<ItemId>([item.id])
   const found: Ref[] = []
@@ -182,8 +182,8 @@ async function write(tx: Tx, item: ItemRow, own: { stale: Ref[]; gone: Ref[] } |
 }
 
 /**
- * A missing thing moved where exactly one stray of its kind, size and moment is, which no other missing
- * thing could be: the missing things these rows are, and the strays found now.
+ * A missing item moved where exactly one stray of its kind, size and moment is, which no other missing
+ * item could be: the missing items these rows are, and the strays found now.
  */
 async function findMoved(tx: Tx, items: readonly ItemRow[], strays: readonly Stray[]): Promise<void> {
   const sigs = new Set<string>()

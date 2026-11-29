@@ -1,4 +1,4 @@
-// What the deploy kit copies out of a thing before a publish: the files storage's manifest names, each
+// What the deploy kit copies out of an item before a publish: the files storage's manifest names, each
 // read into the stage folder and checked against its manifest entry. A stand-in for storage answers
 // the manifest and the reads, so a file that changes between the two can be staged on purpose.
 import { createHash } from 'node:crypto'

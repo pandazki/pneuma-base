@@ -1,6 +1,6 @@
 // The records say what is in the library, and storage is looked at only where they point (ARCHITECTURE.md,
 // 「领域怎样建在存储上」). A directory no record points into is one line, never opened, even when nobody
-// can read it; noise is never mentioned; the rows are a cache that may be thrown away; an agent's start
+// can read it; what is ignored is never mentioned; the rows are a cache that may be thrown away; an agent's start
 // and check are bounded, as text and as JSON.
 import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -32,7 +32,7 @@ beforeAll(() => {
   mkdirSync(join(closed, 'pkg'), { recursive: true })
   writeFileSync(join(closed, 'pkg/index.js'), 'x')
   chmodSync(closed, 0o000)
-  // Another folder nobody registered, which the owner leaves alone before anyone looks.
+  // Another folder nobody registered, which the owner adds to the ignore rules before anyone looks.
   mkdirSync(join(lib, 'third_party/lib'), { recursive: true })
   writeFileSync(join(lib, 'third_party/lib/x.js'), 'x')
 })
@@ -59,7 +59,7 @@ describe('a directory no record points into, and the rows', () => {
     writeFileSync(join(lib, 'loose.md'), 'nobody registered me')
     const before = agent(['check', '--json']).json().sections
     rmSync(join(lib, '.pneuma-base/cache'), { recursive: true, force: true })
-    // The baselines go with the cache: a thing first seen again is taken as recorded when its size fits, so the edit shows only when the size differs.
+    // The baselines go with the cache: an item first seen again is taken as recorded when its size fits, so the edit shows only when the size differs.
     expect(agent(['check', '--json']).json().sections).toEqual(before)
   })
 })
@@ -76,7 +76,7 @@ describe('an agent’s start and check', () => {
     expect(unowned.count).toBe(31)
     expect(unowned.shown).toHaveLength(20)
 
-    // Thousands of registered things changed by hand, of files nobody registered, and hundreds of directories nobody registered.
+    // Thousands of registered items changed by hand, of files nobody registered, and hundreds of directories nobody registered.
     for (let i = 0; i < 1000; i++) writeFileSync(join(lib, 'notes', `n${i}.md`), `${i}`)
     for (let i = 0; i < 6; i++) agent(['put', 'notes', '--generated'])
     for (let i = 0; i < 1000; i++) writeFileSync(join(lib, 'notes', `n${i}.md`), `${i} changed by hand`)

@@ -1,6 +1,6 @@
-// C10, through the command line: one library with every plugin installed, the whole story told in
-// order. An agent makes ten small sites; the owner puts four online and archives three; another
-// agent, elsewhere, changes one that is online; the library syncs to a second library, where a
+// Through the command line: one library with every plugin enabled, the whole story told in
+// order. An agent generates ten small sites; the owner publishes four and archives three; another
+// agent, elsewhere, changes one that is published; the library syncs to a second library, where a
 // sentence finds a site. Each step asserts what a person sees: the data in the text, the exit code,
 // the files.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -23,7 +23,7 @@ const SITES: Record<string, string> = {
   music: '古典音乐：巴赫入门',
   camping: '露营装备：帐篷和睡袋',
 }
-const ONLINE = ['coffee', 'hiking', 'books', 'pets']
+const PUBLISHED = ['coffee', 'hiking', 'books', 'pets']
 const ARCHIVED = ['plants', 'music', 'camping']
 
 const sb = sandbox()
@@ -54,7 +54,7 @@ function site(dir: string, text: string): string {
 /** The sites a folder deploy target serves: its entries besides index.json and dot-named scratch. */
 const served = () => (existsSync(www) ? readdirSync(www).filter((n) => !n.startsWith('.') && n !== 'index.json').sort() : [])
 
-describe('the whole story, with every plugin installed', () => {
+describe('the whole story, with every plugin enabled', () => {
   it('the owner makes a library with every plugin and its targets; an agent puts ten sites in, each deployable and versioned; the owner turns four on and archives three of the others, and the deploy target holds exactly the four', () => {
     ok(sb.run(['init', lib], { cwd: root }))
     for (const name of PLUGINS) ok(owner(lib, ['plugin', 'enable', name]))
@@ -76,13 +76,13 @@ describe('the whole story, with every plugin installed', () => {
     expect(claude(['deploy', 'publish', 'sites/coffee']).code).toBe(2)
     expect(served()).toEqual([])
 
-    for (const name of ONLINE) expect(ok(owner(lib, ['deploy', 'publish', `sites/${name}`])).stdout).toContain(`sites/${name}`)
+    for (const name of PUBLISHED) expect(ok(owner(lib, ['deploy', 'publish', `sites/${name}`])).stdout).toContain(`sites/${name}`)
     for (const name of ARCHIVED) expect(lines(ok(owner(lib, ['archive', `sites/${name}`])))[0]).toContain(`_archive/sites/${name}`)
-    expect(served()).toEqual(ONLINE.map((name) => `sites-${name}`).sort())
-    for (const name of ONLINE) expect(readFileSync(join(www, `sites-${name}`, 'index.html'), 'utf8')).toContain(SITES[name])
+    expect(served()).toEqual(PUBLISHED.map((name) => `sites-${name}`).sort())
+    for (const name of PUBLISHED) expect(readFileSync(join(www, `sites-${name}`, 'index.html'), 'utf8')).toContain(SITES[name])
   })
 
-  it('another agent, in another directory, starts with a sentence about an online site and is told about it; it puts a new directory over that site; the target follows, two versions are listed, version 1 exports the old bytes', () => {
+  it('another agent, in another directory, starts with a sentence about a published site and is told about it; it puts a new directory over that site; the target follows, two versions are listed, version 1 exports the old bytes', () => {
     const start = ok(codex(['start', '把手冲咖啡那个网站的配色改一下']))
     const related = start.stdout.slice(start.stdout.indexOf('【可能相关的条目】'))
     expect(related).toContain('sites/coffee')
@@ -130,7 +130,7 @@ describe('the whole story, with every plugin installed', () => {
     const text = ok(sb.run(['--library', lib, '--as', 'claude-code', '--session', 'claude-2', 'check', '--since', since], { cwd: claudeDir })).stdout
     expect(text).toContain('sites/coffee')
     expect(text).not.toMatch(/可能已过期|来源缺失|未登记|外部修改|不一致|冲突副本/)
-    // A scene's heading says where it ran; the lines under it name things, never a directory outside the library.
+    // A scene's heading says where it ran; the lines under it name items, never a directory outside the library.
     // (What only the owner can settle comes after, each answer as the owner's command for this library.)
     const told = text.split('## 需所有者处理')[0] ?? ''
     expect(told.split('\n').filter((line) => line.startsWith('  ')).join('\n')).not.toContain(root)

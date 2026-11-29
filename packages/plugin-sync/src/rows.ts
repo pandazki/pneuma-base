@@ -1,16 +1,16 @@
 // The sync's rows, derived from its facts the way the ledger's are: read the facts after the saved
 // cursor, fold them in, save the rows and the new cursor in one put. Besides, a run keeps in them what
-// it last read of each thing and of each record place's own content (the token, the fingerprint),
+// it last read of each item and of each record place's own content (the token, the fingerprint),
 // which no fact says: rows are a cache, and losing them costs only reading the content again.
 import type { Fingerprint, Instant, LibraryPath, PluginContext, RecordPlace, Row } from '@pneuma-base/kernel'
 import { parseFact, type DeletedFact, type RunFact, type SyncFact, type TargetFact } from './facts.js'
 
 /**
- * Registered things, by library path. Field `token`: the state sync last read, of a directory thing every
- * file's (its deep token); `fp` its fingerprint (null: nothing there); `level` a directory thing's own
+ * Registered items, by library path. Field `token`: the state sync last read, of a directory item every
+ * file's (its deep token); `fp` its fingerprint (null: nothing there); `level` a directory item's own
  * token then, which a write expects.
  */
-export const THINGS = 'things'
+export const ITEMS = 'things'
 /** Conflict copies a sync made, by the copy's path. Field `original`. */
 export const COPIES = 'copies'
 /** The owner's deliberate deletions, by the fact's id. */
@@ -24,7 +24,7 @@ const ROWS_VERSION = 1
 const PAGE = 1000
 const ROWS_PAGE = 10000
 
-export type ThingRow = { fp: Fingerprint | null; level?: string }
+export type ItemRow = { fp: Fingerprint | null; level?: string }
 /** A file of own content and its fingerprint, or a directory, whose token says whether its level changed. */
 export type OwnRow = { fp: Fingerprint } | { dir: true }
 
@@ -113,10 +113,10 @@ export class Change {
 
 const newer = (row: Row<{ at: Instant }> | undefined, at: Instant) => row === undefined || row.value.at <= at
 
-/** A thing heard of again keeps what sync last read of it: if it changed, its token says so. */
+/** An item heard of again keeps what sync last read of it: if it changed, its token says so. */
 async function enter(change: Change, paths: readonly LibraryPath[]): Promise<void> {
-  const known = await change.getMany<ThingRow>(THINGS, paths)
-  for (const path of paths) if (!known.has(path)) change.set(THINGS, path, { value: { fp: null } })
+  const known = await change.getMany<ItemRow>(ITEMS, paths)
+  for (const path of paths) if (!known.has(path)) change.set(ITEMS, path, { value: { fp: null } })
 }
 
 /** Folds facts into the rows, in the order they came. Every fact is taken again without harm. */
@@ -127,11 +127,11 @@ export async function fold(change: Change, facts: readonly SyncFact[]): Promise<
         await enter(change, f.paths)
         break
       case 'moved':
-        change.set(THINGS, f.from, null)
+        change.set(ITEMS, f.from, null)
         await enter(change, [f.to])
         break
       case 'gone':
-        for (const path of f.paths) change.set(THINGS, path, null)
+        for (const path of f.paths) change.set(ITEMS, path, null)
         break
       case 'conflict':
         change.set(COPIES, f.copy, { fields: { original: f.original }, value: { original: f.original } })

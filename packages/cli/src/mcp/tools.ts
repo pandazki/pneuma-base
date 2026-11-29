@@ -153,12 +153,12 @@ function result(a: Answer): ToolResult {
 /** A usage error as a refusal, as the owner face words one: the command line prints the same sentence after 用法错误. */
 const usage = (text: string): ToolResult => ({ content: [{ type: 'text', text: `用法错误：${text}` }], structuredContent: { outcome: 'refused', reason: 'usage', text, problems: [] }, isError: true })
 
-export type LibraryFaceOptions = { grant: string; home: string; builtins: PluginTable; env: Env; cwd: string; session: Session }
+type LibraryFaceOptions = { grant: string; home: string; builtins: PluginTable; env: Env; cwd: string; session: Session }
 
 /**
  * The library a grant names, as a `Face`. Each request rebuilds the plugin table and reopens the
- * library through the grant, as each command line does, so a plugin added, removed or revoked grant
- * is seen at once. The actor is the grant's agent and the session is the connection's.
+ * library through the grant, as each command line does, so a plugin installed, enabled or disabled,
+ * or a grant revoked, is seen at once. The actor is the grant's agent and the session is the connection's.
  */
 export function libraryFace({ grant, home, builtins, env, cwd, session }: LibraryFaceOptions): Face {
   async function now(): Promise<{ bound: Bound; table: PluginTable } | Answer> {

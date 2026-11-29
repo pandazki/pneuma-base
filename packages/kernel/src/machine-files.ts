@@ -3,11 +3,12 @@
 // configuration, a skill). A library's folder and record area are storage's (storage.ts), never these.
 import { randomUUID } from 'node:crypto'
 import { link, mkdir, rename, rm, stat, unlink, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { homedir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import type { Instant } from '@pneuma-base/sdk'
 
-export type RegularFile = { size: number; modifiedAt: Instant }
+type RegularFile = { size: number; modifiedAt: Instant }
 
 /** The file's facts when `path` is a regular file; null when it is missing or anything else. */
 export async function regularFile(path: string): Promise<RegularFile | null> {
@@ -41,13 +42,13 @@ export async function writeAtomic(target: string, bytes: Uint8Array | string, sc
   await moveInto(tmp, target)
 }
 
-export async function moveInto(from: string, to: string): Promise<void> {
+async function moveInto(from: string, to: string): Promise<void> {
   await mkdir(dirname(to), { recursive: true })
   await rename(from, to)
 }
 
 /** Removes a scratch file or directory, if it is there. */
-export async function discard(path: string): Promise<void> {
+async function discard(path: string): Promise<void> {
   await rm(path, { recursive: true, force: true })
 }
 
@@ -106,3 +107,6 @@ export async function writeOnce(target: string, text: string): Promise<boolean> 
     await unlink(tmp)
   }
 }
+
+/** A directory as the person typed it: `~` is the home directory, a relative one is taken from the caller's working directory. */
+export const typedDir = (dir: string, cwd: string) => resolve(cwd, dir === '~' || dir.startsWith('~/') ? join(homedir(), dir.slice(1)) : dir)

@@ -10,8 +10,8 @@ import { isFailure, type PluginContext } from '@pneuma-base/kernel'
 import type { Baseline, FactsBase } from './baseline.js'
 import type { TargetDir } from './target.js'
 
-/** The sync's own record place, whose facts say which things the other libraries registered. */
-export const SYNC_PLACE = 'sync'
+/** The sync's own record place, whose facts say which items the other libraries registered. */
+const SYNC_PLACE = 'sync'
 const FACT_PAGE = 10000
 
 /** JSON with every object's keys sorted, so the same fact is the same text however storage ordered its keys. */
@@ -25,7 +25,7 @@ function canonical(value: unknown): string {
 }
 
 /** A fact's identity: the sha256 of its canonical JSON, base64url. */
-export const factId = (fact: unknown) => createHash('sha256').update(canonical(fact)).digest('base64url')
+const factId = (fact: unknown) => createHash('sha256').update(canonical(fact)).digest('base64url')
 
 /** Every fact of a record place in the library, by identity, read a page at a time. */
 async function idsHere(ctx: PluginContext, place: string): Promise<Set<string>> {
@@ -123,7 +123,7 @@ export async function unpulledSyncFacts(ctx: PluginContext, target: TargetDir, b
 /**
  * Pushes the facts written on this library since each place's cursor, those pulls appended left out,
  * as one new file of this library's stream per place. Without a cursor, the facts its stream already
- * holds are left out too. Every place the kernel names: its own and each installed plugin's.
+ * holds are left out too. Every place the kernel names: its own and each enabled plugin's.
  */
 export async function pushFacts(ctx: PluginContext, target: TargetDir, base: Baseline, me: string): Promise<void> {
   for (const place of await ctx.tools.storage.recordPlaces()) {

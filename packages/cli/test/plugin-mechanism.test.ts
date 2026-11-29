@@ -1,6 +1,6 @@
-// C10, K8: a plugin that throws in every hook, or one this command line does not know, fails no verb;
+// K8: a plugin that throws in every hook, or one this command line does not know, fails no verb;
 // results list its problem; exit 3.
-// K5: every operation of either face sends exactly one event to every installed plugin.
+// K5: every operation of either face sends exactly one event to every enabled plugin.
 // K7: destructive and owner-only commands are refused in an agent session, a destructive one also
 // without confirmation; one of each class, the kernel's and a plugin's.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
@@ -23,7 +23,7 @@ beforeEach(() => {
 const agent = (args: string[], input?: string) =>
   sb.runWithTestPlugins(['--library', lib, '--as', 'claude-code', ...args, '--json'], { cwd: outside, ...(input === undefined ? {} : { input }) })
 
-describe('a plugin that fails (C10, K8)', () => {
+describe('a plugin that fails (K8)', () => {
   const thrown = (problems: { plugin: string; message: string }[]) => problems.filter((p) => p.plugin === 'thrower').map((p) => p.message)
 
   it('that throws in every hook fails no verb: each answers, names the hook that threw among its problems, exits 3, and says so in the readable output too', () => {
@@ -59,7 +59,7 @@ describe('a plugin that fails (C10, K8)', () => {
     expect(text.stdout).toContain('thrower failed in onCheck')
   })
 
-  it('installed in the library but unknown to this command line is reported as a problem in every answer; the verbs still work and its directory stays', () => {
+  it('enabled in the library but unknown to this command line is reported as a problem in every answer; the verbs still work and its directory stays', () => {
     sb.runWithTestPlugins(['plugin', 'enable', 'recorder', '--library', lib])
     const r = sb.run(['--library', lib, 'find', '--json'], { cwd: outside })
     expect(r.code).toBe(3)
@@ -71,7 +71,7 @@ describe('a plugin that fails (C10, K8)', () => {
 })
 
 describe('events (K5)', () => {
-  it('each operation of either face reaches the installed plugins exactly once', () => {
+  it('each operation of either face reaches the enabled plugins exactly once', () => {
     const run = (args: string[], opts?: { input?: string; env?: Record<string, string> }) =>
       sb.runWithTestPlugins(['--library', lib, ...args], { cwd: outside, ...opts })
     run(['plugin', 'enable', 'recorder'])
@@ -88,7 +88,7 @@ describe('events (K5)', () => {
     run(['archive', 'purge'], { env: { CLAUDE_CODE_SESSION_ID: 's' } }) // refused
     expect(run(['put', '-', '--to', 'b.md'], { input: 'b' }).code).toBe(1) // usage error: no operation
     run(['plugin', 'disable', 'recorder'])
-    run(['find', 'a']) // the recorder is no longer installed
+    run(['find', 'a']) // the recorder is disabled
 
     const events = readFileSync(join(lib, '.pneuma-base/recorder/events.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
     expect(events.map((e) => `${e.face}:${e.what}:${e.outcome}`)).toEqual([

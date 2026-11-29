@@ -140,7 +140,7 @@ function withoutMember(t: string, o: Obj, m: Member, innerWas: string | null): s
  */
 export type JsonAdded = { created: 'file' | 'key' | 'entry'; innerWas: string | null }
 
-export type JsonAdd = ({ outcome: 'added'; text: string } & JsonAdded) | { outcome: 'present'; value: unknown } | { outcome: 'unreadable'; why: string }
+type JsonAdd = ({ outcome: 'added'; text: string } & JsonAdded) | { outcome: 'present'; value: unknown } | { outcome: 'unreadable'; why: string }
 
 /** The text with entry `name` added under `key`, every other byte as it was. `text` null: there is no file. */
 export function addJsonEntry(text: string | null, key: string, name: string, value: unknown): JsonAdd {
@@ -161,7 +161,7 @@ export function addJsonEntry(text: string | null, key: string, name: string, val
   return { outcome: 'added', created: 'key', ...withMember(text, found.top, servers, s) }
 }
 
-export type JsonFound = { outcome: 'found'; value: unknown } | { outcome: 'absent' } | { outcome: 'unreadable'; why: string }
+type JsonFound = { outcome: 'found'; value: unknown } | { outcome: 'absent' } | { outcome: 'unreadable'; why: string }
 
 /** The value of entry `name` under `key`. */
 export function jsonEntry(text: string, key: string, name: string): JsonFound {
@@ -220,7 +220,7 @@ export function tomlBlock(table: string, name: string, c: ServerEntry): string {
 
 const nameIn = (name: string) => new RegExp(`(^|[^A-Za-z0-9_-])${name.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&')}($|[^A-Za-z0-9_-])`, 'm')
 
-export type TomlAdd = { outcome: 'added'; text: string; appended: string } | { outcome: 'present' } | { outcome: 'taken'; why: string }
+type TomlAdd = { outcome: 'added'; text: string; appended: string } | { outcome: 'present' } | { outcome: 'taken'; why: string }
 
 /**
  * The text with `block` appended, after a blank line. Without a TOML parser, a file that already names

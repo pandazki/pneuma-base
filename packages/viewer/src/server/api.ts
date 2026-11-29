@@ -31,14 +31,14 @@ import { archiveSummary, askSummary, inspectSummary, ownerSummary, passSummary, 
  * What the server was started with. `builtins` are the caller's plugins; this machine's own join them
  * on each request, as their files are then. `listened`: the libraries this server listens to.
  * `passes`: the named whole passes running for the page, by the id the page gave each, and whether
- * the person asked it to stop; the only thing the server keeps between requests, and only while one runs.
+ * the person asked it to stop; the only state the server keeps between requests, and only while one runs.
  */
 export type Served = { dir: string; builtins: PluginTable; home: string; env: Env; listened: Set<string>; passes: Map<string, { stop: boolean }> }
 
 /** Every plugin this machine has, as their files are now: a plugin changed since the last request is loaded afresh. */
 export const tableOf = (served: Served): Promise<PluginTable> => loadPlugins(served.home, served.builtins)
 
-export type Reply = { status: number; json: unknown }
+type Reply = { status: number; json: unknown }
 
 const OWNER: Actor = { kind: 'owner' }
 

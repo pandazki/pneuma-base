@@ -5,6 +5,7 @@
 // ARCHITECTURE.md「请所有者做」.
 import { randomBytes } from 'node:crypto'
 import type { OwnerCommandInfo } from './owner.js'
+import { isObject, isString } from './call.js'
 import { checkArgs } from './params.js'
 import { argsNow, commandNow } from './renamed.js'
 import { storageOf } from './storage.js'
@@ -28,7 +29,7 @@ import {
 } from '@pneuma-base/sdk'
 
 /** How many requests one agent may have waiting on the owner at once. */
-export const MAX_PENDING = 20
+const MAX_PENDING = 20
 
 const REQUEST_ID = /^r-[0-9a-f]{8}$/
 
@@ -74,8 +75,6 @@ export function askLine(ctx: Pick<Context, 'actor'> & { library: Library | null 
 
 // ---- reading ----
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
-const isString = (v: unknown): v is string => typeof v === 'string'
 
 /** A fact as written, or null for one that is not a line of a request. */
 function parseLine(raw: unknown): { id: RequestId; line: Line } | null {
@@ -135,7 +134,7 @@ const fieldsOf = (row: RequestRow) => {
 }
 
 /** The rows, with the facts after their cursor folded in and saved; answers nothing, the rows are read by query after. */
-async function caughtUp(root: string): Promise<void> {
+async function backfilled(root: string): Promise<void> {
   const records = storageOf(root).records(PLACE)
   for (let tries = 0; ; tries++) {
     const { rows: meta, cursor } = await records.get<number>('meta', ['version'])
@@ -177,7 +176,7 @@ const requestOf = (row: RequestRow): OwnerRequest | null => (row.same !== undefi
 
 /** Every request of the library, oldest first. */
 export async function readRequests(root: string): Promise<OwnerRequest[]> {
-  await caughtUp(root)
+  await backfilled(root)
   const records = storageOf(root).records(PLACE)
   const out: OwnerRequest[] = []
   let after: string | undefined
@@ -195,7 +194,7 @@ export async function readRequests(root: string): Promise<OwnerRequest[]> {
 
 /** The pending requests: all of them, or one asker's. */
 async function pendingRequests(root: string, by?: Asker): Promise<OwnerRequest[]> {
-  await caughtUp(root)
+  await backfilled(root)
   const records = storageOf(root).records(PLACE)
   const rows = by === undefined ? (await records.where<RequestRow>('requests', 'pending', '1', { limit: 10_000 })).rows : (await records.where<RequestRow>('requests', 'asker', askerKey(by), { limit: 10_000 })).rows
   return rows.flatMap(({ value }) => requestOf(value) ?? []).filter(isPending).sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
@@ -204,7 +203,7 @@ async function pendingRequests(root: string, by?: Asker): Promise<OwnerRequest[]
 /** The request a target names, if it is a request's id. */
 export async function requestNamed(root: string, target: string): Promise<OwnerRequest | null> {
   if (!REQUEST_ID.test(target)) return null
-  await caughtUp(root)
+  await backfilled(root)
   const [row] = (await storageOf(root).records(PLACE).get<RequestRow>('requests', [target])).rows
   return row === undefined ? null : requestOf(row.value)
 }
@@ -213,12 +212,12 @@ export async function requestNamed(root: string, target: string): Promise<OwnerR
 
 const append = (root: string, id: RequestId, line: Line) => storageOf(root).records(PLACE).append([{ request: id, ...line }])
 
-/** Records the owner's decision on a request. */
 export const recordDecision = (root: string, id: RequestId, at: Instant, decision: { decision: 'approved'; outcome: RequestOutcome } | { decision: 'declined'; reason: string | null }) =>
   append(root, id, { kind: 'decided', at, ...decision })
 
 // ---- in words ----
 
+/** A moment in words: its day and its minute, in UTC. The kernel's pages say moments this way. */
 export const when = (at: string) => `${at.slice(0, 10)} ${at.slice(11, 16)}Z`
 const oneLine = (text: string) =>
   text
@@ -288,7 +287,7 @@ export async function ask(req: AskRequest, ctx: Context, commands: readonly Owne
   const id = `r-${randomBytes(4).toString('hex')}` as RequestId
   await append(root, id, asked)
   // Another ask of the same agent may have come at the same moment: the rows settle which one stands.
-  await caughtUp(root)
+  await backfilled(root)
   const [row] = (await storageOf(root).records(PLACE).get<RequestRow>('requests', [id])).rows
   if (row?.value.same !== undefined) {
     const first = await requestNamed(root, row.value.same)
@@ -314,7 +313,7 @@ async function withdraw(root: string, id: string, by: Asker, now: Instant): Prom
 export async function requestsFor(ctx: Context): Promise<CheckResult['requests']> {
   const by = askerOf(ctx.actor)
   if (by === null) return { ended: [], pending: 0 }
-  await caughtUp(ctx.library.root)
+  await backfilled(ctx.library.root)
   const rows = (await storageOf(ctx.library.root).records(PLACE).where<RequestRow>('requests', 'asker', askerKey(by), { limit: 10_000 })).rows
   const mine = rows.flatMap(({ value }) => requestOf(value) ?? []).filter((r) => sameAsker(r.by, by))
   const decided = mine.filter((r) => (r.status.kind === 'approved' || r.status.kind === 'declined') && !r.seen)

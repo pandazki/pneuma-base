@@ -1,4 +1,4 @@
-// The configuration page's storage section, with the commands behind its buttons: where the library is
+// The settings page's storage section, with the commands behind its buttons: where the library is
 // kept, its folder copied and, in the Mac app, shown in Finder; installing a third-party provider from
 // a repository, which is refused until the owner accepts what a provider is, then asks with the
 // checksum; and removing an installed one. The release comes from a stand-in for GitHub on this machine. Installing for real runs

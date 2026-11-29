@@ -4,8 +4,8 @@
 // the window; renamed in place with F2. In the Mac app the system previews, opens, draws the menu and
 // the thumbnails and carries the drag (shell.ts); in a browser the page previews images and text
 // itself, and copies a path.
-import type { Action, Block, Reopen, RowPlace, TableRow } from '@pneuma-base/kernel'
-import { Cloud, File, FileArchive, FileAudio, FileCode, FileImage, FileSpreadsheet, FileText, FileVideo, Folder, MessageSquareShare, Package, X } from 'lucide-react'
+import type { Action, Block, RowPlace, TableRow } from '@pneuma-base/kernel'
+import { Cloud, File, FileArchive, FileAudio, FileCode, FileImage, FileSpreadsheet, FileText, FileVideo, Folder, Package, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from './api'
@@ -15,9 +15,9 @@ import { useEnv } from './env'
 import { IN_SHELL, tellShell, type MenuItem, type ShellCommand, type ShellFileEvent } from './shell'
 
 type Table = Extract<Block, { kind: 'table' }>
-export type Placed = TableRow & { place: RowPlace }
+type Placed = TableRow & { place: RowPlace }
 export const placed = (r: TableRow): r is Placed => r.place !== undefined
-const isThing = (r: Placed) => r.place.kind === 'file' || r.place.kind === 'bundle'
+const isItem = (r: Placed) => r.place.kind === 'file' || r.place.kind === 'bundle'
 const isFolder = (r: Placed) => r.place.kind === 'open' || r.place.kind === 'closed'
 const baseName = (path: string) => path.slice(path.lastIndexOf('/') + 1)
 /** The folder a path is in, with its slash; empty at the root. */
@@ -118,7 +118,7 @@ function TypeIcon({ place }: { place: RowPlace }) {
 /**
  * A tile's art: in the Mac app the system's thumbnail or the icon of its type, asked once the tile is
  * in view; in a browser an image itself, through the file route, and an icon by type for the rest. A
- * directory thing shows its mark; a placeholder never has its content read.
+ * directory item shows its mark; a placeholder never has its content read.
  */
 function TileArt({ place }: { place: RowPlace }) {
   const [ref, visible] = useVisible()
@@ -133,27 +133,6 @@ function TileArt({ place }: { place: RowPlace }) {
     <span ref={ref} className="tile-art" data-kind={place.kind}>
       {shown ? <img src={shown} alt="" draggable={false} decoding="async" /> : <TypeIcon place={place} />}
     </span>
-  )
-}
-
-// ---- opening a conversation again ----
-
-/** 打开对话: in the Mac app, the scene's conversation opened again, the first way that works here. */
-export function ReopenButton({ reopen }: { reopen: Reopen }) {
-  if (!IN_SHELL) return null
-  return (
-    <button
-      type="button"
-      className="icon-btn reopen"
-      aria-label="打开对话"
-      data-tip="打开对话"
-      onClick={(e) => {
-        e.stopPropagation()
-        tellShell({ type: 'reopen', url: reopen.url, run: reopen.run, reveal: reopen.reveal })
-      }}
-    >
-      <MessageSquareShare strokeWidth={2} aria-hidden />
-    </button>
   )
 }
 
@@ -228,7 +207,7 @@ export function RenameField({ name, onDone }: { name: string; onDone(name: strin
 
 // ---- the selection and everything done with it ----
 
-export type Files = {
+type Files = {
   /** The rows that stand for places, in the order shown. */
   rows: Placed[]
   selected: ReadonlySet<string>
@@ -347,22 +326,22 @@ export function useFiles(block: Table): Files | null {
     [focus],
   )
 
-  /** Opens what is selected: one folder in the page; files and directory things with their applications in the Mac app, else the panel. */
+  /** Opens what is selected: one folder in the page; files and directory items with their applications in the Mac app, else the panel. */
   const open = useCallback(
     (on: Placed[]) => {
       const folder = on.find(isFolder)
       if (on.length === 1 && folder?.link) return onLink(folder.link)
-      const things = on.filter(isThing)
-      if (things.length === 0) return
-      if (IN_SHELL) tellShell({ type: 'launch', paths: things.map((r) => r.place.path) })
-      else if (things[0]?.link) onLink(things[0].link)
+      const items = on.filter(isItem)
+      if (items.length === 0) return
+      if (IN_SHELL) tellShell({ type: 'launch', paths: items.map((r) => r.place.path) })
+      else if (items[0]?.link) onLink(items[0].link)
     },
     [onLink],
   )
 
   const startRename = useCallback(
     (row: Placed | null) => {
-      if (row && isThing(row) && block.each?.rename) setRenaming(row.key)
+      if (row && isItem(row) && block.each?.rename) setRenaming(row.key)
     },
     [block.each],
   )
@@ -400,10 +379,10 @@ export function useFiles(block: Table): Files | null {
     [root],
   )
 
-  /** The library's own actions for these places: the table's for things, a row's own for one row; destructive ones last. */
+  /** The library's own actions for these places: the table's for items, a row's own for one row; destructive ones last. */
   const libraryActions = useCallback(
     (on: Placed[]): { label: string; danger: boolean; run(): void }[] => {
-      const each = block.each && on.length > 0 && on.every(isThing) ? block.each : null
+      const each = block.each && on.length > 0 && on.every(isItem) ? block.each : null
       const fromEach = (each?.actions ?? []).filter((a) => a.inputs.length === 0 || on.length === 1).map((a) => ({ label: a.inputs.length > 0 ? `${a.label}…` : a.label, danger: a.tone === 'danger', run: () => void runEach(a, on) }))
       const renameIt = each?.rename && on.length === 1 ? [{ label: each.rename.label, danger: false, run: () => startRename(on[0] as Placed) }] : []
       const own = on.length === 1 ? (on[0] as Placed).actions.map((a) => ({ label: a.inputs.length > 0 || a.confirm !== null ? `${a.label}…` : a.label, danger: a.tone === 'danger', run: () => void onAction(a) })) : []

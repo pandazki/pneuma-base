@@ -70,7 +70,7 @@ export async function runCli(cli: string, args: readonly string[], opts: RunOpti
 }
 
 /** The plugins the command line knows: the export `name` of the module at `module`. */
-export type PluginsModule = { module: string; name: string }
+type PluginsModule = { module: string; name: string }
 
 /** What a call is given: its working directory, its whole environment, standard input, and whether a person confirms in person. */
 export type Given = { cwd: string; env: Record<string, string>; input?: string | Uint8Array; confirm?: boolean; timeout: number }

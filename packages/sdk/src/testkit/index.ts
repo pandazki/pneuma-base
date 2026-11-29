@@ -1,4 +1,4 @@
-// The test kit, `@pneuma-base/sdk/testkit`: a temporary home and library with the plugin installed,
+// The test kit, `@pneuma-base/sdk/testkit`: a temporary home and library with the plugin installed and enabled,
 // owner and agent calls through the real command line, the viewer's server, and the standard's
 // behavioural rules as checks. It runs the `pneuma-base` package the plugin project depends on, or
 // the command line `$PNEUMA_BASE_CLI` names.

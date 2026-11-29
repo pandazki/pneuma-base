@@ -13,14 +13,14 @@ const LIBRARY_PATH = '{{库的路径}}'
 const COMMAND = '{{命令}}'
 
 /** The description is a file of the library, not of one grant, so it names the grant generically. */
-export const DESCRIPTION_GRANT_NAME = '<授权名称>'
+const DESCRIPTION_GRANT_NAME = '<授权名称>'
 
 /**
- * PNEUMA-BASE.md, assembled only from the configuration and the installed plugins' cognition
+ * PNEUMA-BASE.md, assembled only from the configuration and the enabled plugins' cognition
  * sections (K6): the kernel's intro, each plugin's section in configuration order, followed by the
  * paragraph it gave from its own records, the kernel's rules, and the current configuration. The
- * same-name sentence says what an installed plugin with `revise` keeps: nothing, some things, or every
- * replaced thing.
+ * same-name sentence says what an enabled plugin with `revise` keeps: nothing, some items, or every
+ * replaced item.
  */
 function assembleDescription(library: Pick<Library, 'config' | 'plugins'>, paragraphs: ReadonlyMap<PluginName, string>): string {
   const sameName = text(`3-same-name-${replacedKept(library.plugins)}.txt`).trim()
@@ -50,7 +50,7 @@ export async function describeLibrary(ctx: Context): Promise<{ text: string; pro
   return { text: assembleDescription(ctx.library, new Map(said.values.map(({ plugin, value }) => [plugin, value]))), problems: said.problems }
 }
 
-/** What happens to a replaced thing's content with these plugins: no plugin holds it, some are held, or every one is. */
+/** What happens to a replaced item's content with these plugins: no plugin keeps a copy, one keeps copies of some items, or one keeps a copy of every one. */
 function replacedKept(plugins: Library['plugins']): 'bare' | 'some' | 'every' {
   const revisers = plugins.filter((p) => p.revise)
   if (revisers.length === 0) return 'bare'

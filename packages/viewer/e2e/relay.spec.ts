@@ -1,5 +1,5 @@
 // The detail panel and the address, on the library of packages/cli/test/relay.test.ts: a basis link in
-// the panel leads up the chain and 返回 comes back; several things open at once as tabs; the open view,
+// the panel leads up the chain and 返回 comes back; several items open at once as tabs; the open view,
 // folder, panel and tabs are in the address, so a reload or a pasted address opens them again; the
 // browser's back and forward step through them.
 import { expect, test } from './support.ts'
@@ -7,7 +7,7 @@ import { expect, test } from './support.ts'
 test('the panel and the address: up the basis chain and back, tabs, a reload and a pasted address, a folder chosen in the tree, back and forward', async ({ page, relayUrl: url }) => {
   await page.goto(`${url}#view=ledger.items`)
   const main = page.getByRole('main')
-  // Rows stand under their folder and name the thing alone.
+  // Rows stand under their folder and name the item alone.
   const row = (name: string) => main.getByRole('row', { name: new RegExp(`^${name.replaceAll('.', '\\.')}\\b`) })
   const panel = page.getByRole('complementary', { name: '详情' })
   const title = panel.getByTestId('panel-title')

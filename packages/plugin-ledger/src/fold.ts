@@ -1,6 +1,6 @@
 // The fold: facts into rows, a batch at a time, each fact taken after the ones before it (by time, then
 // id). It reads only the rows the batch names (prefetched in a few asks) and the few that a fact reaches
-// through them: a bundle's absorbed things, a source's dependents. ARCHITECTURE.md「存放和行」.
+// through them: a bundle's absorbed items, a source's dependents. ARCHITECTURE.md「存放和行」.
 import { originalPath, type LibraryPath, type Place } from '@pneuma-base/kernel'
 import { actorKey, inOrder, isAct, isTold, mayBeNews, newsKey, requestOf, turned, type Basis, type Fact, type FactActor, type ItemId, type LedgerOrigin } from './facts.js'
 import { commandNow } from './words.js'
@@ -22,7 +22,7 @@ import {
   staleAsRecorded,
   unlisted,
   type ActorRow,
-  type HeldRow,
+  type CopyRow,
   type HistoryRow,
   type ItemRow,
   type OriginLine,
@@ -34,7 +34,7 @@ import { agentOf, countReuse, hourOf, hourRow, OPEN_COUNTERS, OWNER_KEY, putHour
 
 /**
  * What a fold changed that the rows' other parts follow: marks to settle, open directories whose strays
- * to work out again, places the tool moved a thing away from or removed it at (whatever a listing taken
+ * to work out again, places the tool moved an item away from or removed it at (whatever a listing taken
  * before says is there is gone), places a fact set anew, to look at; `overflow` when there were more of those than
  * one look takes, and every registered place is to be looked at.
  */
@@ -43,11 +43,11 @@ export const foldOut = (): FoldOut => ({ remark: new Set(), restray: new Set(), 
 /** How many places a fold names for the look at most; past that the look compares every registered place. */
 const VOIDED_MAX = 1000
 
-export const NO_BASIS: Basis = { items: [], outside: [] }
+const NO_BASIS: Basis = { items: [], outside: [] }
 /** How many texts of an item find keeps, and how long each. */
 const TEXTS = 12
 const TEXT_LENGTH = 300
-/** How many of each kind of sentence a scene keeps, and how many of its things it names. */
+/** How many of each kind of sentence a scene keeps, and how many of its items it names. */
 const SAID_KEPT = 8
 const SCENE_ITEMS = 20
 const SCENE_SOURCES = 500
@@ -135,7 +135,7 @@ export async function foldFacts(tx: Tx, input: readonly Fact[], out: FoldOut): P
 }
 
 class Folding {
-  /** Made things whose sources' recorded versions changed: their 「可能过期」 as recorded is worked out again at the end of the hour. */
+  /** Generated items whose sources' recorded versions changed: their 「可能已过期」 as recorded is worked out again at the end of the hour. */
   private restale = new Set<ItemId>()
   /** The enters of an `items.enter` under way: the owner registering what was there, which is no put. */
   private bulk = false
@@ -243,7 +243,7 @@ class Folding {
       case 'owner.op': {
         if (!f.readOnly && !scene.ops.some((op) => op.command === f.command && actorKey(op.actor) === actorKey(f.actor))) scene.ops.push({ command: f.command, actor: f.actor })
         this.tx.set('scenes', scene.id, scene)
-        if (commandNow(f.command) === 'ledger copies drop' && f.refused === undefined) await this.dropHeld()
+        if (commandNow(f.command) === 'ledger copies drop' && f.refused === undefined) await this.dropCopies()
         return
       }
       case 'unowned.left':
@@ -286,7 +286,7 @@ class Folding {
     item.texts.push(text.slice(0, TEXT_LENGTH))
   }
 
-  /** A fact set what the thing is now anew: what a look found before no longer stands, and it is to be looked at. */
+  /** A fact set what the item is now anew: what a look found before no longer stands, and it is to be looked at. */
   private void(item: ItemRow): void {
     if (item.state === 'moved' && item.to !== null) this.tx.set('taken', item.to, null)
     Object.assign(item, { state: 'consistent', now: null, to: null })
@@ -302,7 +302,7 @@ class Folding {
     const { tx } = this
     const item = await this.item(f.item)
     if (item) {
-      // An alias that knows where the thing came from replaces an origin nobody knew, or one only seen
+      // An alias that knows where the item came from replaces an origin nobody knew, or one only seen
       // when it was said; an origin somebody said stays.
       const seenOnly = item.entered.how === 'observed'
       if (f.origin.kind !== 'adopted' && (item.unknownOrigin || (seenOnly && f.how !== 'observed'))) {
@@ -342,7 +342,6 @@ class Folding {
       earlier: [],
       unknownOrigin: f.origin.kind === 'adopted',
       last: { how: f.how, claimed: false, token: f.token ?? null, fingerprint: f.fingerprint, key, at: f.at },
-      versions: 1,
       texts: [],
       state: 'consistent',
       now: null,
@@ -397,7 +396,7 @@ class Folding {
     }
     const key = historyKey(item.id, f)
     tx.set('history', key, { kind: 'version', fingerprint: f.fingerprint, token: f.token ?? null, at: f.at, scene: f.scene, actor: f.actor, how: f.how, held: f.held, claimed: f.claimed, by: f.by ?? null, note: f.note ?? null, seen: null } satisfies HistoryRow)
-    Object.assign(item, { token: f.token ?? null, fingerprint: f.fingerprint, size: f.size, modified: f.modified ?? null, entries: null, versions: item.versions + 1 })
+    Object.assign(item, { token: f.token ?? null, fingerprint: f.fingerprint, size: f.size, modified: f.modified ?? null, entries: null })
     item.last = { how: f.how, claimed: f.claimed, token: f.token ?? null, fingerprint: f.fingerprint, key, at: f.at }
     if (f.basis) await this.rebasis(item, mergeBasis(item.basis, f.basis))
     this.addText(item, f.note)
@@ -445,7 +444,7 @@ class Folding {
     this.out.released.add(item.path)
   }
 
-  /** Counts a thing in or out of every directory above it: those directories are open while anything is counted in them. */
+  /** Counts an item in or out of every directory above it: those directories are open while anything is counted in them. */
   private async bumpDirs(path: LibraryPath, by: number): Promise<void> {
     const { tx } = this
     for (const dir of ancestors(path)) {
@@ -510,7 +509,7 @@ class Folding {
     }
   }
 
-  /** Gives an item a new basis, keeping each source's list of what was made from it. */
+  /** Gives an item a new basis, keeping each source's list of what was generated from it. */
   private async rebasis(item: ItemRow, basis: Basis): Promise<void> {
     const before = new Set(item.basis.items.map((r) => r.item))
     const after = new Set(basis.items.map((r) => r.item))
@@ -524,7 +523,7 @@ class Folding {
     }
   }
 
-  /** What a thing made when it first entered was built on, counted into the hour it was made in. */
+  /** What an item generated when it first entered was built on, counted into the hour it was generated in. */
   private async recountReuse(item: ItemRow, fresh = false): Promise<void> {
     if (!fresh && item.reuse === null) return
     const sources = (await Promise.all(item.basis.items.filter((r) => r.item !== item.id).map((r) => this.item(r.item)))).filter((s): s is ItemRow => s !== undefined)
@@ -554,10 +553,10 @@ class Folding {
     const key = place.split('/')[2] ?? ''
     const rowKey = `${item.id}|${key}`
     if ((await this.tx.get('held', rowKey)) === undefined) await this.tx.bump('held', 1)
-    this.tx.set('held', rowKey, { item: item.id, key, place, path, fingerprint: f.base, at: f.at } satisfies HeldRow)
+    this.tx.set('held', rowKey, { item: item.id, key, place, path, fingerprint: f.base, at: f.at } satisfies CopyRow)
   }
 
-  private async dropHeld(): Promise<void> {
+  private async dropCopies(): Promise<void> {
     const rows = await this.tx.under('held', '')
     for (const r of rows) this.tx.set('held', r.key, null)
     await this.tx.bump('held', -(await this.tx.counter('held')))

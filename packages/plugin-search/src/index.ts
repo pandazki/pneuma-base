@@ -3,12 +3,12 @@ import { CONTRACT, PNEUMA_BASE_VERSION, pluginName, type AcceptedArchive, type A
 import { searchCommands } from './commands.js'
 import { KEY_SECRET } from './embed.js'
 import { READS, readPending } from './reader.js'
-import { append, factOfPut, fold, rowsOf, THINGS, type Fact } from './registry.js'
+import { append, factOfPut, fold, rowsOf, ITEMS, type Fact } from './registry.js'
 import { findHits } from './search.js'
 import { SearchIndex } from './store.js'
 import { itemSection, STATUS_VIEW, statusView } from './views.js'
 
-/** Records `facts` and brings the rows and the index up to them; then reads the things `read` names, at most `files` files (as many as one hook call may). */
+/** Records `facts` and brings the rows and the index up to them; then reads the items `read` names, at most `files` files (as many as one hook call may). */
 async function heard(ctx: PluginContext, facts: (index: SearchIndex) => Promise<Fact[]>, read: (facts: Fact[]) => LibraryPath[] = () => [], files = READS): Promise<null> {
   const index = SearchIndex.open(ctx.cacheDir, ctx.now)
   try {
@@ -25,14 +25,14 @@ async function heard(ctx: PluginContext, facts: (index: SearchIndex) => Promise<
   }
 }
 
-/** The things a put registered, placed or moved: the ones its hook reads. */
+/** The items a put registered, placed or moved: the ones its hook reads. */
 const putPaths = (facts: Fact[]): LibraryPath[] => facts.flatMap((f) => (f.kind === 'seen' ? f.things.map((t) => t.path) : f.kind === 'moved' ? [f.to] : []))
 
 async function onPut(req: AcceptedPut, ctx: PluginContext): Promise<null> {
   return heard(
     ctx,
     async () => {
-      const known = req.kind === 'register-files' ? new Set((await rowsOf(ctx.tools.storage.records, THINGS, req.files.map((f) => f.path))).keys()) : undefined
+      const known = req.kind === 'register-files' ? new Set((await rowsOf(ctx.tools.storage.records, ITEMS, req.files.map((f) => f.path))).keys()) : undefined
       const fact = factOfPut(req, known)
       return fact === null ? [] : [fact]
     },
@@ -40,7 +40,7 @@ async function onPut(req: AcceptedPut, ctx: PluginContext): Promise<null> {
   )
 }
 
-/** An archive or unarchive moves a thing; what is at its new place says whether it is a file or a directory thing. */
+/** An archive or unarchive moves an item; what is at its new place says whether it is a file or a directory item. */
 async function onArchive(req: AcceptedArchive, ctx: PluginContext): Promise<null> {
   if (!req.moved) return null
   return heard(ctx, async () => {
@@ -50,8 +50,8 @@ async function onArchive(req: AcceptedArchive, ctx: PluginContext): Promise<null
 }
 
 /**
- * 搜索: find matches the content of the registered things' text files, ranked by bm25, and by meaning
- * when the owner sets an embedder. What it heard registered is facts in its record place; the index
+ * 搜索: find matches the content of the registered items' text files, ranked by bm25, and by meaning
+ * when the owner sets an embedding. What it heard registered is facts in its record place; the index
  * lives in the cache directory outside the library.
  */
 export const search: Plugin = {
@@ -69,7 +69,7 @@ export const search: Plugin = {
   statements: [],
   ownerCommands: searchCommands,
   secrets: [{ name: KEY_SECRET, title: 'API 密钥', description: 'HTTP embedding 服务的密钥，作为 Bearer token 发送；服务无需密钥时不必设置' }],
-  views: [{ id: STATUS_VIEW, title: '搜索', icon: 'search', nav: true, filters: [], with: 'settings' }],
+  views: [STATUS_VIEW],
 
   onPut,
   onArchive,
@@ -78,13 +78,13 @@ export const search: Plugin = {
   },
   onFind: findHits,
 
-  /** A page of what was registered before it was added: the things it did not know are recorded as heard, and read, every one of them. */
-  async catchUp(things, ctx) {
+  /** A page of what was registered before it was enabled: the items it did not know are recorded as heard, and read, every one of them. */
+  async catchUp(items, ctx) {
     await heard(
       ctx,
       async () => {
-        const known = await rowsOf(ctx.tools.storage.records, THINGS, things.map((t) => t.place))
-        const fresh = things.filter((t) => !known.has(t.place)).map((t) => ({ path: t.place, bundle: t.kind === 'bundle' }))
+        const known = await rowsOf(ctx.tools.storage.records, ITEMS, items.map((t) => t.place))
+        const fresh = items.filter((t) => !known.has(t.place)).map((t) => ({ path: t.place, bundle: t.kind === 'bundle' }))
         return fresh.length === 0 ? [] : [{ kind: 'seen', things: fresh }]
       },
       putPaths,
@@ -93,7 +93,7 @@ export const search: Plugin = {
   },
 
   async onView(req, ctx) {
-    if (req.view !== STATUS_VIEW) throw new Error(`搜索插件不存在此视图：${req.view}`)
+    if (req.view !== STATUS_VIEW.id) throw new Error(`搜索插件不存在此视图：${req.view}`)
     return statusView(ctx)
   },
 

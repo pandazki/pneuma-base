@@ -1,5 +1,5 @@
 // Applies a plan to two sides. Each step first checks that what it copies, replaces or removes is what
-// the plan saw, so a thing changed during the sync is skipped, never overwritten.
+// the plan saw, so an item changed during the sync is skipped, never overwritten.
 import type { Fingerprint } from '@pneuma-base/kernel'
 import { stepPath, type Deletion, type Files, type Plan, type Side, type Step } from './rules.js'
 import type { Key } from './scope.js'

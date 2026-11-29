@@ -1,9 +1,7 @@
-import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { statSync } from 'node:fs'
 import { homedir, hostname } from 'node:os'
 import { join, resolve } from 'node:path'
-import { createInterface } from 'node:readline/promises'
 import {
   endpointOf,
   ensureLauncher,
@@ -26,7 +24,6 @@ import {
   sentenceFor,
   typedAddress,
   useMachine,
-  type Env,
   type Grant,
   type Instant,
   type Library,
@@ -34,166 +31,19 @@ import {
   type OwnerCall,
   type OwnerCommandInfo,
   type OwnerResult,
-  type Pass,
   type PluginTable,
 } from '@pneuma-base/kernel'
 import { UsageError, argsOf, flagList, flagValue, hasFlag, leadingWords, matchCommand, ownFlags, parseCommand, splitLine, type FlagKind, type Line, type Parsed } from './args.js'
 import { ownerText } from './format.js'
+import type { Io } from './io.js'
 import { serve } from './mcp/server.js'
 import { libraryFace } from './mcp/tools.js'
 import { KINDS, scaffold, type Kind } from './scaffold.js'
 import { answer, refusal, VERBS, type Answer, type Bound, type Verb, type VerbInput } from './verbs.js'
 import { view } from './view.js'
 
-export type Io = {
-  env: Env
-  cwd: string
-  /** The command line's entry file as it was started, which a launcher this call writes runs. */
-  program: string
-  out(text: string): void
-  err(text: string): void
-  readStdin(): Promise<Uint8Array>
-  /** Standard input line by line, as it arrives, until it ends: a long-running command's channel, such as mcp's. */
-  readLines(): AsyncIterable<string>
-  /** A value given besides the arguments: standard input, less one final newline; in a terminal, typed without echo. Null when none was given. */
-  readSecret(question: string): Promise<string | null>
-  confirm(question: string): Promise<boolean>
-  /** Resolves when the person stops a long-running command, such as view, with Ctrl+C. */
-  untilStopped(): Promise<void>
-  openBrowser(url: string): void
-  /** The channel of a named whole pass the command may run: its reports on standard error; the first Ctrl+C stops it after the step under way. */
-  pass?(): Pass
-}
-
-/** Each report on its own line of standard error, the first with how to stop; Ctrl+C (`interrupted`) is heard only once a pass has reported. */
-function terminalPass(err: (text: string) => void, interrupted: (stop: () => void) => void): Pass {
-  let stop = false
-  let heard = false
-  return {
-    report(p) {
-      const first = !heard
-      if (first) {
-        heard = true
-        interrupted(() => {
-          stop = true
-        })
-      }
-      err(`${p.text}${first ? '（按 Ctrl-C 停止）' : ''}`)
-    },
-    stopped: () => stop,
-  }
-}
-
-/** A secret given on standard input that is not a terminal: all of it, less one final newline. */
-const secretOf = (input: Uint8Array): string => Buffer.from(input).toString('utf8').replace(/\r?\n$/, '')
-
-async function readStdin(): Promise<Uint8Array> {
-  const chunks: Buffer[] = []
-  for await (const chunk of process.stdin) chunks.push(chunk as Buffer)
-  return Buffer.concat(chunks)
-}
-
-/** What the person types in the terminal after `question`, shown as nothing; null when they stop with Ctrl+C or Ctrl+D. */
-function hiddenAnswer(question: string): Promise<string | null> {
-  const stdin = process.stdin
-  return new Promise((resolve) => {
-    let typed: string[] = []
-    const finish = (answer: string | null) => {
-      stdin.off('data', onData)
-      stdin.setRawMode(false)
-      stdin.pause()
-      process.stderr.write('\n')
-      resolve(answer)
-    }
-    const onData = (chunk: string) => {
-      for (const ch of chunk) {
-        if (ch === '\r' || ch === '\n') return finish(typed.join(''))
-        if (ch === '\u0003' || ch === '\u0004') return finish(null)
-        typed = ch === '\u007f' || ch === '\b' ? typed.slice(0, -1) : [...typed, ch]
-      }
-    }
-    process.stderr.write(question)
-    stdin.setEncoding('utf8')
-    stdin.setRawMode(true)
-    stdin.on('data', onData)
-    stdin.resume()
-  })
-}
-
-export function processIo(): Io {
-  const err = (text: string) => void process.stderr.write(`${text}\n`)
-  return {
-    env: process.env,
-    cwd: process.cwd(),
-    program: process.argv[1] ?? '',
-    out: (text) => void process.stdout.write(`${text}\n`),
-    err,
-    readStdin,
-    // Iterated from the start: readline's iterator, made later, would miss the lines and the end that came before.
-    readLines: () => {
-      const lines = createInterface({ input: process.stdin, crlfDelay: Infinity })[Symbol.asyncIterator]()
-      return { [Symbol.asyncIterator]: () => lines }
-    },
-    readSecret: async (question) => (process.stdin.isTTY ? hiddenAnswer(question) : secretOf(await readStdin())),
-    // Input that ends before an answer (Ctrl+D) is no confirmation, as any answer but yes is.
-    confirm: async (question) => {
-      if (!process.stdin.isTTY) return false
-      const rl = createInterface({ input: process.stdin, output: process.stderr })
-      const answer = await rl.question(`${question} 输入 yes 确认：`).catch(() => {
-        process.stderr.write('\n')
-        return null
-      })
-      rl.close()
-      return answer?.trim() === 'yes'
-    },
-    untilStopped: () =>
-      new Promise((resolve) => {
-        process.once('SIGINT', () => resolve())
-        process.once('SIGTERM', () => resolve())
-      }),
-    openBrowser: (url) => {
-      const [command, args] = process.platform === 'darwin' ? ['open', [url]] : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]] : ['xdg-open', [url]]
-      spawn(command as string, args as string[], { detached: true, stdio: 'ignore' }).on('error', () => undefined).unref()
-    },
-    pass: () => terminalPass(err, (stop) => process.once('SIGINT', stop)),
-  }
-}
-
-/**
- * A process's channels in memory, to run the command line inside another program, such as a test,
- * without starting a process: `env`, `cwd` and `input` stand for the environment, the working
- * directory and standard input. Standard input is not a terminal, so nothing is confirmed in person
- * and a secret is read from it, as in a process given a pipe. No page is opened, and nobody presses
- * Ctrl+C. `printed()` is what the call wrote to standard output and standard error.
- */
-export function memoryIo(opts: { env: Env; cwd: string; program: string; input?: string | Uint8Array }): { io: Io; printed(): { stdout: string; stderr: string } } {
-  const stdout: string[] = []
-  const stderr: string[] = []
-  const input = typeof opts.input === 'string' ? Buffer.from(opts.input) : (opts.input ?? new Uint8Array())
-  const err = (text: string) => void stderr.push(`${text}\n`)
-  const io: Io = {
-    env: opts.env,
-    cwd: opts.cwd,
-    program: opts.program,
-    out: (text) => void stdout.push(`${text}\n`),
-    err,
-    readStdin: async () => input,
-    // As readline gives them: split at each newline, a last line without one included.
-    readLines: () => {
-      const text = Buffer.from(input).toString('utf8')
-      const lines = text === '' ? [] : text.replace(/\r?\n$/, '').split(/\r?\n/)
-      return (async function* () {
-        yield* lines
-      })()
-    },
-    readSecret: async () => secretOf(input),
-    confirm: async () => false,
-    untilStopped: () => new Promise(() => undefined),
-    openBrowser: () => undefined,
-    pass: () => terminalPass(err, () => undefined),
-  }
-  return { io, printed: () => ({ stdout: stdout.join(''), stderr: stderr.join('') }) }
-}
+// bin.ts and the test kit (packages/sdk/src/testkit/host.ts) take the channels from this module.
+export { memoryIo, processIo, type Io } from './io.js'
 
 /**
  * What the end of a process does to what a call left behind, for a program that runs one call after
@@ -457,9 +307,6 @@ const SPECS: Spec[] = [
   },
 ]
 
-/** The first word of each of the command line's own commands. */
-export const COMMAND_LINE_WORDS: readonly string[] = [...new Set(SPECS.map((s) => s.words[0] as string))]
-
 function matchSpec(typed: readonly string[]): Spec | null {
   let best: Spec | null = null
   for (const spec of SPECS) {
@@ -510,7 +357,7 @@ function machineCall(inv: Invocation): OwnerCall {
   return { ctx, table: inv.table, env: io.env, viaGrant: false, confirm: (q) => io.confirm(q), readSecret: (q) => io.readSecret(q) }
 }
 
-/** An owner command, the kernel's or an installed plugin's, run through the owner face's one entry. */
+/** An owner command, the kernel's or an enabled plugin's, run through the owner face's one entry. */
 async function ownerCommand(inv: Invocation, line: Line): Promise<Answer> {
   const typed = leadingWords(line)
   const unknown = () => new UsageError(`未知命令：${typed.join(' ') || '（空）'}`)

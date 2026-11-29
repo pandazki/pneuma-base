@@ -1,8 +1,8 @@
-// C3, K8: a plugin in the owner's $PNEUMA_BASE_HOME/plugins/<name>/index.js is installed with
+// K8: a plugin in the owner's $PNEUMA_BASE_HOME/plugins/<name>/index.js is enabled in a library with
 // `plugin enable` and hooked to the verbs; it gets a cache directory outside the library. One that
 // fails to load fails no command: it is listed as a problem, and `plugin enable` says why. The loader's
 // refusals of the shapes it checks (no contract, contract 1, a name another plugin holds) and a plugin
-// refusing its removal are packages/kernel/test/contract.test.ts's.
+// refusing to be disabled are packages/kernel/test/contract.test.ts's.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'

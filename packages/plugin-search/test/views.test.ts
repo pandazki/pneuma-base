@@ -1,5 +1,5 @@
 // The plugin's page and its section of the item panel, called directly: blocks of the kernel's
-// kinds that say what the index holds, which embedder is set, and owner commands as actions.
+// kinds that say what the index holds, which embedding is set, and owner commands as actions.
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -54,7 +54,7 @@ function actions(blocks: Block[]): Action[] {
 }
 
 describe('the search.status view', () => {
-  it('says there is no index yet, and offers the owner commands as actions; then counts what is indexed, what is left to read, and the vectors of the embedder that is set', async () => {
+  it('says there is no index yet, and offers the owner commands as actions; then counts what is indexed, what is left to read, and the vectors of the embedding that is set', async () => {
     const lib = await library()
     const view = await lib.status()
     expect(fields(view?.blocks ?? [])).toMatchObject({ 文件: '暂无索引', 'embedding 服务': '未配置 embedding，find 仅进行全文检索' })
@@ -86,7 +86,7 @@ describe('the search.status view', () => {
 })
 
 describe('the item section', () => {
-  it('says whether a thing is indexed, in how many pieces, and how many have vectors; nothing where there is no thing', async () => {
+  it('says whether an item is indexed, in how many pieces, and how many have vectors; nothing where there is no item', async () => {
     const lib = await library()
     lib.write('a.md', '退款在七天内处理。\n')
     lib.write('logo.png', Buffer.from([0x89, 0x00, 0xff]))

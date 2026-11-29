@@ -15,8 +15,8 @@ export type MenuItem = { id: string; label: string; danger?: true }
 /**
  * What the page asks of the app: choose files or folders to put into the library folder `to`; open
  * the main window, on a link when one is given; from the panel, how tall its content is and how many
- * things wait for the owner, for the dot on the icon, and the app's menu at a point of the panel
- * (appearance, libraries, settings, quit). This machine's settings, which the configuration page
+ * asks wait for the owner, for the dot on the icon, and the app's menu at a point of the panel
+ * (appearance, libraries, settings, quit). This machine's settings, which the settings page
  * shows as rows: tell them (they come back as a `machine` event, and again whenever one changes), set
  * one, open the settings window.
  *
@@ -31,7 +31,7 @@ export type MenuItem = { id: string; label: string; danger?: true }
  * A question before an act that cannot be undone, as the system's sheet (`confirmInShell`). A path of
  * this machine a cell names (`Cell.local`, such as the library's folder), shown selected in Finder.
  */
-export type ShellMessage =
+type ShellMessage =
   | { type: 'choose'; to: string }
   | { type: 'open'; link?: Link }
   | { type: 'height'; height: number }

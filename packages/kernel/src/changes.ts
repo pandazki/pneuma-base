@@ -10,14 +10,14 @@
 // journal for one command.
 import type { Changes } from '@pneuma-base/sdk'
 import { storageOf, type Storage } from './storage.js'
-import { enclosingBundles } from './things.js'
+import { enclosingBundles } from './items.js'
 
 /**
  * How many milliseconds a command waits to learn what changed. Read from a live listener's log, an
  * answer takes about a millisecond; a replay of the system's journal takes at least 13 ms (making
  * a stream) and then follows the whole volume's events, so 5 ms admits the log and never a replay.
  */
-export const CHANGED_BUDGET = 5
+const CHANGED_BUDGET = 5
 /** More places than this from one ask are not worth listing: its asker compares everything. */
 const MOST = 10_000
 
@@ -31,9 +31,9 @@ export async function changesSince(store: Storage, mark: string | null): Promise
 }
 
 /**
- * What changed since `mark`, as a plugin asks: the places, and the directory things they lie inside.
- * Storage hears a change at any depth, and a directory thing's own token and its first level's do not
- * show one deeper down, so the thing a changed place lies in is named as changed itself.
+ * What changed since `mark`, as a plugin asks: the places, and the directory items they lie inside.
+ * Storage hears a change at any depth, and a directory item's own token and its first level's do not
+ * show one deeper down, so the item a changed place lies in is named as changed itself.
  */
 export async function changesWithin(store: Storage, mark: string | null): Promise<Changes> {
   const changes = await changesSince(store, mark)

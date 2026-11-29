@@ -1,10 +1,10 @@
 // The page's own controls: a segmented choice whose grey pill glides between options, a select for
 // more options, key caps, a menu whose highlight glides between items, the one tooltip of the page,
-// and keeping a leaving thing on screen while it animates out.
+// and keeping something that leaves on screen while it animates out.
 import { ChevronDown } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
-export type Option = { value: string; label: string; count?: number }
+type Option = { value: string; label: string; count?: number }
 
 /** Up to this many options show side by side; more go in a select. */
 const SEGMENTS = 4

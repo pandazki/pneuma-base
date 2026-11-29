@@ -42,7 +42,7 @@ export function libraryId(lib: string): string {
 }
 
 /** The words each dimension of the fake model stands for; a text's vector counts them. */
-export const CONCEPTS = [
+const CONCEPTS = [
   ['咖啡', '拿铁', '烘焙', '提神', '饮料'],
   ['宠物', '猫', '狗', '疫苗', '兽医'],
   ['小说', '旧书', '阅读', '图书'],
@@ -52,15 +52,15 @@ function conceptVector(text: string): number[] {
   return [...CONCEPTS.map((words) => words.filter((w) => text.includes(w)).length), 0.01]
 }
 
-export type FakeEmbedder = {
+export type FakeEmbedding = {
   url: string
   requests: { authorization: string | undefined; model: unknown; input: string[] }[]
   close(): Promise<void>
 }
 
 /** An OpenAI-compatible /v1/embeddings on 127.0.0.1 with deterministic vectors, answering in reverse index order. */
-export async function fakeEmbedder(): Promise<FakeEmbedder> {
-  const requests: FakeEmbedder['requests'] = []
+export async function fakeEmbedding(): Promise<FakeEmbedding> {
+  const requests: FakeEmbedding['requests'] = []
   const body = (req: IncomingMessage) =>
     new Promise<string>((resolve) => {
       let text = ''

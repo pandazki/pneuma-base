@@ -1,5 +1,5 @@
-// The fold into rows is a function of the facts: the ledger rows "each item has exactly one enter" and
-// "the view is decided by the files and the facts alone", and ARCHITECTURE.md「存放和行」.
+// The fold into rows is a function of the facts: each item has exactly one enter, and what a view
+// shows is decided by the files and the facts alone. ARCHITECTURE.md「存放和行」.
 import { describe, expect, it } from 'vitest'
 import { conversationOf } from '../src/conversation.js'
 import type { SceneRow } from '../src/model.js'
@@ -45,7 +45,7 @@ describe('fold', () => {
     expect(rows.versions('i_d').map((v) => v.note)).toEqual(['主人给的'])
   })
 
-  it('keeps the basis across a revise, replacing the rows of the sources it names; item.basis replaces it all; keeps on each source the things made from it, as their bases change', async () => {
+  it('keeps the basis across a revise, replacing the rows of the sources it names; item.basis replaces it all; keeps on each source the items made from it, as their bases change', async () => {
     const start = [
       f(1, enter('i_a', 'a.md', 'a', { kind: 'made', basis: basis([['i_s', 's'], ['i_t', 't']], ['said']) })),
       f(2, { kind: 'item.revise', item: id('i_a'), base: fp('a'), fingerprint: fp('a2'), size: 1, basis: basis([['i_t', 't2'], ['i_u', 'u']]), held: null, claimed: false }),
@@ -77,7 +77,7 @@ describe('fold', () => {
     expect(Object.fromEntries(rows.items().map((item) => [item.id, item.absorbedInto]))).toEqual({ i_a: 'i_notes', i_deep: 'i_notes', i_beside: null, i_notes: null, i_later: null })
     expect(rows.item('i_notes')?.bundle).toBe(true)
     expect(rows.path('notes/a.md')).toBe('i_a')
-    // A bundle is one thing: the directories inside it are no open directories.
+    // A bundle is one item: the directories inside it are no open directories.
     expect([...rows.all('dirs').keys()]).toEqual(['other'])
 
     const archived = await folded([...facts, f(6, { kind: 'item.move', item: id('i_notes'), from: p('notes'), to: p('_archive/notes'), archive: 'in' })])
@@ -141,7 +141,7 @@ describe('what was seen and what was said', () => {
   })
 })
 
-describe('a thing known by its token', () => {
+describe('an item known by its token', () => {
   it('counts a revise with another token as a new version, and one with the same token as the same, when no fingerprint is known', async () => {
     const tokenEnter = { ...enter('i_a', 'a.md', 'a'), fingerprint: null, token: 't1' }
     const revise = (second: number, token: string) => f(second, { kind: 'item.revise', item: id('i_a'), base: null, fingerprint: null, size: 1, token, held: null, claimed: true })

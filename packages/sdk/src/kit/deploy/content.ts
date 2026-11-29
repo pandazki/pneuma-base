@@ -1,7 +1,7 @@
-// What a deploy plugin reads of a thing in the library, through storage: its files as a site serves
+// What a deploy plugin reads of an item in the library, through storage: its files as a site serves
 // them, copied out to a directory outside the library, and what identifies its content. A bundle's
-// files are the pages of its manifest, which storage computes by the content rule (no marker, no
-// noise, nothing a `.gitignore` in it leaves out); nothing walks it. `node:fs` here touches only the
+// files are the pages of its manifest, which storage computes by the content rule (no marker, nothing
+// the ignore rules cover, nothing a `.gitignore` in it leaves out); nothing walks it. `node:fs` here touches only the
 // stage folder, in the plugin's cache.
 import { createHash, randomUUID } from 'node:crypto'
 import { createReadStream } from 'node:fs'
@@ -11,30 +11,30 @@ import { isFailure, type ContentAnswer, type Manifest, type Place, type PluginSt
 import type { Fingerprint, LibraryPath } from '../../types.js'
 import type { SiteFile } from './target.js'
 
-/** A thing as storage holds it: a file, or a bundle (a directory with the marker). */
-export type ThingKind = 'file' | 'bundle'
+/** An item as storage holds it: a file, or a bundle (a directory with the marker). */
+export type ItemKind = 'file' | 'bundle'
 
-/** The most files storage counts as one thing's content, as the kernel asks it: past it, `too_many`. */
-const THING_FILES = 5000
+/** The most files storage counts as one item's content, as the kernel asks it: past it, `too_many`. */
+const ITEM_FILES = 5000
 /** As many manifest entries as one answer gives: a bundle's whole manifest, in one page. */
 const MANIFEST_PAGE = 10_000
 
-/** Why a thing's content is not copied out now, as a sentence for people: it has more files than one thing takes, or it changed while it was read. */
+/** Why an item's content is not copied out now, as a sentence for people: it has more files than one item takes, or it changed while it was read. */
 export class NotStaged extends Error {}
 
 export const changing = (path: LibraryPath) => new NotStaged(`${path} 正在修改，未发布`)
 
-/** A failed answer about a thing's content, as what to throw. */
+/** A failed answer about an item's content, as what to throw. */
 function failed(path: LibraryPath, answer: StorageFailure): Error {
-  if (answer.reason === 'too_many') return new NotStaged(`${path} 至少有 ${answer.at_least ?? THING_FILES + 1} 个文件，超过单个条目的上限 ${THING_FILES} 个，未发布`)
+  if (answer.reason === 'too_many') return new NotStaged(`${path} 至少有 ${answer.at_least ?? ITEM_FILES + 1} 个文件，超过单个条目的上限 ${ITEM_FILES} 个，未发布`)
   return new Error(`无法读取 ${path}：${answer.reason}`)
 }
 
-/** A thing's content files, by their path in the site (sorted by its UTF-8 bytes), with their place and fingerprint; and the content's fingerprint. */
+/** An item's content files, by their path in the site (sorted by its UTF-8 bytes), with their place and fingerprint; and the content's fingerprint. */
 type Listing = { files: (Manifest['entries'][number] & { place: Place })[]; fingerprint: Fingerprint }
 
 /** A file is its own one entry; a bundle's entries are its manifest's, every page taken of the same content. */
-async function listing(storage: PluginStorage, path: LibraryPath, kind: ThingKind): Promise<Listing> {
+async function listing(storage: PluginStorage, path: LibraryPath, kind: ItemKind): Promise<Listing> {
   if (kind === 'file') {
     const answer = await storage.content(path)
     if (isFailure(answer)) throw failed(path, answer)
@@ -61,16 +61,16 @@ async function sha256Of(file: string): Promise<string> {
   return hash.digest('hex')
 }
 
-/** A thing's content copied out: the directory, its files as `identify` and `publish` take them (sorted by the UTF-8 bytes of their paths), and its fingerprint. */
-export type Staged = { dir: string; files: SiteFile[]; fingerprint: Fingerprint }
+/** An item's content copied out: the directory, its files as `identify` and `publish` take them (sorted by the UTF-8 bytes of their paths), and its fingerprint. */
+type Staged = { dir: string; files: SiteFile[]; fingerprint: Fingerprint }
 
 /**
- * Copies a thing's content to a new directory under `root`, outside the library (a single file keeps
+ * Copies an item's content to a new directory under `root`, outside the library (a single file keeps
  * its name), runs `body` on it, and removes the directory, also when `body` throws. Each file is read
  * into it and checked against the fingerprint its manifest entry gives; a file that differs changed
- * while it was read, and `body` does not run. A bundle with more files than one thing takes is refused.
+ * while it was read, and `body` does not run. A bundle with more files than one item takes is refused.
  */
-export async function withStaged<T>(storage: PluginStorage, path: LibraryPath, kind: ThingKind, root: string, body: (staged: Staged) => Promise<T>): Promise<T> {
+export async function withStaged<T>(storage: PluginStorage, path: LibraryPath, kind: ItemKind, root: string, body: (staged: Staged) => Promise<T>): Promise<T> {
   const dir = join(root, randomUUID())
   try {
     await mkdir(dir, { recursive: true })
@@ -90,7 +90,7 @@ export async function withStaged<T>(storage: PluginStorage, path: LibraryPath, k
   }
 }
 
-/** The fingerprint storage gives of a thing's content, read now: null when nothing can be read there. A bundle with more files than one thing takes is refused. */
+/** The fingerprint storage gives of an item's content, read now: null when nothing can be read there. A bundle with more files than one item takes is refused. */
 export async function fingerprintOf(storage: PluginStorage, path: LibraryPath): Promise<Fingerprint | null> {
   const answer = await storage.content(path)
   if (isFailure(answer) && answer.reason === 'too_many') throw failed(path, answer)

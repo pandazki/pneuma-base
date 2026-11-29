@@ -1,4 +1,4 @@
-// What is open, kept in the address's fragment, so a reload or a pasted address opens the same thing
+// What is open, kept in the address's fragment, so a reload or a pasted address opens the same views
 // and the browser's back and forward step through it:
 // `#view=<id>&view.<param>=…&panel=<id>&panel.<param>=…&panel2=<id>&panel2.<param>=…&tab=2`.
 // `panel`, `panel2`, … are the panel's tabs in order, each with the view it shows now; `tab` is the
@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 /** One tab of the panel: the views it went through, the last one shown; 返回 steps back. Never empty. */
 export type Tab = ViewRequest[]
 /** The main view, null for the first in the navigation; the panel's tabs and which one is in front. */
-export type Route = { main: ViewRequest | null; tabs: Tab[]; active: number }
+type Route = { main: ViewRequest | null; tabs: Tab[]; active: number }
 
 const sameRequest = (a: ViewRequest | null | undefined, b: ViewRequest | null | undefined) =>
   a != null && b != null && a.view === b.view && JSON.stringify(Object.entries(a.params).sort()) === JSON.stringify(Object.entries(b.params).sort())
@@ -25,7 +25,7 @@ export const shownOf = (route: Route): ViewRequest | null => {
   return tab ? topOf(tab) : null
 }
 
-export function encodeRoute({ main, tabs, active }: Route): string {
+function encodeRoute({ main, tabs, active }: Route): string {
   const query = new URLSearchParams()
   const put = (prefix: string, req: ViewRequest) => {
     query.set(prefix, req.view)
@@ -134,5 +134,3 @@ export function useRoute(): [Route, (next: (route: Route) => Route, opts?: { rep
   }, [])
   return [route, go]
 }
-
-export { sameRequest }

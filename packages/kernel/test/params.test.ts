@@ -1,4 +1,4 @@
-// C4 at the kernel: a command with `params` is checked at the owner face's one entry before `run`,
+// At the kernel, a command with `params` is checked at the owner face's one entry before `run`,
 // which gets the values by name; a call that does not fit is refused as usage with the usage line
 // made from the params; the sdk's form for the command fills a call the kernel reads the same way.
 import { describe, expect, it } from 'vitest'

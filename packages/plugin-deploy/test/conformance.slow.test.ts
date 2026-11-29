@@ -1,8 +1,8 @@
 // The standard's behavioural rules, checked on the built-in plugin through the built command line, once
 // for each kind of PneumaSpace, each with PneumaSpace in memory (fake-space.ts, fake-cloudflare.ts), so
-// it needs no running service. A site is switched on first, so the views are checked with an app
-// online. When a check fails, report.text says what and why. The local directory's run is
-// packages/cli/test/conformance-deploy.test.ts.
+// it needs no running service. A site is published first, so the views are checked with a published
+// app. When a check fails, report.text says what and why. The local folder's run is
+// packages/cli/test/conformance-deploy.slow.test.ts.
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'

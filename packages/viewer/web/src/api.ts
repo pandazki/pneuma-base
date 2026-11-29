@@ -2,7 +2,7 @@
 import { knowAgentMarks } from './agents'
 import type { Call, ListedView, PassProgress, PluginProblem, ViewRequest, ViewResult } from '@pneuma-base/kernel'
 
-export const TOKEN = new URLSearchParams(window.location.search).get('token') ?? ''
+const TOKEN = new URLSearchParams(window.location.search).get('token') ?? ''
 
 export type State = {
   dir: string
@@ -30,7 +30,7 @@ export class ApiError extends Error {
 }
 
 /** No answer at all: the server is not running or not reachable. */
-export class Unreachable extends Error {}
+class Unreachable extends Error {}
 
 async function request<T>(path: string, body?: unknown): Promise<T> {
   let res: Response

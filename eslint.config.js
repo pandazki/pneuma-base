@@ -130,8 +130,7 @@ const pluginBoundary = {
 // `ctx.tools`. Checked in the runtime sources of every package: packages/*/src, plugins/*/src and the
 // scaffold's templates. There a file may not start a program (node:child_process), may use the file
 // system only to read its own package's files (`readFileSync(new URL(…, import.meta.url))`, such as a
-// cognition text), and may not use the kernel's helpers that touched the folder nor the tools of plugin
-// contract 1. Not checked, because they are no runtime of the library: tests (they stand for the world
+// cognition text); a kernel file may not use machine-files.ts nor paths.ts's `canonical` either. Not checked, because they are no runtime of the library: tests (they stand for the world
 // outside, such as an agent's own tools writing into a library), and build, test and demonstration
 // scripts (`scripts/` of the repository and of each plugin).
 //
@@ -155,7 +154,8 @@ const MAY_TOUCH_FILES = {
   'packages/kernel/src/connections.ts': "agents' configuration files and the connection records under $PNEUMA_BASE_HOME",
   'packages/kernel/src/products.ts': 'where each agent product keeps its configuration and its conversations',
   'packages/kernel/src/agent-commands.ts': "agents' configuration files and skill folders",
-  'packages/kernel/src/owner-commands.ts': 'the skill file an owner command writes where the owner says, and installed plugins',
+  'packages/kernel/src/owner-commands.ts': 'the skill file an owner command writes where the owner says',
+  'packages/kernel/src/plugin-commands.ts': 'the plugin folder the owner names to install, and the plugins installed under $PNEUMA_BASE_HOME',
   'packages/kernel/src/providers.ts': "the storage providers on this machine: the registry under $PNEUMA_BASE_HOME, the programs of this installation, and a provider's describe, run on an empty folder of its own",
   'packages/kernel/src/provider-install.ts': "a provider taken from a repository's releases into $PNEUMA_BASE_HOME, and the contract suite run on it before it is used",
   'packages/plugin-ledger/src/conversation.ts': "agents' conversation transcripts, outside the library",
@@ -163,6 +163,7 @@ const MAY_TOUCH_FILES = {
   'packages/viewer/src/server/index.ts': "the built pages and the files of a plugin's ui folder, outside every library",
   'packages/viewer/src/server/files.ts': "the files of a plugin's ui folder, a stamp of this machine's pairings under $PNEUMA_BASE_HOME, and the scratch file an action that saves a file has its command write in the system's temporary folder",
   'packages/cli/src/main.ts': 'whether the first word a person typed names a folder, to open the management UI on it',
+  'packages/cli/src/io.ts': "the system's program that opens a page in the person's browser",
   'packages/cli/src/verbs.ts': "whether a path an agent typed names a file or a folder, before the kernel parses it",
   'packages/cli/src/scaffold.ts': 'the plugin project plugin new writes where the person says, outside every library, and the standard it points to',
   'packages/sdk/src/testkit/run.ts': 'the test kit: it starts the command line on sandbox libraries',
@@ -184,16 +185,12 @@ const OWN_PROJECTS = ['plugins/**', 'packages/cli/templates/**']
 const DOOR = "The storage door: the library is read and written only through packages/kernel/src/storage.ts (a plugin: ctx.tools); other file access is listed in MAY_TOUCH_FILES with its reason."
 const FS = /^(node:)?fs(\/promises)?$/.source
 const CHILD = ['node:child_process', 'child_process'].map((name) => ({ name, message: DOOR }))
-const DIRECT = ['abs', 'canonical', 'thingAt', 'libraryFiles', 'listThings', 'bundleFiles', 'bundleManifest', 'fingerprintOf', 'fingerprintOfFile', 'enclosingBundle', 'copyBundle']
-const V1_TOOLS = 'abs|thing|things|files|copyOut|manifest|fingerprint|fingerprintOfFile|fingerprintOfManifest|putting'
 const SYNTAX = [
   { selector: `ImportDeclaration[source.value=/${FS}/] > :matches(ImportSpecifier[imported.name!='readFileSync'], ImportDefaultSpecifier, ImportNamespaceSpecifier)`, message: `${DOOR} Of the file system, a package reads only its own files with readFileSync.` },
   { selector: `CallExpression[callee.name='readFileSync']:not([arguments.0.type='NewExpression'][arguments.0.callee.name='URL'][arguments.0.arguments.1.object.type='MetaProperty'])`, message: `${DOOR} readFileSync reads only the package's own files: readFileSync(new URL(…, import.meta.url)).` },
   { selector: `ImportExpression[source.value=/^(node:)?(fs|child_process)/]`, message: DOOR },
   { selector: `CallExpression[callee.property.name='getBuiltinModule'][arguments.0.value=/^(node:)?(fs|child_process)/]`, message: DOOR },
   { selector: `CallExpression[callee.name='require'][arguments.0.value=/^(node:)?(fs|child_process)/]`, message: DOOR },
-  { selector: `MemberExpression[property.name=/^(${V1_TOOLS})$/][object.type='MemberExpression'][object.property.name='tools']`, message: `${DOOR} The tools of plugin contract 1 are gone; PLUGINS.md says what replaces each.` },
-  { selector: `MemberExpression[property.name='dir'][object.name=/^(ctx|pctx)$/]`, message: `${DOOR} A plugin's context has no dir in contract 2: its record place is tools.storage.own and tools.storage.records.` },
 ]
 const allowed = Object.keys(MAY_TOUCH_FILES)
 /** The door on `files`, keeping the import rules of the boundary those files already have. */
@@ -209,9 +206,9 @@ const patternsOf = (boundary) => boundary.rules['no-restricted-imports'][1].patt
 const SOURCES = ['**/*.ts', '**/*.js', '**/*.mjs'].map((ext) => ext.replace('**', 'src/**'))
 const under = (...dirs) => dirs.flatMap((dir) => SOURCES.map((src) => `${dir}/${src}`))
 const storageDoor = [
-  door(under('packages/kernel'), [...patternsOf(kernelBoundary), { regex: '^\\./machine-files(\\.js)?$', message: DOOR }], [{ name: './paths.js', importNames: ['abs', 'canonical'], message: DOOR }]),
+  door(under('packages/kernel'), [...patternsOf(kernelBoundary), { regex: '^\\./machine-files(\\.js)?$', message: DOOR }], [{ name: './paths.js', importNames: ['canonical'], message: DOOR }]),
   door(under('packages/sdk'), patternsOf(sdkBoundary)),
-  door(under('packages/plugin-*'), patternsOf(pluginBoundary), [{ name: '@pneuma-base/kernel', importNames: DIRECT, message: DOOR }]),
+  door(under('packages/plugin-*'), patternsOf(pluginBoundary)),
   { ...door(under('packages/viewer'), patternsOf(viewerBoundary)), ignores: [...allowed, 'packages/viewer/src/server/agent.ts'] },
   door(['packages/viewer/src/server/agent.ts'], agentRoutesBoundary.rules['no-restricted-imports'][1].patterns, agentRoutesBoundary.rules['no-restricted-imports'][1].paths),
   door(under('packages/cli')),

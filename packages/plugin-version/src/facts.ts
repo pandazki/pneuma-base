@@ -1,16 +1,16 @@
 // The version plugin's records: immutable facts, appended through storage to its record place, one
-// write per hook. Facts the plugin wrote before storage, under facts/<scene>/, are read with the rest.
+// write per hook. Facts in the older layout, under facts/<scene>/, are read with the rest.
 import { randomBytes } from 'node:crypto'
-import type { Actor, Context, Fingerprint, Instant, LibraryPath, ManifestEntry, PluginContext, ThingKind } from '@pneuma-base/kernel'
+import type { Actor, Context, Fingerprint, Instant, LibraryPath, ManifestEntry, PluginContext, ItemKind } from '@pneuma-base/kernel'
 
-export type ThingId = string & { readonly __brand: 'ThingId' }
+export type ItemId = string & { readonly __brand: 'ItemId' }
 export type FactId = string & { readonly __brand: 'FactId' }
 
 /**
- * A version's content as a file, or as a directory version recorded before storage: each file's path
- * in the thing and its sha256, each file kept as its own object. A single file has one row, whose path is ''.
+ * A version's content as a file, or as a directory version of the older layout: each file's path
+ * in the item and its sha256, each file kept as its own object. A single file has one row, whose path is ''.
  */
-export type Manifest = { kind: ThingKind; rows: ManifestEntry[] }
+export type Manifest = { kind: ItemKind; rows: ManifestEntry[] }
 
 /** A directory version kept whole, as one tree: how many files and bytes it has. */
 export type Tree = { files: number; bytes: number }
@@ -18,15 +18,15 @@ export type Tree = { files: number; bytes: number }
 /** How a version came to be recorded: when it was declared, after a put, or seen changed outside the tool. */
 export type Via = 'declare' | 'put' | 'outside'
 
-export type VersionFact = { kind: 'version'; thing: ThingId; path: LibraryPath; fingerprint: Fingerprint; via: Via } & ({ manifest: Manifest } | { tree: Tree })
+export type VersionFact = { kind: 'version'; thing: ItemId; path: LibraryPath; fingerprint: Fingerprint; via: Via } & ({ manifest: Manifest } | { tree: Tree })
 
 export type FactBody =
-  | { kind: 'declare'; thing: ThingId; path: LibraryPath }
+  | { kind: 'declare'; thing: ItemId; path: LibraryPath }
   | VersionFact
-  | { kind: 'note'; thing: ThingId; version: FactId; text: string }
-  | { kind: 'move'; thing: ThingId; from: LibraryPath; to: LibraryPath }
-  | { kind: 'gone'; thing: ThingId } // the owner deleted it from the library (archive purge); its versions stay
-  | { kind: 'prune'; thing: ThingId; versions: FactId[] } // the owner dropped these versions' content
+  | { kind: 'note'; thing: ItemId; version: FactId; text: string }
+  | { kind: 'move'; thing: ItemId; from: LibraryPath; to: LibraryPath }
+  | { kind: 'gone'; thing: ItemId } // the owner deleted it from the library (archive purge); its versions stay
+  | { kind: 'prune'; thing: ItemId; versions: FactId[] } // the owner dropped these versions' content
 
 export type Who = { kind: Actor['kind']; name: string }
 export type Fact = { id: FactId; at: Instant; scene: string; by: Who } & FactBody
@@ -38,7 +38,7 @@ const compact = (at: Instant) => at.replace(/[^0-9]/g, '')
 const writer = randomBytes(3).toString('hex')
 let sequence = 0
 
-export function who(actor: Actor): Who {
+function who(actor: Actor): Who {
   return actor.kind === 'owner' ? { kind: 'owner', name: 'owner' } : { kind: actor.kind, name: actor.name }
 }
 
@@ -48,8 +48,8 @@ function sceneOf(ctx: Context): string {
   return `adhoc-${safe(who(ctx.actor).name)}-${ctx.now.slice(0, 10)}`
 }
 
-export function newThingId(): ThingId {
-  return `t_${randomBytes(5).toString('hex')}` as ThingId
+export function newItemId(): ItemId {
+  return `t_${randomBytes(5).toString('hex')}` as ItemId
 }
 
 /** One fact of this call. Ids sort by time, then by order within this process. */

@@ -2,13 +2,13 @@
 // run too), and every row of the activity as a file outside the library (`ledger export`).
 import { homedir } from 'node:os'
 import { isAbsolute, relative, resolve } from 'node:path'
-import { defineCommand, formOf, type Action, type Grant, type OwnerAnswer, type PluginContext } from '@pneuma-base/kernel'
+import { defineCommand, formOf, type Action, type Grant, type OwnerAnswer, type OwnerArgs, type PluginContext } from '@pneuma-base/kernel'
 import { createOutside } from './export-file.js'
 import { requestOf, type Fact } from './facts.js'
 import { whoseOf } from './feeds.js'
-import { stateOf } from './look.js'
 import { lookupOf } from './queries.js'
 import { pagesOf } from './rows.js'
+import { stateOf } from './state.js'
 import { DEFAULT_PERIOD, isPeriod, PERIODS, statsFrom } from './stats.js'
 import { statsText } from './stats-page.js'
 import { factLine, who, type Lookup } from './views.js'
@@ -36,10 +36,10 @@ export const LEDGER_STATS = defineCommand({
 const EXPORT_PAGE = 1000
 
 /** The columns of an exported row, in order: names that stay as they are. */
-export const EXPORT_COLUMNS = ['id', 'at', 'actor', 'actor_kind', 'grant', 'session', 'kind', 'path', 'text', 'whose', 'request'] as const
-export type ExportRow = Record<(typeof EXPORT_COLUMNS)[number], string>
+const EXPORT_COLUMNS = ['id', 'at', 'actor', 'actor_kind', 'grant', 'session', 'kind', 'path', 'text', 'whose', 'request'] as const
+type ExportRow = Record<(typeof EXPORT_COLUMNS)[number], string>
 
-/** The library path a fact is about: the one it records, where it records one; else where that thing is now. */
+/** The library path a fact is about: the one it records, where it records one; else where that item is now. */
 function pathOf(lookup: Lookup, f: Fact): string {
   if (f.kind === 'item.enter') return f.path
   if (f.kind === 'item.move') return f.to
@@ -70,7 +70,7 @@ function rowOf(lookup: Lookup, f: Fact, grants: readonly Grant[]): ExportRow {
  * (exclusive), in milliseconds (null leaves that side open): read from the log a page at a time, each
  * page's paths as they are now, read from the rows for that page alone.
  */
-export async function* exportRows(ctx: PluginContext, grants: readonly Grant[], since: number | null, until: number | null): AsyncGenerator<ExportRow[]> {
+async function* exportRows(ctx: PluginContext, grants: readonly Grant[], since: number | null, until: number | null): AsyncGenerator<ExportRow[]> {
   const records = ctx.tools.storage.records
   for await (const page of pagesOf<Fact>(records, 'log', '', EXPORT_PAGE)) {
     const facts = page.map((r) => r.value)
@@ -89,10 +89,10 @@ export async function* exportRows(ctx: PluginContext, grants: readonly Grant[], 
 const field = (v: string) => (/[",\r\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v)
 
 /** The head of the file: CSV's byte-order mark, so spreadsheets read it as UTF-8, and its header; nothing for JSON Lines. */
-export const exportHead = (format: 'jsonl' | 'csv') => (format === 'jsonl' ? '' : `\uFEFF${EXPORT_COLUMNS.join(',')}\r\n`)
+const exportHead = (format: 'jsonl' | 'csv') => (format === 'jsonl' ? '' : `\uFEFF${EXPORT_COLUMNS.join(',')}\r\n`)
 
 /** Rows as lines of the file: JSON Lines, or CSV with CRLF line ends. */
-export function exportText(rows: readonly ExportRow[], format: 'jsonl' | 'csv'): string {
+function exportText(rows: readonly ExportRow[], format: 'jsonl' | 'csv'): string {
   if (format === 'jsonl') return rows.map((r) => `${JSON.stringify(r)}\n`).join('')
   return rows.map((r) => `${EXPORT_COLUMNS.map((c) => field(r[c])).join(',')}\r\n`).join('')
 }
@@ -109,10 +109,31 @@ const FORMATS = [
   { value: 'jsonl', label: 'JSON Lines（每行一条记录）' },
   { value: 'csv', label: 'CSV（可用表格软件打开）' },
 ]
+const FORMAT_NAME = { csv: 'CSV', jsonl: 'JSON Lines' } as const
+
+/** The format asked for, else the one the file's name ends in, else JSON Lines. */
+const formatOf = (format: string | null, to: string): keyof typeof FORMAT_NAME =>
+  format === 'csv' || format === 'jsonl' ? format : to.toLowerCase().endsWith('.csv') ? 'csv' : 'jsonl'
+
+/**
+ * How the activity records an export: by what it took out, the period and the format, and the command
+ * without where the file went. From the activity page that is a scratch file the page hands over.
+ */
+export function exportRecord(args: OwnerArgs): { args: OwnerArgs; object: string } {
+  const flag = (name: string): string | null => {
+    const value = args.flags[name]
+    const given = Array.isArray(value) ? value[0]?.trim() : undefined
+    return given === undefined || given === '' ? null : given
+  }
+  const [since, until] = [flag('since'), flag('until')]
+  const period = since !== null && until !== null ? `${since} 至 ${until}` : since !== null ? `${since} 起` : until !== null ? `至 ${until}` : '全部'
+  const flags = Object.fromEntries(Object.entries(args.flags).filter(([name]) => name !== 'to'))
+  return { args: { ...args, flags }, object: `活动记录（${period}，${FORMAT_NAME[formatOf(flag('format'), flag('to') ?? '')]}）` }
+}
 
 export const LEDGER_EXPORT = defineCommand({
   name: 'ledger export',
-  act: { kind: 'exported', object: 'to' },
+  act: { kind: 'exported', name: '活动记录' },
   summary: '将活动中的全部记录导出到外部文件，用于审计',
   params: {
     flags: [
@@ -132,7 +153,7 @@ export const LEDGER_EXPORT = defineCommand({
     const path = resolve(ctx.session.cwd, to === '~' || to.startsWith('~/') ? `${homedir()}${to.slice(1)}` : to)
     const inside = relative(ctx.library.root, path)
     if (!inside.startsWith('..') && !isAbsolute(inside)) return refused('inside-library', `导出文件须位于资料库之外，${to} 在资料库中。请使用外部路径，例如 ~/Desktop/pneuma-base-活动.csv。`)
-    const kind = format === 'csv' || format === 'jsonl' ? format : path.toLowerCase().endsWith('.csv') ? 'csv' : 'jsonl'
+    const kind = formatOf(format, path)
     await stateOf(ctx)
     const file = await createOutside(path)
     if (file === null) return refused('would-overwrite', `${path} 已存在，未修改。请使用其他文件名。`)
@@ -146,7 +167,7 @@ export const LEDGER_EXPORT = defineCommand({
     } finally {
       await file.close()
     }
-    return done(`已将 ${n} 条记录导出到 ${path}（${kind === 'csv' ? 'CSV' : 'JSON Lines'}）。`, { to: path, format: kind, rows: n, columns: EXPORT_COLUMNS })
+    return done(`已将 ${n} 条记录导出到 ${path}（${FORMAT_NAME[kind]}）。`, { to: path, format: kind, rows: n, columns: EXPORT_COLUMNS })
   },
 })
 

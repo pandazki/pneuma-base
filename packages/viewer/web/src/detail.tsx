@@ -1,10 +1,10 @@
-// The detail panel: a grey tray with a tab for each thing open, and the front one on white paper
+// The detail panel: a grey tray with a tab for each item open, and the front one on white paper
 // below. ← → Home End move between tabs, Delete closes one; Escape closes the front one (App).
 import type { Action, ViewRequest, ViewResult } from '@pneuma-base/kernel'
 import { ArrowLeft, PanelRightClose, X } from 'lucide-react'
 import { useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { ActionBar, useActionKeys } from './actions'
-import { ViewIcon } from './chrome'
+import { ViewIcon } from './icons'
 import { topOf, type Tab } from './route'
 import { localMoments } from './time'
 
@@ -29,7 +29,6 @@ type Props = {
   active: number
   /** A tab's name: its view's title once it was shown, else what the address says. */
   labelOf(req: ViewRequest): string
-  /** The icon of a tab's view. */
   iconOf(req: ViewRequest): string
   result: ViewResult | null
   /** What can be done with what the front tab shows, drawn beside its title. */

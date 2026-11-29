@@ -16,12 +16,12 @@ const PACKAGE_FILES = { 'pneuma-base': `pneuma-base-${PNEUMA_BASE_VERSION}.tgz`,
  * The plugin standard: at the root of the package file this command line was installed from, or at
  * the root of the repository it was built in. A project finds it in node_modules/pneuma-base/.
  */
-export const STANDARD = ['../PLUGINS.md', '../../../PLUGINS.md'].map((p) => fileURLToPath(new URL(p, import.meta.url))).find((p) => existsSync(p)) ?? null
+const STANDARD = ['../PLUGINS.md', '../../../PLUGINS.md'].map((p) => fileURLToPath(new URL(p, import.meta.url))).find((p) => existsSync(p)) ?? null
 
 /** What a project needs from the registry: the bundler, the type checker, and Node's types. */
 const TOOLS = { esbuild: '0.28.2', typescript: '6.0.3', '@types/node': '26.6.10' }
 
-export type Scaffolded =
+type Scaffolded =
   | { ok: true; dir: string; name: string; kind: Kind; files: string[]; packages: string | null; standard: string | null }
   | { ok: false; reason: 'usage' | 'not-empty' | 'no-package-files'; text: string }
 

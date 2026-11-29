@@ -4,13 +4,13 @@ import { callableIn } from './blocks.js'
 import { contentOf } from './content.js'
 import { ownerFace } from './owner.js'
 import { archivedPath, parseLibraryPath, regionOf } from './paths.js'
-import { catchingUp, catchingUpLine } from './catch-up.js'
+import { backfilling, backfillingLine } from './backfill.js'
 import { eachPlugin, messageOf, performVerb, pluginContext, type Collected } from './pipeline.js'
 import { openDirectories } from './places.js'
 import { put } from './put.js'
 import { ask, requestNamed, requestsFor } from './requests.js'
 import { storageOf, type Storage } from './storage.js'
-import { fingerprintOf, levelOf, whatIs, type At } from './things.js'
+import { fingerprintOf, levelOf, whatIs, type At } from './items.js'
 import {
   isFailure,
   type AgentFace,
@@ -34,7 +34,7 @@ import {
   type Section,
 } from '@pneuma-base/sdk'
 
-export const NO_HEARER = '此资料库没有可记录此内容的插件'
+const NO_HEARER = '此资料库没有可记录此内容的插件'
 
 /** The seven verbs. Each ends at the pipeline's single exit, which sends its event (K5). */
 export const agentFace: AgentFace = {
@@ -50,12 +50,12 @@ export const agentFace: AgentFace = {
 /** The plugins' hits, from their indexes: the kernel lists no file by name, since that would walk the library. */
 async function find(req: FindRequest, ctx: Context): Promise<FindResult> {
   const heard = await eachPlugin(ctx, (plugin, pctx) => plugin.onFind?.(req, pctx))
-  // A plugin still catching up says so in one line, last among its hits; start's find leaves it to check.
-  const behind: Awaited<ReturnType<typeof catchingUp>> = req.skipOwnSession ? new Map() : await catchingUp(ctx)
+  // A plugin still backfilling says so in one line, last among its hits; start's find leaves it to check.
+  const behind: Awaited<ReturnType<typeof backfilling>> = req.skipOwnSession ? new Map() : await backfilling(ctx)
   const answers = heard.values.map(({ plugin, value }) => {
     const answer = Array.isArray(value) ? { hits: value, problems: [] } : value
     const c = behind.get(plugin)
-    return { plugin, ...answer, hits: c === undefined ? answer.hits : [...answer.hits, { path: null, title: catchingUpLine(c), group: null, detail: null }] }
+    return { plugin, ...answer, hits: c === undefined ? answer.hits : [...answer.hits, { path: null, title: backfillingLine(c), group: null, detail: null }] }
   })
   const found = answers.map(({ plugin, hits }) => hits.map((h) => ({ ...h, by: plugin })))
   const known = await annotate(req, ctx, found.flat())
@@ -115,7 +115,7 @@ function mergeHits(answerers: readonly Hit['by'][], found: Hit[][], annotations:
 
 /**
  * The kernel's mark (目录, 已归档) in front of the detail of the first hit on each path: a bundle from one
- * glance at the found paths, an archived thing from its path. The kernel finds nothing by name itself:
+ * glance at the found paths, an archived item from its path. The kernel finds nothing by name itself:
  * that would walk the library; what is found comes from the plugins' indexes.
  */
 async function marked(store: Storage, hits: Hit[]): Promise<Hit[]> {
@@ -135,21 +135,21 @@ async function inspect(req: InspectRequest, ctx: Context): Promise<InspectResult
   const named = await namedBy(ctx, store, req.target, req.content !== undefined)
   const heard = await eachPlugin(ctx, (plugin, pctx) => plugin.onInspect?.(req, pctx))
   const request = named.file === null && named.place === undefined ? await requestNamed(ctx.library.root, req.target) : null
-  const result: InspectResult = { file: named.file, ...(named.place ? { place: named.place } : {}), sections: stamp(heard), problems: heard.problems, ...(request === null ? {} : { request }) }
+  const result: InspectResult = { file: named.file, ...(named.place ? { place: named.place } : {}), sections: stamp(heard), problems: [...(named.problems ?? []), ...heard.problems], ...(request === null ? {} : { request }) }
   if (req.content === undefined) return result
   return { ...result, content: named.file === null ? { kind: 'unavailable', path: null, reason: 'no-such-file' } : await contentOf(ctx, store, named.file, req.content.file, req.content.fetch === true) }
 }
 
-/** The thing a target names, as storage says it is now: the main one, else its archived copy; `_archive/…` names the archived copy. */
+/** The item a target names, as storage says it is now: the main one, else its archived copy; `_archive/…` names the archived copy. */
 export async function fileFacts(root: string, target: string): Promise<FileFacts | null> {
   const path = parseLibraryPath(root, target)
   if (path === null || regionOf(path) === 'kernel') return null
   const store = storageOf(root)
-  const thing = (await whatIs(store, regionOf(path) === 'archive' ? [path] : [path, archivedPath(path)])).find((at) => at.kind === 'file' || at.kind === 'bundle')
-  return thing === undefined ? null : factsOf(store, thing, false)
+  const item = (await whatIs(store, regionOf(path) === 'archive' ? [path] : [path, archivedPath(path)])).find((at) => at.kind === 'file' || at.kind === 'bundle')
+  return item === undefined ? null : factsOf(store, item, false)
 }
 
-/** A thing as storage says it is now, with its first level for a bundle; its fingerprint only when asked. */
+/** An item as storage says it is now, with its first level for a bundle; its fingerprint only when asked. */
 async function factsOf(store: Storage, at: At, fingerprint: boolean): Promise<FileFacts> {
   const entry = at.entry as NonNullable<At['entry']>
   const kind = at.kind === 'bundle' ? 'bundle' : 'file'
@@ -168,31 +168,32 @@ async function factsOf(store: Storage, at: At, fingerprint: boolean): Promise<Fi
 }
 
 /**
- * What a target names, by the kind of place (ARCHITECTURE.md「找、看、说、查、归档」, 看): a thing, the main
+ * What a target names, by the kind of place (ARCHITECTURE.md「找、看、说、查、归档」, 看): an item, the main
  * one before its archived copy (`_archive/…` names the archived copy); else a directory, open (its first
- * level) or closed (a probe within its budget); else ignored (storage's noise), by which name or path.
+ * level) or closed (a probe within its budget); else ignored, by which ignore rule.
  */
-async function namedBy(ctx: Context, store: Storage, target: string, fingerprint: boolean): Promise<{ file: FileFacts | null; place?: PlaceFacts }> {
+async function namedBy(ctx: Context, store: Storage, target: string, fingerprint: boolean): Promise<{ file: FileFacts | null; place?: PlaceFacts; problems?: PluginProblem[] }> {
   const path = parseLibraryPath(ctx.library.root, target)
   if (path === null || regionOf(path) === 'kernel') return { file: null }
   const candidates = regionOf(path) === 'archive' ? [path] : [path, archivedPath(path)]
   const ats = await whatIs(store, candidates)
-  const thing = ats.find((at) => at.kind === 'file' || at.kind === 'bundle')
-  if (thing !== undefined) return { file: await factsOf(store, thing, fingerprint) }
+  const item = ats.find((at) => at.kind === 'file' || at.kind === 'bundle')
+  if (item !== undefined) return { file: await factsOf(store, item, fingerprint) }
   const [at] = ats as [At]
-  if (at.failed === 'noise') return { file: null, place: { kind: 'ignored', path, by: await noiseRule(store, path) } }
+  if (at.failed === 'noise') return { file: null, place: { kind: 'ignored', path, by: await ignoreRuleOf(store, path) } }
   if (at.kind !== 'folder') return { file: null }
-  if ((await openDirectories(ctx)).includes(path)) {
+  const { dirs, problems } = await openDirectories(ctx)
+  if (dirs.includes(path)) {
     const level = await levelOf(store, path)
-    return { file: null, ...(level === null ? {} : { place: { kind: 'open', path, level } }) }
+    return { file: null, ...(level === null ? {} : { place: { kind: 'open', path, level } }), problems }
   }
   const probe = await store.probe(path)
-  if (isFailure(probe)) return { file: null }
-  return { file: null, place: { kind: 'closed', path, files: probe.files, exceeded: probe.exceeded, markers: probe.markers } }
+  if (isFailure(probe)) return { file: null, problems }
+  return { file: null, place: { kind: 'closed', path, files: probe.files, exceeded: probe.exceeded, markers: probe.markers }, problems }
 }
 
-/** Which of the library's noise names or paths covers `path`. */
-export async function noiseRule(store: Storage, path: LibraryPath): Promise<{ name: string } | { path: string }> {
+/** Which of the library's ignore rules covers `path`. */
+export async function ignoreRuleOf(store: Storage, path: LibraryPath): Promise<{ name: string } | { path: string }> {
   const { names, paths } = await store.noise.list()
   const segments = path.split('/')
   const name = segments.find((s) => names.includes(s))
@@ -219,12 +220,12 @@ async function say(req: SayRequest, ctx: Context): Promise<SayResult> {
 
 async function check(req: CheckRequest, ctx: Context): Promise<CheckResult> {
   const heard = await eachPlugin(ctx, (plugin, pctx) => plugin.onCheck?.(req, pctx))
-  // A plugin still catching up says so in one line among its sections.
-  const behind = await catchingUp(ctx)
+  // A plugin still backfilling says so in one line among its sections.
+  const behind = await backfilling(ctx)
   for (const plugin of ctx.library.plugins) {
     const c = behind.get(plugin.name)
     if (c === undefined || plugin.onCheck === undefined) continue
-    const section = { title: '启用前已登记的条目', body: catchingUpLine(c) }
+    const section = { title: '启用前已登记的条目', body: backfillingLine(c) }
     const at = heard.values.find((v) => v.plugin === plugin.name)
     if (at) at.value = [...at.value, section]
     else heard.values.push({ plugin: plugin.name, value: [section] })

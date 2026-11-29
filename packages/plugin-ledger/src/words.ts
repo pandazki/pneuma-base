@@ -1,18 +1,19 @@
 // The one table between the records and the faces. Facts and rows keep the words they were written
 // with (ARCHITECTURE.md「记什么」): an origin is brought, made or adopted, a sentence's flavor doing,
 // decided or note. The faces say imported, generated, unknown and task, decision, note. Facts written
-// before the commands were renamed name the old commands; they read as the new ones.
+// before the commands were renamed name the old commands; they read as the new ones. The earlier
+// spellings below stay because libraries in use hold facts written with them.
 import type { FeedAct } from '@pneuma-base/kernel'
 import type { LedgerOrigin } from './facts.js'
 import type { SaidRow } from './model.js'
 
 type StoredOrigin = LedgerOrigin['kind']
-export type OriginWord = 'imported' | 'generated' | 'unknown'
+type OriginWord = 'imported' | 'generated' | 'unknown'
 
 const ORIGIN_WORD: Record<StoredOrigin, OriginWord> = { brought: 'imported', made: 'generated', adopted: 'unknown' }
 
 /** An origin's kind as the faces say it. */
-export const originWord = (kind: StoredOrigin): OriginWord => ORIGIN_WORD[kind]
+const originWord = (kind: StoredOrigin): OriginWord => ORIGIN_WORD[kind]
 
 /** The stored kind a face's word names; null for a word that names none. */
 export const storedOrigin = (word: string): StoredOrigin | null => (Object.keys(ORIGIN_WORD) as StoredOrigin[]).find((k) => ORIGIN_WORD[k] === word) ?? null
@@ -21,7 +22,7 @@ export const storedOrigin = (word: string): StoredOrigin | null => (Object.keys(
 export const spokenOrigin = <O extends { kind: StoredOrigin }>(origin: O): Omit<O, 'kind'> & { kind: OriginWord } => ({ ...origin, kind: originWord(origin.kind) })
 
 type Flavor = SaidRow['flavor']
-export type SaidKind = 'task' | 'decision' | 'note'
+type SaidKind = 'task' | 'decision' | 'note'
 
 const SAID_KIND: Record<Flavor, SaidKind> = { doing: 'task', decided: 'decision', note: 'note' }
 
@@ -31,7 +32,7 @@ export const saidKind = (flavor: Flavor): SaidKind => SAID_KIND[flavor]
 /** The flavor a `say` kind writes; null for a kind that is no sentence. */
 export const flavorOf = (kind: string): Flavor | null => (Object.keys(SAID_KIND) as Flavor[]).find((f) => SAID_KIND[f] === kind) ?? null
 
-/** The act an older fact recorded under a word the feeds no longer draw: `ledger register` recorded `brought`. */
+/** The act an older fact recorded under a word the feeds do not draw: `ledger register` recorded `brought`. */
 const ACT_NOW: Readonly<Record<string, FeedAct>> = { brought: 'imported', made: 'generated', doing: 'task' }
 export const actNow = (act: string): FeedAct => ACT_NOW[act] ?? (act as FeedAct)
 

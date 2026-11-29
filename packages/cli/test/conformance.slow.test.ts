@@ -1,6 +1,6 @@
 // The standard's behavioural rules, as the test kit checks them for a third party, over plugins that
 // break them, so each check is seen to catch what it names. The five built-in plugins passing every
-// check: conformance-<plugin>.test.ts, one file each.
+// check: conformance-ledger.slow.test.ts and the four beside it, one file each.
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { conformance } from '@pneuma-base/sdk/testkit'
@@ -28,7 +28,7 @@ together('conformance over plugins that break the rules', { timeout: 180_000 }, 
     expect(failed.writes).toContain('所有者命令 rule-breaker drop时，dropped.txt 被创建')
     expect(failed.writes).not.toContain('rule-breaker drop时，插件自身目录中已有的')
     expect(failed.cache).toContain('find 符合性')
-    // What it knows comes from its cache of the puts it heard, so in a library it is added to later it knows nothing.
+    // What it knows comes from its cache of the puts it heard, so in a library that enables it later it knows nothing.
     expect(failed.catchup).toContain('后启用并补录后，find 符合性早先 的答复与启用状态下添加时不同')
     expect(failed.blocks).toContain('missing.html')
     expect(failed.blocks).toContain('custom 块指向 silent.html：页面未载入 /plugin-kit/frame.js')
@@ -66,7 +66,7 @@ together('conformance over plugins that break the rules', { timeout: 180_000 }, 
     expect(failed.hooks?.join('\n')).toMatch(/没能写别的记录处：.*append.*；.*write/)
   })
 
-  it('names a plugin that learns what is registered from puts and does not catch up', async () => {
+  it('names a plugin that learns what is registered from puts and does not backfill', async () => {
     const r = await conformance(fixture('forgetful'), { cli })
     const failed = Object.fromEntries(r.checks.filter((c) => !c.ok).map((c) => [c.name, c.problems]))
     expect(Object.keys(failed), r.text).toEqual(['catchup'])

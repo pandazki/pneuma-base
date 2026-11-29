@@ -1,4 +1,4 @@
-// The steps of getting started, and the place files are brought in. The current step, the first left
+// The steps of getting started, and the place files are imported. The current step, the first left
 // to do, shows what to do right there; every other is one line, a done one with what came of it, and
 // opens on a click. The drop area is the app's: files dropped anywhere on the
 // window, or chosen here, go into the library; a browser cannot hand over a file, so it shows the command.

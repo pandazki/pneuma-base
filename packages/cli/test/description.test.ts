@@ -1,4 +1,4 @@
-// C8, K6: the description promises only what the installed plugins provide.
+// K6: the description promises only what the enabled plugins provide.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -44,7 +44,7 @@ describe('the description', () => {
     expect(sb.runWithTestPlugins(['plugin', 'enable', 'thrower', '--library', lib]).code).toBe(3)
     expect(sentence()).toEqual([SAME_NAME_SOME])
     sb.runWithTestPlugins(['plugin', 'disable', 'thrower', '--library', lib])
-    // The version plugin keeps only what agents declared versioned; the ledger keeps every replaced thing.
+    // The version plugin keeps only what agents declared versioned; the ledger keeps every replaced item.
     expect(sb.run(['plugin', 'enable', 'version', '--library', lib]).code).toBe(0)
     expect(sentence()).toEqual([SAME_NAME_SOME])
     expect(sb.run(['plugin', 'enable', 'ledger', '--library', lib]).code).toBe(0)
@@ -63,7 +63,7 @@ describe('the description', () => {
     expect(description(lib)).toBe(bare)
   })
 
-  it('with only the version plugin, an undeclared thing is refused as the description says, and the answer names the declaration that lets it through', () => {
+  it('with only the version plugin, an undeclared item is refused as the description says, and the answer names the declaration that lets it through', () => {
     const lib = join(root, 'lib')
     sb.run(['init', lib, '--bare'])
     expect(sb.run(['plugin', 'enable', 'version', '--library', lib]).code).toBe(0)

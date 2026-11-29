@@ -93,7 +93,7 @@ export type Written = { entry: Description; fingerprint: Fingerprint; files?: nu
 /**
  * What changed in the content since a mark kept by the asker: the places (a place may stand for its
  * directory), or `null` when storage could not say, and then every registered place is to be compared.
- * `within`: the directory things a changed place lies inside, at any depth: each one changed, though
+ * `within`: the directory items a changed place lies inside, at any depth: each one changed, though
  * its own token and its first level's may not show it.
  */
 export type Changes = { places: Place[] | null; mark: string; within: Place[] }
@@ -132,7 +132,7 @@ export interface RecordPlace {
 
 /**
  * One area of places: the library's content, or a plugin's own record place, which keeps content too
- * (held copies, versions). A directory's content is counted by the rule things follow: noise, the
+ * (copies, versions). A directory's content is counted by the rule items follow: noise, the
  * marker and what its `.gitignore` excludes are not content.
  */
 export interface PlaceStore {
@@ -142,7 +142,7 @@ export interface PlaceStore {
   overview(place: Place, opts?: { limit?: number; after?: string }): Promise<Overview | StorageFailure>
   /**
    * Which of these places are not as expected any more: a token, or `empty` for nothing there.
-   * `deep`: a directory is compared by its deep token, the states of every file the rule things follow
+   * `deep`: a directory is compared by its deep token, the states of every file the rule items follow
    * counts, taken without reading content; past 5000 files it answers `too_many`. Only a deep token
    * matches a deep token.
    */
@@ -219,7 +219,7 @@ export interface PluginStorage extends PlaceStore {
   /** The plugin's own record place's content: places under `.pneuma-base/<plugin>/`, `facts` aside. */
   readonly own: PlaceStore
   readonly records: RecordPlace
-  /** The record places the kernel knows in this library, by name: its own (`requests`) and each installed plugin's. */
+  /** The record places the kernel knows in this library, by name: its own (`requests`) and each enabled plugin's. */
   recordPlaces(): Promise<string[]>
   /** The record place `name` to read, which need not be one `recordPlaces` names: one a plugin of another machine wrote. */
   recordPlace(name: string): OtherRecordPlace

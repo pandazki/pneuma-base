@@ -1,5 +1,5 @@
-// C7, the confirmed half: destructive owner commands that the person confirmed run, and agents see
-// them in check. archive purge removes the items it deleted, so what was made from them shows its
+// Destructive owner commands that the person confirmed run, and agents see
+// them in check. archive purge removes the items it deleted, so what was generated from them shows its
 // source gone. Driven through the kernel with an injected confirmation, as a terminal would give.
 import { existsSync, mkdtempSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -68,7 +68,7 @@ describe('new content made from the old', () => {
 })
 
 describe('confirmed destructive owner commands', () => {
-  it('ledger copies drop deletes the held copies, and an agent sees it in check, where a read-only owner command is no news', async () => {
+  it('ledger copies drop deletes the copies, and an agent sees it in check, where a read-only owner command is no news', async () => {
     const { lib, as, call } = await library()
     await agentFace.put({ kind: 'place', from: text('old'), to: 'a.md', origin: { kind: 'generated', from: [], outside: [] } }, as(claude, 's1'))
     const replaced = await agentFace.put({ kind: 'place', from: text('new'), to: 'a.md', origin: { kind: 'generated', from: [], outside: [] } }, as(claude, 's1'))

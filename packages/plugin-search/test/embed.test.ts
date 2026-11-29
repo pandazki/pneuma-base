@@ -1,14 +1,14 @@
-// The two embedders. hash: deterministic feature hashing, 256 dimensions, unit length. http: an
+// The two embeddings. hash: deterministic feature hashing, 256 dimensions, unit length. http: an
 // OpenAI-compatible /v1/embeddings at the owner's address, with the key it is given as the bearer
 // token, vectors in input order, and every failure a rejection that names what went wrong.
 import { createServer, type Server } from 'node:http'
 import { afterEach, describe, expect, it } from 'vitest'
-import { embedderFor, HASH_DIMENSIONS, httpEmbedder } from '../src/embed.js'
+import { embeddingFor, HASH_DIMENSIONS, httpEmbedding } from '../src/embed.js'
 
 const dot = (a: Float32Array, b: Float32Array) => a.reduce((sum, x, i) => sum + x * (b[i] as number), 0)
 
-describe('the hash embedder', () => {
-  const hash = embedderFor({ kind: 'hash' }, null)
+describe('the hash embedding', () => {
+  const hash = embeddingFor({ kind: 'hash' }, null)
 
   it('gives the same unit vector of 256 dimensions for the same text, nearer to a text that shares its words or character pairs than to one that shares none', async () => {
     const [a, b] = await hash.embed(['手冲咖啡豆和拿铁', '手冲咖啡豆和拿铁'])
@@ -21,7 +21,7 @@ describe('the hash embedder', () => {
   })
 })
 
-describe('the http embedder', () => {
+describe('the http embedding', () => {
   let server: Server | null = null
   afterEach(() => new Promise<void>((resolve) => (server ? server.close(() => resolve()) : resolve())))
 
@@ -45,8 +45,8 @@ describe('the http embedder', () => {
       seen.push({ url: body.url, model: body.model, input: body.input, authorization: headers.authorization })
       return { status: 200, body: { data: body.input.length === 2 ? [{ index: 1, embedding: [0, 2] }, { index: 0, embedding: [3, 4] }] : [{ index: 0, embedding: [1, 0] }] } }
     })
-    const embedder = embedderFor({ kind: 'http', url: `${url}/v1/`, model: 'm-1' }, 'k-9')
-    const [first, second] = await embedder.embed(['one', 'two'])
+    const embedding = embeddingFor({ kind: 'http', url: `${url}/v1/`, model: 'm-1' }, 'k-9')
+    const [first, second] = await embedding.embed(['one', 'two'])
     expect(seen).toEqual([{ url: '/v1/embeddings', model: 'm-1', input: ['one', 'two'], authorization: 'Bearer k-9' }])
     const rounded = (v: Float32Array | undefined) => [...(v ?? [])].map((x) => Number(x.toFixed(6)))
     expect(rounded(first)).toEqual([0.6, 0.8])
@@ -55,7 +55,7 @@ describe('the http embedder', () => {
     seen.length = 0
     process.env.PB_TEST_OLD_KEY = 'from-the-environment'
     try {
-      await embedderFor({ kind: 'http', url, model: 'm', keyEnv: 'PB_TEST_OLD_KEY' }, null).embed(['x'])
+      await embeddingFor({ kind: 'http', url, model: 'm', keyEnv: 'PB_TEST_OLD_KEY' }, null).embed(['x'])
     } finally {
       delete process.env.PB_TEST_OLD_KEY
     }
@@ -65,10 +65,10 @@ describe('the http embedder', () => {
   it('rejects an error status, an answer of the wrong shape, a server that is down, and one that does not answer in time', async () => {
     const url = await serve((body) => (body.input[0] === 'slow' ? null : body.input[0] === 'bad' ? { status: 200, body: { data: [{ index: 0 }] } } : { status: 401, body: { error: 'no' } }))
     const config = { kind: 'http' as const, url, model: 'm' }
-    await expect(embedderFor(config, null).embed(['x'])).rejects.toThrow('401')
-    await expect(embedderFor(config, null).embed(['bad'])).rejects.toThrow('embedding')
-    await expect(httpEmbedder(config, null, 200).embed(['slow'])).rejects.toThrow('无响应')
-    await expect(embedderFor({ ...config, url: 'http://127.0.0.1:9' }, null).embed(['x'])).rejects.toThrow('无法连接')
+    await expect(embeddingFor(config, null).embed(['x'])).rejects.toThrow('401')
+    await expect(embeddingFor(config, null).embed(['bad'])).rejects.toThrow('embedding')
+    await expect(httpEmbedding(config, null, 200).embed(['slow'])).rejects.toThrow('无响应')
+    await expect(embeddingFor({ ...config, url: 'http://127.0.0.1:9' }, null).embed(['x'])).rejects.toThrow('无法连接')
   })
 
 })

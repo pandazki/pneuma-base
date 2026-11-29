@@ -1,4 +1,4 @@
-// B1: `plugin new` writes a plugin project, or refuses before writing anything. The project's own
+// `plugin new` writes a plugin project, or refuses before writing anything. The project's own
 // build and tests run in scaffold.slow.test.ts.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'

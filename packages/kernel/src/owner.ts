@@ -1,9 +1,10 @@
 import { basename } from 'node:path'
-import { catchingUp, catchingUpLine } from './catch-up.js'
+import { backfilling, backfillingLine } from './backfill.js'
 import { makeAddress, resolveAddress } from './address.js'
 import { addressForm, chooseProvider, officialProviders, recordLibrary, type Runnable } from './providers.js'
 import { said, takenBy } from './claims.js'
 import { newConfig, saveConfig, writeDescription } from './library.js'
+import { refused } from './kernel-command.js'
 import { KERNEL_COMMANDS, type Outcome } from './owner-commands.js'
 import { checkArgs } from './params.js'
 import { performOwner, pluginContext } from './pipeline.js'
@@ -99,12 +100,12 @@ async function gated(call: OwnerCall, name: string, gate: Gate, args: OwnerArgs,
     if (sign !== null) {
       const ask = isAskable(gate) && call.ctx.actor.kind === 'agent' ? askLine(call.ctx, name, args) : null
       const text = ownerOnlyRefusal(name, gate.destructive ? '将丢失数据' : null, sign, ask)
-      return { answer: { outcome: 'refused', reason: 'agent-session', text } }
+      return refused('agent-session', text)
     }
     const checked = checkArgs(name, params, args)
-    if ('usage' in checked) return { answer: { outcome: 'refused', reason: 'usage', text: checked.usage } }
+    if ('usage' in checked) return refused('usage', checked.usage)
     if (gate.destructive && !(await call.confirm(`「${name}」将丢失数据，且无法撤销。确认执行？`))) {
-      return { answer: { outcome: 'refused', reason: 'not-confirmed', text: '未获当面确认，未执行任何操作。' } }
+      return refused('not-confirmed', '未获当面确认，未执行任何操作。')
     }
     return body(checked.values)
   }
@@ -146,7 +147,7 @@ export async function initLibrary(
   const root = await makeAddress(address)
   bindProvider(root, provider)
   await recordLibrary(opts.home, root, provider.name)
-  // Storage's part first (ARCHITECTURE.md「资料库」): its cache area, and the noise declared at the root with the default names.
+  // Storage's part first (ARCHITECTURE.md「资料库」): its cache area, and the ignore rules declared at the root with the default names.
   await storageOf(root).init()
   const at = { actor: opts.actor, session: opts.session, home: opts.home, now: new Date().toISOString() as Instant }
   const { library, problems } = await saveConfig(root, newConfig(opts.plugins as PluginName[]), opts.table, at)
@@ -170,7 +171,7 @@ async function isLibrary(address: string, provider: Runnable): Promise<boolean> 
 const NEEDS_LIBRARY = '需用 @<授权名称> 或 --library <资料库目录> 指定资料库。'
 
 export const ownerFace = {
-  /** The owner commands with these plugins installed: the kernel's, then each plugin's in order. A name already taken is not listed again. */
+  /** The owner commands with these plugins enabled: the kernel's, then each plugin's in order. A name already taken is not listed again. */
   commands(plugins: readonly Plugin[]): OwnerCommandInfo[] {
     const kernel = KERNEL_COMMANDS.map((c): OwnerCommandInfo => ({
       name: c.name,
@@ -203,7 +204,7 @@ export const ownerFace = {
   },
 
   /**
-   * Runs the owner command `name`, the kernel's or an installed plugin's, through the gate. An
+   * Runs the owner command `name`, the kernel's or an enabled plugin's, through the gate. An
    * unknown name, or a command that needs a library called without one, is refused before any
    * operation begins, so it sends no event.
    */
@@ -222,9 +223,9 @@ export const ownerFace = {
         const answer = await command.run({ ...args, values, secret: secretOf(command.params, call) }, pluginContext(ctx, plugin.name, { command: true }))
         // A configuration of the plugin's own may change what its paragraph of the description says.
         const problems = command.setup === true && answer.outcome === 'done' ? await writeDescription(ctx) : []
-        // A plugin still catching up says so in one line under each of its commands' answers.
-        const behind = (await catchingUp(ctx)).get(plugin.name)
-        return { answer: behind === undefined ? answer : { ...answer, text: `${answer.text}\n${catchingUpLine(behind)}` }, problems }
+        // A plugin still backfilling says so in one line under each of its commands' answers.
+        const behind = (await backfilling(ctx)).get(plugin.name)
+        return { answer: behind === undefined ? answer : { ...answer, text: `${answer.text}\n${backfillingLine(behind)}` }, problems }
       })
     }
     return refuse('unknown-command', `所有者命令 ${name} 不存在`)

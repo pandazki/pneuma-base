@@ -4,6 +4,7 @@
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import type { SiteFile } from '@pneuma-base/sdk/kit'
+import { num, obj, str } from './control.js'
 import { MANAGER } from './name.js'
 
 const MANAGER_HEADER = 'x-pneuma-space-manager'
@@ -12,7 +13,7 @@ const TIMEOUT_MS = 15_000
 const HOUR = 3_600_000
 
 /** sha256 hex of a bundle tar: PneumaSpace's id for the content. */
-export type BundleId = string & { readonly __brand: 'BundleId' }
+type BundleId = string & { readonly __brand: 'BundleId' }
 
 export type Release = { number: number; publishedAt: number; bundle: BundleId }
 /** What PneumaSpace says about one app, from `GET /api/apps/<name>`. */
@@ -22,10 +23,6 @@ export type AppSummary = { name: string; address: string; release: number | null
 
 export class SpaceError extends Error {}
 
-type Json = Record<string, unknown>
-const obj = (v: unknown): Json => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Json) : {})
-const num = (v: unknown) => (typeof v === 'number' ? v : null)
-const str = (v: unknown) => (typeof v === 'string' ? v : null)
 const APP_STATUS = ['registered', 'removed', 'purging'] as const
 
 export class Space {

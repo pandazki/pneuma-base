@@ -135,9 +135,9 @@ packages/kernel/src/storage.ts ──起──▶ 存储提供者的程序（cor
 
 ### 一个目录算一个条目
 
-- **标记。** 目录里有一个 `.pneuma-item` 文件（JSON，`{"format":1}`）的，是一个条目，叫**带标记的目录**，代码里叫 bundle。没有标记的目录只是文件夹。库内路径是目录的路径，不带斜杠。写标记的只有内核（`things.ts`，插件经 `tools.markBundle`）。
-- **认。** 一个位置上是什么，内核只看一眼那个位置和它的标记该在的位置（`things.ts` 的 `whatIs`，插件的 `tools.what`）：文件、带标记的目录、文件夹、别的（链接、设备）或没有。一个路径在哪个带标记的目录里面，也只看一眼它上面每一级的标记。都不走目录。
-- **内容规则**（`THING_RULE`）：带标记的目录的内容是它下面的每个普通文件，除去噪音（任何一层）、标记文件，和它里面的 `.gitignore` 排除的（每一层的都读，最近的说了算）。链接和设备不是内容，空目录不算。规则由内核给，存储照做。内容超过 5000 个文件的目录不复制进来（`too-many`）。
+- **标记。** 目录里有一个 `.pneuma-item` 文件（JSON，`{"format":1}`）的，是一个条目，叫**带标记的目录**，代码里叫 bundle。没有标记的目录只是文件夹。库内路径是目录的路径，不带斜杠。写标记的只有内核（`items.ts`，插件经 `tools.markBundle`）。
+- **认。** 一个位置上是什么，内核只看一眼那个位置和它的标记该在的位置（`items.ts` 的 `whatIs`，插件的 `tools.what`）：文件、带标记的目录、文件夹、别的（链接、设备）或没有。一个路径在哪个带标记的目录里面，也只看一眼它上面每一级的标记。都不走目录。
+- **内容规则**（`ITEM_RULE`）：带标记的目录的内容是它下面的每个普通文件，除去噪音（任何一层）、标记文件，和它里面的 `.gitignore` 排除的（每一层的都读，最近的说了算）。链接和设备不是内容，空目录不算。规则由内核给，存储照做。内容超过 5000 个文件的目录不复制进来（`too-many`）。
 - **指纹。** 把每个算进的文件写成 `<相对路径>\0<内容的 sha256>\n`，按相对路径的 UTF-8 字节排好，连起来取 sha256。由存储算（`content`，或 `write` 复制的同一趟）。
 - **令牌和深令牌。** 目录自己的令牌只说它这一层：这一层多了、少了或改了名的条目，令牌就变；里面的文件改了内容不算。同步、留一版、部署要的是「里面哪个文件都没变」，所以它们在做事的那一刻深看：`look` 带 `deep` 时，存储照内容规则走遍这个目录，取每个算进的文件的状态，不读内容，算出一个**深令牌**；深令牌只和深令牌比，超过 5000 个文件答 `too_many`（`tools.ts` 的 `DEEP`）。代价随目录里的文件数，5000 个文件在常驻进程里约 10 毫秒（`core/bench`）。`check` 和 `start` 不深看：深处的改动靠变化日志（下面「变化由谁来学」）。
 - **整体地变。** 存储先把整份写进它的临时区，同一趟算指纹，再一次改名或原子交换放到目标上；预期不成立就什么都不改。中途出错或被杀，目标上要么是原来的，要么是新的，不留半棵树。带标记的目录里面的路径不是 agent 面写的目标：放、移动、登记、归档到它里面都以 `inside-bundle` 拒绝。要改它，把整个目录重新添加。移动、归档、取消归档整个目录一起动。
@@ -370,7 +370,7 @@ interface AgentFace {
 
 所有者命令都是数据：名字、一句说明、参数表 `params`、是否破坏性（`destructive`）、是否只给所有者（`ownerOnly`）、是否只读（`readOnly`，可选：只看，资料库里资料库外什么都不改，也不往外拿）、是否配置（`setup`，可选）、能不能被请（`askable: false`，可选）、做了什么（`act`，可选：动作的种类，和哪个参数是它针对的对象（或几个参数里第一个给了的），或一个固定的名字，比如「归档」）、`run`。插件的 `OwnerCommand` 和内核自己的同形，只是内核的命令另有 `scope`（要一个资料库的 `library`，只动这台机器的 `machine`），`run` 收到整个所有者调用（上下文、插件表、环境、是否带授权、怎么问当面确认、怎么读所有者另给的值），并可交回重开的资料库。动词的参数也是数据，和所有者命令的参数表同形，在 `packages/cli/src/verbs.ts` 的一张表里。这两样合起来是**命令表**；第 4 层的每个面都由它生成（第 9 节）。
 
-**内核自己的三十一条**在 `owner-commands.ts`、`agent-commands.ts`、`launcher.ts`、`request-commands.ts`、`pair-commands.ts`、`ignore-commands.ts` 和 `storage-commands.ts`：
+**内核自己的三十一条**在 `owner-commands.ts`、`plugin-commands.ts`、`secret-commands.ts`、`agent-commands.ts`、`launcher.ts`、`request-commands.ts`、`pair-commands.ts`、`ignore-commands.ts` 和 `storage-commands.ts`：
 
 - 十七条要一个资料库：`grant create`、`grant revoke`、`plugin enable`、`plugin disable`、`plugin backfill`、`skill install`、`archive purge`、`agent connect`、`request list`、`request approve`、`request decline`、`pair list`、`pair allow`、`pair decline`、`ignore list`、`ignore add`、`ignore remove`。`skill install` 的资料库由它的授权名经本机的授权副本定出。
 - 十四条只动这台机器，有没有资料库都能跑：`plugin install`、`plugin uninstall`、`plugin list`、`secret set`、`secret list`、`secret remove`、`agent detect`、`agent list`、`agent disconnect`、`launcher install`、`storage list`、`storage install`、`storage remove`、`storage update`。没有资料库时上下文的 `library` 是 null，没有插件可告诉，不发事件；带着资料库（比如从界面）时照常发事件。
@@ -402,7 +402,7 @@ interface AgentFace {
 
 **名字只归一个插件。** 插件认领的名字是三样：「说」的种类、所有者命令名、页的编号。`plugin enable` 遇到一个名字已被已启用的插件认领，以 `name-taken` 拒绝，说出每个名字归谁、要换用它先停用哪个；`init` 一次启用几个插件时同样核对。配置被手改或同步过来、已经有这样的撞名时，资料库照样打开：按配置次序，后面那个插件撞上的名字不生效，每个记成它的问题，在每个答复里列出（K8）。实现在 `claims.ts`。插件名也是它记录处的名字和命令的头一个词，所以内核的记录处 `kernel`、`requests`，存储自己占的 `tmp`、`trash`、`holds`、`cache`，和命令行与内核命令的头一个词都不能做插件名（sdk 的 `RESERVED_PLUGIN_NAMES`）。
 
-**有名字的全量动作。** 读或写整个资料库、整个目录的一趟（`check --deep`、`ledger register <目录> --recursive`、补录）是有名字的：先说要做多少，边做边报，能停下，停下时留下做过的，答复说做了多少。插件经可选的 `ctx.pass` 说：`report({ done, total, atLeast?, text })`，`total` 不知道时是 `null`；每步之间看 `stopped()`。谁在看着谁给：命令行把每次报告印在标准错误上，第一次后面写「（按 Ctrl-C 停止）」，第一个 Ctrl-C 让 `stopped()` 为真（`main.ts` 的 `terminalPass`）；界面的服务把它流给网页（第 9 节）；没人看着时没有 `ctx.pass`，照做。
+**有名字的全量动作。** 读或写整个资料库、整个目录的一趟（`check --deep`、`ledger register <目录> --recursive`、补录）是有名字的：先说要做多少，边做边报，能停下，停下时留下做过的，答复说做了多少。插件经可选的 `ctx.pass` 说：`report({ done, total, atLeast?, text })`，`total` 不知道时是 `null`；每步之间看 `stopped()`。谁在看着谁给：命令行把每次报告印在标准错误上，第一次后面写「（按 Ctrl-C 停止）」，第一个 Ctrl-C 让 `stopped()` 为真（`io.ts` 的 `terminalPass`）；界面的服务把它流给网页（第 9 节）；没人看着时没有 `ctx.pass`，照做。
 
 ### 上下文里的工具
 
@@ -416,12 +416,12 @@ interface AgentFace {
 
 ### 补录
 
-插件从听到的每次放，学到资料库里登记了什么。在一个已经在用的资料库里启用时，启用之前登记过的条目它没听到。登记归溯源插件（`registered`，按位置一页一页地答，带一共几个），插件之间互不认识，所以经内核问（`catch-up.ts`）。插件这一侧怎么写，在 [`PLUGINS.md`](PLUGINS.md) 第 3 节。
+插件从听到的每次放，学到资料库里登记了什么。在一个已经在用的资料库里启用时，启用之前登记过的条目它没听到。登记归溯源插件（`registered`，按位置一页一页地答，带一共几个），插件之间互不认识，所以经内核问（`backfill.ts`）。插件这一侧怎么写，在 [`PLUGINS.md`](PLUGINS.md) 第 3 节。
 
 - 工具 `tools.registered` 答的是配置里第一个有 `registered` 钩子的插件，没有时是空的一页。
 - `plugin enable` 启用一个有 `catchUp` 的插件、调过 `onAdd` 之后，内核一页 500 个地取登记交给它。这是一次有名字的全量动作：先说一共几个，每页报一次，停下就停在那一页之后。
 - 每页之后，内核在自己的记录处 `kernel` 追加一条事实（哪个插件、补到哪个位置之后、几个、完没完），行从它推出。`plugin backfill <插件名称>`（所有者和 agent 都能用，不改内容）从没补完的那一页继续补录，补完了的从头再补；插件学两次和学一次一样。
-- 没补完时，这个插件的找的命中、查的节、所有者命令的答复和它的页上多一行，说补到哪里、继续补录的命令（`catchingUpLine`）。设置页上已启用的、有 `catchUp` 的插件带「补录启用前已登记的条目」。钩子抛错时停在那一页，答复列出它的问题和继续补录的命令。
+- 没补完时，这个插件的找的命中、查的节、所有者命令的答复和它的页上多一行，说补到哪里、继续补录的命令（`backfillingLine`）。设置页上已启用的、有 `catchUp` 的插件带「补录启用前已登记的条目」。钩子抛错时停在那一页，答复列出它的问题和继续补录的命令。
 - 补到哪里不随同步走：记录处 `kernel` 不在 `recordPlaces()` 里，别的机器上启用同一个插件时自己补。只记着一部分条目的插件（版本管理插件只记声明过的）不用它。
 
 ### 资料库外的插件与缓存
@@ -499,9 +499,9 @@ interface AgentFace {
 
 | 什么 | 上限 | 在哪 |
 | --- | --- | --- |
-| 一览：目录的一层 | 200 条，多的说「至少还有 M 条」 | `things.ts` 的 `LEVEL` |
+| 一览：目录的一层 | 200 条，多的说「至少还有 M 条」 | `items.ts` 的 `LEVEL` |
 | 探查 | 预算 500 条 | 存储的缺省 |
-| 一个带标记的目录 | 5000 个文件；添加、深看、取内容到了就停，答「至少」 | `things.ts` 的 `THING_FILES` |
+| 一个带标记的目录 | 5000 个文件；添加、深看、取内容到了就停，答「至少」 | `items.ts` 的 `ITEM_FILES` |
 | 命令行里的任何清单，和 agent 的结构化答复（`--json`、MCP 的结构化内容）里的 | 前 20 条，加总数和看其余的命令；字里和 JSON 里一样 | sdk 的 `TEXT_ROWS` |
 | 页面里的任何清单 | 一页 50 条 | sdk 的 `PAGE_ROWS` |
 | 文件页和归档区不按名字正排时 | 只排这一层按名字的前 1000 项，再切页 | `files-page.ts` 的 `SORT_WINDOW` |
@@ -513,7 +513,7 @@ interface AgentFace {
 | 一次性的命令问「变了什么」 | 预算 5 毫秒；一次超过一万个位置算说不出 | `changes.ts` |
 | 存储拿行比令牌 | 一页一万行 | `STORAGE.md` 的 `look` |
 | 插件的一览 | 缺省 200 项，最多 1000 | `tools.storage.overview` |
-| 补录 | 一页 500 个 | `catch-up.ts` |
+| 补录 | 一页 500 个 | `backfill.ts` |
 | 一个 agent 在等的请求 | 20 个 | `requests.ts` |
 | 在等的配对 | 全机 5 个，10 分钟过期 | `pairing.ts` |
 
@@ -527,7 +527,7 @@ interface AgentFace {
 
 `packages/plugin-ledger`。它记下每个条目是哪次会话、哪个 agent 为了什么添加的，依据了什么，之后谁改过、移动过、说过什么；再拿记录和存储比，说出哪些条目和记录对不上。场景、线索、来源、可能过期都由它推出。它是登记的保管者（`registered`），也给出展开的目录（`openDirs`），所以补录（第 5 节「补录」）和内核分辨三种目录都靠它。
 
-它听的「说」是 `task`、`decision`、`note`、`basis`、`revised`。`keeps` 是 `every`：任何条目被换掉时它都留住旧内容。资料库外只碰 agent 的对话记录（只看在不在，`conversation.ts`）和所有者导出的文件（`export-file.ts`）。事实种类在 `facts.ts`，归并在 `fold.ts`，看资料库在 `look.ts`，标记在 `settle.ts`，查询在 `queries.ts`，历史副本在 `held.ts`，没人登记的东西在 `unowned.ts`。
+它听的「说」是 `task`、`decision`、`note`、`basis`、`revised`。`keeps` 是 `every`：任何条目被换掉时它都留住旧内容。资料库外只碰 agent 的对话记录（只看在不在，`conversation.ts`）和所有者导出的文件（`export-file.ts`）。事实种类在 `facts.ts`，归并在 `fold.ts`，行跟上事实和从头推在 `state.ts`，put、说和所有者操作记成事实在 `writing.ts`，看资料库在 `look.ts`，标记在 `settle.ts`，查询在 `queries.ts`，历史副本在 `copies.ts`，没人登记的东西在 `unowned.ts`。
 
 #### 记什么
 
@@ -567,7 +567,7 @@ interface AgentFace {
 
 行在存储的缓存区 `.pneuma-base/cache/rows/ledger.sqlite`，答复都从行里查，一次一页。行从事实一步步推出：读游标之后的事实，一页 2000 条，只取这页点到的行和由它们够得着的几行，把改了的行和新游标在一次提交里存下（`rows.ts` 的 `Tx`）。两个进程同时折时后存的重读再来（`rows.put` 的 `expect`）。`meta` 里的形状（`ROWS_VERSION` 4）和代码不同，或游标对不上了，行全部丢掉从头推。
 
-从头推（`look.ts` 的 `rebuild`）在没有行时发生。推的进程先存下 `meta/build` 认领，每 2 秒更新；另一个进程等它，它不在了或 60 秒没更新就丢掉半成品重推。行都在内存里，超过一百万行先存；只写不读的表（`log`、`acts`、`find`、`bytime`、`sceneOrder`、`hrev`）每 25000 行一存。事实文件有 5000 个以上时，在标准错误上先说至少几条，每秒报「已处理 n / N」，推完说几条、几秒。
+从头推（`state.ts` 的 `rebuild`）在没有行时发生。推的进程先存下 `meta/build` 认领，每 2 秒更新；另一个进程等它，它不在了或 60 秒没更新就丢掉半成品重推。行都在内存里，超过一百万行先存；只写不读的表（`log`、`acts`、`find`、`bytime`、`sceneOrder`、`hrev`）每 25000 行一存。事实文件有 5000 个以上时，在标准错误上先说至少几条，每秒报「已处理 n / N」，推完说几条、几秒。
 
 | 表 | 一行是 | 可查的字段 |
 | --- | --- | --- |
@@ -682,7 +682,7 @@ interface AgentFace {
 - 已归档：没清掉、在归档区的条目。另说这段时间归档、取消归档、清掉了几个，记下了几次直接改动（`claimed` 的改，说的和检测到的都算）。
 - 要收拾的怎么变：每一格结束时前三种各有多少；「开始时」是这段时间开始的那一刻。
 
-`ledger export` 写每条要说的事实，新的在前，从 `log` 一页 1000 条地读写：活动页的每个动作，也有页上不是动作的（场景说它在做什么，带 `readOnly` 的 `owner.op`），因为它是原始的记录。`--since` 含那一刻，`--until` 不含；只写一天时按本地时间，到那天结束。不写 `--format` 时 `.csv` 结尾写 CSV，否则写 JSON Lines。文件要在资料库外（`inside-library`），不覆盖（`would-overwrite`），时刻不对是 `bad-moment`。导出往资料库外拿数据，不是只读的，记成一条事实（动作是「导出」，对象是那个文件），出现在下一次的导出里。CSV 带表头和 UTF-8 字节序标记，按 RFC 4180 加引号，行尾 CRLF；JSON Lines 的键就是列名。列依次是：
+`ledger export` 写每条要说的事实，新的在前，从 `log` 一页 1000 条地读写：活动页的每个动作，也有页上不是动作的（场景说它在做什么，带 `readOnly` 的 `owner.op`），因为它是原始的记录。`--since` 含那一刻，`--until` 不含；只写一天时按本地时间，到那天结束。不写 `--format` 时 `.csv` 结尾写 CSV，否则写 JSON Lines。文件要在资料库外（`inside-library`），不覆盖（`would-overwrite`），时刻不对是 `bad-moment`。导出往资料库外拿数据，不是只读的，记成一条事实（动作是「导出」，对象是导出了什么：时段和格式，比如「活动记录（2026-11-01 至 2026-11-30，CSV）」；命令行里不记 `--to`，从活动页导出时那是页面交出的临时文件），出现在下一次的导出里。CSV 带表头和 UTF-8 字节序标记，按 RFC 4180 加引号，行尾 CRLF；JSON Lines 的键就是列名。列依次是：
 
 - `id`（事实号）、`at`（ISO 8601 的 UTC 时刻）、`actor`（agent 名，所有者写「所有者」）、`actor_kind`（`agent`、`owner`、`plugin`）；
 - `grant`（授权名，撤销了写授权编号，没有是空的）、`session`（全的场景编号）、`kind`（事实的种类）；
@@ -703,7 +703,7 @@ interface AgentFace {
 | `revise` | 只对声明过的答 `held`，先把工具外的改动记成一版；没声明的答 `declined` |
 | `onCheck` | 一节「受版本管理的条目」：工具外改过、已记成第几版的；不在了的 |
 | `onInspect` | 时间线，最新的在前，最多 10 版 |
-| `observe` | `archive purge` 后记 `gone`，各版内容照样留着 |
+| `onPurged` | `archive purge` 删掉的条目记 `gone`，各版内容照样留着 |
 | `onView`、`onItemView` | 页 `version.items`；面板里的时间线和动作，没声明的给「启用版本管理」 |
 
 版本号数全部的版，清掉的也算，号码永远不变；和更早一版相同的标「与版本 N 相同」。页 `version.items` 一张表一页一页地列出：路径、版本、最新版本说明、执行者、时间、状态，只为这一页上令牌不同的读状态；筛选「已归档」缺省不显示。
@@ -1286,7 +1286,7 @@ $PNEUMA_BASE_HOME/
 | K12 | 存储守 `STORAGE.md` 的十条规则 | 契约测试 `pneuma-base-contract`：只驱动程序，按 `STORAGE.md` 逐句核对；`core/cli/tests/contract.rs` 对自带的程序跑它，`storage install` 对每个安装的提供者跑它 |
 | K13 | 命令行、页面、MCP 一一对应 | `packages/cli/test/pages.test.ts`、`mcp.test.ts`、`mcp-http.test.ts`、`endpoint-story.test.ts`（第 9 节） |
 
-**K10 的门。** lint 守着每个包的运行时源码：`packages/*/src`、`plugins/*/src` 和 `plugin new` 的模板（`packages/cli/templates/*/src`）。那里的文件不导入 `node:child_process`；用文件系统只为读自己包里的文件（`readFileSync(new URL(…, import.meta.url))`），也不经动态导入、`require` 或 `getBuiltinModule` 拿到它们。内核的文件不导入 `machine-files.ts`，不用 `paths.ts` 的 `abs`、`canonical`；插件不从内核取直接碰文件夹的助手（`thingAt`、`fingerprintOf` 这些）；谁都不用插件契约第 1 版的工具和上下文的 `dir`。
+**K10 的门。** lint 守着每个包的运行时源码：`packages/*/src`、`plugins/*/src` 和 `plugin new` 的模板（`packages/cli/templates/*/src`）。那里的文件不导入 `node:child_process`；用文件系统只为读自己包里的文件（`readFileSync(new URL(…, import.meta.url))`），也不经动态导入、`require` 或 `getBuiltinModule` 拿到它们。内核的文件不导入 `machine-files.ts`，不用 `paths.ts` 的 `canonical`。
 
 `eslint.config.js` 的 `MAY_TOUCH_FILES` 列出可以用文件系统、起程序的文件，各写着为什么。它们碰的都不是资料库的文件夹和记录区：门本身和这台机器上的存储提供者，存储能答之前的资料库的地址和调用方写的绝对路径，放的来源，包自己的文字，本机 `$PNEUMA_BASE_HOME` 下的状态，agent 产品的配置、技能目录和对话，插件在资料库外的缓存、目标和导出处，面读的网页和插件的 `ui` 目录，测试工具的沙箱。
 

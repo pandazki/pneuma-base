@@ -1,6 +1,6 @@
 // The storage commands, owner-only and of this machine: which providers it has, installing one from a
 // repository's releases, removing one, updating one (ARCHITECTURE.md「存储」;
-// PROVIDERS.md). And the section of the configuration page that shows them, with their forms.
+// PROVIDERS.md). And the section of the settings page that shows them, with their forms.
 import { formOf, type Action, type Block, type Call, type Context, type Instant, type ListItem, type OwnerParams } from '@pneuma-base/sdk'
 import { command, done, refused, type KernelCommand, type Outcome } from './kernel-command.js'
 import type { OwnerCall } from './owner.js'
@@ -193,11 +193,11 @@ const storageList = command({
 export const STORAGE_COMMANDS: readonly KernelCommand[] = [storageList, storageInstall, storageRemove, storageUpdate]
 
 /**
- * The configuration page's section: one row saying where this library is kept, its folder on this
+ * The settings page's section: one row saying where this library is kept, its folder on this
  * machine and the provider in use; behind the row's 「···」 the other providers' actions (an official
  * one not installed, updating or removing an installed one) and installing another from a repository.
  * Installing a third-party provider is refused until the owner accepts the trust statement, which the
- * refusal carries as an offer with the checksum. `inside` goes under the row, such as the library's noise.
+ * refusal carries as an offer with the checksum. `inside` goes under the row, such as the library's ignore rules.
  */
 export async function storageSection(ctx: Context, inside: Block[] = []): Promise<Block> {
   const providers = await machineProviders(ctx.home)

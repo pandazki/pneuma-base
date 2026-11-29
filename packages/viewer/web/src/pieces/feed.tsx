@@ -1,6 +1,6 @@
 // What happened, in groups under a heading such as a day or a scene; a heading with a link opens what
 // it names. A row is who (the mark, its name and grant in its tooltip), what, and when. When the row
-// comes in parts, what is the act as an icon and the thing as its name, the folder grey beside it,
+// comes in parts, what is the act as an icon and the item as its name, the folder grey beside it,
 // and under it the note its actor wrote; else it is the row's sentence, with a grey line of whose act
 // it was when the mark does not say it (one the owner approved, one only seen) and the row's cells
 // but those in their usual state. The whole sentence is the row's tooltip. A folder or a moment the
@@ -43,8 +43,7 @@ import {
 } from 'lucide-react'
 import type { KeyboardEvent, MouseEvent } from 'react'
 import { ActionButton } from '../actions'
-import { CellView, Moment, wantsTab } from '../cells'
-import { ReopenButton } from '../files'
+import { CellView, Moment, ReopenButton, wantsTab } from '../cells'
 import { useEnv } from '../env'
 import { columnTime, shortTime, useNow } from '../time'
 import { ActorBadge } from './actor'
@@ -143,19 +142,19 @@ const split = (path: string) => {
 /** Acts whose words are the point: on one line their note stands in the folder's place. */
 const SPOKEN: ReadonlySet<FeedAct> = new Set(['note', 'decision'])
 
-/** What a row says in its first line: the act and the thing, else the note, else its sentence; on one line, a note or a decision's words in grey. */
+/** What a row says in its first line: the act and the item, else the note, else its sentence; on one line, a note or a decision's words in grey. */
 function Line({ row, folder, dense }: { row: FeedRow; folder: string | null; dense: boolean }) {
   const act = row.act ? ACTS[row.act] : null
   if (!act) return <>{row.text}</>
   const Icon = act.icon
-  const thing = row.path === undefined ? null : split(row.path)
+  const item = row.path === undefined ? null : split(row.path)
   const grey = noteInPlace(row, dense) ? row.note : folder
   return (
     <>
       <Icon className="feed-act" strokeWidth={1.75} role="img" aria-label={act.word} />
-      {thing ? (
+      {item ? (
         <>
-          <span className="feed-name">{thing.name}</span>
+          <span className="feed-name">{item.name}</span>
           {grey ? <span className="feed-folder">{grey}</span> : null}
         </>
       ) : (

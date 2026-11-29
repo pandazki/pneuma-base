@@ -1,5 +1,5 @@
 // A plugin that keeps every rule but one: it learns what is registered only from the puts it hears and
-// has no `catchUp`, so in a library it is added to later it knows nothing of what was put before it.
+// has no `catchUp`, so in a library that enables it later it knows nothing of what was put before it.
 // The conformance check `catchup` must name it.
 async function heardOf(records, path) {
   for (let cursor = null; ; ) {

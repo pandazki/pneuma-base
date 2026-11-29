@@ -149,7 +149,7 @@ function cellText(cell: Cell, rowLink: Link | null = null): string {
 const TONE_WORD: Partial<Record<string, string>> = { warn: '警告：', bad: '错误：' }
 
 /** Whose act a feed row is, in the words the page shows beside it. */
-export const WHOSE: Record<NonNullable<FeedRow['whose']>, string> = { agent: 'Agent 执行', owner: '所有者执行', approved: '所有者批准', observed: '检测到' }
+const WHOSE: Record<NonNullable<FeedRow['whose']>, string> = { agent: 'Agent 执行', owner: '所有者执行', approved: '所有者批准', observed: '检测到' }
 
 const whoText = (who: ActorMark | string) => (typeof who === 'string' ? who : who.name)
 
@@ -179,8 +179,7 @@ function treeLines(nodes: readonly TreeNode[], block: Extract<Block, { kind: 'tr
   ])
 }
 
-/** What a table says can be done with any of its things, once for all of them: `{path}` written as the path to give, `{in}` left to the person. */
-/** What the table offers for each of its things, as commands taking the thing's path; renaming in place is a move, which 移动 already says. */
+/** What the table offers for each of its items, as commands taking the item's path; renaming in place is a move, which 移动 already says. */
 function eachLines(each: Extract<Block, { kind: 'table' }>['each'], commands: readonly OwnerCommandInfo[], indent: string): string[] {
   if (each === undefined || each.actions.length === 0) return []
   const given = (a: Action): Action => ({ ...a, inputs: [...a.inputs, { name: 'path', label: '库内路径', placeholder: null, value: null, options: null }] })
@@ -286,7 +285,8 @@ function chartTable(block: Extract<Block, { kind: 'chart' }>, indent: string): s
   return aligned([header, ...block.x.map((x, i) => [x, ...block.series.map((s) => String(s.values[i]))])], indent)
 }
 
-const problemLines = (r: { problems: readonly { plugin: string; message: string }[] }) => r.problems.map((p) => `  插件 ${p.plugin} 出错：${p.message}`)
+/** A plugin's problems as every answer's last lines say them. */
+export const problemLines = (r: { problems: readonly { plugin: string; message: string }[] }) => r.problems.map((p) => `  插件 ${p.plugin} 出错：${p.message}`)
 
 /** Each filter the answer gave options for, as the page's segments: its label and flag, each option with its count, the one in effect marked. */
 function filterLines(r: Shown, req: ViewRequest, decl: ViewDecl | undefined): string[] {

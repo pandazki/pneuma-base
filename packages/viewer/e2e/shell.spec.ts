@@ -1,10 +1,10 @@
 // The shell around the views, by keyboard and as this browser keeps it: the command palette and the
-// arrow keys in a table; both colour schemes without a reload, the configuration page's choice of one,
+// arrow keys in a table; both colour schemes without a reload, the settings page's choice of one,
 // and the sidebar's width, kept by the browser.
 import { join } from 'node:path'
 import { expect, tempDir, test, write } from './support.ts'
 
-test('by keyboard: ⌘K goes to a page or finds a thing by its text; in a table the arrows move, one row in the Tab order, Enter opens and Escape closes', async ({ page, relayUrl: url }) => {
+test('by keyboard: ⌘K goes to a page or finds an item by its text; in a table the arrows move, one row in the Tab order, Enter opens and Escape closes', async ({ page, relayUrl: url }) => {
   await page.goto(url)
   await expect(page.getByRole('heading', { level: 1, name: '首页' })).toBeVisible()
   const palette = page.getByRole('dialog', { name: '命令面板' })
@@ -34,7 +34,7 @@ test('by keyboard: ⌘K goes to a page or finds a thing by its text; in a table 
   await expect(palette).toHaveCount(0)
   await expect(panel).toBeVisible()
 
-  // A table: the header, the two folders' headings and the seven things; one row in the Tab order.
+  // A table: the header, the two folders' headings and the seven items; one row in the Tab order.
   await page.goto(`${url}#view=ledger.items`)
   const rows = page.getByRole('main').getByRole('table').getByRole('row')
   await expect(rows).toHaveCount(10)
@@ -86,7 +86,7 @@ test('what this browser keeps: both colour schemes without a reload, 浅色, 深
   await expect.poll(colours).toEqual(light)
   expect(await page.evaluate(() => (window as unknown as { kept?: number }).kept)).toBe(1)
 
-  // The choice on the configuration page applies at once and is kept across a reload.
+  // The choice on the settings page applies at once and is kept across a reload.
   const choice = page.getByRole('region', { name: '当前浏览器' }).getByRole('radiogroup', { name: '外观' })
   await expect(choice.getByRole('radio', { name: '跟随系统' })).toHaveAttribute('aria-checked', 'true')
   await choice.getByRole('radio', { name: '深色' }).click()

@@ -56,8 +56,8 @@ describe('pneuma-base show', () => {
 })
 
 describe('the words of each kind of block', () => {
-  it('prints each kind of block: a section with its note and count, a table with its header and tags and what can be done with each thing in it, fields, a list with a switch and its whole text, a timeline in UTC, a preview, an empty state, a plugin’s own block by its text; a feed by its groups and rows, stats, a tree with its parameter, asks with their commands, a chart as its sentence and its numbers, counted filter options', () => {
-    // Under a folder’s table, once, what can be done with each thing in it, as commands taking its path; and the folder above it.
+  it('prints each kind of block: a section with its note and count, a table with its header and tags and what can be done with each item in it, fields, a list with a switch and its whole text, a timeline in UTC, a preview, an empty state, a plugin’s own block by its text; a feed by its groups and rows, stats, a tree with its parameter, asks with their commands, a chart as its sentence and its numbers, counted filter options', () => {
+    // Under a folder’s table, once, what can be done with each item in it, as commands taking its path; and the folder above it.
     const folder = agent(['show', 'files', '--dir', 'notes'])
     expect(folder.code, folder.stderr).toBe(0)
     const lines = folder.stdout.trimEnd().split('\n')

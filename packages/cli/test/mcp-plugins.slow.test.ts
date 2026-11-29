@@ -1,6 +1,6 @@
 // The plugins under plugins/, written outside this repository against the contract alone, gain their
 // MCP tools with no change to them: each is built from a copy against freshly packed package files,
-// installed on a temporary machine and added to a library, and a real MCP client sees each of its
+// installed on a temporary machine and enabled in a library, and a real MCP client sees each of its
 // business commands as a tool and none of its management ones.
 // Slow and needs the registry for the plugins' own dev dependencies, so it runs with `pnpm test:slow`.
 import { spawnSync } from 'node:child_process'

@@ -15,7 +15,7 @@ export type Envelope = { id: string; at: Instant; actor: RecordActor; session: s
 
 /**
  * A fact the reader left out, and why. `at`: storage's order of the fact, or `<directory>/<file>#<line>`
- * for a line of a file an earlier version wrote under the plugin's own directory.
+ * for a line of a legacy file under the plugin's own directory.
  */
 export type Skipped = { at: string; reason: string }
 
@@ -29,8 +29,8 @@ export interface RecordStore<B extends object> {
   append(records: readonly (Envelope & B)[]): Promise<void>
   /**
    * The records after `cursor`, at most `limit` facts of the record place read (1000), and the cursor to
-   * read on from. The page from `cursor` null also gives, first and in id order, what an earlier version
-   * of the kit wrote under the plugin's own directory for this store. Null when the cursor no longer
+   * read on from. The page from `cursor` null also gives, first and in id order, this store's legacy
+   * files under the plugin's own directory. Null when the cursor no longer
    * fits the facts there: read again from null.
    */
   since(cursor: string | null, limit?: number): Promise<RecordPage<B> | null>
@@ -44,8 +44,8 @@ export interface RecordStore<B extends object> {
 /** A plugin's parser: a stored object, envelope included, as a record's body, or why it is not one. */
 type Parse<B> = (raw: Record<string, unknown>) => B | string
 
-/** The field of a fact that names its store. A fact without it is the `facts` store's, as every fact was before stores had names. */
-export const STORE_FIELD = 'store'
+/** The field of a fact that names its store. A fact without it, a legacy fact, is the `facts` store's. */
+const STORE_FIELD = 'store'
 const DEFAULT_STORE = 'facts'
 const PAGE = 1000
 
@@ -110,9 +110,9 @@ async function bytesOf(store: PlaceStore, place: Place): Promise<Buffer | null> 
 }
 
 /**
- * The files an earlier version of the kit wrote for the store `name`, in `.pneuma-base/<plugin>/<name>/`,
- * read through the plugin's own content. The `facts` store has none here: the files it wrote lie in the
- * record place's facts, which storage gives with the others.
+ * The legacy files of the store `name`, in `.pneuma-base/<plugin>/<name>/`, read through the plugin's
+ * own content. The `facts` store has none here: its legacy files lie in the record place's facts,
+ * which storage gives with the others.
  */
 async function legacyLines(ctx: PluginContext, name: string): Promise<Stored[]> {
   if (name === DEFAULT_STORE) return []
@@ -136,8 +136,8 @@ async function legacyLines(ctx: PluginContext, name: string): Promise<Stored[]> 
 
 /**
  * The store `name` in the plugin's record place. `parse` takes a fact, envelope included, and answers
- * its body, or a reason it is not one of this plugin's records. What the earlier kit wrote in
- * `.pneuma-base/<plugin>/<name>/` is read with it.
+ * its body, or a reason it is not one of this plugin's records. Its legacy files in
+ * `.pneuma-base/<plugin>/<name>/` are read with it.
  */
 export function recordStore<B extends object>(ctx: PluginContext, name: string, parse: Parse<B>): RecordStore<B> {
   const { records } = ctx.tools.storage

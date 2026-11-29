@@ -5,12 +5,12 @@
 import type { Action } from '@pneuma-base/kernel'
 import { ArrowUp, Ellipsis } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
-import { ViewIcon } from './chrome'
 import { Menu, type MenuEntry } from './controls'
 import { useEnv } from './env'
+import { ViewIcon } from './icons'
 
 /** Where each action of a region stands. */
-export type Placed = { main: Action | null; quiet: boolean; icons: Action[]; menu: Action[]; inline: Action[] }
+type Placed = { main: Action | null; quiet: boolean; icons: Action[]; menu: Action[]; inline: Action[] }
 
 /** Whether an action asks for one line of text and nothing else, so it can be written in place. */
 const oneLine = (a: Action) => {
@@ -71,7 +71,7 @@ export function ActionButton({ action, small = false, primary = false, bare = fa
 }
 
 /** The 「···」 of a region: its actions as menu entries, the dangerous ones after a line. */
-export function MoreMenu({ actions, label = '更多' }: { actions: Action[]; label?: string }) {
+function MoreMenu({ actions, label = '更多' }: { actions: Action[]; label?: string }) {
   const { onAction } = useEnv()
   if (actions.length === 0) return null
   const entries: MenuEntry[] = []

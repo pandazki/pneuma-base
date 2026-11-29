@@ -1,13 +1,13 @@
-// The sync rules (design.md 五): no merging of contents, no lost contents. Pure functions only.
+// The sync rules (ARCHITECTURE.md「同步」): no merging of contents, no lost contents. Pure functions only.
 import { posix } from 'node:path'
-import { regionOf, type Fingerprint, type LibraryPath } from '@pneuma-base/kernel'
+import { regionOf, withSuffix, type Fingerprint, type LibraryPath } from '@pneuma-base/kernel'
 
 export type Side = 'local' | 'target'
 /** Library paths of single files, '/'-separated, with the sha256 of each file's content. */
 export type Files = ReadonlyMap<LibraryPath, Fingerprint>
 
 /** What one path becomes, from its content on each side and at the end of the last sync (null: absent). */
-export type Decision = 'keep' | 'push' | 'pull' | 'conflict' | 'drop'
+type Decision = 'keep' | 'push' | 'pull' | 'conflict' | 'drop'
 
 /**
  * The rule table, totalized. With no base (first sync, or the baseline was lost) every path counts
@@ -132,15 +132,6 @@ function archiveName(path: LibraryPath, fingerprint: Fingerprint, taken: (path: 
     const name = withSuffix(archived, n === 1 ? short : `${short}-${n}`)
     if (!taken(name)) return name
   }
-}
-
-/** `a/b.md` with suffix `s` becomes `a/b.s.md`; a name without an extension gets `.s` at the end. */
-function withSuffix(path: LibraryPath, suffix: string): LibraryPath {
-  const name = posix.basename(path)
-  const dot = name.lastIndexOf('.')
-  const renamed = dot > 0 ? `${name.slice(0, dot)}.${suffix}${name.slice(dot)}` : `${name}.${suffix}`
-  const dir = posix.dirname(path)
-  return (dir === '.' ? renamed : `${dir}/${renamed}`) as LibraryPath
 }
 
 /** `<name>.conflict-<machine>-<moment><extension>`, with `-<n>` after the moment from the second on. */

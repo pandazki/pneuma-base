@@ -15,7 +15,7 @@ import type { Env } from './products.js'
 export type CommandLine = { node: string; entry: string }
 
 /** What the launcher says: the command line it runs and the home it exports. */
-export type Launcher = CommandLine & { home: string }
+type Launcher = CommandLine & { home: string }
 
 export const launcherPath = (home: string): string => join(home, 'bin', 'pneuma-base')
 
@@ -76,7 +76,7 @@ export async function launcherProblems(path: string): Promise<string[]> {
  * This pneuma-base, as it runs now. A `node` on PATH that is this same program is written instead of
  * the program's own path, which a package manager may version and drop on the next upgrade.
  */
-export function thisCommandLine(env: Env): CommandLine {
+function thisCommandLine(env: Env): CommandLine {
   const real = (path: string) => {
     try {
       return realpathSync(path)
@@ -89,10 +89,10 @@ export function thisCommandLine(env: Env): CommandLine {
   return { node: linked ?? process.execPath, entry: resolve(machineProgram()) }
 }
 
-export type Installed = { launcher: Launcher & { path: string }; changed: boolean }
+type Installed = { launcher: Launcher & { path: string }; changed: boolean }
 
 /** Makes the launcher of `home` run `line`; writes only when it says something else. */
-export async function installLauncher(home: string, line: CommandLine): Promise<Installed> {
+async function installLauncher(home: string, line: CommandLine): Promise<Installed> {
   const path = launcherPath(home)
   const wanted: Launcher = { ...line, home }
   const text = launcherText(wanted)

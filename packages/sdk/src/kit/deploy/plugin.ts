@@ -1,4 +1,4 @@
-// A complete deploy plugin from a name and its targets: an agent declares a thing deployable, the
+// A complete deploy plugin from a name and its targets: an agent declares an item deployable, the
 // owner's switch decides whether it is published, and what is switched on follows the library's
 // current content. README.md in this folder.
 import { CONTRACT, pluginName } from '../../index.js'
@@ -6,15 +6,15 @@ import type { IconName } from '../../icons.js'
 import { formOf } from '../../params.js'
 import type { Action, Plugin, PluginAsk, PluginNoteAnswer, SayAnswer, SecretDecl } from '../../types.js'
 import { askedOf, commands, declarable, switchName, SWITCH_PARAMS } from './commands.js'
-import { newThingId } from './facts.js'
+import { newItemId } from './facts.js'
 import { foldedRecords } from './folded.js'
-import { adapterOf, declaredAt, factsOf, look, looks, record, settle, targetFile, thingsAt, withRun, type Kit } from './reconcile.js'
+import { adapterOf, declaredAt, factsOf, look, looks, record, settle, targetFile, itemsAt, withRun, type Kit } from './reconcile.js'
 import type { TargetAdapter } from './target.js'
 import { cognitionText, followed, lookText, skippedText, staysPublished, unsettledText } from './words.js'
 import { itemSection, sitesPage, sitesView, targetPage, targetPages, viewDecls } from './views.js'
 
 export type DeployOptions = {
-  /** The plugin's title for people: in the description, on its page, its item section and the configuration page. Defaults to 部署. */
+  /** The plugin's title for people: in the description, on its page, its item section and the settings page. Defaults to 部署. */
   readonly title?: string
   /** The heading of its cognition section, `<what>：<how>`. Defaults to 发布：由所有者决定. */
   readonly heading?: string
@@ -29,13 +29,13 @@ export type DeployOptions = {
   readonly ui?: string
 }
 
-/** The secrets its kinds of target read, each name once: the plugin declares them, so `secret set` and the configuration page know them. */
+/** The secrets its kinds of target read, each name once: the plugin declares them, so `secret set` and the settings page know them. */
 function secretsOf(kit: Kit): { secrets?: SecretDecl[] } {
   const all = new Map(kit.targets.flatMap((t) => t.secrets ?? []).map((s) => [s.name, s]))
   return all.size === 0 ? {} : { secrets: [...all.values()] }
 }
 
-/** The owner's switch for one thing, as a button: 发布 or 不发布. */
+/** The owner's switch for one item, as a button: 发布 or 不发布. */
 function switchAction(kit: Kit, path: string, on: boolean): Action {
   const { inputs, call } = formOf({ name: switchName(kit.name, on), params: SWITCH_PARAMS }, { fixed: { path } })
   return { label: on ? '发布' : '不发布', tone: 'default', confirm: null, inputs, call }
@@ -78,22 +78,22 @@ export function deployPlugin(name: string, targets: TargetAdapter | readonly Tar
     ...secretsOf(kit),
     views: viewDecls(kit, options.icon ?? 'globe'),
 
-    /** `say deployable <path> [说明]`: a thing in the library may be published. Declaring publishes nothing. */
+    /** `say deployable <path> [说明]`: an item in the library may be published. Declaring publishes nothing. */
     async onSay(req, ctx) {
       const input = req.about ?? req.text
       if (input === null) return refused('缺少条目：say deployable <库内路径>')
-      const thing = await declarable(ctx.tools, input, '声明')
-      if ('refused' in thing) return refused(thing.refused)
-      const { path } = thing
+      const item = await declarable(ctx.tools, input, '声明')
+      if ('refused' in item) return refused(item.refused)
+      const { path } = item
       return withRun(kit, ctx, async (run) => {
         const known = run.d.byPath.get(path)
         if (known !== undefined) return heard(`${path} 已声明可部署：${lookText(await look(run, known))}`)
-        record(run, { kind: 'declare', thing: newThingId(), path, note: req.about === null ? null : req.text })
+        record(run, { kind: 'declare', thing: newItemId(), path, note: req.about === null ? null : req.text })
         return heard(`${path} 已声明可部署。当前未发布，由所有者决定是否发布。`)
       })
     },
 
-    /** New content, a registration or a move: the thing at the path follows; of the files of a directory registered, each one declared. */
+    /** New content, a registration or a move: the item at the path follows; of the files of a directory registered, each one declared. */
     async onPut(req, ctx) {
       return withRun(kit, ctx, async (run) => {
         if (req.kind === 'move') {
@@ -111,7 +111,7 @@ export function deployPlugin(name: string, targets: TargetAdapter | readonly Tar
       })
     },
 
-    /** An archived thing is unpublished; one unarchived follows its switch again. */
+    /** An archived item is unpublished; one unarchived follows its switch again. */
     async onArchive(req, ctx) {
       if (!req.moved) return null
       return withRun(kit, ctx, async (run) => {
@@ -131,7 +131,7 @@ export function deployPlugin(name: string, targets: TargetAdapter | readonly Tar
       })
     },
 
-    /** What is switched on but not served as it is now, and what should be offline but is still served. Archived ones too: they are on the target. */
+    /** What is switched on but not served as it is now, and what should be unpublished but is still served. Archived ones too: they are on the target. */
     async onCheck(_req, ctx) {
       return withRun(kit, ctx, async (run) => {
         const unsettled = unsettledText(kit, await looks(run), run.target !== null)
@@ -140,20 +140,20 @@ export function deployPlugin(name: string, targets: TargetAdapter | readonly Tar
       })
     },
 
-    /** Each thing declared deployable whose switch the owner never set, while it is in the library: publish it, or keep it off. */
+    /** Each item declared deployable whose switch the owner never set, while it is in the library: publish it, or keep it off. */
     async onAsks(ctx) {
       const { d } = await foldedRecords(ctx, factsOf(ctx))
       const waiting = [...d.things.values()].filter((t) => !t.decided && ctx.tools.regionOf(t.path) === 'content')
-      const present = await thingsAt(ctx.tools, waiting.map((t) => t.path))
+      const present = await itemsAt(ctx.tools, waiting.map((t) => t.path))
       const asks: PluginAsk[] = []
-      for (const [i, thing] of waiting.entries()) {
+      for (const [i, item] of waiting.entries()) {
         if (present[i] === null) continue
-        const by = thing.declaredBy === 'owner' ? '' : `${thing.declaredBy} 声明 `
+        const by = item.declaredBy === 'owner' ? '' : `${item.declaredBy} 声明 `
         asks.push({
-          key: `${kit.name}:${thing.id}`,
-          text: `${by}${thing.path} 可部署，未发布。是否发布？`,
-          about: thing.path,
-          actions: [switchAction(kit, thing.path, true), switchAction(kit, thing.path, false)],
+          key: `${kit.name}:${item.id}`,
+          text: `${by}${item.path} 可部署，未发布。是否发布？`,
+          about: item.path,
+          actions: [switchAction(kit, item.path, true), switchAction(kit, item.path, false)],
           suggested: 0,
         })
       }

@@ -49,7 +49,7 @@ beforeAll(() => {
 })
 
 describe('a named whole pass of a plugin', () => {
-  it('says how many it will read first, reports as it goes, and stops when asked, keeping what it did: check --deep over the versioned things, search rebuild over every registered thing', async () => {
+  it('says how many it will read first, reports as it goes, and stops when asked, keeping what it did: check --deep over the versioned items, search rebuild over every registered item', async () => {
     const rows = [
       { name: 'check --deep', args: ['--library', lib, '--as', 'claude-code', 'check', '--deep', '.'], total: 1, done: '1 / 1', stopped: '0 / 1' },
       { name: 'search rebuild', args: ['--library', lib, 'search', 'rebuild'], total: 300, done: '300 / 300', stopped: '100 / 300' },

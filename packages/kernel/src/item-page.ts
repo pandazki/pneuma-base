@@ -1,17 +1,18 @@
-// The item panel: one thing of the library, or a directory that is no thing (open, nobody looked into,
-// or noise), as storage says it is now, with what each plugin knows about it.
+// The item panel: one item of the library, or a directory that is no item (open, nobody looked into,
+// or ignored), as storage says it is now, with what each plugin knows about it.
 import { posix } from 'node:path'
-import { fileFacts, noiseRule } from './agent.js'
+import { fileFacts, ignoreRuleOf } from './agent.js'
 import { callableIn, checkBlocks, type Callable } from './blocks.js'
 import { pluginTitle } from './claims.js'
-import { closedAnswers, levelPage, rowPlace, thingName } from './files-page.js'
+import { closedAnswers, levelPage, rowPlace, itemName } from './files-page.js'
 import { originalPath, parseLibraryPath, regionOf } from './paths.js'
 import { messageOf, pluginContext } from './pipeline.js'
 import { keepsRecords, openDirectories, probeWords } from './places.js'
 import { answered, shown, type Shown } from './plugin-views.js'
 import { storageOf } from './storage.js'
-import { enclosingBundle, whatIsOne } from './things.js'
-import { elsewhereText, field, folderLink, IMAGE, isObject, itemLink, kernelAction, modified, nameOf, placeholderOf, sizeText, when } from './view-parts.js'
+import { enclosingBundle, whatIsOne } from './items.js'
+import { isObject } from './call.js'
+import { elsewhereText, field, folderLink, IMAGE, itemLink, kernelAction, modified, nameOf, placeholderOf, sizeText, when } from './view-parts.js'
 import type { ViewerCall } from './viewer.js'
 import { isDescribed, isFailure, type Action, type Block, type Cell, type Context, type FileFacts, type LibraryPath, type PluginName, type PluginProblem, type TableRow } from '@pneuma-base/sdk'
 
@@ -35,7 +36,7 @@ const fetchAction = (path: LibraryPath): Action => ({
   call: { face: 'agent', verb: 'inspect', request: { target: path, content: { file: null, fetch: true } } },
 })
 
-/** Moving a thing within the library: put with --to, the whole of a bundle with it. */
+/** Moving an item within the library: put with --to, the whole of a bundle with it. */
 const moveAction = (path: LibraryPath): Action => ({
   label: '移动',
   tone: 'default',
@@ -60,7 +61,7 @@ const section = (title: string, blocks: Block[], plugin?: PluginName, count: num
 type Parts = { blocks: Block[]; actions: Action[]; problems: PluginProblem[] }
 
 /**
- * Each installed plugin's section about `path`, in configuration order, and the actions each gives
+ * Each enabled plugin's section about `path`, in configuration order, and the actions each gives
  * for the panel's bottom row. A plugin that fails gets a section that says so (K8).
  */
 async function pluginSections(ctx: Context, path: LibraryPath, callable: Callable, panel: { params: Record<string, string>; size: number }): Promise<Parts> {
@@ -96,7 +97,7 @@ const plain = (v: unknown): string => (typeof v === 'string' ? v : JSON.stringif
 
 /**
  * The facets storage gave of a place, as fields for people: where it was downloaded from, which
- * program brought it in, its tags, that only a placeholder is here, when it was made unless that is
+ * program downloaded it, its tags, that only a placeholder is here, when it was created unless that is
  * when it last changed; every field of a facet the page does not know, as it is.
  */
 export function facetFields(facets: Record<string, unknown> | undefined, modifiedAt: string | null = null): { label: string; value: Cell }[] {
@@ -104,7 +105,7 @@ export function facetFields(facets: Record<string, unknown> | undefined, modifie
   for (const [name, facet] of Object.entries(facets ?? {})) {
     if (!isObject(facet)) continue
     if (name === 'fs') {
-      // Made in the same minute it was last changed says nothing more than 修改时间 does.
+      // Created in the same minute it was last changed says nothing more than 修改时间 does.
       if (typeof facet.created === 'string' && (modifiedAt === null || when(facet.created) !== when(modifiedAt))) out.push({ label: '创建时间', value: { text: when(facet.created), at: facet.created as FileFacts['modifiedAt'] } })
     } else if (name === 'macos') {
       for (const url of strings(facet.where_from)) out.push({ label: '下载来源', value: /^https?:\/\//.test(url) ? { text: url, href: url } : { text: url, mono: true } })
@@ -120,17 +121,17 @@ export function facetFields(facets: Record<string, unknown> | undefined, modifie
   return out
 }
 
-/** What sets a thing apart from the usual, in one line: that it is archived. What kind of thing it is, the panel's icon says. */
+/** What sets an item apart from the usual, in one line: that it is archived. What kind of item it is, the panel's icon says. */
 function departure(facts: FileFacts): Block[] {
   return facts.archived ? [{ kind: 'text', tone: 'neutral', text: '已归档：取消归档后才能修改。' }] : []
 }
 
 /**
  * One page of a directory's first level in the panel: each entry by name, a file with its size; a
- * folder inside a thing opens on the files page, any other entry its own panel. The page is in the
+ * folder inside an item opens on the files page, any other entry its own panel. The page is in the
  * panel's parameters.
  */
-async function levelSection(ctx: Context, dir: LibraryPath, params: Record<string, string>, rows: number, inThing: boolean): Promise<Block> {
+async function levelSection(ctx: Context, dir: LibraryPath, params: Record<string, string>, rows: number, inItem: boolean): Promise<Block> {
   const level = await levelPage(ctx.library.root, dir, params, rows, 'item', new Set(), 'panel')
   if (level === null) return section('内容', [{ kind: 'text', tone: 'warn', text: '无法读取目录内容。' }])
   const tableRows: TableRow[] = level.listed.map((listed) => {
@@ -144,31 +145,24 @@ async function levelSection(ctx: Context, dir: LibraryPath, params: Record<strin
       ...(place === null ? {} : { place }),
       key: path,
       cells: {
-        path: kind === 'folder' ? { text: `${name}/`, mono: true, icon: 'folder' } : kind === 'other' ? { text: name, mono: true, muted: true } : thingName(name, kind),
+        path: kind === 'folder' ? { text: `${name}/`, mono: true, icon: 'folder' } : kind === 'other' ? { text: name, mono: true, muted: true } : itemName(name, kind),
         size: placeholder !== null ? { text: elsewhereText(placeholder), muted: true } : { text: kind === 'file' ? sizeText(entry.size ?? 0) : '', muted: true },
       },
-      link: kind === 'other' ? null : isDir && inThing ? folderLink(path) : itemLink(path),
+      link: kind === 'other' ? null : isDir && inItem ? folderLink(path) : itemLink(path),
       actions: [],
     }
   })
-  const count = level.paging.atLeast ? null : level.paging.total
-  return {
-    kind: 'section',
-    title: '内容',
-    note: null,
-    count,
-    blocks: [{ kind: 'table', columns: [{ key: 'path', label: '名称' }, { key: 'size', label: '大小' }], rows: tableRows, empty: '目录为空', page: level.paging }],
-    actions: [],
-  }
+  const table: Block = { kind: 'table', columns: [{ key: 'path', label: '名称' }, { key: 'size', label: '大小' }], rows: tableRows, empty: '目录为空', page: level.paging }
+  return section('内容', [table], undefined, level.paging.atLeast ? null : level.paging.total)
 }
 
 /**
- * The thing's content, then its file facts: a bundle's first level, a page at a time, or a file's
+ * The item's content, then its file facts: a bundle's first level, a page at a time, or a file's
  * preview, which folds; then its facts: where it was downloaded from and its tags, which say
  * something of it, and the record, its kind, size, when it changed, its fingerprint and the bundle it
  * is part of, folded unless there is such a facet.
  */
-async function thingSections(ctx: Context, facts: FileFacts, bundle: LibraryPath | null, params: Record<string, string>, rows: number): Promise<Block[]> {
+async function itemSections(ctx: Context, facts: FileFacts, bundle: LibraryPath | null, params: Record<string, string>, rows: number): Promise<Block[]> {
   const [glanced] = await storageOf(ctx.library.root).glance([facts.path], ['macos'])
   const facets = glanced !== undefined && isDescribed(glanced) ? glanced.facets : undefined
   const told = facetFields(facets, facts.modifiedAt)
@@ -190,39 +184,41 @@ async function thingSections(ctx: Context, facts: FileFacts, bundle: LibraryPath
 }
 
 /**
- * A directory that is no thing: one with something registered in it, opening on the files page; one
- * nobody looked into, with what a budgeted look found and its answers; or noise, by which rule.
+ * A directory that is no item: one with something registered in it, opening on the files page; one
+ * nobody looked into, with what a budgeted look found and its answers; or ignored, by which rule.
  */
 async function placePanel(ctx: Context, path: LibraryPath, params: Record<string, string>, rows: number, known: Parts): Promise<Shown | null> {
   const store = storageOf(ctx.library.root)
   const at = await whatIsOne(store, path)
   const title = `${posix.basename(path)}/`
   if (at.failed === 'noise') {
-    const rule = await noiseRule(store, path)
+    const rule = await ignoreRuleOf(store, path)
     const text = 'name' in rule ? `已被忽略：任意层级中名为 ${rule.name} 的文件或目录不属于资料库。` : `已被忽略：${rule.path} 及其中的全部内容不属于资料库。`
     const remove = kernelAction('ignore remove', '取消忽略', 'name' in rule ? { fixed: { name: rule.name, path: false } } : { fixed: { path: rule.path, name: false } })
     return { ...shown(title, path, [{ kind: 'text', tone: 'neutral', text }, { kind: 'actions', actions: [remove] }]), icon: 'folder' }
   }
   if (at.kind !== 'folder') return null
   const recorded = keepsRecords(ctx.library)
-  if (!recorded || (await openDirectories(ctx)).includes(path)) {
-    const open: Block = { kind: 'list', items: [{ cell: { text: '在文件页中打开', icon: 'folder', link: folderLink(path) }, note: null, actions: [] }] }
+  const open = recorded ? await openDirectories(ctx) : { dirs: [], problems: [] }
+  const problems = [...known.problems, ...open.problems]
+  if (!recorded || open.dirs.includes(path)) {
+    const opens: Block = { kind: 'list', items: [{ cell: { text: '在文件页中打开', icon: 'folder', link: folderLink(path) }, note: null, actions: [] }] }
     const text = recorded ? '文件夹，包含已登记的条目。' : '文件夹。'
-    return { ...shown(title, path, [{ kind: 'text', tone: 'neutral', text }, open, await levelSection(ctx, path, params, rows, false), ...known.blocks], known.problems), icon: 'folder' }
+    return { ...shown(title, path, [{ kind: 'text', tone: 'neutral', text }, opens, await levelSection(ctx, path, params, rows, false), ...known.blocks], problems), icon: 'folder' }
   }
   const probe = await store.probe(path)
   const found = isFailure(probe) ? '无法读取目录。' : `${probeWords(probe)}。`
   const answers = (await closedAnswers(ctx, [path])).get(path) ?? []
   const blocks: Block[] = [{ kind: 'text', tone: 'warn', text: `未登记。${found}` }, { kind: 'actions', actions: answers }, await levelSection(ctx, path, params, rows, false), ...known.blocks]
-  return { ...shown(title, path, blocks, known.problems), icon: 'folder-dot' }
+  return { ...shown(title, path, blocks, problems), icon: 'folder-dot' }
 }
 
 /**
- * One thing of the library, in a fixed order: what can be done with it, in the panel's head: archive
+ * One item of the library, in a fixed order: what can be done with it, in the panel's head: archive
  * or take back and move, then each plugin's actions; that it is archived, when it is; what each plugin
  * knows about it; a bundle's first level or a file's preview, its facets, and its record, folded. A
  * file inside a bundle names the bundle and offers no archive: the bundle changes only as a whole. A
- * directory that is no thing gets its own panel.
+ * directory that is no item gets its own panel.
  */
 export async function itemPage(params: Record<string, string>, { ctx }: ViewerCall, rows: number): Promise<Shown> {
   const { root } = ctx.library
@@ -241,5 +237,5 @@ export async function itemPage(params: Record<string, string>, { ctx }: ViewerCa
   const bundle = facts.kind === 'file' ? await enclosingBundle(storageOf(root), facts.path) : null
   const own = bundle !== null ? [] : facts.archived ? [archiveAction('unarchive', facts.path)] : [archiveAction('archive', original), moveAction(original)]
   const icon = facts.kind === 'bundle' ? 'package' : IMAGE.test(original) ? 'image' : 'file'
-  return { ...shown(posix.basename(original), facts.path, [...head(own), ...departure(facts), ...known.blocks, ...(await thingSections(ctx, facts, bundle, params, rows))], known.problems), icon }
+  return { ...shown(posix.basename(original), facts.path, [...head(own), ...departure(facts), ...known.blocks, ...(await itemSections(ctx, facts, bundle, params, rows))], known.problems), icon }
 }

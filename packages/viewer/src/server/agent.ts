@@ -11,7 +11,7 @@ export type McpRequest = { method: 'POST' | 'GET' | 'DELETE'; headers: IncomingH
 /** MCP over HTTP at `/mcp/<grant>`, given by the caller: the protocol lives with the command line's verb table. */
 export type McpEndpoint = { handle(grant: string, request: McpRequest, res: ServerResponse): Promise<void>; close(): Promise<void> }
 
-export type AgentFacts = { dir: string; home: string; env: Env; origin: string; mcp: McpEndpoint | null }
+type AgentFacts = { dir: string; home: string; env: Env; origin: string; mcp: McpEndpoint | null }
 
 const PAIR_BODY_LIMIT = 4 * 1024
 const MCP_BODY_LIMIT = 8 * 1024 * 1024

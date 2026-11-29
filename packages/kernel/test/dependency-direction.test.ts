@@ -1,5 +1,5 @@
-// C11, K4: the kernel imports no plugin, not the command line and not the viewer; plugins reach the
-// kernel only through its package. Run 2 C9: the viewer imports no plugin package, and its page
+// K4: the kernel imports no plugin, not the command line and not the viewer; plugins reach the
+// kernel only through its package. The viewer imports no plugin package, and its page
 // takes only types from the kernel. The lint rules go red on deliberate violations.
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'

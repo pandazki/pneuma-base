@@ -1,4 +1,4 @@
-// C6: purging the archive asks first; cancelling, by the button or Escape, changes nothing; confirmed,
+// Purging the archive asks first; cancelling, by the button or Escape, changes nothing; confirmed,
 // the archive is emptied. The dialog keeps the keyboard inside it while open; in the app the question is
 // the system's sheet instead. That a server started in an agent session refuses it is
 // packages/viewer/test/server.test.ts's; that the purge is recorded, packages/plugin-ledger/test/owner-face.test.ts's.

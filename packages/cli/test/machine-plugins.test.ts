@@ -1,7 +1,7 @@
-// B3, B4, D9: a plugin is a directory (index.js, what it imports, an optional ui/) the owner installs
+// A plugin is a directory (index.js, what it imports, an optional ui/) the owner installs
 // on this machine, replaces, lists and uninstalls; a running UI server uses a changed plugin on its
 // next request. That these are the owner's alone is packages/kernel/test/owner.test.ts's; a secret set
-// from the configuration page, packages/kernel/test/secrets.test.ts's.
+// from the settings page, packages/kernel/test/secrets.test.ts's.
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -25,7 +25,7 @@ const source = (files: Record<string, string>) => writePlugin(join(tempDir('pb-s
 const install = (dir: string) => sb.run(['plugin', 'install', dir, '--json'])
 
 describe('a plugin on this machine', () => {
-  it('is installed from a directory, with the modules it imports and its ui, saying its version; refused under a built-in name, as no plugin, or with a command that declares no params, at add too when put in place by hand, leaving the installed one as it was; listed with version, contract, its short line and whole text, and which a library has; replaced, saying which version replaced which; uninstalled once no library given has it, refusing a built-in plugin and one this machine does not have', () => {
+  it('is installed from a directory, with the modules it imports and its ui, saying its version; refused under a built-in name, as no plugin, or with a command that declares no params, at enable too when put in place by hand, leaving the installed one as it was; listed with version, contract, its short line and whole text, and which a library has; replaced, saying which version replaced which; uninstalled once no library given has it, refusing a built-in plugin and one this machine does not have', () => {
     const r = install(source(pager('第一版', '0.1.0')))
     expect(r.code, r.stderr).toBe(0)
     expect(r.json()).toMatchObject({ outcome: 'done', data: { name: 'pager', version: '0.1.0', replaced: null } })

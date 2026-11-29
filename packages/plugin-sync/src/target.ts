@@ -1,6 +1,6 @@
 // The built-in `dir` target: a directory outside the library, read and written with node:fs here and
 // nowhere else in the plugin. Its layout is the sync's own:
-//   <target>/<library path>                             things; a directory thing with its marker
+//   <target>/<library path>                             items; a directory item with its marker
 //   <target>/.pneuma-sync/id                            the target's id
 //   <target>/.pneuma-sync/tmp/                          temporary names, renamed into place
 //   <target>/.pneuma-sync/own/<place>/<own place>       each record place's own content
@@ -17,8 +17,8 @@ import { inCache, isPlaceName, ownKey, ownOf, TARGET_DIR, type Key } from './sco
 export type Seen = { kind: 'file' | 'dir'; at: string }
 /** A copy taken out of one side, at `path` in the target's temporary folder, to be placed on either side. */
 export type Staged = { path: string; dir: boolean }
-/** The library's noise: names left out at any depth, and library paths left out with what lies below. */
-export type Noise = { names: ReadonlySet<string>; paths: readonly string[] }
+/** The library's ignore rules: names left out at any depth, and library paths left out with what lies below. */
+type IgnoreRules = { names: ReadonlySet<string>; paths: readonly string[] }
 
 const MARKER_TEXT = `${JSON.stringify({ format: 1 })}\n`
 const STREAM_FILE = /^\d{10}\.jsonl$/
@@ -46,7 +46,7 @@ export class TargetDir {
 
   constructor(
     readonly root: string,
-    private readonly noise: Noise,
+    private readonly ignoreRules: IgnoreRules,
   ) {
     this.sync = join(root, TARGET_DIR)
   }
@@ -63,18 +63,18 @@ export class TargetDir {
   // ---- content ----
 
   /**
-   * The files a directory thing's fingerprint counts, by path relative to it, sorted by their bytes: its
-   * regular files but the marker and the library's noise. Own content has no noise and no marker.
+   * The files a directory item's fingerprint counts, by path relative to it, sorted by their bytes: its
+   * regular files but the marker and what the library's ignore rules cover. Own content has neither.
    */
   private filesOf(key: Key): string[] {
-    const thing = ownOf(key) === null
+    const item = ownOf(key) === null
     const out: string[] = []
     const walk = (dir: string, rel: string) => {
       for (const e of readdirSync(dir, { withFileTypes: true })) {
         const path = rel === '' ? e.name : `${rel}/${e.name}`
-        if (thing && (this.noise.names.has(e.name) || this.noise.paths.some((p) => `${key}/${path}` === p || `${key}/${path}`.startsWith(`${p}/`)))) continue
+        if (item && (this.ignoreRules.names.has(e.name) || this.ignoreRules.paths.some((p) => `${key}/${path}` === p || `${key}/${path}`.startsWith(`${p}/`)))) continue
         if (e.isDirectory()) walk(join(dir, e.name), path)
-        else if (e.isFile() && !(thing && path === BUNDLE_MARKER)) out.push(path)
+        else if (e.isFile() && !(item && path === BUNDLE_MARKER)) out.push(path)
       }
     }
     walk(this.pathOf(key), '')
@@ -97,7 +97,7 @@ export class TargetDir {
     return join(tmp, randomUUID())
   }
 
-  /** Copies what `key` holds into the temporary folder while it is still `fp`; a directory thing gets its marker. Null when it is not. */
+  /** Copies what `key` holds into the temporary folder while it is still `fp`; a directory item gets its marker. Null when it is not. */
   stage(key: Key, fp: Fingerprint): Staged | null {
     const seen = this.seen(key)
     if (seen === null) return null
@@ -222,7 +222,7 @@ export class TargetDir {
     return sha256(files.map((p) => `${p}\0${sha256(readFileSync(join(staged.path, ...p.split('/'))))}\n`).join(''))
   }
 
-  /** Gives a staged directory the marker that makes it one thing. */
+  /** Gives a staged directory the marker that makes it one item. */
   mark(staged: Staged): void {
     mkdirSync(staged.path, { recursive: true })
     writeFileSync(join(staged.path, BUNDLE_MARKER), MARKER_TEXT)

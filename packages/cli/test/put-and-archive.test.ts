@@ -1,4 +1,4 @@
-// C2 and the no-plugin half of C15 through the real command line, plus the @grant form. Each cell of put
+// Put and archive with no plugin, through the real command line, plus the @grant form. Each cell of put
 // and archive is the kernel's (packages/kernel/test/put-table.test.ts, archive-table.test.ts,
 // bundle.test.ts, positions.test.ts); here is what only the command line shows: exit codes and text,
 // how the words of put name a request, a path relative to the caller, a put killed midway, @grant.
@@ -69,8 +69,8 @@ describe('put through the command line', () => {
   })
 })
 
-describe('a directory thing and the archive through the command line, no plugin (C15)', () => {
-  it('places a directory next to the caller as one thing, which inspect prints with its first level; archive keeps a file in _archive/, which inspect finds by either path; a path inside a bundle, and unarchive onto a path a file holds, are refused with exit 2 and the named reason', () => {
+describe('a directory item and the archive through the command line, no plugin', () => {
+  it('places a directory next to the caller as one item, which inspect prints with its first level; archive keeps a file in _archive/, which inspect finds by either path; a path inside a bundle, and unarchive onto a path a file holds, are refused with exit 2 and the named reason', () => {
     write(join(outside, 'site-b'), { 'index.html': '<h1>a</h1>', 'css/site.css': 'body{}', 'img/logo.svg': '<svg/>', '.git/HEAD': 'ref: main' })
     expect(agent(['put', 'site-b', '--to', 'sites/b', '--imported'])).toMatchObject({ code: 0 })
     expect(existsSync(join(lib, 'sites/b/.pneuma-item'))).toBe(true)
@@ -98,8 +98,8 @@ describe('a directory thing and the archive through the command line, no plugin 
 
 describe('@grant', () => {
   it('binds the library and the agent from any directory and refuses writes outside its area; the same grant issued again keeps its id; an unknown, a revoked and a clashing grant are refused with exit 2', () => {
-    const issued = sb.run(['grant', 'create', 'claude', '--library', lib, '--agent', 'claude-code', '--area', 'work', '--json'])
-    expect(issued.code, issued.stderr).toBe(0)
+    const created = sb.run(['grant', 'create', 'claude', '--library', lib, '--agent', 'claude-code', '--area', 'work', '--json'])
+    expect(created.code, created.stderr).toBe(0)
     const localCopy = join(sb.home, '.pneuma-base', 'grants', 'claude.json')
     const file = JSON.parse(readFileSync(localCopy, 'utf8'))
     expect(file).toMatchObject({ name: 'claude', library: lib })

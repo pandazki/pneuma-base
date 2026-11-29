@@ -1,5 +1,6 @@
 // Commands as records and requests wrote them before they were renamed, and their names now. A fact
 // keeps the line it was written with; a pending request runs under the name the command has now.
+// The one table of old command names: libraries in use hold facts and pending requests that name them.
 import type { OwnerArgs } from '@pneuma-base/sdk'
 
 const RENAMED: Readonly<Record<string, string>> = {

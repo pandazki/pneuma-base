@@ -1,8 +1,8 @@
-// The owner commands the search plugin adds. None can make content unrecoverable: the embedder
+// The owner commands the search plugin adds. None can make content unrecoverable: the embedding
 // record is a new file each time, and the index and its rows are a cache.
 import { defineCommand, type OwnerAnswer, type OwnerCommand, type PluginContext } from '@pneuma-base/kernel'
-import { currentEmbedder, recordEmbedder } from './config.js'
-import { embedderFor, embedderLabel, KEY_SECRET, SET_KEY, type EmbedderConfig } from './embed.js'
+import { currentEmbedding, recordEmbedding } from './config.js'
+import { embeddingFor, embeddingLabel, KEY_SECRET, SET_KEY, type EmbeddingConfig } from './embed.js'
 import { readPending } from './reader.js'
 import { counts } from './registry.js'
 import { embedMissing, messageOf, refresh } from './search.js'
@@ -13,8 +13,8 @@ const done = (text: string, data?: unknown): OwnerAnswer => ({ outcome: 'done', 
 const refused = (reason: string, text: string): OwnerAnswer => ({ outcome: 'refused', reason, text })
 const usage = (text: string) => refused('usage', text)
 
-/** The embedder an owner command chose: `--kind` is one of the options; what http needs besides is checked here. */
-function embedderOf(kind: string, url: string | null, model: string | null): EmbedderConfig | string {
+/** The embedding an owner command chose: `--kind` is one of the options; what http needs besides is checked here. */
+function embeddingOf(kind: string, url: string | null, model: string | null): EmbeddingConfig | string {
   // A form sends every field; for hash the http ones mean nothing.
   if (kind === 'hash') return { kind }
   if (url === null) return `--kind http 需指定 --url <URL>，例如 http://127.0.0.1:11434。`
@@ -23,12 +23,12 @@ function embedderOf(kind: string, url: string | null, model: string | null): Emb
 }
 
 /**
- * The named whole pass: a new index, and every registered thing read into it, each file up to its
- * first 1 MB, then a vector for every piece. Says how many things first and how far after each page
+ * The named whole pass: a new index, and every registered item read into it, each file up to its
+ * first 1 MB, then a vector for every piece. Says how many items first and how far after each page
  * and batch; stops after the one under way when asked, and what is left is read by the next find.
  */
 async function rebuild(ctx: PluginContext): Promise<OwnerAnswer> {
-  const config = await currentEmbedder(ctx)
+  const config = await currentEmbedding(ctx)
   const key = await ctx.secrets.get(KEY_SECRET)
   const index = SearchIndex.fresh(ctx.cacheDir, ctx.now)
   const stopped = () => ctx.pass?.stopped() ?? false
@@ -45,7 +45,7 @@ async function rebuild(ctx: PluginContext): Promise<OwnerAnswer> {
     })
     if (config !== null && stop === null) {
       try {
-        await embedMissing(index, embedderFor(config, key), (n, total) => {
+        await embedMissing(index, embeddingFor(config, key), (n, total) => {
           ctx.pass?.report({ done: n, total, text: `语义：已建立 ${n} / ${total} 个分块的向量` })
           if (stopped()) stop = `已停止：${n} / ${total} 个分块已有向量，其余的在下次 find 时继续建立。`
           return stop !== null
@@ -63,7 +63,7 @@ async function rebuild(ctx: PluginContext): Promise<OwnerAnswer> {
   return done(`${stop ?? ''}${built}${config ? `语义：${s.vectors} / ${s.chunks} 个分块已有向量。` : ''}`, { ...s, stopped: stop !== null })
 }
 
-export const SET_EMBEDDER = defineCommand({
+export const SET_EMBEDDING = defineCommand({
   name: 'search embedding set',
   act: { kind: 'set', object: 'model', name: 'embedding 配置' },
   summary: '配置语义检索使用的 embedding 服务：hash，或兼容 OpenAI 的 HTTP 服务',
@@ -87,23 +87,23 @@ export const SET_EMBEDDER = defineCommand({
   ownerOnly: true,
   setup: true,
   async run({ kind, url, model }, ctx) {
-    const config = embedderOf(kind, url, model)
+    const config = embeddingOf(kind, url, model)
     if (typeof config === 'string') return usage(config)
-    await recordEmbedder(ctx, config)
+    await recordEmbedding(ctx, config)
     // The key never goes into the library: it is this machine's secret, read when set.
     const key = await ctx.secrets.get(KEY_SECRET)
-    const probe = await embedderFor(config, key)
+    const probe = await embeddingFor(config, key)
       .embed(['测试连接'])
       .then(() => null)
       .catch((error: unknown) => messageOf(error))
     const tried = probe === null ? '测试连接成功。下次执行 find 时为资料库中的文本补充向量。' : `但测试连接失败：${probe}。find 照常进行全文检索，并报告此问题。`
     const secret = config.kind === 'http' && key === null ? `服务需要密钥时，用 ${SET_KEY} 设置，值从标准输入读取；密钥仅保存在本机，不写入资料库。` : ''
-    return done(`已配置 embedding：${embedderLabel(config, key !== null)}。${tried}${secret}`, { embedding: config, probe: probe ?? 'ok', key: key !== null })
+    return done(`已配置 embedding：${embeddingLabel(config, key !== null)}。${tried}${secret}`, { embedding: config, probe: probe ?? 'ok', key: key !== null })
   },
 })
 
 export const searchCommands: OwnerCommand[] = [
-  SET_EMBEDDER,
+  SET_EMBEDDING,
   defineCommand({
     name: 'search embedding clear',
     act: { kind: 'removed', name: 'embedding 配置' },
@@ -113,8 +113,8 @@ export const searchCommands: OwnerCommand[] = [
     ownerOnly: true,
     setup: true,
     async run(_values, ctx) {
-      if ((await currentEmbedder(ctx)) === null) return done('未配置 embedding。')
-      await recordEmbedder(ctx, null)
+      if ((await currentEmbedding(ctx)) === null) return done('未配置 embedding。')
+      await recordEmbedding(ctx, null)
       return done('已清除 embedding 配置，find 仅进行全文检索。缓存中的向量在下次 find 时删除。')
     },
   }),

@@ -2,9 +2,9 @@
  * The base pieces a page draws with: cards, buttons, icon buttons, fields, selects, tags, segmented
  * choices, checkboxes and switches, key caps, links. Shared by the management UI (imported into its
  * components layer) and the frame kit a plugin's own page loads (served as /plugin-kit/frame.css), so
- * both look the same. Only the tokens of theme.css, by name. Every state the reference style gives a
- * piece is here: rest, hover, pressed, keyboard focus, disabled, and where it applies selected,
- * loading (`aria-busy`) and error (`aria-invalid`).
+ * both look the same. Only the tokens of theme.css, by name. Every state of a piece is here: rest,
+ * hover, pressed, keyboard focus, disabled, and where it applies selected, loading (`aria-busy`) and
+ * error (`aria-invalid`).
  */
 .card {
   background: var(--surface);

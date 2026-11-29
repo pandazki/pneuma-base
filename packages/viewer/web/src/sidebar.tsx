@@ -5,8 +5,8 @@ import type { ListedView } from '@pneuma-base/kernel'
 import { ChevronDown, Copy, PanelLeft, Search, Command } from 'lucide-react'
 import { useRef, type KeyboardEvent } from 'react'
 import type { State } from './api'
-import { ViewIcon } from './chrome'
 import { Kbd, MAC, Menu } from './controls'
+import { ViewIcon } from './icons'
 import { IN_SHELL } from './shell'
 import { clockTime } from './time'
 
@@ -14,7 +14,7 @@ import { clockTime } from './time'
 export const POLL_MS = 2000
 
 /** A group of entries in the navigation, set apart from the one above it by a line. */
-export type NavGroup = { views: ListedView[] }
+type NavGroup = { views: ListedView[] }
 
 /** The view whose entry a view shares, when it names one in the navigation; else none. */
 const rootOf = (views: readonly ListedView[], v: ListedView): ListedView | null => {
@@ -32,10 +32,10 @@ export function entryOf(views: readonly ListedView[], view: string | null): List
 
 /**
  * The entries of the navigation: the home page, the first plugin's pages and the kernel's on top; the
- * other plugins' below a line; the configuration at the bottom. A view that shares another's entry
+ * other plugins' below a line; the settings page at the bottom. A view that shares another's entry
  * has none of its own. Each in the order the server lists them.
  */
-export function navGroups(views: ListedView[]): { groups: NavGroup[]; foot: ListedView[] } {
+function navGroups(views: ListedView[]): { groups: NavGroup[]; foot: ListedView[] } {
   const shown = views.filter((v) => v.nav && rootOf(views, v) === null)
   const kernel = (id: string) => (v: ListedView) => v.by === 'kernel' && v.id === id
   const foot = shown.filter(kernel('settings'))

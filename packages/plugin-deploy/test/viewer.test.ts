@@ -1,5 +1,5 @@
 // The plugin's page, its section of the item panel and its board page, through the viewer's server,
-// with one site online on the acceptance stack and one declared and switched off. Skipped unless
+// with one site published on the acceptance stack and one declared and switched off. Skipped unless
 // SPACE_ADMIN names a PneumaSpace that answers (stack.ts).
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -84,7 +84,7 @@ describe.skipIf(down !== null)('the page, the item section and the board page', 
       assert.equal(boardPage.outcome === 'shown' && boardPage.refresh, 30)
       assert.ok((await viewer.state()).views.some((v) => v.id === 'deploy.board' && v.title === '看板'))
     }
-    // the board draws a card per site that is on and lists the one that is off
+    // the board draws a card per site switched on and lists the one switched off
     {
       const board = blocks(boardPage).find((b) => b.kind === 'custom')
       assert.ok(board?.kind === 'custom')

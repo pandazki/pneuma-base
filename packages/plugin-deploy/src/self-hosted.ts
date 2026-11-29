@@ -1,7 +1,8 @@
-// PneumaSpace self-hosted on a machine (its Docker plane): apps through its admin HTTP API. Its kind was
-// `machine`; its key is unchanged, so the records of one connected before count. The content id is the
-// sha256 of the bundle tar PneumaSpace is given, and `serving` answers from what PneumaSpace really has,
-// so `deploy sync` repairs a publish that died halfway or an app removed from PneumaSpace's console.
+// PneumaSpace self-hosted on a machine (its Docker plane): apps through its admin HTTP API. Its key
+// does not name the kind, so the records of one connected as `machine`, its name in `formerly`, count.
+// The content id is the sha256 of the bundle tar PneumaSpace is given, and `serving` answers from what
+// PneumaSpace really has, so `deploy sync` repairs a publish that died halfway or an app removed from
+// PneumaSpace's console.
 import { defineTarget, type ContentId, type Served, type SiteName, type Target, type TargetConfig } from '@pneuma-base/sdk/kit'
 import { SELF_HOSTED_COGNITION } from './cognition.js'
 import { NO_INDEX } from './package.js'

@@ -1,4 +1,4 @@
-// Folders as a tree, each with how many things it holds, the chosen one marked. Choosing a folder
+// Folders as a tree, each with how many items it holds, the chosen one marked. Choosing a folder
 // sets the view's parameter to its value, so the view is shown again with it, as a filter does, and
 // opens it. A folder with folders in it opens and closes by its arrow; the chosen one shows with
 // every folder above it open. One folder is in the Tab order; ↑ ↓ move among the folders shown, →

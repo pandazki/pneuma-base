@@ -1,5 +1,5 @@
 // How the ledger looks at the library, by position (ARCHITECTURE.md「每个动作在每种位置上做什么」): a registered
-// file, a registered directory-thing, an open directory, a directory nobody looked into, and noise; for
+// file, a registered directory item, an open directory, a directory nobody looked into, and an ignored one; for
 // check, which compares state tokens, and for check --deep, the named whole pass that reads content.
 // Registering reads no content: a spy on the plugin's storage counts every content read.
 import { mkdirSync, mkdtempSync, realpathSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs'
@@ -82,7 +82,7 @@ describe('check, by position', () => {
     expect(section(r, '外部修改').split('\n')[0]).toBe('  a.md')
     expect(section(r, '已缺失')).toBe('  c.md')
     expect(told(r)).not.toContain('b.md')
-    // Only the things whose token differs and that have a fingerprint were read: the touched one and the changed one.
+    // Only the items whose token differs and that have a fingerprint were read: the touched one and the changed one.
     expect([...new Set(reads)].sort()).toEqual(['a.md', 'b.md'])
     // The touch was taken as recorded: the next check reads nothing.
     reads.length = 0
@@ -93,7 +93,7 @@ describe('check, by position', () => {
     expect(told(back)).not.toContain('c.md')
   })
 
-  it('a registered directory-thing: a change in it is said of the thing, never of its files', async () => {
+  it('a registered directory item: a change in it is said of the item, never of its files', async () => {
     const { write, agent, check } = await library()
     write('site/index.html', '<h1>hi</h1>')
     write('site/.pneuma-item', '')
@@ -156,12 +156,12 @@ describe('check --deep, by position', () => {
     return l
   }
 
-  it('reads every registered thing and nothing else; says which changed by content, which were only touched; stays within the directory named', async () => {
+  it('reads every registered item and nothing else; says which changed by content, which were only touched; stays within the directory named', async () => {
     const { root, check, reads } = await arranged()
     reads.length = 0
     const whole = await check({ dir: null })
     expect(section(whole, '深度检查').split('\n')[0]).toBe('深度检查完成：整个资料库共 3 个已登记条目。')
-    // No loose file, no directory nobody looked into, no noise.
+    // No loose file, no directory nobody looked into, nothing ignored.
     expect([...new Set(reads)].sort()).toEqual(['a.md', 'notes/n.md', 'site'])
 
     writeFileSync(join(root, 'a.md'), 'one, changed')

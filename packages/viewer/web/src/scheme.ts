@@ -6,7 +6,7 @@ import { useSyncExternalStore } from 'react'
 import { IN_SHELL } from './shell'
 
 export type SchemeChoice = 'system' | 'light' | 'dark'
-export type Scheme = 'light' | 'dark'
+type Scheme = 'light' | 'dark'
 
 const NAME = 'pneuma-scheme'
 const DARK = window.matchMedia('(prefers-color-scheme: dark)')

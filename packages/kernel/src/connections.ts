@@ -25,7 +25,7 @@ export type Written =
 export type Connection = {
   format: 1
   grant: string
-  /** The grant's id, so a grant of the same name issued again later is not taken for this one. */
+  /** The grant's id, so a grant of the same name created again later is not taken for this one. */
   grantId: string
   product: string
   library: string
@@ -40,7 +40,7 @@ export type Connection = {
 }
 
 /** Whether what was written is still there as written, changed since, gone, or in a file that no longer reads. */
-export type WrittenState = 'in-place' | 'changed' | 'gone' | 'unreadable'
+type WrittenState = 'in-place' | 'changed' | 'gone' | 'unreadable'
 
 export const sha256 = (text: string): string => createHash('sha256').update(text).digest('hex')
 

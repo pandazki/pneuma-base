@@ -1,4 +1,4 @@
-// C8 and the server's contract: only this machine and the token holder reach /api; the file
+// The server's contract: only this machine and the token holder reach /api; the file
 // endpoint gives the content and the archive and nothing else; views and calls over HTTP; a
 // directory that is not a library can be made one. Runs the built server, as the command line does.
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, existsSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -77,7 +77,7 @@ describe('the description at the root', () => {
   })
 })
 
-describe('who reaches the server (C8)', () => {
+describe('who reaches the server', () => {
   it('refuses /api without the token or with a wrong one; takes it as a query parameter or a header; serves the page itself without the token, and nothing above it', async () => {
     const lib = await library()
     const server = await serve(lib.root)
@@ -96,7 +96,7 @@ describe('who reaches the server (C8)', () => {
   })
 })
 
-describe('the file endpoint (C8)', () => {
+describe('the file endpoint', () => {
   it('gives files of the content and the archive as they are, a file inside a bundle, and one range of a file when asked; never a path outside the library, the kernel’s files, a folder, a bundle itself or a link that leads out; and never lets the browser run a library file', async () => {
     const lib = await library()
     lib.write('notes/a.md', '# 你好')
@@ -192,7 +192,7 @@ real.on('exit', (code) => process.exit(code ?? 0))
   })
 })
 
-describe('a library with no plugin over HTTP (C1)', () => {
+describe('a library with no plugin over HTTP', () => {
   it('archives and takes back through calls, leaving the files where expected; answers a malformed call with 400 and changes nothing', async () => {
     const lib = await library()
     lib.write('notes/a.md', 'a')
@@ -259,7 +259,7 @@ describe('a library with no plugin over HTTP (C1)', () => {
   })
 })
 
-describe('a directory that is not a library (C7)', () => {
+describe('a directory that is not a library', () => {
   it('says so, and init makes it a library with the chosen plugins', async () => {
     const dir = tempDir('pb-v-plain-')
     writeFileSync(join(dir, 'kept.md'), 'kept')
@@ -291,7 +291,7 @@ describe('a plugin’s own pages and the kit they load (custom blocks)', () => {
   }
   const drawn = (ui: string): Plugin => ({ contract: 2, name: name('drawn'), cognition: null, storage: [], statements: [], ownerCommands: [], ui })
 
-  it('serves an installed plugin’s ui files without the token, as pages that cannot reach the viewer’s origin; nothing for a plugin the library has not installed, or one without ui, and nothing outside the ui directory; and the frame kit at a fixed address any frame can load, with every call and class the sdk’s frame types promise', async () => {
+  it('serves an enabled plugin’s ui files without the token, as pages that cannot reach the viewer’s origin; nothing for a plugin the library has not enabled, or one without ui, and nothing outside the ui directory; and the frame kit at a fixed address any frame can load, with every call and class the sdk’s frame types promise', async () => {
     const plugin = drawn(uiDir())
     const lib = await library([plugin])
     const server = await serve(lib.root, { table: new Map([['drawn', plugin]]) })

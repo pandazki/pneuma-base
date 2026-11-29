@@ -191,7 +191,7 @@ beforeAll(async () => {
   agent(['say', 'deployable', 'sites/shop'])
   agent(['say', 'deployable', 'sites/blog'])
   owner(['deploy', 'publish', 'sites/shop'])
-  // Another folder: the shop, switched on, is not there yet, so the deploy page offers 重试.
+  // Another folder: the shop, published, is not there yet, so the deploy page offers 重试.
   owner(['deploy', 'target', 'set', '--kind', 'folder', '--to', join(tempDir('pb-www3-'), 'www')])
   agent(['put', '-', '--to', 'sources/pricing.html', '--imported', '--source', 'https://example.com/pricing'], '<p>价格</p>\n')
   agent(['put', '-', '--to', 'notes/plan.md', '--generated', '--from', 'sources/pricing.html', '--note', '第一版'], '# 计划\n')
@@ -205,11 +205,11 @@ beforeAll(async () => {
   agent(['ask', '要给博客也设一个部署目标', 'deploy', 'target', 'set', '--kind', 'folder', '--to', join(tempDir('pb-www2-'), 'www')])
   // An agent asking to be connected, so the home page has 允许 and 拒绝.
   expect(sb.run(['pair', 'request', 'codex', '想接上这个库', '--library', lib], { cwd: work }).code).toBe(0)
-  // A plugin on this machine the library has not installed, and a secret set, so their buttons are on the config page.
+  // A plugin on this machine the library has not enabled, and a secret set, so their buttons are on the settings page.
   await write(join(work, 'extra/index.js'), "export default { contract: 2, name: 'extra', cognition: null, storage: [], statements: [], ownerCommands: [] }\n")
   expect(sb.run(['plugin', 'install', join(work, 'extra')], { cwd: work }).code).toBe(0)
   expect(sb.run(['secret', 'set', 'search', 'key'], { cwd: work, input: 'sk-test\n' }).code).toBe(0)
-  // A storage provider installed on this machine, so the config page has 换新版本 and 卸掉: its registry entry, as
+  // A storage provider installed on this machine, so the settings page has 换新版本 and 卸掉: its registry entry, as
   // storage install writes it last (installing for real runs the contract suite, which the slow tests do).
   await write(join(home, 'storage/providers/test-folder/v1.0.0/test-folder'), '#!/bin/sh\n')
   await write(
@@ -218,7 +218,7 @@ beforeAll(async () => {
   )
   await write(join(lib, 'notes/dropped.md'), '主人直接放进来的\n')
   await write(join(lib, 'sources/pricing.html'), '<p>价格，手改过</p>\n')
-  // More things in one folder than a page of show holds, so the library's table comes in pages; and a
+  // More items in one folder than a page of show holds, so the library's table comes in pages; and a
   // directory nobody registered anything in, so the files page and home have its three answers.
   for (let i = 1; i <= 25; i++) await write(join(lib, `inbox/scan-${String(i).padStart(2, '0')}.pdf`), `scan ${i}\n`)
   owner(['ledger', 'register', 'inbox', '--recursive'])

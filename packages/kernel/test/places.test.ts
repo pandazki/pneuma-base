@@ -7,7 +7,7 @@ import { fixture, plugin } from './support.js'
 const p = (s: string) => s as LibraryPath
 
 describe('the kinds of directory', () => {
-  it('are open above a registered place, a thing when registered as one, closed otherwise; the root is always open', () => {
+  it('are open above a registered place, an item when registered as one, closed otherwise; the root is always open', () => {
     const open = openDirsOf([p('notes/deep/a.md'), p('sites/shop')])
     expect([...open].sort()).toEqual(['', 'notes', 'notes/deep', 'sites'])
     const registered = { open, things: new Set(['sites/shop']) }

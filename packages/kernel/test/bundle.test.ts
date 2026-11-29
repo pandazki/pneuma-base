@@ -1,4 +1,4 @@
-// A directory with the marker is one thing (ARCHITECTURE "一个目录算一样东西"): its fingerprint,
+// A directory with the marker is one item (ARCHITECTURE.md「一个目录算一个条目」): its fingerprint,
 // what is left out, and the put table's directory cells at the kernel's own interface: a path inside
 // a bundle, a directory placed onto what is there, a target of another kind, a bundle moved whole.
 import { execFileSync } from 'node:child_process'
@@ -10,7 +10,7 @@ import { agentFace, BUNDLE_MARKER, type ArchiveResult, type PutResult } from '..
 import { fixture, outsideFile, tempDir } from './support.js'
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex')
-const brought = { kind: 'imported', source: null, by: null } as const
+const imported = { kind: 'imported', source: null, by: null } as const
 
 function tree(files: Record<string, string>): string {
   const dir = join(tempDir('pb-k-tree-'), 'site')
@@ -24,14 +24,14 @@ function tree(files: Record<string, string>): string {
 const SITE = { 'index.html': 'home', 'css/site.css': 'body{}', 'z/é.txt': 'e', [BUNDLE_MARKER]: '{"format":1}\n' }
 const JUNK = { '.git/HEAD': 'ref', 'node_modules/x/index.js': 'x', '.DS_Store': 'ds', 'css/.DS_Store': 'ds', 'sub/.git': 'gitdir: ..' }
 
-/** The fingerprint inspect gives, content asked for, of the thing at `path` in a fresh library holding `files` under `site/`. */
+/** The fingerprint inspect gives, content asked for, of the item at `path` in a fresh library holding `files` under `site/`. */
 async function printOf(files: Record<string, string>, path = 'site'): Promise<string | null | undefined> {
   const f = await fixture()
   for (const [p, content] of Object.entries(files)) f.write(`site/${p}`, content)
   return (await agentFace.inspect({ target: path, content: { file: null } }, f.ctx)).file?.fingerprint
 }
 
-describe('the fingerprint of a thing, when its content is asked for', () => {
+describe('the fingerprint of an item, when its content is asked for', () => {
   it('of a bundle is the sha256 of "<path>\\0<sha256 of content>\\n" per counted file, sorted by the UTF-8 bytes of the path, leaving out the marker, the noise at any depth and what its .gitignore excludes; of a single file the sha256 of its bytes', async () => {
     expect(await printOf(SITE)).toBe(sha(`css/site.css\0${sha('body{}')}\nindex.html\0${sha('home')}\nz/é.txt\0${sha('e')}\n`))
     expect(await printOf({ ...SITE, ...JUNK }), 'noise').toBe(await printOf(SITE))
@@ -46,7 +46,7 @@ describe('placing an outside directory', () => {
     const source = tree({ 'a.html': 'a', 'b.html': 'b', 'z.html': 'z' })
     chmodSync(join(source, 'b.html'), 0o000)
     try {
-      await expect(agentFace.put({ kind: 'place', from: { kind: 'directory', path: source }, to: 'sites/a', origin: brought }, f.ctx)).rejects.toThrow(/unreadable/)
+      await expect(agentFace.put({ kind: 'place', from: { kind: 'directory', path: source }, to: 'sites/a', origin: imported }, f.ctx)).rejects.toThrow(/unreadable/)
     } finally {
       chmodSync(join(source, 'b.html'), 0o644)
     }
@@ -57,7 +57,7 @@ describe('placing an outside directory', () => {
   it('copies the tree without the left-out names and writes the marker', async () => {
     const f = await fixture()
     const source = tree({ 'index.html': 'home', ...JUNK })
-    const r = await agentFace.put({ kind: 'place', from: { kind: 'directory', path: source }, to: 'sites/a', origin: brought }, f.ctx)
+    const r = await agentFace.put({ kind: 'place', from: { kind: 'directory', path: source }, to: 'sites/a', origin: imported }, f.ctx)
     expect(r).toMatchObject({ outcome: 'accepted', path: 'sites/a', copied: true, fingerprint: sha(`index.html\0${sha('home')}\n`) })
     expect(f.read('sites/a/index.html')).toBe('home')
     expect(JSON.parse(f.read(`sites/a/${BUNDLE_MARKER}`))).toEqual({ format: 1 })
@@ -83,9 +83,9 @@ describe('a bundle in the put table', () => {
     execFileSync('mkfifo', [join(f.root, 'pipes/p')])
     const from = { kind: 'file', path: outsideFile('p') } as const
     const dir = (files: Record<string, string>) => ({ kind: 'directory', path: tree(files) }) as const
-    const place = (source: { kind: 'directory' | 'file'; path: string }, to: string) => () => agentFace.put({ kind: 'place', from: source, to, origin: brought }, f.ctx)
+    const place = (source: { kind: 'directory' | 'file'; path: string }, to: string) => () => agentFace.put({ kind: 'place', from: source, to, origin: imported }, f.ctx)
     const cells: [cell: string, run: () => Promise<PutResult | ArchiveResult>, reason: string][] = [
-      ['register inside a bundle', () => agentFace.put({ kind: 'register', path: 'sites/a/index.html', origin: brought }, f.ctx), 'inside-bundle'],
+      ['register inside a bundle', () => agentFace.put({ kind: 'register', path: 'sites/a/index.html', origin: imported }, f.ctx), 'inside-bundle'],
       ['place inside a bundle', place(from, 'sites/a/page.html'), 'inside-bundle'],
       ['move from inside a bundle', () => agentFace.put({ kind: 'move', from: 'sites/a/index.html', to: 'moved.html' }, f.ctx), 'inside-bundle'],
       ['archive inside a bundle', () => agentFace.archive({ kind: 'archive', path: 'sites/a/index.html' }, f.ctx), 'inside-bundle'],
@@ -94,7 +94,7 @@ describe('a bundle in the put table', () => {
       ['a directory onto a folder without the marker', place(dir({ 'index.html': 'x' }), 'plain'), 'would-overwrite'],
       ['a directory onto a file', place(dir({ 'index.html': 'x' }), 'file'), 'would-overwrite'],
       ['a file onto a bundle', place({ kind: 'file', path: outsideFile('n') }, 'sites/a'), 'would-overwrite'],
-      ['register a pipe', () => agentFace.put({ kind: 'register', path: 'pipes/p', origin: brought }, f.ctx), 'no-such-file'],
+      ['register a pipe', () => agentFace.put({ kind: 'register', path: 'pipes/p', origin: imported }, f.ctx), 'no-such-file'],
       ['a directory onto a pipe', place(dir({ 'index.html': 'x' }), 'pipes/p'), 'would-overwrite'],
       ['a file onto a pipe', place({ kind: 'file', path: outsideFile('n') }, 'pipes/p'), 'would-overwrite'],
       ['a directory holding the library', place({ kind: 'directory', path: dirname(f.root) }, 'copy'), 'outside-library'],
@@ -104,8 +104,8 @@ describe('a bundle in the put table', () => {
     expect(f.read('sites/a/index.html')).toBe('<h1>a</h1>')
     expect(readdirSync(join(f.root, 'plain'))).toEqual(['mine.md'])
     expect(f.read('file')).toBe('a file')
-    const made = { kind: 'generated' as const, from: ['sites/a/index.html'], outside: [] }
-    expect(reason(await agentFace.put({ kind: 'place', from, to: 'review.md', origin: made }, f.ctx))).toBe('accepted')
+    const generated = { kind: 'generated' as const, from: ['sites/a/index.html'], outside: [] }
+    expect(reason(await agentFace.put({ kind: 'place', from, to: 'review.md', origin: generated }, f.ctx))).toBe('accepted')
   })
 
   it('a bundle moves whole, is refused a move onto anything already there, gives its fingerprint only when its content is asked for, and is not taken back while a plain folder holds its path', async () => {

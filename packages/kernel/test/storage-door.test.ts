@@ -42,7 +42,6 @@ const EVERY_PACKAGE = [
 
 const WRITES = `import { writeFileSync } from 'node:fs'\nexport const f = writeFileSync\n`
 const STAT = `import { stat } from 'node:fs/promises'\nexport const f = stat\n`
-const tool = (name: string) => `export const f = (ctx: { tools: Record<string, () => unknown> }) => ctx.tools.${name}()\n`
 
 /** [what, code, file, how many faults]. */
 const CASES: [what: string, code: string, file: string, faults: 0 | 1][] = [
@@ -58,12 +57,8 @@ const CASES: [what: string, code: string, file: string, faults: 0 | 1][] = [
     ['imports fs dynamically', `export const f = await import('node:fs')\n`, file, 1],
     ['takes fs as a builtin module', `export const f = process.getBuiltinModule('node:fs')\n`, file, 1],
   ]),
-  ...['things', 'files', 'fingerprint', 'copyOut', 'abs', 'putting', 'manifest'].map((name): [string, string, string, 0 | 1] => [`contract 1 tool ${name}`, tool(name), 'plugins/links/src/scan.js', 1]),
-  ['the context’s dir', `export const f = (ctx: { dir: string }) => ctx.dir\n`, 'packages/plugin-search/src/config.ts', 1],
-  ['thingAt from the kernel', `import { thingAt } from '@pneuma-base/kernel'\nexport const f = thingAt\n`, 'packages/plugin-ledger/src/state.ts', 1],
-  ['abs from the kernel', `import { abs } from '@pneuma-base/kernel'\nexport const f = abs\n`, 'packages/plugin-version/src/views.ts', 1],
   ['the kernel’s machine files', `import { writeAtomic } from './machine-files.js'\nexport const f = writeAtomic\n`, 'packages/kernel/src/library.ts', 1],
-  ['the kernel’s abs', `import { abs } from './paths.js'\nexport const f = abs\n`, 'packages/kernel/src/viewer.ts', 1],
+  ['the kernel’s canonical', `import { canonical } from './paths.js'\nexport const f = canonical\n`, 'packages/kernel/src/viewer.ts', 1],
   ['a plugin importing another', `export * from '@pneuma-base/plugin-other'\n`, 'packages/plugin-ledger/src/views.ts', 1],
   ['the kernel importing a plugin', `export { ledger } from '@pneuma-base/plugin-ledger'\n`, 'packages/kernel/src/places.ts', 1],
   ['the sdk importing the kernel', `export { kernel } from '@pneuma-base/kernel'\n`, 'packages/sdk/src/kit/records.ts', 1],

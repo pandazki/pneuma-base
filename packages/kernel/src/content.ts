@@ -1,10 +1,10 @@
-// A thing's content, which inspect gives when asked, for an agent that cannot read files itself (an
-// MCP client). ARCHITECTURE "找、看、说、查、归档". Read through storage, only because asked.
+// An item's content, which inspect gives when asked, for an agent that cannot read files itself (an
+// MCP client). ARCHITECTURE.md「找、看、说、查、归档」. Read through storage, only because asked.
 import { extname, posix } from 'node:path'
 import { mayRead } from './access.js'
 import { parseLibraryPath, regionOf } from './paths.js'
 import { storageOf, type Storage } from './storage.js'
-import { BUNDLE_MARKER, levelOf, whatIsOne } from './things.js'
+import { BUNDLE_MARKER, levelOf, whatIsOne } from './items.js'
 import { isDescribed, isFailure, type Content, type Context, type FileFacts, type LibraryPath } from '@pneuma-base/sdk'
 
 /** The most text inspect gives: a long document or a page of a site fits; a dump or a data file does not. */
@@ -35,7 +35,7 @@ const TYPES: Readonly<Record<string, string>> = {
 }
 
 /**
- * The content of the thing `file` names: a file's, or for a bundle one level of it (its first, or the
+ * The content of the item `file` names: a file's, or for a bundle one level of it (its first, or the
  * directory at `inner`), or the file at `inner` in it. Nothing outside the caller's grant; nothing that
  * climbs out of the bundle or is its marker. A file whose content is elsewhere is fetched only with `fetch`.
  */
@@ -90,7 +90,7 @@ const IMAGES: Readonly<Record<string, string>> = {
 const SNIFF = 8192
 
 /** One range of a file's bytes, read through storage with the token of the version they are of. */
-export type FileRange = { data: Uint8Array; token: string }
+type FileRange = { data: Uint8Array; token: string }
 
 /**
  * A file of the content or the archive as the management UI's file route serves it: its size, its type
@@ -98,7 +98,7 @@ export type FileRange = { data: Uint8Array; token: string }
  * HTML), and a reader of ranges, each through storage. `elsewhere`: a sync service keeps only a
  * placeholder here, and its content is fetched only when asked with `fetch`.
  */
-export type LibraryFile =
+type LibraryFile =
   | { kind: 'file'; path: LibraryPath; size: number; type: string; token: string; read(offset: number, length: number): Promise<FileRange | null> }
   | { kind: 'elsewhere'; path: LibraryPath; size: number }
 

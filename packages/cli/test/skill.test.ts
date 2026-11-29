@@ -1,4 +1,4 @@
-// C9: one skill for claude and one for codex, each with the library's location and the grant's
+// One skill for claude and one for codex, each with the library's location and the grant's
 // name, front matter name and description, description at most 1536 characters; and the grant's
 // local copy. What a revoked grant's copy meets is put-and-archive.test.ts's (@grant).
 import { existsSync, readFileSync } from 'node:fs'

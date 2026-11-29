@@ -46,7 +46,7 @@ async function readRecord(home: string, name: string): Promise<EndpointRecord | 
 }
 
 /** The endpoints running on this machine now, lowest port first; a record whose process is gone is left out. */
-export async function liveEndpoints(home: string): Promise<EndpointRecord[]> {
+async function liveEndpoints(home: string): Promise<EndpointRecord[]> {
   const names = (await readdir(endpointsDir(home)).catch(() => [] as string[])).filter((n) => /^\d+\.json$/.test(n))
   const records = await Promise.all(names.map((n) => readRecord(home, n)))
   return records.filter((r): r is EndpointRecord => r !== null && alive(r.pid)).sort((a, b) => a.port - b.port)

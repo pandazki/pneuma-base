@@ -1,4 +1,4 @@
-// This machine's settings, as rows after the library's own on the configuration page. In a browser,
+// This machine's settings, as rows after the library's own on the settings page. In a browser,
 // how the page looks, kept in this browser. In the Mac app, how the app looks and the app's settings
 // of this machine, which the app keeps and tells again whenever one changes, wherever it was changed;
 // the settings window, from the section's head, has the same and what needs more room.

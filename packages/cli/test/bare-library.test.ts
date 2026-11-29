@@ -1,4 +1,4 @@
-// C1, K2: with no plugin, each of the six verbs gives the answer in ARCHITECTURE "没有任何插件时的答复".
+// K2: with no plugin, each of the six verbs gives the answer in ARCHITECTURE.md「没有任何插件时的答复」.
 // What init --bare writes is description.test.ts's.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'

@@ -1,31 +1,31 @@
-// What a library path holds as one thing: a regular file, or a directory with the marker (a bundle).
+// What a library path holds as one item: a regular file, or a directory with the marker (a bundle).
 // ARCHITECTURE.md「一个目录算一个条目」. The kernel owns the marker and the rule a bundle's content follows;
 // storage is asked at the paths named, never walked.
 import { createHash } from 'node:crypto'
-import { isDescribed, isFailure, type Description, type Fingerprint, type Instant, type LibraryPath, type Level, type ManifestEntry, type Place, type StorageReason, type ThingAt, type ThingNow } from '@pneuma-base/sdk'
+import { isDescribed, isFailure, type Description, type Fingerprint, type Instant, type LibraryPath, type Level, type ManifestEntry, type Place, type StorageReason, type ItemAt, type ThingNow } from '@pneuma-base/sdk'
 import type { ContentRule, Storage } from './storage.js'
 
-/** The file that makes a directory one thing. */
+/** The file that makes a directory one item. */
 export const BUNDLE_MARKER = '.pneuma-item'
 const MARKER_TEXT = `${JSON.stringify({ format: 1 })}\n`
 
-/** Which files of a bundle are its content: not the library's noise (storage's), not the marker, not what a `.gitignore` in it excludes. */
-export const THING_RULE: ContentRule = { noise: [BUNDLE_MARKER], ignore_file: '.gitignore' }
+/** Which files of a bundle are its content: not what the library's ignore rules cover, not the marker, not what a `.gitignore` in it excludes. */
+export const ITEM_RULE: ContentRule = { noise: [BUNDLE_MARKER], ignore_file: '.gitignore' }
 
-/** A directory with more files than this is not copied in as one thing without asking first. */
-export const THING_FILES = 5000
+/** A directory with more files than this is not copied in as one item without asking first. */
+export const ITEM_FILES = 5000
 
 /** How many entries of a directory's level one look gives. */
 export const LEVEL = 200
 
-export type At = ThingAt & { failed?: StorageReason }
+export type At = ItemAt & { failed?: StorageReason }
 
 const markerOf = (path: Place) => `${path}/${BUNDLE_MARKER}`
 const described = (g: unknown): Description | null => (g !== undefined && isDescribed(g as Description) && (g as Description).kind !== 'none' ? (g as Description) : null)
 
 /**
- * What each path holds as a thing, from one glance at the paths and at where their markers would be:
- * a file, a bundle, a folder, something else, or nothing. A place storage refuses (noise, below a link)
+ * What each path holds as an item, from one glance at the paths and at where their markers would be:
+ * a file, a bundle, a folder, something else, or nothing. A place storage refuses (ignored, below a link)
  * holds nothing, with the reason.
  */
 export async function whatIs(store: Storage, paths: readonly LibraryPath[]): Promise<At[]> {
@@ -87,8 +87,8 @@ export async function markBundle(store: Storage, dir: LibraryPath, hold?: string
   return store.write(markerOf(dir), { data: MARKER_TEXT }, 'empty', hold === undefined ? {} : { hold })
 }
 
-/** What storage says a thing is now, from its description; a bundle's bytes and files only when the content passed through. */
-export function nowOf(entry: Description, kind: ThingAt['kind'], passed?: { bytes: number; files?: number }): ThingNow {
+/** What storage says an item is now, from its description; a bundle's bytes and files only when the content passed through. */
+export function nowOf(entry: Description, kind: ItemAt['kind'], passed?: { bytes: number; files?: number }): ThingNow {
   const bundle = kind === 'bundle'
   return {
     token: entry.token ?? '',
@@ -109,11 +109,11 @@ export async function levelOf(store: Storage, dir: Place, limit = LEVEL): Promis
   return { entries, more: page.more?.at_least ?? 0 }
 }
 
-/** The fingerprint of the thing at `path`, read now because asked; null when no file or bundle is there or it cannot be read. */
-export async function fingerprintOf(store: Storage, path: LibraryPath, kind?: ThingAt['kind']): Promise<{ fingerprint: Fingerprint; token: string } | null> {
+/** The fingerprint of the item at `path`, read now because asked; null when no file or bundle is there or it cannot be read. */
+export async function fingerprintOf(store: Storage, path: LibraryPath, kind?: ItemAt['kind']): Promise<{ fingerprint: Fingerprint; token: string } | null> {
   const k = kind ?? (await whatIsOne(store, path)).kind
   if (k !== 'file' && k !== 'bundle') return null
-  const answer = await store.content(path, k === 'bundle' ? { rule: THING_RULE, limit: 10_000_000 } : {})
+  const answer = await store.content(path, k === 'bundle' ? { rule: ITEM_RULE, limit: 10_000_000 } : {})
   return isFailure(answer) ? null : { fingerprint: answer.fingerprint, token: answer.token }
 }
 
@@ -127,11 +127,11 @@ export function fingerprintOfManifest(entries: readonly Pick<ManifestEntry, 'pat
 }
 
 /**
- * Every thing under `dir`: its files outside bundles, and its bundles, not entered. A walk, one level of
+ * Every item under `dir`: its files outside bundles, and its bundles, not entered. A walk, one level of
  * one directory at a time through storage: only for a named whole act the owner chose, such as purging
- * the archive, and for contract 1's `things`.
+ * the archive.
  */
-export async function thingsUnder(store: Storage, dir: Place): Promise<{ path: LibraryPath; kind: 'file' | 'bundle' }[]> {
+export async function itemsUnder(store: Storage, dir: Place): Promise<{ path: LibraryPath; kind: 'file' | 'bundle' }[]> {
   const out: { path: LibraryPath; kind: 'file' | 'bundle' }[] = []
   const queue: Place[] = [dir]
   for (let next = queue.shift(); next !== undefined; next = queue.shift()) {

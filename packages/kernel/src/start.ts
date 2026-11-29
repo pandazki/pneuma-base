@@ -3,34 +3,31 @@
 // connected to this library, and whether anything is in it. A part of the home page adds its own
 // steps by answering a `steps` block, as the ledger does for whether an agent has worked here yet;
 // they join the kernel's in one part, which is gone once every step is done. ARCHITECTURE.md「首页（`home`）」.
-import { formOf, isFailure, type Action, type Block, type Step } from '@pneuma-base/sdk'
+import { isFailure, type Action, type Block, type Step } from '@pneuma-base/sdk'
 import { connectionFacts, WAY_WORD } from './agent-commands.js'
 import { endpointOf } from './endpoint.js'
 import { placeAction } from './files-page.js'
-import { KERNEL_COMMANDS } from './owner-commands.js'
 import { sentenceBlock } from './pairing.js'
 import { CONNECTABLE, lookedFor, signsOf, waysOf, type Way } from './products.js'
 import { KERNEL_ENTRIES } from './places.js'
 import { storageOf } from './storage.js'
+import { kernelAction } from './view-parts.js'
 import type { ViewerCall } from './viewer.js'
 
-/** Where the app puts what the owner drops on it, and where the step tells the owner to put things. */
-export const INBOX = 'inbox'
+/** Where the app puts what the owner drops on it, and where the step tells the owner to put items. */
+const INBOX = 'inbox'
 
 const shellWord = (v: string) => (/^[\w@%+=:,./~-]+$/u.test(v) ? v : `'${v.replaceAll("'", `'\\''`)}'`)
 
 /** 连接 in one click: the product fixed, nothing asked; the agents page offers the same with a form for the area and read-only. */
 function connectAction(product: string): Action {
-  const { inputs, call } = formOf(KERNEL_COMMANDS.find((c) => c.name === 'agent connect') ?? { name: 'agent connect', params: {} }, {
-    fixed: { product, name: false, area: false, 'read-only': false, via: false },
-  })
-  return { label: '连接', tone: 'default', confirm: null, inputs, call, as: 'icon', icon: 'plug' }
+  return { ...kernelAction('agent connect', '连接', { fixed: { product, name: false, area: false, 'read-only': false, via: false } }), as: 'icon', icon: 'plug' }
 }
 
 /**
  * Connect your agent: each product found on this machine, with 连接, or 已连接 and how; while an
  * endpoint runs for this library, the sentence any agent connects itself by. Done once an agent can
- * use the library: a product connected, or a grant issued by hand, as the agents page lists both.
+ * use the library: a product connected, or a grant created by hand, as the agents page lists both.
  */
 async function connectStep({ ctx, table, env }: ViewerCall): Promise<Step> {
   const connections = await connectionFacts(ctx.home, env, table, ctx.library.root)
@@ -61,28 +58,28 @@ async function connectStep({ ctx, table, env }: ViewerCall): Promise<Step> {
 const FIRST_LOOK = 50
 
 /**
- * Put the first thing in: a drop area in the app, the command in a browser. Done once the root holds
- * anything but the kernel's own; a hidden name such as .DS_Store is not a thing put in. One look at
+ * Put the first item in: a drop area in the app, the command in a browser. Done once the root holds
+ * anything but the kernel's own; a hidden name such as .DS_Store is not an item put in. One look at
  * one page of the root, so the step costs the same however much the library holds.
  */
-async function firstThingStep({ ctx }: ViewerCall): Promise<Step> {
+async function firstItemStep({ ctx }: ViewerCall): Promise<Step> {
   const { root } = ctx.library
   const page = await storageOf(root).overview('', { limit: FIRST_LOOK })
-  const things = isFailure(page) ? [] : page.entries.filter((e) => !KERNEL_ENTRIES.has(e.place) && !e.place.startsWith('.'))
+  const items = isFailure(page) ? [] : page.entries.filter((e) => !KERNEL_ENTRIES.has(e.place) && !e.place.startsWith('.'))
   const atLeast = !isFailure(page) && page.more !== null ? '至少 ' : ' '
   const command = `pneuma-base put <文件或文件夹> --to ${INBOX}/<名称> --imported --by owner --library ${shellWord(root)}`
   return {
     key: 'first',
     title: '添加第一个条目',
-    done: things.length > 0,
-    summary: things.length > 0 ? `资料库根目录中有${atLeast}${things.length} 个条目` : null,
+    done: items.length > 0,
+    summary: items.length > 0 ? `资料库根目录中有${atLeast}${items.length} 个条目` : null,
     blocks: [{ kind: 'drop', to: INBOX, command, action: { ...placeAction(INBOX), label: '从本机添加…', as: 'primary' } }],
   }
 }
 
 /** The kernel's own steps, in the order the owner takes them. */
 export async function kernelSteps(call: ViewerCall): Promise<Step[]> {
-  return [await connectStep(call), await firstThingStep(call)]
+  return [await connectStep(call), await firstItemStep(call)]
 }
 
 /**

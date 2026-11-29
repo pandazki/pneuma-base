@@ -1,10 +1,13 @@
-// The pieces the kernel's own pages share: moments and sizes in words, links to a thing's panel and to
+// The pieces the kernel's own pages share: moments and sizes in words, links to an item's panel and to
 // a folder's page, the buttons of the kernel's commands, and the answers to a directory nobody looked into.
+import { isObject } from './call.js'
 import type { KernelCommandName } from './claims.js'
 import { KERNEL_COMMANDS } from './owner-commands.js'
+import { when } from './requests.js'
 import { formOf, type Action, type ActionInput, type Cell, type Description, type FixedValue, type Instant, type LibraryPath, type Link } from '@pneuma-base/sdk'
 
-export const when = (at: string) => `${at.slice(0, 10)} ${at.slice(11, 16)}Z`
+// A moment in words is requests.ts's: that module cannot import this one, which reaches it.
+export { when }
 
 export function sizeText(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -23,7 +26,6 @@ export const folderLink = (dir: string): Link => ({ view: 'files', params: dir =
 
 export const nameOf = (place: string) => place.slice(place.lastIndexOf('/') + 1)
 export const IMAGE = /\.(png|jpe?g|gif|webp|avif|svg)$/i
-export const blank: Cell = { text: '' }
 export const modified = (at: string | undefined): Cell => (at ? { text: when(at), muted: true, at: at as Instant } : { text: '' })
 
 export const field = (name: string, label: string, opts: { placeholder?: string; value?: string } = {}): ActionInput => ({ name, label, placeholder: opts.placeholder ?? null, value: opts.value ?? null, options: null })
@@ -38,8 +40,8 @@ export function kernelAction(name: KernelCommandName, label: string, opts: FormO
   return { label, tone: opts.tone ?? 'default', confirm: opts.confirm ?? null, inputs, call }
 }
 
-/** Registering a directory nobody looked into as one thing the owner brought: put of what is already there. */
-export const asOneThing = (path: LibraryPath): Action => ({
+/** Registering a directory nobody looked into as one item the owner imported: put of what is already there. */
+export const asOneItem = (path: LibraryPath): Action => ({
   label: '登记为条目',
   tone: 'default',
   confirm: null,
@@ -47,11 +49,10 @@ export const asOneThing = (path: LibraryPath): Action => ({
   call: { face: 'agent', verb: 'put', request: { kind: 'register', path, origin: { kind: 'imported', source: null, by: 'owner' }, note: null } },
 })
 
-/** Leaving a directory alone: it joins the library's noise, so nothing mentions it again. */
-export const leaveAlone = (path: LibraryPath): Action => kernelAction('ignore add', '忽略', { fixed: { path, name: false } })
+/** Ignoring a directory: it joins the library's ignore rules, so nothing mentions it again. */
+export const ignoreAction = (path: LibraryPath): Action => kernelAction('ignore add', '忽略', { fixed: { path, name: false } })
 
 const PROVIDERS: Record<string, string> = { icloud: 'iCloud', dropbox: 'Dropbox', googledrive: 'Google Drive', onedrive: 'OneDrive', box: 'Box' }
-export const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 /** The placeholder facet of a place whose content a sync service keeps elsewhere, else null. */
 export const placeholderOf = (entry: Pick<Description, 'facets'>): Record<string, unknown> | null => {
@@ -70,8 +71,8 @@ export function elsewhereWords(provider: string | null, size: number | null): st
 }
 
 /**
- * What can be done with any thing a table lists, said once for the table: archive it, move it, and
- * rename it in place, which is a move within its folder. `{path}` is the thing, `{in}` its folder.
+ * What can be done with any item a table lists, said once for the table: archive it, move it, and
+ * rename it in place, which is a move within its folder. `{path}` is the item, `{in}` its folder.
  */
 export const placeActions = (): { actions: Action[]; rename: Action } => ({
   actions: [

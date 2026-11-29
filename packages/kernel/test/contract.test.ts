@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import * as kernel from '../src/index.js'
 import { fixture, outsideFile, owner, plugin, session, tempDir } from './support.js'
 
-const brought = { kind: 'imported' as const, source: null, by: null }
+const imported = { kind: 'imported' as const, source: null, by: null }
 
 describe('the loader of a plugin outside the repository', () => {
   const GOOD = {
@@ -87,7 +87,7 @@ describe('a plugin’s own area', () => {
     // A synced library carries the configuration, and nothing of the plugin's own area need come with it.
     rmSync(join(f.root, '.pneuma-base', 'keeper'), { recursive: true, force: true })
     await f.reopen()
-    const r = await kernel.agentFace.put({ kind: 'place', from: { kind: 'file', path: outsideFile('a') }, to: 'a.md', origin: brought }, f.ctx)
+    const r = await kernel.agentFace.put({ kind: 'place', from: { kind: 'file', path: outsideFile('a') }, to: 'a.md', origin: imported }, f.ctx)
     expect(r).toMatchObject({ outcome: 'accepted', notes: [{ plugin: 'keeper', text: 'written' }] })
     expect(f.read('.pneuma-base/keeper/state.json')).toBe('{}')
   })
@@ -102,7 +102,7 @@ describe('a hook that did its part but not an outside step', () => {
       onSay: async () => ({ outcome: 'heard', note: '记下了', problems: ['目标没有答复'] }),
     })
     const f = await fixture([p])
-    const put = await kernel.agentFace.put({ kind: 'place', from: { kind: 'file', path: outsideFile('a') }, to: 'a.md', origin: brought }, f.ctx)
+    const put = await kernel.agentFace.put({ kind: 'place', from: { kind: 'file', path: outsideFile('a') }, to: 'a.md', origin: imported }, f.ctx)
     expect(put).toMatchObject({ outcome: 'accepted', notes: [{ plugin: 'outward', text: '记下了' }], problems: [{ plugin: 'outward', message: '没能发布，主人运行 outward sync' }] })
     const archived = await kernel.agentFace.archive({ kind: 'archive', path: 'a.md' }, f.ctx)
     expect(archived).toMatchObject({ outcome: 'accepted', notes: [], problems: [{ plugin: 'outward', message: '没能下线' }] })
@@ -160,7 +160,7 @@ describe('the tools on a plugin’s context', () => {
     for (const v1 of ['thing', 'things', 'files', 'copyOut', 'fingerprint', 'manifest', 'fingerprintOfManifest', 'fingerprintOfFile', 'putting']) expect(v1 in t, v1).toBe(false)
   })
 
-  it('agree with each other and with the verbs that a symbolic link in the library is no thing: none follows one', async () => {
+  it('agree with each other and with the verbs that a symbolic link in the library is no item: none follows one', async () => {
     const { f, ctx } = await probe()
     const t = ctx.tools
     const outside = tempDir('pb-k-outside-')
@@ -185,17 +185,17 @@ describe('the tools on a plugin’s context', () => {
     }
 
     const put = (req: sdk.PutRequest) => kernel.agentFace.put(req, ctx)
-    expect(await put({ kind: 'register', path: 'alias.md', origin: brought })).toMatchObject({ outcome: 'refused', reason: 'no-such-file' })
-    expect(await put({ kind: 'register', path: 'notelink/a.md', origin: brought })).toMatchObject({ outcome: 'refused', reason: 'no-such-file' })
+    expect(await put({ kind: 'register', path: 'alias.md', origin: imported })).toMatchObject({ outcome: 'refused', reason: 'no-such-file' })
+    expect(await put({ kind: 'register', path: 'notelink/a.md', origin: imported })).toMatchObject({ outcome: 'refused', reason: 'no-such-file' })
     expect(await put({ kind: 'move', from: 'out.md', to: 'moved.md' })).toMatchObject({ outcome: 'refused', reason: 'no-such-file' })
     // Storage takes nothing below a link: a place there is outside the library.
-    expect(await put({ kind: 'place', from: { kind: 'file', path: outsideFile('new') }, to: 'outdir/new.md', origin: brought })).toMatchObject({ outcome: 'refused', reason: 'outside-library' })
+    expect(await put({ kind: 'place', from: { kind: 'file', path: outsideFile('new') }, to: 'outdir/new.md', origin: imported })).toMatchObject({ outcome: 'refused', reason: 'outside-library' })
     expect(existsSync(join(outside, 'dir', 'new.md'))).toBe(false)
     expect(await kernel.agentFace.archive({ kind: 'archive', path: 'alias.md' }, ctx)).toMatchObject({ outcome: 'refused', reason: 'no-such-file' })
     expect(await kernel.agentFace.inspect({ target: 'out.md' }, ctx)).toMatchObject({ file: null })
   })
 
-  it('mark a directory as one thing with the kernel’s marker, compare the places its own rows expect, hand back a bundle’s manifest, and put through the agent face so every plugin hears it', async () => {
+  it('mark a directory as one item with the kernel’s marker, compare the places its own rows expect, hand back a bundle’s manifest, and put through the agent face so every plugin hears it', async () => {
     const { f, ctx, heard } = await probe()
     const t = ctx.tools
     f.write('made/page.html', '<p>')
@@ -217,7 +217,7 @@ describe('the tools on a plugin’s context', () => {
     if (sdk.isFailure(answer) || answer.kind !== 'dir' || !answer.manifest) throw new Error('no manifest')
     expect(answer.fingerprint).toBe(kernel.fingerprintOfManifest(answer.manifest.entries))
 
-    const r = await t.put({ kind: 'place', from: { kind: 'file', path: outsideFile('b') }, to: 'b.md', origin: brought })
+    const r = await t.put({ kind: 'place', from: { kind: 'file', path: outsideFile('b') }, to: 'b.md', origin: imported })
     expect(r).toMatchObject({ outcome: 'accepted', path: 'b.md' })
     expect(heard).toEqual(['b.md'])
   })

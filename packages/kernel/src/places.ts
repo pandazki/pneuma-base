@@ -1,5 +1,5 @@
 // The three kinds of directory, derived from the records and stored nowhere (ARCHITECTURE.md「目录的三种」):
-// open, when it holds something registered at some depth (the root always is); a thing,
+// open, when it holds something registered at some depth (the root always is); an item,
 // when the whole directory is registered as one; closed otherwise, one entry of the level above that
 // nothing goes into. Storage is looked at only where these say.
 import { createHash } from 'node:crypto'
@@ -7,15 +7,15 @@ import { eachPlugin } from './pipeline.js'
 import { changesSince } from './changes.js'
 import { storageOf, type Storage } from './storage.js'
 import { DESCRIPTION_FILE, KERNEL_DIR, ARCHIVE_DIR } from './paths.js'
-import { isDescribed, type Context, type Library, type LibraryPath, type Place, type Probe } from '@pneuma-base/sdk'
+import { isDescribed, type Context, type Library, type LibraryPath, type Place, type PluginProblem, type Probe } from '@pneuma-base/sdk'
 
-export type DirKind = 'open' | 'thing' | 'closed'
+type DirKind = 'open' | 'thing' | 'closed'
 
-/** What the records say is registered: each place, and whether it is a directory registered as one thing. */
-export type Registered = { open: ReadonlySet<Place>; things: ReadonlySet<Place> }
+/** What the records say is registered: each place, and whether it is a directory registered as one item. */
+type Registered = { open: ReadonlySet<Place>; things: ReadonlySet<Place> }
 
 /** The directories above `path`, the root (`''`) first and its parent last. */
-export function dirsAbove(path: LibraryPath | Place): Place[] {
+function dirsAbove(path: LibraryPath | Place): Place[] {
   const parts = path.split('/')
   const out: Place[] = ['']
   for (let i = 1; i < parts.length; i++) out.push(parts.slice(0, i).join('/'))
@@ -49,13 +49,13 @@ export const KERNEL_ENTRIES: ReadonlySet<string> = new Set([KERNEL_DIR, DESCRIPT
 /** The place of an entry of the directory `dir`. */
 export const placeIn = (dir: Place, name: string): Place => (dir === '' ? name : `${dir}/${name}`)
 
-/** The open directories every plugin's records make, and the root: where the management UI's change poll looks. */
 /** Whether a plugin of the library keeps records of what is registered; without one no directory is opened by them, and folders are only folders. */
 export const keepsRecords = (library: Library): boolean => library.plugins.some((p) => p.openDirs !== undefined)
 
-export async function openDirectories(ctx: Context): Promise<Place[]> {
+/** The open directories every plugin's records make, and the root, with the problems of the plugins whose `openDirs` threw. */
+export async function openDirectories(ctx: Context): Promise<{ dirs: Place[]; problems: PluginProblem[] }> {
   const heard = await eachPlugin(ctx, (plugin, pctx) => plugin.openDirs?.(pctx))
-  return [...new Set<Place>(['', ...heard.values.flatMap(({ value }) => value)])].sort()
+  return { dirs: [...new Set<Place>(['', ...heard.values.flatMap(({ value }) => value)])].sort(), problems: heard.problems }
 }
 
 /** How many changed places in open directories' levels the page's stamp glances at before it just says something changed. */
@@ -72,12 +72,13 @@ const stamps = new Map<string, { mark: string; shown: string }>()
  * A short stamp that changes when the management UI's page has something new to show: where each
  * plugin's facts end now, the tokens of the open directories (an entry come or gone), and the newest
  * change storage reported to a file in an open directory's level. A change in a directory nobody
- * looked into, or inside a thing, does not move it. Never a walk.
+ * looked into, or inside an item, does not move it. Never a walk.
  */
 export async function changeStamp(ctx: Context): Promise<string> {
   const store = storageOf(ctx.library.root)
   const ends = await Promise.all(ctx.library.plugins.map(async (p) => (await store.records(p.name).since(null, 0))?.cursor ?? ''))
-  const open = await openDirectories(ctx)
+  // The page this stamp tells to reload reports a plugin's problem; the stamp only changes.
+  const open = (await openDirectories(ctx)).dirs
   const tokens = (await store.glance(open)).map((g) => `${g.place}\0${isDescribed(g) ? (g.token ?? g.kind) : g.reason}`)
   const shown = await newestShown(store, ctx.library.root, new Set(open))
   return createHash('sha1').update([...ends, ...tokens, shown].join('\n')).digest('hex').slice(0, 16)

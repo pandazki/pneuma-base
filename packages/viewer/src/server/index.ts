@@ -230,7 +230,7 @@ async function staticFile(res: ServerResponse, webRoot: string, pathname: string
   res.end(await readFile(file))
 }
 
-/** A file of an installed plugin's `ui` directory, for its `custom` blocks' frames. No token: a frame never holds it. */
+/** A file of an enabled plugin's `ui` directory, for its `custom` blocks' frames. No token: a frame never holds it. */
 async function pluginUi(res: ServerResponse, served: Served, pathname: string): Promise<void> {
   const [name = '', ...rest] = pathname.slice(PLUGIN_UI.length).split('/')
   const library = await openLibrary(served.dir, await tableOf(served))

@@ -3,25 +3,25 @@ import { mayWrite } from './access.js'
 import { ARCHIVE_DIR, archivedPath, originalPath, parseLibraryPath, regionOf, withSuffix } from './paths.js'
 import { eachPlugin, notesOf } from './pipeline.js'
 import { storageOf, type Storage } from './storage.js'
-import { enclosingBundle, fingerprintOf, whatIs, type At } from './things.js'
+import { enclosingBundle, fingerprintOf, whatIs, type At } from './items.js'
 import { isFailure, type ArchiveRefusal, type ArchiveRequest, type ArchiveResult, type Context, type LibraryPath } from '@pneuma-base/sdk'
 
-/** Where a path's thing is: in neither area, only the main area, only `_archive/`, or both. */
+/** Where a path's item is: in neither area, only the main area, only `_archive/`, or both. */
 type ArchiveState = 'missing' | 'main' | 'archived' | 'both'
 type ArchiveAction = 'move-in' | 'move-out' | 'stay' | { refuse: ArchiveRefusal }
 
 /**
- * ARCHITECTURE "归档". "已在归档区" splits into `archived` (original path free) and `both`
- * (original path taken). Archiving with both present moves the main thing in, as from `main`.
- * A thing is a file or a bundle. For unarchive the original path is taken by anything there, a
+ * ARCHITECTURE.md「归档」. "已在归档区" splits into `archived` (original path free) and `both`
+ * (original path taken). Archiving with both present moves the main item in, as from `main`.
+ * An item is a file or a bundle. For unarchive the original path is taken by anything there, a
  * directory without the marker included. Each move is storage's, with what it expects at both ends.
  */
-export const ARCHIVE_TABLE = {
+const ARCHIVE_TABLE = {
   archive: { missing: { refuse: 'no-such-file' }, main: 'move-in', archived: 'stay', both: 'move-in' },
   unarchive: { missing: { refuse: 'no-such-file' }, main: 'stay', archived: 'move-out', both: { refuse: 'original-path-taken' } },
 } as const satisfies Record<ArchiveRequest['kind'], Record<ArchiveState, ArchiveAction>>
 
-const isThing = (at: At) => at.kind === 'file' || at.kind === 'bundle'
+const isItem = (at: At) => at.kind === 'file' || at.kind === 'bundle'
 const HOLD_MS = 120_000
 
 export async function archive(req: ArchiveRequest, ctx: Context): Promise<ArchiveResult> {
@@ -37,8 +37,8 @@ export async function archive(req: ArchiveRequest, ctx: Context): Promise<Archiv
 
   const [atMain, atArchive] = (await whatIs(store, [original, inArchive])) as [At, At]
   if (atMain.failed === 'noise') return refused('ignored')
-  const main = req.kind === 'archive' ? isThing(atMain) : atMain.kind !== 'none'
-  const archived = isThing(atArchive)
+  const main = req.kind === 'archive' ? isItem(atMain) : atMain.kind !== 'none'
+  const archived = isItem(atArchive)
   const state: ArchiveState = main ? (archived ? 'both' : 'main') : archived ? 'archived' : 'missing'
   const action: ArchiveAction = ARCHIVE_TABLE[req.kind][state]
   if (typeof action === 'object') return refused(action.refuse)
@@ -100,7 +100,7 @@ function originalOf(root: string, input: string): LibraryPath | null {
 }
 
 /**
- * Where a thing goes in `_archive/`, and what the move expects there: its own path when free, or over
+ * Where an item goes in `_archive/`, and what the move expects there: its own path when free, or over
  * the same content there (the content of both read only then, to decide); otherwise the name with the
  * first eight of the newcomer's fingerprint, never over anything else. Null when nothing fits.
  */
