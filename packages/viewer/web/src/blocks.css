@@ -700,8 +700,8 @@ tr:is(:hover, :focus-within, [aria-selected='true']) .row-actions,
   display: inline-flex;
   flex: none;
   align-items: stretch;
-  height: 22px;
-  margin: -3px 0 -3px 6px;
+  height: 20px;
+  margin: -1px 0 -1px 6px;
   overflow: hidden;
   vertical-align: middle;
   border-radius: 999px;
@@ -711,6 +711,7 @@ tr:is(:hover, :focus-within, [aria-selected='true']) .row-actions,
   font-size: 12px;
   line-height: 1;
   white-space: nowrap;
+  transition: transform 120ms ease;
 }
 .reopen > button {
   display: inline-flex;
@@ -720,6 +721,9 @@ tr:is(:hover, :focus-within, [aria-selected='true']) .row-actions,
 .reopen > button:hover {
   background: var(--wash);
   color: var(--ink);
+}
+.reopen:has(> button:active) {
+  transform: scale(0.97);
 }
 .reopen > button:focus-visible {
   outline: 2px solid var(--focus);
