@@ -12,8 +12,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   private var prefs = Prefs()
   private var statusItem: NSStatusItem?
   private let window = MainWindow()
+  /// The menu bar panel before macOS 26: the page's.
   private let tray = TrayPanel()
   private lazy var desk = DeskPanel(config: config)
+  /// The menu bar panel from macOS 26: the desktop panel's view, under the icon.
+  private lazy var deskTray = DeskTray(model: desk.model)
   private let welcome = WelcomeWindow()
   /// This machine's settings, drawn by the settings page of the window.
   private var machine: MachineSettings?
@@ -68,7 +71,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     }
     tray.onMessage = { [weak self] body in self?.pageSaid(body) }
     desk.onMessage = { [weak self] body in
-      guard let self, !self.files.handle(body) else { return }
+      guard let self else { return }
+      // What leads to the window or a chooser closes the menu bar panel first.
+      if let type = body["type"] as? String, ["open", "choose"].contains(type) { self.deskTray.close() }
+      guard !self.files.handle(body) else { return }
       self.pageSaid(body)
     }
     desk.onFiles = { [weak self] urls, each in self?.bring(urls, into: self?.window.currentFolder, from: "desktop panel", each: each) }
@@ -108,6 +114,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     guide.onClose = { [weak self] in
       guard let self, !self.window.isOpen, !self.welcome.isOpen else { return }
       NSApp.setActivationPolicy(.accessory)
+    }
+    deskTray.deskShown = { [weak self] in self?.desk.isShown ?? false }
+    desk.model.onDesk = prefs.desk == true
+    desk.model.onPlace = { [weak self] place in
+      guard let self else { return }
+      self.machine?.desk = place == .desktop
+      if place == .desktop { self.deskTray.close() }
     }
     welcome.onChoose = { [weak self] choice in self?.chooseFolder(in: choice) }
     welcome.onInstallOther = { [weak self] in self?.installOther() }
@@ -161,6 +174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
       guard let self else { return }
       self.prefs.desk = on ? true : nil
       self.prefs.save(self.config)
+      self.desk.model.onDesk = on
       self.placeDesk()
       Log.line("app: desktop panel \(on ? "on" : "off")")
       if on { self.guideClipboard() }
@@ -192,6 +206,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     prefs.save(config)
     NSApp.appearance = choice.appearance
     tray.followAppearance()
+    deskTray.followAppearance()
     desk.followAppearance()
     if machine?.appearance != choice { machine?.appearance = choice }
     Log.line("app: appearance \(choice.rawValue)")
@@ -385,7 +400,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     let server = Server(library: library, config: config)
     server.onAddress = { [weak self] url in
       self?.window.serverReady(url)
-      self?.tray.serverReady(url)
+      if !DeskPanel.supported { self?.tray.serverReady(url) }
       self?.desk.serverReady(url)
     }
     server.start()
@@ -730,7 +745,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
       Task { await showWelcome() }
       return
     }
-    tray.toggle(at: button)
+    if DeskPanel.supported { deskTray.toggle(at: button) } else { tray.toggle(at: button) }
   }
 
   private func showMenu() {
@@ -771,6 +786,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   private func setWaiting(_ count: Int) {
     guard count != waiting else { return }
     waiting = count
+    desk.model.waiting = count
     statusItem?.button?.image = Self.icon(dot: count > 0)
     statusItem?.button?.toolTip = count > 0 ? L("{0} 项待处理", count) : nil
     Log.line("dot: \(count) waiting")
@@ -1053,7 +1069,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   /// panel), `capture-desk:<file>` (a picture of it), `desk-at:<x>,<y>` (its bottom-left corner there)
   /// `desk-size:<small|medium|large>` (as its context menu chooses the size), `desk-open:<path>` (a tile
   /// opened in the panel as a click opens it), `desk-back` (as its back button), `desk-launch` (as its 在默认应用中打开) and `hover-desk:<path>|…`
-  /// (files held over it; none when empty). `drop-desk` takes several paths the same way. The panel
+  /// (files held over it; none when empty). `desk-place:<desktop|tray>` is the pin in its head, and
+  /// `desk-keyed:<on|off>` stands for the desktop panel having the keyboard or not. `drop-desk` takes several paths the same way. The panel
   /// watches a clipboard of the check's own: `clip-text:<text>`, `clip-file:<path>|…` and
   /// `clip-picture:<image file>` copy onto it, `clip-access:<default|ask|allow|deny>` stands for how
   /// the system lets the app read it, `desk-paste` is ⌘V on the panel and `desk-save-clip` a click on
@@ -1081,7 +1098,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         case "route": self.window.routeForTest(rest)
         case "tray": self.statusClicked()
         case "text": self.window.textForTest(to: file)
-        case "text-tray": pageText(self.tray.webView, to: file)
+        case "text-tray": if DeskPanel.supported { self.desk.textForTest(to: file) } else { pageText(self.tray.webView, to: file) }
         case "snap": self.window.snapshotForTest(to: file)
         case "snap-tray": snapshot(self.tray.webView, to: file, ground: .windowBackgroundColor)
         case "snap-welcome": self.welcome.snapshotForTest(to: file)
@@ -1105,10 +1122,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         case "fake-placeholder": self.fakePlaceholders.insert(rest)
         case "owner-files": self.machine?.ownerFiles = rest == "on"
         case "capture": captureWindow(self.window.windowForTest, to: file)
-        case "capture-tray": captureWindow(self.tray.windowForTest, to: file)
+        case "capture-tray": captureWindow(DeskPanel.supported ? self.deskTray.windowForTest : self.tray.windowForTest, to: file)
         case "desk": self.machine?.desk = rest == "on"
         case "text-desk": self.desk.textForTest(to: file)
         case "desk-size": self.desk.sizeForTest(rest)
+        case "desk-keyed": self.desk.model.keyed = rest == "on"
+        case "desk-place": self.desk.model.onPlace?(rest == "desktop" ? .desktop : .tray)
         case "desk-open": self.desk.openForTest(rest)
         case "desk-back": self.desk.backForTest()
         case "desk-launch": self.desk.launchForTest()
@@ -1152,7 +1171,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 }
 
 extension AppDelegate {
-  /// The appearance as chosen, kept, and seen by the app, the window, the panel and both pages, for verify.sh.
+  /// The appearance as chosen, kept, and seen by the app, the window, the panel and the pages, for verify.sh.
   fileprivate func appearanceForTest(to file: URL) {
     let name = { (a: NSAppearance?) in a.map { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? "dark" : "light" } ?? "none" }
     var lines = [
@@ -1160,15 +1179,20 @@ extension AppDelegate {
       "kept: \((Prefs.load(config).appearance ?? .system).rawValue)",
       "app: \(name(NSApp.effectiveAppearance))",
       "window: \(name(window.appearanceForTest))",
-      "tray: \(name(tray.appearanceForTest))",
+      "tray: \(name(DeskPanel.supported ? deskTray.windowForTest?.effectiveAppearance : tray.appearanceForTest))",
     ]
+    let write = {
+      try? (lines.joined(separator: "\n") + "\n").write(to: file, atomically: true, encoding: .utf8)
+      Log.line("appearance: wrote \(file.lastPathComponent)")
+    }
     let scheme = "document.documentElement.dataset.scheme || 'none'"
     window.evaluateForTest(scheme) { page in
       lines.append("page: \(page)")
+      // From macOS 26 the menu bar panel is no page.
+      guard !DeskPanel.supported else { return write() }
       self.tray.evaluateForTest(scheme) { trayPage in
         lines.append("tray page: \(trayPage)")
-        try? (lines.joined(separator: "\n") + "\n").write(to: file, atomically: true, encoding: .utf8)
-        Log.line("appearance: wrote \(file.lastPathComponent)")
+        write()
       }
     }
   }

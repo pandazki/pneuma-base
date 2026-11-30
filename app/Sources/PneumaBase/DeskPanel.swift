@@ -30,7 +30,8 @@ final class DeskPanel: NSObject, NSWindowDelegate {
   private static let level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
   private static let autosave = "PneumaBaseDesk"
   private var panel: NSPanel?
-  private let model: DeskModel
+  /// What it shows, shared with the menu bar panel, which shows the same.
+  let model: DeskModel
 
   /// Files to add, dropped on the panel or chosen from it: the app tells each file's place in the library
   /// once it is added, nil when it could not be, in their order.
@@ -139,6 +140,10 @@ final class DeskPanel: NSObject, NSWindowDelegate {
 
   func followAppearance() { panel?.appearance = NSApp.appearance }
 
+  /// While the panel has the keyboard, its head shows its buttons.
+  func windowDidBecomeKey(_ notification: Notification) { model.keyed = true }
+  func windowDidResignKey(_ notification: Notification) { model.keyed = false }
+
   func windowDidChangeOcclusionState(_ notification: Notification) {
     guard panel?.occlusionState.contains(.visible) == true, model.stale else { return }
     model.reload()
@@ -171,13 +176,13 @@ final class DeskPanel: NSObject, NSWindowDelegate {
   func dropForTest(_ files: [URL]) { model.take(files) }
   func hoverForTest(_ files: [URL]?) { model.hover(files) }
 
-  /// What the panel shows, in words, for verify.sh: its size, the library, each tile and each line, and
-  /// what is open in it.
+  /// What the panel shows, in words, for verify.sh: its size, the library, each tile and each line, what
+  /// is open in it, and how many things wait.
   func textForTest(to file: URL) {
     let opened = model.opened.map { ["opened: \($0.path) · \(model.content?.word ?? "loading")"] } ?? []
       + (model.incoming.map { ["incoming: \($0.phase) \($0.added)/\($0.items.count)" + ($0.problem.map { " · \($0)" } ?? "")] } ?? [])
       + (model.clip.map { ["clip: \($0.content.word) · \($0.content.said)"] } ?? [])
-    let lines = [model.size.rawValue, model.name] + opened + model.tiles.map { "\($0.path) · \($0.mark.name) · \($0.origin)" } + model.lines.map { "\($0.mark.name) · \($0.act ?? "") · \($0.title)" }
+    let lines = [model.size.rawValue, model.name] + opened + model.tiles.map { "\($0.path) · \($0.mark.name) · \($0.origin)" } + model.lines.map { "\($0.mark.name) · \($0.act ?? "") · \($0.title)" } + ["waiting: \(model.waiting)"]
     try? (lines.joined(separator: "\n") + "\n").write(to: file, atomically: true, encoding: .utf8)
     Log.line("text: wrote \(file.lastPathComponent)")
   }
@@ -195,7 +200,7 @@ final class DeskPanel: NSObject, NSWindowDelegate {
     panel.hidesOnDeactivate = false
     panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
     panel.delegate = self
-    let host = DeskHost(rootView: AnyView(DeskView(model: model)))
+    let host = DeskHost(rootView: AnyView(DeskView(model: model, place: .desktop)))
     host.model = model
     host.sizingOptions = []
     host.frame = frame
@@ -405,6 +410,16 @@ final class DeskModel: ObservableObject {
   var onSize: ((DeskSize) -> Void)?
   var hooks = false
   weak var host: NSView?
+  /// The menu bar panel's view while it is open: a drag out starts from it.
+  weak var trayHost: NSView?
+  /// How many things wait for the owner, as the icon's dot counts them.
+  @Published var waiting = 0
+  /// Whether the panel is on the desktop: the pin in its head says which way it goes.
+  @Published var onDesk = false
+  /// Whether the desktop panel has the keyboard: its head shows its buttons.
+  @Published var keyed = false
+  /// The pin in the head: to the desktop, or off it and back to the menu bar.
+  var onPlace: ((DeskPlace) -> Void)?
 
   private let thumbnails: Thumbnails
   private let dragSource = FileDragSource()
@@ -866,7 +881,7 @@ final class DeskModel: ObservableObject {
   func dragOut(_ tile: DeskTile) {
     guard let url = files[tile.path] else { return Log.line("desk drag: no file for \(tile.path)") }
     Log.line("desk drag: offers \(url.absoluteString) as copy")
-    guard !hooks, let host, let event = NSApp.currentEvent, [.leftMouseDown, .leftMouseDragged].contains(event.type) else { return }
+    guard !hooks, let host = trayHost ?? host, let event = NSApp.currentEvent, [.leftMouseDown, .leftMouseDragged].contains(event.type) else { return }
     let p = host.convert(event.locationInWindow, from: nil)
     let item = NSDraggingItem(pasteboardWriter: url as NSURL)
     item.setDraggingFrame(NSRect(x: p.x - 24, y: p.y - 24, width: 48, height: 48), contents: NSWorkspace.shared.icon(forFile: url.path))
@@ -1014,10 +1029,18 @@ private let pad: CGFloat = 12
 /// How the pieces move, between sizes, into a tile opened and out of it: quick, with a little give.
 private let flow = Animation.spring(duration: 0.32, bounce: 0.22)
 
+/// Where the panel's view is: on the desktop, or in the menu bar panel.
+enum DeskPlace { case desktop, tray }
+
 @available(macOS 26.0, *)
 struct DeskView: View {
   @ObservedObject var model: DeskModel
+  let place: DeskPlace
   @Namespace private var glass
+  @State private var hovering = false
+
+  /// The head's buttons: always in the menu bar panel; on the desktop while the pointer is on the panel or it has the keyboard.
+  private var controlsShown: Bool { place == .tray || hovering || model.keyed }
 
   var body: some View {
     let size = model.size
@@ -1043,8 +1066,9 @@ struct DeskView: View {
         }
         .background(Color.white.opacity(0.001))
         .contentShape(Rectangle())
-        .gesture(DragGesture(minimumDistance: 3).onChanged { _ in model.follow() }.onEnded { _ in model.release() })
+        .gesture(DragGesture(minimumDistance: 3).onChanged { _ in if place == .desktop { model.follow() } }.onEnded { _ in model.release() })
         .contextMenu { menu }
+        .onHover { on in withAnimation(.easeOut(duration: 0.18)) { hovering = on } }
       }
     }
     .animation(flow, value: model.size)
@@ -1060,6 +1084,7 @@ struct DeskView: View {
     .pickerStyle(.inline)
     Divider()
     Button(L("打开主窗口")) { model.open(nil) }
+    Button(L("设置…")) { model.open(["view": "settings", "params": [String: String](), "target": "main"]) }
   }
 
   private var header: some View {
@@ -1089,12 +1114,42 @@ struct DeskView: View {
     Text(model.name).font(.system(size: 15, weight: .semibold)).lineLimit(1)
       .help(L("打开主窗口"))
       .accessibilityAddTraits(.isButton)
-      .onTapGesture { model.open(["view": "home", "params": [String: String](), "target": "main"]) }
-    Spacer(minLength: 6)
-    HStack(spacing: -6) {
-      ForEach(agents, id: \.name) { Avatar(mark: $0, size: 24).overlay(Circle().stroke(.white.opacity(0.45), lineWidth: 1)) }
+      .onTapGesture { model.open(home) }
+    if model.waiting > 0 {
+      Button { model.open(home) } label: {
+        HStack(spacing: 5) {
+          Circle().fill(Color.orange).frame(width: 6, height: 6)
+          Text(L("{0} 项待处理", model.waiting)).font(.system(size: 11.5, weight: .medium)).lineLimit(1).fixedSize()
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(Color.orange.opacity(0.16), in: Capsule())
+      }
+      .buttonStyle(.plain)
+      .help(L("在主窗口中查看"))
     }
-    HeaderButton(symbol: "macwindow", help: L("打开主窗口")) { model.open(nil) }
+    Spacer(minLength: 6)
+    if controlsShown {
+      controls.transition(.opacity)
+    } else {
+      HStack(spacing: -6) {
+        ForEach(agents, id: \.name) { Avatar(mark: $0, size: 24).overlay(Circle().stroke(.white.opacity(0.45), lineWidth: 1)) }
+      }
+      .transition(.opacity)
+    }
+  }
+
+  private var home: [String: Any] { ["view": "home", "params": [String: String](), "target": "main"] }
+
+  /// Pin it to the desktop or take it off, its size, and the main window.
+  private var controls: some View {
+    HStack(spacing: 6) {
+      HeaderButton(symbol: model.onDesk ? "pin.slash" : "pin", help: model.onDesk ? L("从桌面移除") : L("固定到桌面")) {
+        model.onPlace?(model.onDesk ? .tray : .desktop)
+      }
+      SizeSwitch(size: $model.size)
+      HeaderButton(symbol: "macwindow", help: L("打开主窗口")) { model.open(nil) }
+    }
   }
 
   /// The agents of the tiles and lines shown, each once, at most three.
@@ -1278,6 +1333,34 @@ private struct IncomingView: View {
       if failed > 0 { Text(L("{0} 项未能添加", failed)).font(.system(size: 11.5)).foregroundStyle(.secondary) }
       if let problem = incoming.problem { Text(problem).font(.system(size: 11)).foregroundStyle(.secondary).multilineTextAlignment(.center).lineLimit(3) }
     }
+  }
+}
+
+/// The panel's three sizes side by side, each drawn as a square of its size: the one shown is lit.
+struct SizeSwitch: View {
+  @Binding var size: DeskSize
+
+  var body: some View {
+    HStack(spacing: 1) {
+      ForEach(DeskSize.allCases, id: \.self) { choice in
+        let side: CGFloat = choice == .small ? 7 : choice == .medium ? 10 : 13
+        Button { size = choice } label: {
+          RoundedRectangle(cornerRadius: side * 0.28, style: .continuous)
+            .strokeBorder(lineWidth: 1.4)
+            .frame(width: side, height: side)
+            .frame(width: 24, height: 20)
+            .background(choice == size ? Color.primary.opacity(0.16) : .clear, in: Capsule())
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(choice == size ? .primary : .secondary)
+        .help(choice.word)
+        .accessibilityLabel(choice.word)
+        .accessibilityAddTraits(choice == size ? .isSelected : [])
+      }
+    }
+    .padding(2)
+    .background(Color.primary.opacity(0.07), in: Capsule())
   }
 }
 

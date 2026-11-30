@@ -277,7 +277,7 @@ private final class TrayFrame: NSView {
 }
 
 /// A borderless panel takes the keyboard only when it says it can; Escape closes it.
-private final class TrayWindow: NSPanel {
+final class TrayWindow: NSPanel {
   var onEscape: (() -> Void)?
   override var canBecomeKey: Bool { true }
   override func cancelOperation(_ sender: Any?) { onEscape?() }
