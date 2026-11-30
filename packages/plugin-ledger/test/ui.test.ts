@@ -176,8 +176,8 @@ describe('the ledger’s part of the item panel', () => {
     // The panel's order: the actions in its head, the plugins' parts, the file's preview and facts.
     expect(r.blocks.map((b) => (b.kind === 'section' ? `section:${b.title}` : b.kind))).toEqual(['actions', 'section:预览', 'section:溯源', 'section:文件信息'])
     expect(r.blocks[0]).toMatchObject({ kind: 'actions', head: true })
-    // The kernel's two actions come first; their words are the kernel's.
-    expect(actionsIn([r.blocks[0] as Block]).map((a) => a.label)).toEqual([expect.any(String), expect.any(String), '补充依据', '添加决策'])
+    // The kernel's two actions come first and its delete last; their words are the kernel's.
+    expect(actionsIn([r.blocks[0] as Block]).map((a) => a.label)).toEqual([expect.any(String), expect.any(String), '补充依据', '添加决策', expect.any(String)])
 
     const stripe = sectionNamed(shown(await show('item', { path: 'src/stripe.html' })).blocks, '溯源')
     expect(fieldIn(stripe.blocks, '来源')?.value.text).toBe('导入')
@@ -187,7 +187,7 @@ describe('the ledger’s part of the item panel', () => {
     writeFileSync(join(root, 'dropped.md'), 'by hand')
     const dropped = shown(await show('item', { path: 'dropped.md' }))
     expect(sectionNamed(dropped.blocks, '溯源').blocks).toMatchObject([{ kind: 'text', text: expect.stringContaining('来源未知') }])
-    expect(actionsIn(dropped.blocks).map((a) => a.label)).toEqual([expect.any(String), expect.any(String), '标记为导入', '标记为生成'])
+    expect(actionsIn(dropped.blocks).map((a) => a.label)).toEqual([expect.any(String), expect.any(String), '标记为导入', '标记为生成', expect.any(String)])
     expect(actionsIn(dropped.blocks).filter((a) => a.label.startsWith('标记为'))).toMatchObject([
       {
         label: '标记为导入',

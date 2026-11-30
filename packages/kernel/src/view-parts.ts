@@ -4,7 +4,7 @@ import { isObject } from './call.js'
 import type { KernelCommandName } from './claims.js'
 import { KERNEL_COMMANDS } from './owner-commands.js'
 import { when } from './requests.js'
-import { formOf, type Action, type ActionInput, type Cell, type InputPick, type Description, type FixedValue, type Instant, type LibraryPath, type Link } from '@pneuma-base/sdk'
+import { formOf, type Action, type ActionInput, type Cell, type InputPick, type Description, type FixedValue, type Instant, type LibraryPath, type Link, type PresentedKind } from '@pneuma-base/sdk'
 import { tr } from './tr.js'
 
 // A moment in words is requests.ts's: that module cannot import this one, which reaches it.
@@ -46,6 +46,22 @@ export const kernelForm = (name: KernelCommandName, opts: FormOptions = {}) => f
 export function kernelAction(name: KernelCommandName, label: string, opts: FormOptions & { tone?: Action['tone']; confirm?: string } = {}): Action {
   const { inputs, call } = kernelForm(name, opts)
   return { label, tone: opts.tone ?? 'default', confirm: opts.confirm ?? null, inputs, call }
+}
+
+/**
+ * Deleting an item for good, from its 「···」. What the owner is asked first follows its kind: an item
+ * whose plugin says what deleting one deletes (a link: what it points at stays) is deleted from the
+ * library; anything else, a file or a directory, is gone for good.
+ */
+export function deleteAction(path: LibraryPath, kind: 'file' | 'bundle', presented: PresentedKind | null): Action {
+  const name = nameOf(path)
+  const confirm =
+    presented?.deletes !== undefined
+      ? tr`从资料库中删除 ${name}？${presented.deletes}`
+      : kind === 'file'
+        ? tr`永久删除 ${name}？文件将被删除，无法恢复。`
+        : tr`永久删除 ${name}？目录及其中的全部内容将被删除，无法恢复。`
+  return { ...kernelAction('delete', tr`删除`, { fixed: { path }, tone: 'danger', confirm }), as: 'menu', icon: 'trash-2' }
 }
 
 /** Registering a directory nobody looked into as one item the owner imported: put of what is already there. */

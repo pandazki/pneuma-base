@@ -123,7 +123,7 @@ export const linkPlugin: Plugin = {
   statements: Object.keys(STATEMENTS),
   ownerCommands: LINK_COMMANDS,
   views: [ITEM_VIEW],
-  presents: [{ suffix: SUFFIX, icon: 'link', view: ITEM_VIEW.id, add: (dir) => [addAction(dir)], file: fileInTarget, card: linkCard }],
+  presents: [{ suffix: SUFFIX, icon: 'link', view: ITEM_VIEW.id, add: (dir) => [addAction(dir)], file: fileInTarget, card: linkCard, deletes: tr`只删除资料库中的链接和它的摘要、快照，链接指向的网页或文件夹保持不变。` }],
   probes: [{ name: 'target', applies: isLinkPath, every: 600, patience: 7, run: probeTarget }],
 
   /** The looks other enabled plugins offer, so an agent knows it can name one. */

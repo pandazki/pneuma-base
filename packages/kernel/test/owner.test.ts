@@ -39,6 +39,37 @@ describe('a destructive owner command', () => {
   })
 })
 
+describe('delete', () => {
+  it('deletes one item, a file or a whole bundle, in the library or the archive, and tells the plugins', async () => {
+    const heard: string[][] = []
+    const f = await fixture([plugin('listener', { onPurged: async (paths) => void heard.push([...paths]) })])
+    f.write('notes/a.md', 'a')
+    f.write('site/.pneuma-item', '')
+    f.write('site/index.html', '<p>')
+    f.write('_archive/old/b.md', 'b')
+    const del = (path: string) => ownerFace.dispatch(call(f), 'delete', { positional: [path], flags: {} })
+
+    expect(await del('site/index.html')).toMatchObject({ outcome: 'refused', reason: 'inside-bundle' })
+    expect(await del('notes')).toMatchObject({ outcome: 'refused', reason: 'no-such-item' })
+    expect(await del('../outside.md')).toMatchObject({ outcome: 'refused', reason: 'outside-library' })
+    expect(heard).toEqual([])
+
+    expect(await del('notes/a.md')).toMatchObject({ outcome: 'done', data: { paths: ['notes/a.md'] } })
+    expect(await del('site')).toMatchObject({ outcome: 'done', data: { paths: ['site'] } })
+    expect(await del('_archive/old/b.md')).toMatchObject({ outcome: 'done', data: { paths: ['_archive/old/b.md'] } })
+    expect([existsSync(join(f.root, 'notes/a.md')), existsSync(join(f.root, 'notes')), existsSync(join(f.root, 'site')), existsSync(join(f.root, '_archive/old'))]).toEqual([false, true, false, false])
+    expect(heard).toEqual([['notes/a.md'], ['site'], ['_archive/old/b.md']])
+  })
+
+  it('is refused to an agent, and no agent may ask for it', async () => {
+    const f = await fixture()
+    f.write('a.md', 'a')
+    const agent = { ...f.ctx, actor: { kind: 'agent' as const, name: 'codex', grant: null } }
+    expect(await ownerFace.dispatch(call(f, { ctx: agent }), 'delete', { positional: ['a.md'], flags: {} })).toMatchObject({ outcome: 'refused', reason: 'agent-session' })
+    expect(f.read('a.md')).toBe('a')
+  })
+})
+
 describe('an owner-only command', () => {
   it('runs for the owner without asking, and is refused for an agent, without asking, naming what showed it', async () => {
     let ran = 0
@@ -131,10 +162,10 @@ describe('the owner face’s one entry', () => {
     const f = await fixture([shadow])
     const names = ownerFace.commands(f.library.plugins).map((c) => `${c.by}:${c.name}`)
     const session = KERNEL_COMMAND_NAMES.filter((name) => name.startsWith('session '))
-    const kernel = ['grant create', 'grant revoke', 'plugin enable', 'plugin disable', 'plugin backfill', 'skill install', 'archive purge', 'plugin install', 'plugin update', 'plugin pin', 'plugin rollback', 'plugin uninstall', 'plugin list', ...session, 'secret set', 'secret list', 'secret remove', 'agent detect', 'agent connect', 'agent disconnect', 'agent list', 'launcher install', 'request list', 'request approve', 'request decline', 'pair list', 'pair allow', 'pair decline', 'ignore list', 'ignore add', 'ignore remove', 'storage list', 'storage install', 'storage remove', 'storage update']
+    const kernel = ['grant create', 'grant revoke', 'plugin enable', 'plugin disable', 'plugin backfill', 'skill install', 'archive purge', 'delete', 'plugin install', 'plugin update', 'plugin pin', 'plugin rollback', 'plugin uninstall', 'plugin list', ...session, 'secret set', 'secret list', 'secret remove', 'agent detect', 'agent connect', 'agent disconnect', 'agent list', 'launcher install', 'request list', 'request approve', 'request decline', 'pair list', 'pair allow', 'pair decline', 'ignore list', 'ignore add', 'ignore remove', 'storage list', 'storage install', 'storage remove', 'storage update']
     expect(names).toEqual([...kernel.map((n) => `kernel:${n}`), 'shadow:shadow list'])
     const owners = ownerFace.commands([]).filter((c) => c.ownerOnly).map((c) => c.name)
-    expect(owners).toEqual(['grant create', 'grant revoke', 'plugin enable', 'plugin disable', 'archive purge', 'plugin install', 'plugin update', 'plugin pin', 'plugin rollback', 'plugin uninstall', ...session, 'secret set', 'secret list', 'secret remove', 'agent detect', 'agent connect', 'agent disconnect', 'agent list', 'launcher install', 'request list', 'request approve', 'request decline', 'pair list', 'pair allow', 'pair decline', 'ignore add', 'ignore remove', 'storage list', 'storage install', 'storage remove', 'storage update'])
+    expect(owners).toEqual(['grant create', 'grant revoke', 'plugin enable', 'plugin disable', 'archive purge', 'delete', 'plugin install', 'plugin update', 'plugin pin', 'plugin rollback', 'plugin uninstall', ...session, 'secret set', 'secret list', 'secret remove', 'agent detect', 'agent connect', 'agent disconnect', 'agent list', 'launcher install', 'request list', 'request approve', 'request decline', 'pair list', 'pair allow', 'pair decline', 'ignore add', 'ignore remove', 'storage list', 'storage install', 'storage remove', 'storage update'])
     expect(await ownerFace.dispatch(call(f), 'shadow list', NO_ARGS)).toMatchObject({ outcome: 'done', text: 'listed' })
     expect(await ownerFace.dispatch(call(f, { confirm: async () => false }), 'archive purge', NO_ARGS)).toMatchObject({ outcome: 'refused', reason: 'not-confirmed' })
   })

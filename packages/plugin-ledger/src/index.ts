@@ -39,7 +39,7 @@ import { ACTIVITY_VIEW, COPIES_VIEW, DESK_VIEW, HOME_VIEW, ITEMS_VIEW, LEDGER_VI
 import { closedLooks, DISMISS, REGISTER, unownedAsks } from './unowned.js'
 import { ambiguousText, itemText, sceneText, sceneView, sinceText, sinceViewOf, spokenItem, spokenScene, statusSections, when, type ItemView } from './views.js'
 import { flavorOf } from './words.js'
-import { adopt, archiveSide, purged, recordOf, recordPut, records, recordSay, rowAt, withDeclined, writing } from './writing.js'
+import { adopt, archiveSide, DELETING, purged, recordOf, recordPut, records, recordSay, rowAt, withDeclined, writing } from './writing.js'
 import { tr } from './tr.js'
 import { workContext } from './work-context.js'
 
@@ -348,13 +348,13 @@ export const ledger: Plugin = {
 
   /**
    * Records each owner operation that was done, and an approved request's run however it ended, so
-   * agents see them in check; an archive purge removes the items it deleted. An agent's ask and its
+   * agents see them in check; a delete or an archive purge removes the items it deleted. An agent's ask and its
    * withdrawal are facts too.
    */
   async observe(event, ctx) {
     const body = recordOf(event)
     if (body === null) return
-    const needsRows = event.face === 'owner' && (event.command === 'request decline' || event.command === 'archive purge')
+    const needsRows = event.face === 'owner' && (event.command === 'request decline' || DELETING.has(event.command))
     if (needsRows) await stateOf(ctx)
     const facts: Fact[] = [fact(ctx, 'tool', await withDeclined(ctx, body, event))]
     if (event.face === 'owner') {
@@ -362,7 +362,7 @@ export const ledger: Plugin = {
       const held = await getAll<{ id: ItemId }>(records(ctx), 'paths', gone)
       for (const path of gone) {
         const id = held.get(path)?.id
-        if (id !== undefined) facts.push(fact(ctx, 'tool', { kind: 'item.remove', item: id }))
+        if (id !== undefined) facts.push(fact(ctx, 'tool', { kind: 'item.remove', item: id, command: event.command }))
       }
     }
     await writeFacts(ctx, facts)
