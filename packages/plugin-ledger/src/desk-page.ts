@@ -11,8 +11,8 @@ import { actorCell, counted, itemLink, moment, pathCell, shownPath } from './ui.
 import { tr } from './tr.js'
 
 /** How many items, and how many rows of what happened, the panel is given: its large size shows them all, the smaller ones the first. */
-const DESK_ITEMS = 4
-const DESK_ROWS = 4
+const DESK_ITEMS = 6
+const DESK_ROWS = 6
 
 /** The items not archived, the one changed last first. */
 export async function latestItems(recs: Records): Promise<ItemRow[]> {
