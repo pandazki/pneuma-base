@@ -597,6 +597,22 @@ export type OwnerActDone = { kind: FeedAct; object: string | null }
 export type CognitionSection = { title: string; text: string }
 export type StorageDecl = { dir: string; kind: 'body' | 'cache' } // relative to the plugin's own directory
 
+export type ProvenanceArg = string | { readonly slot: 'native-id' | 'prompt'; readonly prefix?: string }
+
+export type ProvenanceOpenRule = {
+  readonly schema: 1
+  readonly namespace: string
+  readonly target: string
+  readonly label: string
+  readonly operation: 'open' | 'resume-exact'
+  readonly idFormat: 'uuid' | 'token'
+  readonly launch:
+    | { readonly kind: 'desktop'; readonly client: 'codex' | 'claude-code' }
+    | { readonly kind: 'orca'; readonly agent: 'codex' | 'claude' }
+    | { readonly kind: 'cli'; readonly program: string; readonly args: readonly ProvenanceArg[]; readonly start?: readonly ProvenanceArg[] }
+    | { readonly kind: 'url'; readonly bundle: string; readonly prefix: string; readonly scopeQuery?: string }
+}
+
 /** An object with only a contract, a name and empty lists is a valid plugin. */
 export interface Plugin {
   /** The plugin contract it is written against: the sdk's `CONTRACT` (2), the only one the kernel runs. */
@@ -611,6 +627,7 @@ export interface Plugin {
   /** What it brings, said whole, shown on demand beside its title. */
   readonly about?: string
   readonly cognition: CognitionSection | null
+  readonly provenance?: readonly ProvenanceOpenRule[]
   /**
    * With `revise`: whether it holds every replaced content (`every`) or only some (`some`, the
    * default), such as only what an agent declared. The description's same-name rule follows (K6).

@@ -30,4 +30,5 @@ export { dropEndpoint, endpointOf, guideUrl, PREFERRED_PORT, recordEndpoint, sen
 export { guideText } from './guide.js'
 export { pairingAnswer, requestPairing, type PairRequest, type PairRequested } from './pairing.js'
 export { sizeText } from './view-parts.js'
+export { launchOptions, dispatchLaunch, setLaunchDefault, type LaunchIntent, type LaunchContext, type LaunchOption, type LaunchReceipt } from './session-launch.js'
 export { serveProbes, stopProbes } from './probes.js'

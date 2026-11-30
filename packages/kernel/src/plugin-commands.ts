@@ -2,11 +2,14 @@
 // uninstall and list its plugins (ARCHITECTURE.md「补录」 and 「资料库外的插件与缓存」). Two lists,
 // because the kernel's list, in the order help and the settings page show, has skill install and
 // archive purge between them.
+import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { backfill, backfilledText } from './backfill.js'
 import { pluginTitle, said, takenBy } from './claims.js'
 import { command, done, refused, type KernelCommand } from './kernel-command.js'
 import { saveConfig } from './library.js'
+import { activeAdapterDir, adapterState, bundledAdapter, changeLaunchAdapter, defaultLaunchAdapters, installLaunchAdapter, type AdapterState } from './launch-adapters.js'
+import type { OwnerCall } from './owner.js'
 import { exists, typedDir } from './machine-files.js'
 import { messageOf, pluginContext } from './pipeline.js'
 import { installDir, loadDir, machineDirOf, machinePlugins, machinePluginsDir, uninstallDir, whyNotLoaded } from './plugin-table.js'
@@ -112,21 +115,61 @@ export const PLUGIN_MACHINE_COMMANDS: readonly KernelCommand[] = [
     scope: 'machine',
     /** Loads the directory as the loader would, without touching the copy already installed, then copies it into place. */
     async run({ dir }, call) {
-      const from = typedDir(dir, call.ctx.session.cwd)
-      const loaded = await loadDir(from, null)
-      if ('failed' in loaded) return refused('plugin-failed-to-load', tr`安装失败：${loaded.failed}`)
-      const { name } = loaded
-      const current = call.table.get(name)
-      if (current && machineDirOf(current) === null) return refused('built-in-name', tr`安装失败：插件名称 ${name} 已被内置插件使用。请更换名称。`)
-      const broken = !current && (await exists(join(machinePluginsDir(call.ctx.home), name)))
-      await installDir(call.ctx.home, from, name)
-      const installed = current
-        ? tr`已将插件 ${named(loaded)} 安装到本机，替换原有版本 ${current.version ?? tr`（未注明版本）`}。`
-        : broken
-          ? tr`已将插件 ${named(loaded)} 安装到本机，替换原有的加载失败的插件。`
-          : tr`已将插件 ${named(loaded)} 安装到本机。`
-      const use = tr`在资料库中启用：pneuma-base plugin enable ${name} --library <资料库目录>。`
-      return done(sentences(installed, use), { name, version: loaded.version ?? null, replaced: current?.version ?? null, dir: join(machinePluginsDir(call.ctx.home), name) })
+      const bundled = await bundledAdapter(call.ctx.home, dir)
+      try {
+        return await installPlugin(bundled ?? typedDir(dir, call.ctx.session.cwd), call)
+      } finally {
+        if (bundled !== null) await rm(bundled, { recursive: true, force: true })
+      }
+    },
+  }),
+  command({
+    name: 'plugin update',
+    summary: tr`用本地发布目录更新已安装的打开规则插件`,
+    params: { positional: [PLUGIN, { name: 'dir', hint: tr`插件目录`, required: true, pick: 'local-folder' }] },
+    destructive: false,
+    ownerOnly: true,
+    askable: false,
+    setup: true,
+    scope: 'machine',
+    async run({ plugin: name, dir }, call) {
+      if (!defaultLaunchAdapters.has(name) && await adapterState(call.ctx.home, name) === null) return refused('not-an-adapter', tr`${name} 不是已安装的打开规则插件。`)
+      return installPlugin(typedDir(dir, call.ctx.session.cwd), call, name)
+    },
+  }),
+  command({
+    name: 'plugin pin',
+    summary: tr`固定打开规则插件的版本，或解除固定`,
+    params: { positional: [PLUGIN, { name: 'version', hint: tr`插件版本` }], flags: [{ name: 'clear', hint: tr`解除固定`, kind: 'boolean' }] },
+    destructive: false,
+    ownerOnly: true,
+    askable: false,
+    setup: true,
+    scope: 'machine',
+    async run({ plugin: name, version, clear }, call) {
+      if (clear && version !== null) return refused('incompatible-options', tr`不能同时指定版本和解除固定。`)
+      if (!clear) {
+        const problem = await ensureDefaultAdapter(call.ctx.home, name)
+        if (problem !== null) return refused('adapter-install-failed', tr`安装失败：${problem}`)
+      }
+      const state = await changeLaunchAdapter(call.ctx.home, name, clear ? 'unpin' : 'pin', version ?? undefined)
+      if (state === null) return refused('no-adapter-version', tr`未找到打开规则插件 ${name} 的指定版本。`)
+      return done(clear ? tr`已解除 ${name} 的版本固定。` : tr`已固定 ${name} 在版本 ${state.version}。`, state)
+    },
+  }),
+  command({
+    name: 'plugin rollback',
+    summary: tr`将打开规则插件切换到上次使用的版本`,
+    params: { positional: [PLUGIN] },
+    destructive: false,
+    ownerOnly: true,
+    askable: false,
+    setup: true,
+    scope: 'machine',
+    async run({ plugin: name }, call) {
+      const state = await changeLaunchAdapter(call.ctx.home, name, 'rollback')
+      if (state === null) return refused('no-previous-version', tr`${name} 没有可恢复的版本。`)
+      return done(tr`已将 ${name} 切换到版本 ${state.version}。`, state)
     },
   }),
   command({
@@ -140,7 +183,7 @@ export const PLUGIN_MACHINE_COMMANDS: readonly KernelCommand[] = [
     scope: 'machine',
     async run({ plugin: name }, call) {
       const current = call.table.get(name)
-      if (current && machineDirOf(current) === null) return refused('built-in', tr`${name} 是内置插件，无法卸载。在资料库中停用：pneuma-base plugin disable ${name} --library <资料库目录>。`)
+      if (defaultLaunchAdapters.has(name) || (current && machineDirOf(current) === null)) return refused('built-in', tr`${name} 是内置插件，无法卸载。在资料库中停用：pneuma-base plugin disable ${name} --library <资料库目录>。`)
       if (!(await machinePlugins(call.ctx.home)).includes(name)) {
         const installed = (await machinePlugins(call.ctx.home)).join(tr`、`) || tr`无`
         return refused('not-on-machine', tr`本机未安装插件 ${name}。已安装：${installed}`)
@@ -149,7 +192,7 @@ export const PLUGIN_MACHINE_COMMANDS: readonly KernelCommand[] = [
       if (library?.config.plugins.includes(name as PluginName)) {
         return refused('still-enabled', tr`资料库 ${library.root} 仍启用插件 ${name}。请先运行 pneuma-base plugin disable ${name} --library ${library.root}，再卸载。`)
       }
-      await uninstallDir(call.ctx.home, name)
+      if (await changeLaunchAdapter(call.ctx.home, name, 'remove') === null) await uninstallDir(call.ctx.home, name)
       return done(tr`已从本机卸载插件 ${current ? named(current) : name}。本机其他启用该插件的资料库将报告其不可用；插件在资料库中的数据目录和在本机的密钥保留不变。`, { name })
     },
   }),
@@ -164,7 +207,7 @@ export const PLUGIN_MACHINE_COMMANDS: readonly KernelCommand[] = [
     async run(_values, call) {
       const plugins = await machineListing(call.ctx.home, call.table, call.ctx.library)
       const lines = plugins.map((p) => {
-        const state = p.failed !== null ? tr`加载失败：${p.failed}` : [tr`契约 ${p.contract}`, p.origin === 'built-in' ? tr`内置` : tr`已安装`, ...(p.enabled ? [tr`已启用`] : [])].join(' · ')
+        const state = p.failed !== null ? tr`加载失败：${p.failed}` : [tr`契约 ${p.contract}`, p.origin === 'built-in' ? tr`内置` : tr`已安装`, ...(p.enabled ? [tr`已启用`] : []), ...(p.adapter?.pinned ? [tr`已固定版本`] : [])].join(' · ')
         const line = p.title === null ? p.summary : p.summary === null ? p.title : tr`${p.title}：${p.summary}`
         return [`${p.name} ${p.version ?? '—'}  ${state}`, ...[line, p.about].flatMap((l) => (l === null ? [] : [`    ${l}`]))].join('\n')
       })
@@ -172,6 +215,56 @@ export const PLUGIN_MACHINE_COMMANDS: readonly KernelCommand[] = [
     },
   }),
 ]
+
+async function installPlugin(from: string, call: OwnerCall, expected?: string) {
+  const home = call.ctx.home
+  const loaded = await loadDir(from, expected ?? null)
+  if ('failed' in loaded) return refused('plugin-failed-to-load', tr`安装失败：${loaded.failed}`)
+  const { name } = loaded
+  const current = call.table.get(name)
+  const builtInAdapter = defaultLaunchAdapters.has(name)
+  if (current && machineDirOf(current) === null && !builtInAdapter) return refused('built-in-name', tr`安装失败：插件名称 ${name} 已被内置插件使用。请更换名称。`)
+  const oldAdapter = await activeAdapterDir(home, name)
+  if (loaded.provenance !== undefined) {
+    if (!builtInAdapter && oldAdapter === null && await exists(join(machinePluginsDir(home), name))) return refused('name-taken', tr`已安装的插件 ${name} 占用了该名称。`)
+    const baseline = await ensureDefaultAdapter(home, name)
+    if (baseline !== null) return refused('adapter-install-failed', tr`安装失败：${baseline}`)
+    const problem = loaded.version === defaultLaunchAdapters.get(name)?.version && oldAdapter === null
+      ? null : await installLaunchAdapter(home, name, loaded.version, from, async (dir) => {
+      const staged = await loadDir(dir, name)
+      if ('failed' in staged) return staged.failed
+      return staged.provenance === undefined || staged.version !== loaded.version ? tr`插件的版本或打开规则在安装时发生变化。` : null
+    })
+    if (problem !== null) return refused('adapter-install-failed', tr`安装失败：${problem}`)
+    return done(tr`已安装本机打开规则插件 ${named(loaded)}。`, { name, version: loaded.version, replaced: current?.version ?? null, dir: await activeAdapterDir(home, name) })
+  }
+  if (expected !== undefined || oldAdapter !== null || builtInAdapter) return refused('not-an-adapter', tr`该发布目录缺少打开规则。`)
+  const broken = !current && await exists(join(machinePluginsDir(home), name))
+  await installDir(home, from, name)
+  const installed = current
+    ? tr`已将插件 ${named(loaded)} 安装到本机，替换原有版本 ${current.version ?? tr`（未注明版本）`}。`
+    : broken
+      ? tr`已将插件 ${named(loaded)} 安装到本机，替换原有的加载失败的插件。`
+      : tr`已将插件 ${named(loaded)} 安装到本机。`
+  const use = tr`在资料库中启用：pneuma-base plugin enable ${name} --library <资料库目录>。`
+  return done(sentences(installed, use), { name, version: loaded.version ?? null, replaced: current?.version ?? null, dir: join(machinePluginsDir(home), name) })
+}
+
+async function ensureDefaultAdapter(home: string, name: string): Promise<string | null> {
+  const bundled = defaultLaunchAdapters.get(name)
+  if (bundled === undefined || await adapterState(home, name) !== null) return null
+  const from = await bundledAdapter(home, name)
+  if (from === null) return null
+  try {
+    const problem = await installLaunchAdapter(home, name, bundled.version, from, async (dir) => {
+      const checked = await loadDir(dir, name)
+      return 'failed' in checked ? checked.failed : null
+    })
+    return await adapterState(home, name) === null ? problem : null
+  } finally {
+    await rm(from, { recursive: true, force: true })
+  }
+}
 
 /** A plugin by name and version, as `pager 0.2.0`. */
 const named = (p: Plugin) => (p.version === undefined ? tr`${p.name}（未注明版本）` : `${p.name} ${p.version}`)
@@ -189,6 +282,7 @@ type MachinePlugin = {
   enabled: boolean | null
   /** Why a plugin in this machine's plugin directory did not load; null when it did. */
   failed: string | null
+  adapter?: AdapterState
 }
 
 /** Every plugin this machine can install, built-in and installed, by name, with one that failed to load and why. */
@@ -202,8 +296,9 @@ async function machineListing(home: string, table: PluginTable, library: Library
       out.push({ name, version: null, contract: null, title: null, summary: null, about: null, origin: 'machine', enabled, failed: (await whyNotLoaded(home, name)) ?? tr`加载失败` })
       continue
     }
+    const adapter = await adapterState(home, name)
     const summary = p.summary ?? p.cognition?.title ?? null
-    out.push({ name, version: p.version ?? null, contract: p.contract, title: p.title ?? null, summary, about: p.about ?? null, origin: machineDirOf(p) === null ? 'built-in' : 'machine', enabled, failed: null })
+    out.push({ name, version: p.version ?? null, contract: p.contract, title: p.title ?? null, summary, about: p.about ?? null, origin: machineDirOf(p) === null ? 'built-in' : 'machine', enabled, failed: null, ...(adapter === null ? {} : { adapter }) })
   }
   return out
 }

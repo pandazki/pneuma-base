@@ -8,6 +8,8 @@ import { pathToFileURL } from 'node:url'
 import { CONTRACT, FEED_ACTS, KERNEL_COMMAND_NAMES, PLUGIN_NAME, RESERVED_PLUGIN_NAMES, SECRET_NAME, type InputPick, type Plugin, type PluginTable } from '@pneuma-base/sdk'
 import { exists, regularFile, replaceWith } from './machine-files.js'
 import { tr } from './tr.js'
+import { provenanceRule } from './provenance-rules.js'
+import { activeAdapterDir, defaultLaunchAdapters, installedLaunchAdapters } from './launch-adapters.js'
 
 /** The plugin contract versions this kernel runs. */
 const SUPPORTED_CONTRACTS: readonly number[] = [CONTRACT]
@@ -37,9 +39,10 @@ export function machineDirOf(plugin: Plugin): string | null {
  */
 export async function loadPlugins(home: string, builtins: PluginTable): Promise<PluginTable> {
   for (const [name, plugin] of builtins) checkBuiltin(name, plugin)
-  const table = new Map(builtins)
+  const table = new Map([...defaultLaunchAdapters, ...builtins])
+  for (const [name, adapter] of defaultLaunchAdapters) checkBuiltin(name, adapter)
   for (const name of await machinePlugins(home)) {
-    if (table.has(name)) continue
+    if (builtins.has(name) || (defaultLaunchAdapters.has(name) && await activeAdapterDir(home, name) === null)) continue
     const loaded = await loadExternal(home, name)
     if (loaded !== null && !('failed' in loaded)) table.set(name, loaded)
   }
@@ -48,7 +51,8 @@ export async function loadPlugins(home: string, builtins: PluginTable): Promise<
 
 /** The names of the plugin directories in this machine's plugin directory, sorted; temporary ones left out. */
 export async function machinePlugins(home: string): Promise<string[]> {
-  return (await readdir(machinePluginsDir(home)).catch(() => [] as string[])).filter((n) => PLUGIN_NAME.test(n)).sort()
+  const dirs = (await readdir(machinePluginsDir(home)).catch(() => [])).filter((n) => PLUGIN_NAME.test(n))
+  return [...new Set([...dirs, ...await installedLaunchAdapters(home)])].sort()
 }
 
 /** Why the plugin `name` in this machine's plugin directory did not load; null when it loads or is not there. */
@@ -69,7 +73,7 @@ function checkBuiltin(name: string, plugin: Plugin): void {
 
 async function loadExternal(home: string, name: string): Promise<Plugin | { failed: string } | null> {
   if (!PLUGIN_NAME.test(name)) return null
-  const dir = join(machinePluginsDir(home), name)
+  const dir = await activeAdapterDir(home, name) ?? join(machinePluginsDir(home), name)
   if (!(await exists(dir))) return null
   const loaded = await loadDir(dir, name)
   if (!('failed' in loaded)) loadedFrom.set(loaded, dir)
@@ -261,6 +265,7 @@ function whatIsWrong(p: unknown, name: string | null): string[] {
   eachOf(p.storage, 'storage', wrong, (d) => (isObject(d) && isText(d.dir) && (d.kind === 'body' || d.kind === 'cache') ? null : tr`storage 的每一项须为 { dir, kind: 'body' | 'cache' }`))
   eachOf(p.statements, 'statements', wrong, (k) => (isText(k) && k !== '' ? null : tr`statements 的每一项须为非空字符串`), (k) => k)
   eachOf(p.ownerCommands, 'ownerCommands', wrong, (cmd) => commandWrong(cmd, own), (cmd) => (isObject(cmd) ? cmd.name : undefined))
+  if (p.provenance !== undefined) eachOf(p.provenance, 'provenance', wrong, (r) => (provenanceRule(r) ? null : tr`provenance 的每一项须为有效的第 1 版打开规则`), (r) => (provenanceRule(r) ? r.target : undefined))
   if (p.views !== undefined) eachOf(p.views, 'views', wrong, (v) => viewWrong(v, own), (v) => (isObject(v) ? v.id : undefined))
   if (p.presents !== undefined) {
     const views = Array.isArray(p.views) ? p.views.flatMap((v) => (isObject(v) && isText(v.id) ? [v.id] : [])) : []
