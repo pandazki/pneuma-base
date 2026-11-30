@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { chmod, lstat, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { CONTRACT, KERNEL_COMMAND_NAMES, LOCALE, RESERVED_PLUGIN_NAMES, type Locale } from '../index.js'
+import { CONTRACT, KERNEL_COMMAND_NAMES, LOCALE, LOCALES, RESERVED_PLUGIN_NAMES, type Locale } from '../index.js'
 import type { Action, Block, Plugin } from '../types.js'
 import { runProcess, type Result } from './run.js'
 import { sandbox, type Sandbox, type SandboxOptions, type Viewer } from './sandbox.js'
@@ -147,12 +147,13 @@ export function examplesOf(text: string): string[] {
   return [...blocks, ...inline]
 }
 
-/** The first sentence of a cognition section, in the language the description is written in. */
+/** The first sentence of a cognition section in each language. A plugin writes its section in the languages it chooses, so any of them opens it. */
 const OPENING: Record<Locale, (title: string) => string> = {
   zh: (title) => `此资料库已启用**${title}**插件。`,
   ja: (title) => `このライブラリでは**${title}**プラグインが有効です。`,
   en: (title) => `This library has the **${title}** plugin enabled.`,
 }
+const openings = (title: string) => LOCALES.map((l) => OPENING[l](title))
 
 function checkCognition(p: Plugin, fail: (c: CheckName, what: string) => void, reminders: string[]): void {
   if (p.cognition === null) {
@@ -162,9 +163,8 @@ function checkCognition(p: Plugin, fail: (c: CheckName, what: string) => void, r
   const { title, text } = p.cognition
   const [heading = '', ...rest] = text.trimStart().split('\n')
   if (!/^## \S.*[：:]\s?\S/u.test(heading)) fail('cognition', `第一行为「${heading}」，不是「## <功能>：<用法>」形式的标题`)
-  const opening = OPENING[LOCALE](title)
   const body = rest.join('\n').trimStart()
-  if (!body.startsWith(opening)) fail('cognition', `标题后的第一句不是「${opening}」`)
+  if (!openings(title).some((o) => body.startsWith(o))) fail('cognition', `标题后的第一句不是「${OPENING[LOCALE](title)}」`)
   for (const m of text.matchAll(/\{\{([^{}]*)\}\}/g)) if (m[0] !== GRANT_PLACEHOLDER) fail('cognition', `使用了占位符 ${m[0]}；仅可使用 ${GRANT_PLACEHOLDER}`)
   const commands = [...text.matchAll(/(?:^|[`\n|]\s*)(pneuma-base\s[^\n`]*)/g)].map((m) => (m[1] as string).trim())
   for (const c of commands) if (!c.startsWith(`pneuma-base @${GRANT_PLACEHOLDER} `)) fail('cognition', `命令「${c}」未写成 pneuma-base @${GRANT_PLACEHOLDER} …`)
@@ -593,7 +593,7 @@ async function checkRemove(
   const config = JSON.parse(await readFile(join(sb.library, '.pneuma-base', 'config.json'), 'utf8')) as { plugins: string[] }
   if (config.plugins.includes(p.name)) fail('remove', '停用后，配置中仍有该插件')
   const description = await readFile(join(sb.library, 'PNEUMA-BASE.md'), 'utf8')
-  if (p.cognition !== null && description.includes(OPENING[LOCALE](p.cognition.title))) fail('remove', '停用后，说明中仍有其认知段')
+  if (p.cognition !== null && openings(p.cognition.title).some((o) => description.includes(o))) fail('remove', '停用后，说明中仍有其认知段')
   const after = content(await snapshot(sb.library))
   for (const [path, e] of before) if (after.get(path)?.hash !== e.hash) fail('remove', `停用后，${path} 已缺失或已修改`)
   const asks: [string, () => Promise<{ outcome?: string; problems: { plugin: string; message: string }[] }>][] = [
