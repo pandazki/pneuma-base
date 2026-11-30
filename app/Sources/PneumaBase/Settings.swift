@@ -1,10 +1,10 @@
 import AppKit
 import ServiceManagement
-import SwiftUI
+import Combine
 
-/// This machine's settings, in the settings window (⌘,), and as rows of the configuration page in the
-/// app. The two conveniences are off until the owner turns them on: `pneuma-base` on the PATH of the
-/// owner's own terminal, and opening at login. 外观, 语言, 直接拷入的文件记为我导入 and 在桌面上显示面板 are here too, and in the menus.
+/// This machine's settings, as rows of the window's settings page (⌘,). The two conveniences are off
+/// until the owner turns them on: `pneuma-base` on the PATH of the owner's own terminal, and opening at
+/// login. 外观, 语言, 直接拷入的文件记为我导入 and 在桌面上显示面板 are in the menus too.
 @MainActor
 final class MachineSettings: ObservableObject {
   let launcher: URL
@@ -171,139 +171,5 @@ final class MachineSettings: ObservableObject {
       L("登录时启动：{0}", loginWord),
       L("命令路径：{0}", launcher.path),
     ].joined(separator: "\n") + "\n"
-  }
-}
-
-private func tilde(_ path: String) -> String { (path as NSString).abbreviatingWithTildeInPath }
-
-struct SettingsView: View {
-  @ObservedObject var model: MachineSettings
-  @ObservedObject var clipboard: ClipboardAccess
-  let guide: () -> Void
-
-  var body: some View {
-    Form {
-      Section {
-        Picker(L("外观"), selection: $model.appearance) {
-          ForEach(Appearance.allCases, id: \.self) { Text($0.word).tag($0) }
-        }
-        .pickerStyle(.segmented)
-        Picker(L("语言"), selection: $model.language) {
-          ForEach(Language.allCases, id: \.self) { Text($0.word).tag($0) }
-        }
-      }
-      Section {
-        Toggle(L("直接拷入的文件记为我导入"), isOn: $model.ownerFiles)
-        note(L("启用后，在访达中拷入资料库或直接修改的文件，记为我导入或我修改（检测到）。"))
-      }
-      Section {
-        Toggle(L("在桌面上显示面板"), isOn: $model.desk)
-          .disabled(!DeskPanel.supported)
-        note(DeskPanel.supported ? L("桌面上显示最新条目和最近动态，位于所有窗口之下。拖到面板上的文件记为我导入；条目可拖出为副本。面板有大、中、小三种尺寸，在右键菜单中选择。") : L("需要 macOS 26 或更高版本。"))
-        if model.desk && DeskPanel.supported {
-          LabeledContent(L("读取剪贴板")) {
-            HStack(spacing: 10) {
-              Text(clipboard.word).foregroundStyle(.secondary)
-              if clipboard.effective != .allow { Button(L("允许…"), action: guide) }
-            }
-          }
-          note(L("允许后，其他应用复制的内容自动显示在桌面面板底部。"))
-        }
-      }
-      Section {
-        Toggle(L("安装命令行工具"), isOn: Binding(get: { model.link != nil }, set: { on in
-          if on { model.link(in: model.folder) } else { model.unlink() }
-        }))
-        .disabled(model.link == nil && (model.folders ?? []).isEmpty)
-        if let link = model.link {
-          note(L("已在 {0} 创建指向本机命令的链接。停用后移除该链接。", tilde(link)))
-        } else if model.launcherOnPath {
-          note(L("{0} 已在 PATH 中，可在终端中直接运行 pneuma-base。", tilde(model.launcher.deletingLastPathComponent().path)))
-        } else if let folders = model.folders, !folders.isEmpty {
-          Picker(L("安装位置"), selection: $model.folder) {
-            ForEach(folders, id: \.self) { Text(tilde($0)).tag($0) }
-          }
-          note(L("在所选文件夹中创建名为 pneuma-base 的链接，指向本机命令。可选文件夹为 PATH 中可写入的文件夹。"))
-        } else if model.folders != nil {
-          note(L("PATH 中没有可写入的文件夹。请将以下一行添加到 {0}，然后打开新的终端窗口：", model.profileFile))
-          HStack {
-            Text(model.profileLine).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
-            Spacer()
-            Button(L("复制")) {
-              NSPasteboard.general.clearContents()
-              NSPasteboard.general.setString(model.profileLine, forType: .string)
-            }
-          }
-        }
-        if let problem = model.pathNote { note(problem).foregroundStyle(.red) }
-      }
-      Section {
-        Toggle(L("登录时启动"), isOn: Binding(get: { model.login == .enabled || model.login == .requiresApproval }, set: { model.setLogin($0) }))
-        if let problem = model.loginNote { note(problem) }
-      }
-      Section {
-        LabeledContent(L("命令路径")) { Text(tilde(model.launcher.path)).font(.system(.callout, design: .monospaced)).textSelection(.enabled) }
-        note(L("已连接的 Agent 通过此路径运行 pneuma-base。应用每次启动时将其指向内置的 Node 与命令行工具，移动或更新应用后重新打开一次即可。"))
-      }
-    }
-    .formStyle(.grouped)
-    .frame(width: 480)
-    .fixedSize(horizontal: false, vertical: true)
-  }
-
-  private func note(_ text: String) -> Text {
-    Text(text).font(.callout).foregroundStyle(.secondary)
-  }
-}
-
-/// The settings window: one, made on first use, kept.
-@MainActor
-final class SettingsWindow: NSObject, NSWindowDelegate {
-  private var window: NSWindow?
-  let model: MachineSettings
-  let clipboard: ClipboardAccess
-  var onClose: (() -> Void)?
-  /// 允许…: the guide to reading the clipboard.
-  var onGuide: (() -> Void)?
-
-  init(model: MachineSettings, clipboard: ClipboardAccess) {
-    self.model = model
-    self.clipboard = clipboard
-  }
-
-  var isOpen: Bool { window?.isVisible ?? false }
-
-  func show() {
-    model.refresh()
-    clipboard.refresh()
-    let window = self.window ?? make()
-    NSApp.setActivationPolicy(.regular)
-    if !window.isVisible { window.center() }
-    window.makeKeyAndOrderFront(nil)
-    NSApp.activate()
-    Log.line("settings: shown")
-  }
-
-  func windowWillClose(_ notification: Notification) { onClose?() }
-
-  /// The window's title after the language changed; the form follows the model by itself.
-  func retitle() { window?.title = L("设置") }
-
-  private func make() -> NSWindow {
-    let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model, clipboard: clipboard, guide: { [weak self] in self?.onGuide?() })))
-    window.styleMask = [.titled, .closable]
-    window.title = L("设置")
-    window.isReleasedWhenClosed = false
-    window.delegate = self
-    self.window = window
-    return window
-  }
-
-  /// A picture of the window with its title bar, for the screenshots verify.sh takes.
-  func snapshotForTest(to url: URL) {
-    guard let frame = window?.contentView?.superview, let rep = frame.bitmapImageRepForCachingDisplay(in: frame.bounds) else { return Log.line("snap: no settings window") }
-    frame.cacheDisplay(in: frame.bounds, to: rep)
-    try? rep.representation(using: .png, properties: [:])?.write(to: url)
-    Log.line("snap: wrote \(url.lastPathComponent)")
   }
 }

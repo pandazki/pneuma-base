@@ -589,7 +589,7 @@ wait_for "settings: PATH folders" 10
 hook "text-settings:$work/settings.txt"; sleep 1
 grep -q "安装命令行工具：已停用" "$work/settings.txt" && grep -q "登录时启动：已停用" "$work/settings.txt" && ok "settings: both conveniences start off" || fail "settings: $(cat "$work/settings.txt")"
 grep -q "PATH 中可写入的文件夹：.*$work/bin" "$work/settings.txt" && ok "settings: a folder on the owner's PATH they can write is offered" || fail "settings: the PATH folders: $(cat "$work/settings.txt")"
-snap snap-settings settings
+snap snap settings
 hook "path-link:$work/bin"; sleep 1
 [ "$(readlink "$work/bin/pneuma-base")" = "$launcher" ] && env -i HOME="$fake_home" PATH="$work/bin:/usr/bin:/bin" pneuma-base --library "$lib" find books | grep -q "notes/books.md" && ok "安装命令行工具: a link on PATH, and pneuma-base runs in a terminal" || fail "the link on PATH: $(ls -l "$work/bin")"
 hook path-unlink; sleep 1

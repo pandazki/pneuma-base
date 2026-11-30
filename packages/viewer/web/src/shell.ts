@@ -49,7 +49,8 @@ type ShellMessage =
   | { type: 'machine-set'; key: 'appearance'; value: SchemeChoice }
   | { type: 'machine-set'; key: 'language'; value: LanguageChoice }
   | { type: 'machine-set'; key: 'ownerFiles' | 'desk' | 'login' | 'pathLink'; value: boolean }
-  | { type: 'settings' }
+  | { type: 'machine-set'; key: 'pathFolder'; value: string }
+  | { type: 'clipboard-guide' }
   | { type: 'preview'; paths: string[]; at: number }
   | { type: 'launch'; paths: string[] }
   | { type: 'reveal'; paths: string[] }

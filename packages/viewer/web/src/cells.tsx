@@ -47,7 +47,7 @@ const stop = (e: MouseEvent) => e.stopPropagation()
 export const wantsTab = (e: MouseEvent | KeyboardEvent) => e.metaKey || e.ctrlKey || ('button' in e && e.button === 1)
 
 /** Copies `value`, and says so for a moment. */
-function CopyButton({ value }: { value: string }) {
+export function CopyButton({ value }: { value: string }) {
   const [copied, setCopied] = useState(false)
   useEffect(() => {
     if (!copied) return

@@ -15,7 +15,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   private let tray = TrayPanel()
   private lazy var desk = DeskPanel(config: config)
   private let welcome = WelcomeWindow()
-  private var settings: SettingsWindow?
+  /// This machine's settings, drawn by the settings page of the window.
+  private var machine: MachineSettings?
   /// Whether the app may read the system's clipboard, and the window that leads the owner to let it.
   private let clipboard = ClipboardAccess()
   private lazy var guide = ClipboardGuide(access: clipboard)
@@ -105,7 +106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
       Log.line("clipboard guide: later")
     }
     guide.onClose = { [weak self] in
-      guard let self, !self.window.isOpen, !self.welcome.isOpen, self.settings?.isOpen != true else { return }
+      guard let self, !self.window.isOpen, !self.welcome.isOpen else { return }
       NSApp.setActivationPolicy(.accessory)
     }
     welcome.onChoose = { [weak self] choice in self?.chooseFolder(in: choice) }
@@ -169,19 +170,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
       self.prefs.pathLink = link
       self.prefs.save(self.config)
     }
-    let window = SettingsWindow(model: model, clipboard: clipboard)
-    window.onGuide = { [weak self] in self?.guide.show() }
-    window.onClose = { [weak self] in
-      guard let self, !self.window.isOpen, !self.welcome.isOpen, !self.guide.isOpen else { return }
-      NSApp.setActivationPolicy(.accessory)
-    }
-    settings = window
-    machineWatch = model.objectWillChange.sink { [weak self] _ in
+    machine = model
+    machineWatch = model.objectWillChange.merge(with: clipboard.objectWillChange).sink { [weak self] _ in
       DispatchQueue.main.async { MainActor.assumeIsolated { self?.tellMachine() } }
     }
   }
 
-  @objc func openSettings() { settings?.show() }
+  /// 设置…: the settings page of the window, this machine's settings at its top.
+  @objc func openSettings() {
+    guard hasLibrary else {
+      Task { await showWelcome() }
+      return
+    }
+    openWindow()
+    window.follow(link: ["view": "settings", "params": [String: String](), "target": "main"])
+  }
 
   /// The owner chose how the app looks: the window, the panel, the sheets and menus and the pages follow at once, and the choice is kept.
   private func setAppearance(_ choice: Appearance) {
@@ -190,7 +193,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     NSApp.appearance = choice.appearance
     tray.followAppearance()
     desk.followAppearance()
-    if settings?.model.appearance != choice { settings?.model.appearance = choice }
+    if machine?.appearance != choice { machine?.appearance = choice }
     Log.line("app: appearance \(choice.rawValue)")
   }
 
@@ -200,14 +203,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   private func setLanguage(_ choice: Language) {
     prefs.language = choice == .system ? nil : choice
     prefs.save(config)
-    if settings?.model.language != choice { settings?.model.language = choice }
+    if machine?.language != choice { machine?.language = choice }
     let spoken = choice.spoken
     Log.line("app: language \(choice.rawValue), speaking \(spoken.rawValue)")
     guard spoken != Speech.spoken else { return }
     Speech.speak(spoken)
     Speech.tell(config)
     NSApp.mainMenu = mainMenu()
-    settings?.retitle()
     window.retitle()
     server?.stop()
     server = nil
@@ -216,7 +218,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
   /// This machine's settings as the configuration page's rows draw them.
   private func machineState() -> [String: Any] {
-    guard let model = settings?.model else { return [:] }
+    guard let model = machine else { return [:] }
     return [
       "appearance": model.appearance.rawValue,
       "language": model.language.rawValue,
@@ -227,7 +229,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
       "loginNote": model.loginNote ?? NSNull(),
       "pathLink": model.link ?? NSNull(),
       "pathFolder": model.folder.isEmpty ? NSNull() : model.folder,
+      "pathFolders": model.folders ?? NSNull(),
+      "pathNote": model.pathNote ?? NSNull(),
+      "profileLine": model.profileLine,
+      "profileFile": model.profileFile,
       "launcherOnPath": model.launcherOnPath,
+      "launcher": model.launcher.path,
+      "clipboard": ["word": clipboard.word, "allowed": clipboard.effective == .allow],
     ]
   }
 
@@ -235,16 +243,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
   /// A row of the configuration page changed a setting of this machine.
   private func setMachine(_ key: String, _ value: Any?) {
-    guard let model = settings?.model else { return }
+    guard let model = machine else { return }
     switch key {
     case "appearance": if let word = value as? String, let choice = Appearance(rawValue: word) { model.appearance = choice }
     case "language": if let word = value as? String, let choice = Language(rawValue: word) { model.language = choice }
     case "ownerFiles": if let on = value as? Bool { model.ownerFiles = on }
     case "desk": if let on = value as? Bool { model.desk = on }
     case "login": if let on = value as? Bool { model.setLogin(on) }
+    case "pathFolder": if let dir = value as? String, model.folders?.contains(dir) == true { model.folder = dir }
     case "pathLink":
-      // Turning it on needs a folder on the owner's PATH: with none known yet, the settings window chooses one.
-      if value as? Bool == true { if model.folder.isEmpty { openSettings() } else { model.link(in: model.folder) } } else { model.unlink() }
+      // Turning it on needs a folder on the owner's PATH; with none, the page shows the line to add to the profile instead.
+      if value as? Bool == true { if !model.folder.isEmpty { model.link(in: model.folder) } } else { model.unlink() }
     default: Log.line("machine: no setting \(key)")
     }
     tellMachine()
@@ -693,10 +702,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     case "clipboard-guide": guide.show()
     case "panel-menu": showPanelMenu(at: CGPoint(x: (body["x"] as? NSNumber)?.doubleValue ?? 0, y: (body["y"] as? NSNumber)?.doubleValue ?? 0))
     case "machine":
-      settings?.model.refresh()
+      machine?.refresh()
       tellMachine()
     case "machine-set": if let key = body["key"] as? String { setMachine(key, body["value"]) }
-    case "settings": openSettings()
     default: break
     }
   }
@@ -822,7 +830,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     return item
   }
 
-  @objc private func toggleOwnerFiles() { settings?.model.ownerFiles.toggle() }
+  @objc private func toggleOwnerFiles() { machine?.ownerFiles.toggle() }
 
   private func deskItem() -> NSMenuItem {
     let item = NSMenuItem(title: L("在桌面上显示面板"), action: #selector(toggleDesk), keyEquivalent: "")
@@ -831,7 +839,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     return item
   }
 
-  @objc private func toggleDesk() { settings?.model.desk.toggle() }
+  @objc private func toggleDesk() { machine?.desk.toggle() }
 
   /// The guide to reading the clipboard, while the desktop panel, which reads it, is on and the system
   /// does not let the app read it yet (or only once the app opens again).
@@ -1026,14 +1034,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   /// `library:<folder>` (as if chosen in the first-launch window or 新建或打开资料库…), `drop:<path>`
   /// and `drop-window:<path>` (through the same code as a file dropped on the menu bar item or the
   /// window), `route:<fragment>` (the page's address fragment), `tray` (a click on the icon), `text:<file>` and `text-tray:<file>` (the page's text),
-  /// `snap:<file>`, `snap-tray:<file>`, `snap-welcome:<file>` and `snap-settings:<file>` (a picture of it), `text-welcome:<file>` (what the first-launch window offers),
+  /// `snap:<file>`, `snap-tray:<file>`, and `snap-welcome:<file>` (a picture of it), `text-welcome:<file>` (what the first-launch window offers),
   /// `capture:<file>` and `capture-tray:<file>` (a picture of the window, its sheet included, or the
   /// panel, as the screen shows them), `resize:<width>,<height>`, `panel-menu` (the panel's 「···」,
   /// kept for `menu-pick:` as the context menu is), `tray-room:<points>` (the room under the menu bar,
   /// as a small display gives it), `tray-fit:<file>` (whether every row of the panel can be seen),
   /// `sheet:<n>` (a click on the sheet's n-th button), `pick-answer:<path>` (what a pick of a file or
   /// folder of this machine answers from now on, the open panel not shown),
-  /// `settings` (the settings window), `path-link:<folder>` and `path-unlink` (as the 安装命令行工具
+  /// `settings` (the window's settings page), `path-link:<folder>` and `path-unlink` (as the 安装命令行工具
   /// switch does), `text-settings:<file>` (the settings in words), `eval:<js>` (runs it in the
   /// window's page and logs `eval: <the result as text>`; the checks post the page's messages with it),
   /// `menu-pick:<title>` (with hooks the context menu is not popped up, being modal: its entries are
@@ -1079,10 +1087,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         case "snap-welcome": self.welcome.snapshotForTest(to: file)
         case "text-welcome": try? self.welcome.textForTest.write(to: file, atomically: true, encoding: .utf8)
         case "settings": self.openSettings()
-        case "path-link": self.settings?.model.link(in: rest)
-        case "path-unlink": self.settings?.model.unlink()
-        case "text-settings": try? self.settings?.model.text.write(to: file, atomically: true, encoding: .utf8)
-        case "snap-settings": self.settings?.snapshotForTest(to: file)
+        case "path-link": self.machine?.link(in: rest)
+        case "path-unlink": self.machine?.unlink()
+        case "text-settings": try? self.machine?.text.write(to: file, atomically: true, encoding: .utf8)
         case "park": self.window.park()
         case "dark", "light", "system": Appearance(rawValue: verb).map(self.setAppearance)
         case "text-appearance": self.appearanceForTest(to: file)
@@ -1096,10 +1103,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         case "eval": self.window.evalForTest(rest)
         case "menu-pick": if !self.pickPanelMenu(rest) { self.files.pick(rest) }
         case "fake-placeholder": self.fakePlaceholders.insert(rest)
-        case "owner-files": self.settings?.model.ownerFiles = rest == "on"
+        case "owner-files": self.machine?.ownerFiles = rest == "on"
         case "capture": captureWindow(self.window.windowForTest, to: file)
         case "capture-tray": captureWindow(self.tray.windowForTest, to: file)
-        case "desk": self.settings?.model.desk = rest == "on"
+        case "desk": self.machine?.desk = rest == "on"
         case "text-desk": self.desk.textForTest(to: file)
         case "desk-size": self.desk.sizeForTest(rest)
         case "desk-open": self.desk.openForTest(rest)
