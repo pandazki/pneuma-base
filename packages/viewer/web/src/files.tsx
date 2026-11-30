@@ -9,6 +9,7 @@ import { Cloud, File, FileArchive, FileAudio, FileCode, FileImage, FileSpreadshe
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type DragEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from './api'
+import { confirmsInPlace } from './actions'
 import { BlockView } from './blocks'
 import { Menu, type MenuEntry } from './controls'
 import { ViewIcon } from './icons'
@@ -501,13 +502,24 @@ export function useFiles(block: Table): Files | null {
     [root],
   )
 
-  /** The library's own actions for these places: the table's for items, a row's own for one row; destructive ones last. */
+  /**
+   * The library's own actions for these places: the table's for items, a row's own for one row;
+   * destructive ones last. `confirm`: the question a menu of the page asks in place, before `confirmed`.
+   */
   const libraryActions = useCallback(
-    (on: Placed[]): { label: string; danger: boolean; run(): void }[] => {
+    (on: Placed[]): { label: string; danger: boolean; run(): void; confirm?: { question: string; label: string; confirmed(): void } }[] => {
       const each = block.each && on.length > 0 && on.every(isItem) ? block.each : null
       const fromEach = (each?.actions ?? []).filter((a) => a.inputs.length === 0 || on.length === 1).map((a) => ({ label: a.inputs.length > 0 ? `${a.label}…` : a.label, danger: a.tone === 'danger', run: () => void runEach(a, on) }))
       const renameIt = each?.rename && on.length === 1 ? [{ label: each.rename.label, danger: false, run: () => startRename(on[0] as Placed) }] : []
-      const own = on.length === 1 ? (on[0] as Placed).actions.map((a) => ({ label: a.inputs.length > 0 || a.confirm !== null ? `${a.label}…` : a.label, danger: a.tone === 'danger', run: () => void onAction(a) })) : []
+      const own =
+        on.length === 1
+          ? (on[0] as Placed).actions.map((a) => ({
+              label: a.inputs.length > 0 || a.confirm !== null ? `${a.label}…` : a.label,
+              danger: a.tone === 'danger',
+              run: () => void onAction(a),
+              ...(confirmsInPlace(a) ? { confirm: { question: a.confirm, label: a.label, confirmed: () => void onAction(a, {}, false, true) } } : {}),
+            }))
+          : []
       const session = on.length > 0 && on.every(isItem) ? [{ label: tr`用选中的 ${on.length} 个条目新建会话…`, danger: false, run: () => setSessionSelection({ paths: on.map((r) => r.place.path), ...(on.every((r) => r.place.token !== null) ? { tokens: on.map((r) => r.place.token ?? '') } : {}) }) }] : []
       const all = [...session, ...fromEach, ...renameIt, ...own]
       return [...all.filter((a) => !a.danger), ...all.filter((a) => a.danger)]
@@ -535,7 +547,7 @@ export function useFiles(block: Table): Files | null {
         { label: tr`复制路径`, onSelect: () => copyPaths(on) },
       ]
       const safe = own.filter((a) => !a.danger).map((a) => ({ label: a.label, onSelect: a.run }))
-      const danger = own.filter((a) => a.danger).map((a) => ({ label: a.label, danger: true, onSelect: a.run }))
+      const danger = own.filter((a) => a.danger).map((a) => (a.confirm ? { label: a.confirm.label, danger: true, confirm: a.confirm.question, onSelect: a.confirm.confirmed } : { label: a.label, danger: true, onSelect: a.run }))
       const entries: MenuEntry[] = [...lead, ...(safe.length > 0 ? ['separator' as const, ...safe] : []), ...(danger.length > 0 ? ['separator' as const, ...danger] : [])]
       setMenu({ at: { left: e.clientX, top: e.clientY }, entries })
     },

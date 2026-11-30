@@ -41,6 +41,7 @@ export default {
   "取消": "Cancel",
   // controls.tsx
   "{0}（{1}）": "{0} ({1})",
+  "确认{0}": "Confirm {0}",
   // detail.tsx
   "详情": "Details",
   "关闭 {0}": "Close {0}",

@@ -389,7 +389,7 @@ notes/plan.md：第三节的数字还没核对（claude-code）
 | 钩子 | 什么时候被调 | 拿到的 | 抛错时 |
 | --- | --- | --- | --- |
 | `observe` | 两个面的每次操作结束时，接受、拒绝、失败都调，按配置次序 | 一个事件（见下） | 列成那次操作的答复里这个插件的问题；操作本身失败时丢掉 |
-| `onPurged` | `archive purge` 删了条目之后；什么都没删就不调 | 被删的库内路径，都是 `_archive/…` | 列在 `archive purge` 的答复里 |
+| `onPurged` | 所有者删了条目之后：`archive purge`（都是 `_archive/…` 里的）或 `delete`（一个条目，资料库里或归档区里）；什么都没删就不调 | 被删的库内路径 | 列在命令答复的 `paths` 里 |
 | `onAdd` | `plugin enable` 启用它、说明重拼之后，一次；已经启用的再启用不调 | 上下文，`ctx.library` 里已经有它 | 列在 `plugin enable` 的答复里，照样启用 |
 | `onRemove` | `plugin disable` 停用它之前 | 上下文 | 列在答复里，不拦 |
 | `openDirs` | 登记一个没有标记的目录时，看一个不是条目的目录时（`inspect`、文件页、条目面板），和界面看资料库变没变时 | 上下文；答它的记录让哪些目录展开：某一层下面有它登记过的条目的目录，库内路径的列表 | 当它什么都没答，不列成问题 |
@@ -464,7 +464,7 @@ export default definePlugin({
 - `trail` 是从根起的一串 `Crumb`，页是一层层的文件夹时给：界面画成路径栏，代替标题和副标题，`show` 印上一层。
 - `open` 是一个开在面板里的链接（`target: 'panel'`），比如列表的第一行：界面打开这一页、面板关着、窗口放得下页和面板时，在面板里打开它，每到这一页一次；`show` 不印它。不是开在面板里的链接被去掉，记成问题。
 
-**自己的一种条目。** 一个插件可以认领名字以某个后缀结尾的带标记的目录，在 `presents` 里声明，每项 `{ suffix, icon, view, add? }`，例如链接插件的 `{ suffix: '.link', icon: 'link', view: 'link.item' }`。文件页、归档页和条目面板给这种目录画 `icon`，不标项数；页里双击或打开它，主面板显示插件的页 `view`，参数 `path` 是它的库内路径；条目面板里，这个插件 `onItemView` 的一节排在最前，代替目录的第一层。`add(dir)` 答一列动作，作为图标按钮放在文件页头上「从本机添加」的旁边，`dir` 是当前文件夹，在根目录时是 null。几个插件认领同一个后缀时，配置里靠前的算数。溯源插件给桌面面板的「在主窗口中打开」也用 `view`。这种条目指着资料库外的文件时（比如链接插件的文件夹链接），`file(path, file, ctx)` 答 `file` 这个名字对应的本机文件的绝对路径，不是时答 null；页上的 `preview` 块带上 `file`，就从这里取内容画出来，别的文件读不到。`card(path, ctx)` 答这个条目单独、画得很小时的样子（桌面面板）：`{ title, shows, opens, picture?, icon?, about? }`，`title` 是名字，`shows` 是它里面的一个文件，画在它的位置上，`opens` 是它指着的资料库外的地方（http 或 https 的地址，或这台机器上的文件夹），「在默认应用中打开」打开它；`shows`、`opens` 可以是 null。`picture`、`icon` 是它里面的图片文件，画得小的地方用它们代表它：`picture` 是条目块的图，`icon` 在没有 `picture` 时铺在自己的颜色上当图，也放在它的名字旁边；`about` 用一两句话说它是什么。活动、首页和桌面面板的动态里，说的是这种条目的那一行带 `title`（`FeedRow.title`），画在文件名的位置上。别的插件用 `ctx.tools.presented(path)` 拿到某个条目的图标、打开它的页和这张卡，`card` 由认领它的插件用自己的上下文答。
+**自己的一种条目。** 一个插件可以认领名字以某个后缀结尾的带标记的目录，在 `presents` 里声明，每项 `{ suffix, icon, view, add? }`，例如链接插件的 `{ suffix: '.link', icon: 'link', view: 'link.item' }`。文件页、归档页和条目面板给这种目录画 `icon`，不标项数；页里双击或打开它，主面板显示插件的页 `view`，参数 `path` 是它的库内路径；条目面板里，这个插件 `onItemView` 的一节排在最前，代替目录的第一层。`add(dir)` 答一列动作，作为图标按钮放在文件页头上「从本机添加」的旁边，`dir` 是当前文件夹，在根目录时是 null。几个插件认领同一个后缀时，配置里靠前的算数。溯源插件给桌面面板的「在主窗口中打开」也用 `view`。这种条目指着资料库外的文件时（比如链接插件的文件夹链接），`file(path, file, ctx)` 答 `file` 这个名字对应的本机文件的绝对路径，不是时答 null；页上的 `preview` 块带上 `file`，就从这里取内容画出来，别的文件读不到。`card(path, ctx)` 答这个条目单独、画得很小时的样子（桌面面板）：`{ title, shows, opens, picture?, icon?, about? }`，`title` 是名字，`shows` 是它里面的一个文件，画在它的位置上，`opens` 是它指着的资料库外的地方（http 或 https 的地址，或这台机器上的文件夹），「在默认应用中打开」打开它；`shows`、`opens` 可以是 null。`picture`、`icon` 是它里面的图片文件，画得小的地方用它们代表它：`picture` 是条目块的图，`icon` 在没有 `picture` 时铺在自己的颜色上当图，也放在它的名字旁边；`about` 用一两句话说它是什么。`deletes` 用一句话说删除一个这种条目只删什么，在它代表的东西留在原处时写（链接：「只删除资料库中的链接和它的摘要、快照，链接指向的网页或文件夹保持不变。」）；所有者删除之前，页面问的就是这句，没有它时页面说永久删除。活动、首页和桌面面板的动态里，说的是这种条目的那一行带 `title`（`FeedRow.title`），画在文件名的位置上。别的插件用 `ctx.tools.presented(path)` 拿到某个条目的图标、打开它的页和这张卡，`card` 由认领它的插件用自己的上下文答。
 
 **条目面板里的一节。** 一个条目在右侧面板打开时，内核按配置次序调每个插件的 `onItemView(路径, ctx, 面板)`。`面板` 是 `{ params, size }`：面板的参数和一页几行，节里的长列表按它分页（`Paging`，`target: 'panel'`，各用一个 `name`）。答的 `{ title, blocks, actions? }` 盖上插件名，排在内核的头一行之后、文件的内容和事实之前；答 `null` 就没有这一节。`actions` 是对这个条目的动作，不放在节里，并进面板的头，排在归档和移动之后，照 4.4 的 `Action` 画：`as: 'primary'` 的是面板唯一的主按钮。路径上没有条目也调；只在归档区的条目，路径是 `_archive/…`；内核自己的文件不调。带标记的目录的面板列出里面的文件，每个文件也有自己的面板：这时 `onItemView` 拿到那个文件的库内路径，比如 `site/index.html`；面板里没有归档按钮，因为目录只能整个归档。
 
@@ -943,7 +943,7 @@ export default definePlugin({ contract: CONTRACT, name: pluginName('copy'), cogn
 
 一个名字在一条命令里只出现一次。`run` 收到的值：必填的是文字，可省的可能是 `null`，`list` 和 `many` 是列表，`boolean` 是 `true` 或 `false`。值去掉两头空白，空的算没给，所以表单里留空的一项等于没写。少了、多了、不认识、格式不对、不在可选的值里，内核都以 `usage` 拒绝。
 
-内核自己的命令 `KERNEL_COMMAND_NAMES` 是 `grant create`、`grant revoke`、`plugin enable`、`plugin disable`、`plugin backfill`、`skill install`、`archive purge`、`plugin install`、`plugin uninstall`、`plugin list`、`secret set`、`secret list`、`secret remove`、`agent detect`、`agent connect`、`agent disconnect`、`agent list`、`launcher install`、`request list`、`request approve`、`request decline`、`ignore list`、`ignore add`、`ignore remove`、`storage list`、`storage install`、`storage remove`、`storage update`、`pair list`、`pair allow`、`pair decline`。
+内核自己的命令 `KERNEL_COMMAND_NAMES` 是 `grant create`、`grant revoke`、`plugin enable`、`plugin disable`、`plugin backfill`、`skill install`、`archive purge`、`delete`、`plugin install`、`plugin uninstall`、`plugin list`、`secret set`、`secret list`、`secret remove`、`agent detect`、`agent connect`、`agent disconnect`、`agent list`、`launcher install`、`request list`、`request approve`、`request decline`、`ignore list`、`ignore add`、`ignore remove`、`storage list`、`storage install`、`storage remove`、`storage update`、`pair list`、`pair allow`、`pair decline`。
 
 ### 4.4 块
 
@@ -1374,7 +1374,7 @@ for (const line of await syncProject(process.cwd(), at === -1 ? undefined : proc
 | `cognition` | 认知段以「## <功能>：<用法>」开头，第一句为「此资料库已启用**<标题>**插件。」，命令示例写成 pneuma-base @{{授权的名字}} …，仅使用 {{授权的名字}} 这一个占位符，不重复内核负责的规则 | 读认知段；许诺、不该做的事这些查不了的，列成提醒 |
 | `languages` | 说不止一种语言的插件，在 src/locales/ 中为代码所用语言以外的两种语言各有一个目录：代码经 tr 说的每个键都有译文，译文的占位符与键相同，没有代码已不再说的键；src/ 中给 Agent 读的每个文本文件在 src/<语言>/ 中有同名的译文，{{…}} 标记相同 | 读插件项目（插件目录或它的上一层）的 `src/`；没有 `src/locales/` 时只给一条提醒 |
 | `examples` | 认知段中的每条命令示例，在新资料库上完成准备步骤后，按原样在 Agent 会话中运行，退出码为 0 | 另一个新资料库：启用插件，新建授权 `conformance` 给 `conformance-agent`，跑 `setup`，再在 `cwd` 里用 `/bin/sh` 一条一条跑示例，`{{授权的名字}}` 换成 `conformance`，环境里有 `PNEUMA_BASE_SESSION`。每条示例各开一个 shell，按次序跑 |
-| `hooks` | 每个钩子在空资料库上和每个基本命令之后均不抛出错误，答复中没有该插件报告的问题；登记资料库中已有的文件（插件收到的内容哈希为 null，凭 now.token 识别）和登记目录第一层的未登记文件（插件收到一次 register-files）时同样如此 | 空资料库（`init --bare`）上：`plugin enable`、找、查、看一个不在的路径、每种「说」不带和带路径、`plugin disable` 再启用。`setup` 之后启用检查自己的插件 `conformance-opener`，它只有 `openDirs`，答 `conformance/open`；再一遍脚本：放一个文件、放一个目录、登记一个直接写进资料库里的文件、在 `conformance/open` 里直接写两个散文件再登记这个目录、找、看、每种「说」、查、同一路径放不同的内容、移动、归档、取消归档、归档一个目录、清空归档、每条参数都可省的 `readOnly` 所有者命令。agent 是 `conformance-agent`，用 `--as`，不带授权；所有者命令以所有者身份跑 |
+| `hooks` | 每个钩子在空资料库上和每个基本命令之后均不抛出错误，答复中没有该插件报告的问题；登记资料库中已有的文件（插件收到的内容哈希为 null，凭 now.token 识别）和登记目录第一层的未登记文件（插件收到一次 register-files）时同样如此 | 空资料库（`init --bare`）上：`plugin enable`、找、查、看一个不在的路径、每种「说」不带和带路径、`plugin disable` 再启用。`setup` 之后启用检查自己的插件 `conformance-opener`，它只有 `openDirs`，答 `conformance/open`；再一遍脚本：放一个文件、放一个目录、登记一个直接写进资料库里的文件、在 `conformance/open` 里直接写两个散文件再登记这个目录、找、看、每种「说」、查、同一路径放不同的内容、移动、归档、取消归档、在文件页上删除一个文件、归档一个目录、清空归档、每条参数都可省的 `readOnly` 所有者命令。agent 是 `conformance-agent`，用 `--as`，不带授权；所有者命令以所有者身份跑 |
 | `writes` | 插件只写入资料库中自己的目录 .pneuma-base/<插件名称>/；不改写、不删除其中已有的文件（声明为配置的文件、缓存目录和破坏性所有者命令除外）；生成视图和条目面板中的分节时不写入任何内容 | 空资料库上和脚本里的每一步前后比资料库的快照：每个路径，文件的哈希、inode、修改时间，存储自己用的 `.pneuma-base/` 下的 `tmp`、`cache`、`holds`、`trash` 除外。脚本最后以所有者身份跑每条参数都可省的破坏性所有者命令，像人在界面里点了确认那样，它只许改自己的目录；要参数的列成提醒。脚本跑完之后开每个视图和条目面板，前后再比，这时什么都不能变 |
 | `bounded` | 插件只向存储查询自身记录指向的位置，每次只取一页：一个钩子或命令中，对资料库内容的一览和探查合计不超过 1000 条；未登记的目录只在目录本身做有预算的探查，不做一览、不获取内容、不读取，其下的位置一概不查询 | 读工具日志（`sandbox.toolLog`）。脚本跑之前在资料库根放两个未登记的目录：`conformance-heap`（1200 个文件）和 `conformance-locked`（谁都读不了，查完还原权限）。空资料库上和脚本里的每一步、每个视图和条目面板，按规则看这一步新记的行；探查这两个目录本身可以 |
 | `cache` | 删除缓存不丢失任何信息：删除插件在本机的缓存目录、声明为缓存的目录和其记录区的行，前后 find、inspect、check 的答复相同 | 找、看、查各问两遍，删掉缓存（连同存储缓存区里它的行）再问一遍。两遍就答得不一样的，没法比，列成提醒 |
@@ -1518,7 +1518,7 @@ pneuma-base plugin uninstall marks
 | `statements` | 列表，每项是不空的文字，不重复 |
 | `ownerCommands` | 列表，每项有文字的 `summary`、真假的 `destructive` 和 `ownerOnly`、函数 `run`，`readOnly` 和 `setup` 没有或是真假，`askable` 没有或是 `false`，名字以 `<插件名> ` 开头、不是内核的命令、不重复，参数表合 4.3，`act` 合 3.4 |
 | `views` | 没有，或列表，每项 `{ id, title, icon, nav, filters }`，可以带 `ownerOnly`、`home` 和 `desk`（真假）、`with`（文字），`title` 和 `icon` 是文字，`nav` 是真假，`filters` 是列表，`id` 以 `<插件名>.` 开头、不重复 |
-| `presents` | 没有，或列表，每项 `{ suffix, icon, view }`，可以带 `add`、`file`、`card`（函数），`suffix` 是以点开头的文字，`view` 是它自己的一个视图的 `id` |
+| `presents` | 没有，或列表，每项 `{ suffix, icon, view }`，可以带 `add`、`file`、`card`（函数）和 `deletes`（一句话），`suffix` 是以点开头的文字，`view` 是它自己的一个视图的 `id` |
 | `probes` | 没有，或列表，每项 `{ name, applies, run }`，可以带 `every`（不小于 60 的秒数）和 `patience`（不小于 0 的天数），`name` 以小写字母开头、只用小写字母、数字和连字符、不重复，`applies` 和 `run` 是函数 |
 | `looks` | 没有，或列表，每项 `{ name, title, accepts, look }`，`name` 以小写字母开头、只用小写字母、数字和连字符、不重复，`title` 是文字，`accepts` 和 `look` 是函数 |
 | `secrets` | 没有，或列表，每项 `{ name, description }`，可以带 `title`（文字）和 `optional`（真假），`name` 合 `SECRET_NAME`，不重复 |

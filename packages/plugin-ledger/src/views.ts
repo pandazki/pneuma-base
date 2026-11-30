@@ -283,7 +283,7 @@ export function factLine(lookup: Lookup, f: Fact): string {
     case 'item.basis':
       return tr`补充 ${pathOf(lookup, f.item)} 的依据`
     case 'item.remove':
-      return tr`${pathOf(lookup, f.item)} 已随清空归档删除`
+      return f.command === 'delete' ? tr`${pathOf(lookup, f.item)} 已删除` : tr`${pathOf(lookup, f.item)} 已随清空归档删除`
     case 'owner.op':
       return commandText(f)
     case 'request':

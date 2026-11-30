@@ -439,6 +439,7 @@ export default {
   "取消归档 {0}{1}": "Unarchived {0}{1}",
   "移动 {0} → {1}{2}": "Moved {0} → {1}{2}",
   "补充 {0} 的依据": "Added basis for {0}",
+  "{0} 已删除": "{0} deleted",
   "{0} 已随清空归档删除": "{0} deleted when the archive was emptied",
   "请求所有者执行 {0}：{1}": "Asked the owner to run {0}: {1}",
   "撤回请求 {0}：{1}": "Withdrew request {0}: {1}",

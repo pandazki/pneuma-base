@@ -141,7 +141,7 @@ describe('the kernel’s pages', () => {
     expect(rows[1]).toMatchObject({ cells: { name: { text: 'old', icon: 'package', tag: { text: '3 项' } } } })
     expect(rows[2]?.place).toMatchObject({ path: '_archive/old.md', kind: 'file' })
     expect(tableOf(await show(f, 'archive', { dir: '_archive/d' })).rows).toMatchObject([
-      { key: '_archive/d/old.md', cells: { name: { text: 'd/old.md' } }, actions: [{ call: { face: 'agent', verb: 'archive', request: { kind: 'unarchive', path: '_archive/d/old.md' } } }] },
+      { key: '_archive/d/old.md', cells: { name: { text: 'd/old.md' } }, actions: [{ call: { face: 'agent', verb: 'archive', request: { kind: 'unarchive', path: '_archive/d/old.md' } } }, { tone: 'danger', confirm: expect.stringContaining('old.md'), call: { face: 'owner', command: 'delete', args: { positional: ['_archive/d/old.md'] } } }] },
     ])
     expect(r.blocks[0]).toMatchObject({ kind: 'actions', head: true, actions: [{ tone: 'danger', confirm: expect.any(String), call: { face: 'owner', command: 'archive purge' } }] })
     expect(shown(await show(f, 'archive', { dir: '_archive/t/u' })).trail?.map((c) => [c.label, c.link.params.dir ?? null])).toEqual([
@@ -242,12 +242,13 @@ describe('the item panel', () => {
     const r = shown(await show(f, 'item', { path: 'a.md' }))
     expect(kinds(r.blocks)).toEqual(['actions', 'section', 'section'])
     expect(r).toMatchObject({ icon: 'file', title: 'a.md', subtitle: 'a.md' })
-    // Archive and move are the panel's head, each an icon with its key.
+    // Archive and move are the panel's head, each an icon with its key; deleting it for good is in its 「···」, asking first.
     expect(r.blocks[0]).toMatchObject({
       head: true,
       actions: [
         { as: 'icon', key: 'e', call: { verb: 'archive', request: { kind: 'archive', path: 'a.md' } } },
         { as: 'icon', key: 'm', inputs: [{ name: 'to', value: 'a.md' }], call: { verb: 'put', request: { kind: 'move', from: 'a.md', to: '{to}' } } },
+        { as: 'menu', tone: 'danger', confirm: expect.stringContaining('永久删除 a.md'), call: { face: 'owner', command: 'delete', args: { positional: ['a.md'] } } },
       ],
     })
     expect(r.blocks[1]).toMatchObject({ collapse: 'open', blocks: [{ kind: 'preview', path: 'a.md' }] })
@@ -257,7 +258,7 @@ describe('the item panel', () => {
 
     f.write('_archive/c.md', 'c')
     for (const path of ['c.md', '_archive/c.md']) {
-      expect(shown(await show(f, 'item', { path })).blocks.slice(0, 2), path).toMatchObject([{ kind: 'actions', head: true, actions: [{ call: { request: { kind: 'unarchive', path: '_archive/c.md' } } }] }, { kind: 'text' }])
+      expect(shown(await show(f, 'item', { path })).blocks.slice(0, 2), path).toMatchObject([{ kind: 'actions', head: true, actions: [{ call: { request: { kind: 'unarchive', path: '_archive/c.md' } } }, { call: { face: 'owner', command: 'delete', args: { positional: ['_archive/c.md'] } } }] }, { kind: 'text' }])
     }
     f.write('b.md', 'b')
     const back = shown(await show(f, 'item', { path: '_archive/b.md' }))

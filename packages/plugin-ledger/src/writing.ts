@@ -241,9 +241,12 @@ export const archiveSide = (from: LibraryPath, to: LibraryPath) => {
   return a === b ? null : b ? ('in' as const) : ('out' as const)
 }
 
-/** The library paths an archive purge deleted, from its answer. */
+/** The owner commands that delete items, each naming them in its answer's `paths`. */
+export const DELETING: ReadonlySet<string> = new Set(['archive purge', 'delete'])
+
+/** The library paths the owner deleted, `archive purge` or `delete`, from its answer. */
 export function purged(event: Extract<Event, { face: 'owner' }>): LibraryPath[] {
-  if (event.command !== 'archive purge' || event.result.outcome !== 'done') return []
+  if (!DELETING.has(event.command) || event.result.outcome !== 'done') return []
   const paths = (event.result.data as { paths?: unknown } | undefined)?.paths
   return Array.isArray(paths) ? paths.filter((p): p is LibraryPath => typeof p === 'string') : []
 }

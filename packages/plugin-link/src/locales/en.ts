@@ -52,6 +52,7 @@ export default {
   "链接": "Links",
   "收藏网页和本机文件夹": "Keep web pages and local folders",
   "链接是内容留在原处的条目：一个网页，或本机的一个文件夹。资料库只看一眼目标，记下标题和状态，不复制内容；摘要和快照由 Agent 写入。": "A link is an item whose content stays where it is: a web page, or a folder on this machine. The library looks at the target once and records its title and state, without copying the content. An agent writes the summary and the snapshots.",
+  "只删除资料库中的链接和它的摘要、快照，链接指向的网页或文件夹保持不变。": "Only the link and its summary and snapshots are deleted from the library; the web page or folder it points to stays as it is.",
   "此资料库中其他插件提供的查看方式：{0}。": "Looks other plugins offer in this library: {0}.",
   "、": ", ",
   "链接中已有的摘要和快照被替换时，由溯源插件保留为历史副本": "When a link's existing summary or snapshot is replaced, the Provenance plugin keeps it as a copy",

@@ -71,14 +71,28 @@ export function ActionButton({ action, small = false, primary = false, bare = fa
   )
 }
 
-/** The 「···」 of a region: its actions as menu entries, the dangerous ones after a line. `run`: what choosing one does, else running it. */
+/** Whether a dangerous action's question is asked where it is chosen, a second click confirming it, rather than in a dialog. */
+export const confirmsInPlace = (a: Action): a is Action & { confirm: string } => a.tone === 'danger' && a.confirm !== null && a.inputs.length === 0
+
+/**
+ * The 「···」 of a region: its actions as menu entries, the dangerous ones after a line. `run`: what
+ * choosing one does, else running it; a dangerous one with a question asks it in the menu.
+ */
 export function MoreMenu({ actions, label = tr`更多`, run }: { actions: readonly Action[]; label?: string; run?: (action: Action) => void }) {
   const { onAction } = useEnv()
   if (actions.length === 0) return null
   const entries: MenuEntry[] = []
   actions.forEach((a, i) => {
     if (a.tone === 'danger' && i > 0 && actions[i - 1]?.tone !== 'danger') entries.push('separator')
-    entries.push({ label: a.label, icon: a.icon ? <ViewIcon name={a.icon} /> : undefined, keys: a.key?.toUpperCase(), danger: a.tone === 'danger', onSelect: () => (run ? run(a) : void onAction(a)) })
+    const inPlace = run === undefined && confirmsInPlace(a)
+    entries.push({
+      label: a.label,
+      icon: a.icon ? <ViewIcon name={a.icon} /> : undefined,
+      keys: a.key?.toUpperCase(),
+      danger: a.tone === 'danger',
+      ...(inPlace ? { confirm: a.confirm } : {}),
+      onSelect: () => (run ? run(a) : void onAction(a, {}, false, inPlace)),
+    })
   })
   // The menu opens inside a row that may open something on a click: what is chosen in it stays in it.
   return (

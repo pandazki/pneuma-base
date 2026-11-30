@@ -14,7 +14,7 @@ import { answered, shown, type Shown } from './plugin-views.js'
 import { storageOf } from './storage.js'
 import { enclosingBundle, whatIsOne } from './items.js'
 import { isObject } from './call.js'
-import { elsewhereText, field, folderLink, IMAGE, itemLink, kernelAction, modified, nameOf, placeholderOf, sizeText, when } from './view-parts.js'
+import { deleteAction, elsewhereText, field, folderLink, IMAGE, itemLink, kernelAction, modified, nameOf, placeholderOf, sizeText, when } from './view-parts.js'
 import type { ViewerCall } from './viewer.js'
 import { isDescribed, isFailure, sentences, type Action, type Block, type Cell, type Context, type FileFacts, type LibraryPath, type PluginName, type PluginProblem, type TableRow } from '@pneuma-base/sdk'
 import { tr } from './tr.js'
@@ -225,7 +225,7 @@ async function placePanel(ctx: Context, path: LibraryPath, params: Record<string
 
 /**
  * One item of the library, in a fixed order: what can be done with it, in the panel's head: archive
- * or take back and move, then each plugin's actions; that it is archived, when it is; a file's preview
+ * or take back and move, then each plugin's actions, and deleting it in the 「···」; that it is archived, when it is; a file's preview
  * or a bundle's first level, first, as what the item is; what each plugin knows about it; its facets
  * and its record, folded. A
  * file inside a bundle names the bundle and offers no archive: the bundle changes only as a whole. A
@@ -237,7 +237,7 @@ export async function itemPage(params: Record<string, string>, { ctx }: ViewerCa
   const facts = target === '' ? null : ((await fileFacts(root, target)) ?? (await takenBack(root, target)))
   const path = facts?.path ?? parseLibraryPath(root, target)
   const known = path === null || regionOf(path) === 'kernel' ? { blocks: [], lead: [], actions: [], problems: [] } : await pluginSections(ctx, path, callableIn(ctx.library), { params, size: rows })
-  const head = (own: Action[]): Block[] => (own.length + known.actions.length > 0 ? [{ kind: 'actions', actions: [...own, ...known.actions], head: true }] : [])
+  const head = (own: Action[], last: Action[] = []): Block[] => (own.length + known.actions.length + last.length > 0 ? [{ kind: 'actions', actions: [...own, ...known.actions, ...last], head: true }] : [])
   if (!facts) {
     const place = path === null || regionOf(path) !== 'content' ? null : await placePanel(ctx, path, params, rows, known)
     if (place !== null) return place
@@ -246,11 +246,12 @@ export async function itemPage(params: Record<string, string>, { ctx }: ViewerCa
   }
   const original = facts.archived ? (originalPath(facts.path) ?? facts.path) : facts.path
   const bundle = facts.kind === 'file' ? await enclosingBundle(storageOf(root), facts.path) : null
-  const own = bundle !== null ? [] : facts.archived ? [archiveAction('unarchive', facts.path)] : [archiveAction('archive', original), moveAction(original)]
   const presented = facts.kind === 'bundle' ? presentedAt(ctx.library, facts.path) : null
+  const own = bundle !== null ? [] : facts.archived ? [archiveAction('unarchive', facts.path)] : [archiveAction('archive', original), moveAction(original)]
+  const last = bundle !== null ? [] : [deleteAction(facts.path, facts.kind, presented)]
   const icon = presented?.icon ?? (facts.kind === 'bundle' ? 'package' : IMAGE.test(original) ? 'image' : 'file')
   const sections = await itemSections(ctx, facts, bundle, params, rows)
   // A plugin that presents the item shows what it is, in place of the bundle's first level.
   const content = known.lead.length > 0 ? known.lead : sections.content
-  return { ...shown(posix.basename(original), facts.path, [...head(own), ...departure(facts), ...content, ...known.blocks, ...sections.facts], known.problems), icon }
+  return { ...shown(posix.basename(original), facts.path, [...head(own, last), ...departure(facts), ...content, ...known.blocks, ...sections.facts], known.problems), icon }
 }

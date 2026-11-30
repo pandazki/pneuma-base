@@ -301,6 +301,11 @@ async function checkLibrary(p: Plugin, install: Install, options: ConformanceOpt
       if (action === null) throw new Error('归档页没有「清空归档」')
       return (await viewer.act(action)).result
     }
+    const remove = async (path: string) => {
+      const action = await deleteAction(viewer, path)
+      if (action === null) throw new Error(`文件页没有 ${path} 的「删除」`)
+      return (await viewer.act(action)).result
+    }
     const script: Step[] = [
       { what: 'put 文件', touches: ['conformance/note.md'], run: () => agent(['put', '-', '--to', 'conformance/note.md', '--generated', '--note', '符合性检查'], '# 符合性检查\n\n一段文字。\n') },
       { what: 'put 目录', touches: ['conformance/site'], run: () => agent(['put', 'site', '--to', 'conformance/site', '--generated']) },
@@ -329,6 +334,7 @@ async function checkLibrary(p: Plugin, install: Install, options: ConformanceOpt
       { what: 'put 移动', touches: ['conformance/note.md', 'conformance/moved.md'], run: () => agent(['put', 'conformance/note.md', '--to', 'conformance/moved.md']) },
       { what: 'archive', touches: ['conformance/moved.md', '_archive/conformance/moved.md'], run: () => agent(['archive', 'conformance/moved.md']) },
       { what: 'unarchive', touches: ['conformance/moved.md', '_archive/conformance/moved.md'], run: () => agent(['unarchive', 'conformance/moved.md']) },
+      { what: 'delete（onPurged）', touches: ['conformance/moved.md'], run: () => remove('conformance/moved.md') },
       { what: '归档目录', touches: ['conformance/site', '_archive/conformance/site'], run: () => agent(['archive', 'conformance/site']) },
       { what: 'archive purge（onPurged）', touches: ['_archive'], run: purge },
       ...p.ownerCommands.filter((c) => c.readOnly === true && callable(c)).map((c): Step => ({ what: `所有者命令 ${c.name}`, touches: [], run: () => owner(c.name.split(' ')) })),
@@ -487,6 +493,15 @@ async function purgeAction(viewer: Viewer) {
   const page = await viewer.view('archive')
   if (page.outcome !== 'shown') return null
   return allBlocks(page.blocks).flatMap(actionsOf).find((a) => a.call.face === 'owner' && a.call.command === 'archive purge') ?? null
+}
+
+/** The files page's delete action for the item at `path`, in its row, as the person chooses it. */
+async function deleteAction(viewer: Viewer, path: string) {
+  const dir = path.slice(0, path.lastIndexOf('/'))
+  const page = await viewer.view('files', dir === '' ? {} : { dir })
+  if (page.outcome !== 'shown') return null
+  const rows = allBlocks(page.blocks).flatMap((b) => (b.kind === 'table' ? b.rows : []))
+  return rows.find((r) => r.key === path)?.actions.find((a) => a.call.face === 'owner' && a.call.command === 'delete') ?? null
 }
 
 function allBlocks(blocks: readonly Block[]): Block[] {
