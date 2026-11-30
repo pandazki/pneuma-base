@@ -123,11 +123,16 @@ export function sceneTask(scene: SceneRow): string | null {
   return commands.length > 0 ? tr`${prefix}：${commands.join(tr`、`)}` : null
 }
 
+/** Only an agent's work has an original client to resume in. */
+export function sceneSource(scene: SceneRow | undefined): Pick<Cell, 'sessionSource'> {
+  return scene?.actors.some(a => a.kind === 'agent') ? { sessionSource: 'scene:' + scene.id } : {}
+}
+
 /** A scene as a link: what it was doing, else its short id; with how to open its conversation again while that is on this machine. */
 export function sceneCell(lookup: Lookup, id: SceneId): Cell {
   const scene = lookup.scenes.get(id)
   const task = scene ? sceneTask(scene) : null
-  return { text: task ?? tr`场景 ${shortScene(id)}`, link: sceneLink(id), sessionSource: `scene:${id}` }
+  return { text: task ?? tr`场景 ${shortScene(id)}`, link: sceneLink(id), ...sceneSource(scene) }
 }
 
 // ---- the owner's operations: each a call to one of the two faces ----

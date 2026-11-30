@@ -8,7 +8,7 @@ import { archived, type SceneRow } from './model.js'
 import { counters, lookupOf } from './queries.js'
 import type { Records } from './rows.js'
 import { statusCounts } from './status-page.js'
-import { ACTIVITY_VIEW, actorMark, grantCell, itemLink, ME, SCENE_VIEW, SCENES_VIEW, sceneCell, sceneTask, sceneLink, STATUS_VIEW, WHO_OPTIONS } from './ui.js'
+import { ACTIVITY_VIEW, actorMark, grantCell, itemLink, ME, SCENE_VIEW, SCENES_VIEW, sceneCell, sceneSource, sceneTask, sceneLink, STATUS_VIEW, WHO_OPTIONS } from './ui.js'
 import { actorNames, factLine, shortScene, when, whereConversation, type Lookup, type StatusList } from './views.js'
 import { actNow, commandNow, objectNow, saidKind } from './words.js'
 import { tr } from './tr.js'
@@ -148,7 +148,7 @@ function sceneGroups(lookup: Lookup, acts: readonly Fact[], grants: readonly Gra
       else groups.push({ title: '', count: null, rows: [row] })
       continue
     }
-    groups.push({ title: sceneTitle(lookup, scene), count: members.length, link: sceneLink(scene), rows: members.map((f) => factRow(lookup, f, grants, false)), sessionSource: `scene:${scene}` })
+    groups.push({ title: sceneTitle(lookup, scene), count: members.length, link: sceneLink(scene), rows: members.map((f) => factRow(lookup, f, grants, false)), ...sceneSource(lookup.scenes.get(scene)) })
   }
   return groups
 }
@@ -272,7 +272,7 @@ export async function scenesAnswer(records: Read, params: Record<string, string>
     const others = actorNames(scene.actors.filter((a) => a !== lead && a.name !== lead.name), ME)
     const touched = scene.touched - scene.puts
     const meta: Cell[] = [
-      { text: scene.puts > 0 ? tr`添加 ${scene.puts} 个条目` : touched > 0 ? tr`修改 ${touched} 个条目` : tr`无新增条目`, muted: true, sessionSource: `scene:${scene.id}` },
+      { text: scene.puts > 0 ? tr`添加 ${scene.puts} 个条目` : touched > 0 ? tr`修改 ${touched} 个条目` : tr`无新增条目`, muted: true, ...sceneSource(scene) },
       ...(others ? [{ text: tr`另有 ${others}`, muted: true }] : []),
     ]
     return { key: scene.id, at: scene.first, actor: actorMark(lead, grants), text: sceneTask(scene) ?? tr`场景 ${shortScene(scene.id)}`, meta, link: sceneLink(scene.id) }
@@ -342,12 +342,12 @@ export async function sceneAnswer(records: Read, scene: SceneRow, conversation: 
         fields: [
           { label: tr`执行者`, value: { text: actorNames(scene.actors, ME) } },
           ...(scene.cwds.length > 0 ? [{ label: tr`位置`, value: { text: scene.cwds.map((d) => shortDir(d, 36)).join(tr`、`), mono: true, muted: true } }] : []),
-          { label: tr`场景编号`, value: { text: scene.id, mono: true, muted: true, sessionSource: `scene:${scene.id}` } },
+          { label: tr`场景编号`, value: { text: scene.id, mono: true, muted: true, ...sceneSource(scene) } },
         ],
       },
     ],
   }
-  return { title: sceneTask(scene) ?? tr`场景 ${shortScene(scene.id)}`, subtitle: `${actorNames(scene.actors, ME)} · ${when(scene.first)}`, blocks: [{ kind: 'fields', fields: [{ label: tr`场景`, value: { text: scene.id, sessionSource: `scene:${scene.id}` } }] }, ...figures, ...(talk.length > 0 ? [{ kind: 'fields' as const, fields: talk }] : []), feed, record] }
+  return { title: sceneTask(scene) ?? tr`场景 ${shortScene(scene.id)}`, subtitle: `${actorNames(scene.actors, ME)} · ${when(scene.first)}`, blocks: [{ kind: 'fields', fields: [{ label: tr`场景`, value: { text: scene.id, ...sceneSource(scene) } }] }, ...figures, ...(talk.length > 0 ? [{ kind: 'fields' as const, fields: talk }] : []), feed, record] }
 }
 
 /** The answer when no single scene has the id or prefix asked for. */

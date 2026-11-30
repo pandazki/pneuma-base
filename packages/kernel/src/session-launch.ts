@@ -3,7 +3,7 @@ import type { PluginTable, ProvenanceArg, ProvenanceOpenRule } from '@pneuma-bas
 import { directory, localLaunchSystem, removeTerminalHelper, terminalCall, terminalHelper, type Command, type LaunchSystem } from './launch-system.js'
 import { launchPreferences, writeLaunchDefault } from './launch-preferences.js'
 import { asRecord, provenanceRule, targetForRule, validOpenId } from './provenance-rules.js'
-import { homeOf, type Env } from './products.js'
+import { AGENT_PRODUCTS, homeOf, type Env } from './products.js'
 import { tr } from './tr.js'
 import { CLAUDE_RESUME, CODEX_RESUME, FRESH, defaultLaunchAdapters } from './launch-adapters.js'
 
@@ -153,6 +153,7 @@ async function candidates(input: LaunchIntent, ctx: LaunchContext, only?: string
   const cwd = await directory(input.cwd)
   const cleared = input.kind === 'start' ? unset(STALE_SESSION_KEYS) : {}
   const env = { ...ctx.env, ...cleared }
+  let localHistory: boolean | undefined
   let workspace: Promise<{ program: string; selector: string; root: string } | null> | undefined
 
   return Promise.all(options.map(async (target): Promise<Candidate> => {
@@ -161,10 +162,14 @@ async function candidates(input: LaunchIntent, ctx: LaunchContext, only?: string
     const profile = profileOf(target.namespace, env)
     const isOpen = target.kind === 'url' && target.operation === 'open'
     if (input.kind === 'resume') {
-      if (!isOpen && input.machine !== undefined && input.machine !== system.machine) return no(tr`这段会话记录在另一台设备上。`)
       if (!await matchesProfile(input, profile, target)) return no(tr`原会话的账户不可用。`)
       const format = target.kind === 'cli' || target.kind === 'url' ? target.format : 'uuid'
       if (!validOpenId(input.ref.id, format)) return no(tr`这条来源没有确切的会话或任务标识。`)
+      if (!isOpen && input.machine !== undefined && input.machine !== system.machine) {
+        const product = AGENT_PRODUCTS.find(p => p.origin?.namespace === input.ref.namespace)
+        localHistory ??= Boolean(product?.transcript?.(input.ref.id, { cwd: cwd ?? homeOf(env), env, home: homeOf(env) }))
+        if (!localHistory) return no(tr`这段会话记录在另一台设备上。`)
+      }
     } else if (input.prompt.includes('\0') || Buffer.byteLength(input.prompt) > 16_384) {
       return no(tr`启动提示过长或包含无效字符。`)
     }

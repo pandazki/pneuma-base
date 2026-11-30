@@ -17,9 +17,8 @@ function claimsOf(f: Fact): Claim[] {
   return found ? [{ ref: found, evidence: 'legacy' }] : []
 }
 
-function generated(f: Fact, from: LibraryPath[], outside: string[]): Origin {
+function generated(f: Fact, from: LibraryPath[], outside: string[], claims = claimsOf(f)): Origin {
   if (f.actor.kind !== 'agent') return { kind: 'unknown' }
-  const claims = claimsOf(f)
   return { kind: 'agent-generated', creationId: f.id, actor: { kind: 'agent', name: f.actor.name, grant: f.actor.grant as GrantId | null }, at: f.at, scene: f.scene, machine: f.where.machine, cwd: f.where.cwd, references: claims.map((c) => c.ref).filter((ref, i, all) => all.findIndex(r => r.namespace === ref.namespace && r.id === ref.id && r.scope === ref.scope) === i), claims, note: 'note' in f && typeof f.note === 'string' ? f.note : null, from, outside }
 }
 
@@ -40,9 +39,15 @@ export async function workContext(subject: WorkSubject, ctx: PluginContext): Pro
     const paths = scene.items.flatMap((id) => { const item = items.get(id); return item && !item.removed ? [item.path] : [] })
     const facts = await factsInScene(ctx, scene.id)
     const candidates = facts.filter((f) => f.actor.kind === 'agent' && claimsOf(f).length > 0)
-    const identities = new Set(candidates.flatMap((f) => claimsOf(f).map((c) => JSON.stringify([c.ref.namespace, c.ref.id, c.ref.scope ?? f.where.machine]))))
-    const representative = identities.size === 1 ? candidates[0] : undefined
-    return { paths, ...(representative ? { provenance: generated(representative, [], []) } : {}), evidence: scene.said.map((s) => `${s.flavor} · ${s.actor.name} · ${s.at}: ${s.text}`) }
+    const first = candidates[0]
+    const key = (claim: Claim, f: Fact) => JSON.stringify([claim.ref.namespace, claim.ref.id, claim.ref.scope ?? f.where.machine])
+    const common = new Set(first ? claimsOf(first).map(c => key(c, first)) : [])
+    for (const fact of candidates.slice(1)) {
+      const keys = new Set(claimsOf(fact).map(c => key(c, fact)))
+      for (const id of common) if (!keys.has(id)) common.delete(id)
+    }
+    const claims = first ? claimsOf(first).filter(c => common.has(key(c, first))) : []
+    return { paths, ...(first && claims.length ? { provenance: generated(first, [], [], claims) } : {}), evidence: scene.said.map((s) => `${s.flavor} · ${s.actor.name} · ${s.at}: ${s.text}`) }
   }
   const item = await itemAtPath(recs, ctx, subject.path)
   if (!item) return null

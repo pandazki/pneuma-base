@@ -69,6 +69,17 @@ describe('owner session launcher', () => {
     expect((await launchOptions(resume, ctx)).selected).toBe('codex-desktop')
   })
 
+  it('resumes synced work only when an exact local copy is visible in the active profile', async () => {
+    const { ctx, resume, calls } = setup()
+    const imported = { ...resume, machine: 'old-machine' }
+    expect((await launchOptions(imported, ctx)).selected).toBeNull()
+    const day = join(root, '.codex/sessions/2026/11/30')
+    await mkdir(day, { recursive: true })
+    await writeFile(join(day, 'rollout-2026-11-30T10-00-00-' + ID + '.jsonl'), '')
+    expect((await launchOptions(imported, ctx)).selected).toBe('codex-cli')
+    expect(calls).toHaveLength(0)
+  })
+
   it('offers a Claude Desktop exact resume and a Codex desktop draft', async () => {
     const { ctx, calls } = setup()
     const resume: LaunchIntent = { kind: 'resume', ref: { namespace: 'claude-code/session', id: ID }, cwd }
