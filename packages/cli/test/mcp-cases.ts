@@ -32,11 +32,11 @@ export function ok(r: Run): Run {
   return r
 }
 
-/** A library with the five built-in plugins, something in it, a read-write grant `g` for claude and a read-only `ro` for reader. */
+/** A library with the six built-in plugins, something in it, a read-write grant `g` for claude and a read-only `ro` for reader. */
 export function library(sb: Sandbox): string {
   const lib = join(tempDir(), 'lib')
   ok(sb.run(['init', lib]))
-  for (const p of ['version', 'sync', 'deploy', 'search']) ok(sb.run(['--library', lib, 'plugin', 'enable', p]))
+  for (const p of ['version', 'sync', 'deploy', 'search', 'link']) ok(sb.run(['--library', lib, 'plugin', 'enable', p]))
   ok(sb.run(['--library', lib, 'grant', 'create', 'g', '--agent', 'claude']))
   ok(sb.run(['--library', lib, 'grant', 'create', 'ro', '--agent', 'reader', '--read-only']))
   ok(sb.run(['--library', lib, 'put', '-', '--to', 'notes/a.md', '--imported', '--source', 'https://example.com/a'], { input: '# 甲\n下单流程\n' }))

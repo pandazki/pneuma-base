@@ -270,6 +270,13 @@ function whatIsWrong(p: unknown, name: string | null): string[] {
         : tr`presents 的每一项须为 { suffix, icon, view }，可带函数 add；suffix 须以点开头、不含 /，view 须是它自己的一个视图`
     eachOf(p.presents, 'presents', wrong, presentedWrong, (k) => (isObject(k) ? k.suffix : undefined))
   }
+  if (p.looks !== undefined) {
+    const lookWrong = (l: unknown) =>
+      isObject(l) && isText(l.name) && /^[a-z][a-z0-9-]*$/.test(l.name) && isText(l.title) && typeof l.accepts === 'function' && typeof l.look === 'function'
+        ? null
+        : tr`looks 的每一项须为 { name, title, accepts, look }，name 须以小写字母开头，仅含小写字母、数字和连字符，accepts 和 look 是函数`
+    eachOf(p.looks, 'looks', wrong, lookWrong, (l) => (isObject(l) ? l.name : undefined))
+  }
   if (p.secrets !== undefined) {
     const secretWrong = (s: unknown) =>
       isObject(s) && isText(s.name) && SECRET_NAME.test(s.name) && isText(s.description) && optional(s.title, isText) && (s.optional === undefined || typeof s.optional === 'boolean')

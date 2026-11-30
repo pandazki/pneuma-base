@@ -839,7 +839,7 @@ interface AgentFace {
 
 | 文件 | 谁写 | 内容 |
 | --- | --- | --- |
-| `link.json` | 插件 | `format`（1）、`kind`（`web` 或 `folder`）、`target`、`title`、`seen`（上次看到变化的时刻和状态，网页另有状态码、跳转后的地址、类型，文件夹另有第一层的项数；看不到时 `state` 是 null，`problem` 说为什么）、`summary`（摘要写入的时刻，和当时看到的状态） |
+| `link.json` | 插件 | `format`（1）、`kind`（`web`、`folder`，或别的插件的看法 `<插件名>.<name>`）、`target`、`title`、`seen`（上次看到变化的时刻和状态，网页另有状态码、跳转后的地址、类型，文件夹另有第一层的项数；看不到时 `state` 是 null，`problem` 说为什么）、`summary`（摘要写入的时刻，和当时看到的状态） |
 | `summary.md` | Agent，经 `say summary` | 摘要 |
 | `snapshots/` | Agent，经 `say snapshot` | 首屏截图、一段原文摘录、文件夹里有代表性的几个文件 |
 
@@ -851,6 +851,9 @@ interface AgentFace {
 - `say link <链接>`：再看一眼。状态不同就改写 `link.json`，此前的摘要随之可能已过期；相同不写；看不到时不改记录。给了另一个目标就改指向它。
 - `say summary <链接> <Markdown>`：写 `summary.md`，记下当时的状态。命令行上 `-` 读标准输入。
 - `say snapshot <链接> <本机文件>`：复制到 `snapshots/<文件名>`。
+- `link check [<文件夹>]`（所有者和 agent 都能用）：有名字的全量动作。从登记里一页一页找出文件夹下（缺省整个资料库）没归档的链接，先说几个，一次看 8 个目标，每批报进度，停下时做完手上那批；答复列出有变化的（此前的摘要可能已过期）、看不到的和没能更新的。没有插件记着登记时以 `no-register` 拒绝。
+
+**谁来看。** 别的插件可以在 `looks` 里提供看法（`PLUGINS.md`「给链接提供查看方式」）。添加链接时按配置次序问已启用插件的 `looks`，第一个 `accepts` 的记进 `kind`（`<插件名>.<name>`），以后都由它看；都不接受时是网页或本机文件夹；`--look` 指定一个，`web` 和 `folder` 也能指定。看法所属的插件停用后，再看答「所属的插件未启用」，记录不变。它的 `facts` 在页上和答复里照原样列出。资料库说明里，链接一节后面列出此刻可用的看法（`onDescribe`）。
 
 **怎么改。** 每次改动都把链接的文件经存储读到系统临时目录（每个文件按 sha256 核对），在那里改，再经 `ctx.tools.put` 把整个目录放回原路径，来源是导入，原始来源是目标。所以溯源照常记一次修改，带上说明（「写入摘要」「添加快照 …」「目标已变化」），被替换的内容留作历史副本。
 
@@ -861,6 +864,7 @@ interface AgentFace {
 | 钩子 | 它做什么 |
 | --- | --- |
 | `onSay` | `link`、`summary`、`snapshot` |
+| `onDescribe` | 别的插件提供的看法，有时才写 |
 | `revise` | 见上 |
 | `onInspect` | 一节「链接」：目标、标题、状态、摘要是否可能已过期 |
 | `onView`、`onItemView` | 页 `link.item`；面板里的一节（见下） |

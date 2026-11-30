@@ -149,7 +149,7 @@ describe('the gate (K7)', () => {
       'deploy publish', 'deploy unpublish', 'deploy target set', 'deploy target remove', 'search embedding set', 'search embedding clear',
     ])
     expect(commands.filter((c) => !gated(c)).map((c) => c.name)).toEqual([
-      'ledger copies list', 'ledger stats', 'version list', 'version export', 'version restore', 'sync now', 'sync status', 'deploy sync', 'deploy list', 'deploy target list', 'search rebuild', 'search status',
+      'ledger copies list', 'ledger stats', 'version list', 'version export', 'version restore', 'sync now', 'sync status', 'deploy sync', 'deploy list', 'deploy target list', 'search rebuild', 'search status', 'link check',
     ])
   })
 })
