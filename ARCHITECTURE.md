@@ -521,7 +521,7 @@ interface AgentFace {
 
 ## 8. 自带的插件
 
-命令行自带五个插件：溯源（`ledger`）、版本管理（`version`）、同步（`sync`）、部署（`deploy`）、搜索（`search`），名单在 `packages/cli/src/plugins.ts`。每个都按插件契约第 2 版写，碰资料库只经 `ctx.tools`：存储的词（看一眼、一览、比令牌、内容），自己的记录处和行；`node:fs` 只用在资料库外。`pneuma-base init <地址>` 只启用溯源，`--bare` 什么都不启用，别的由所有者 `plugin enable <插件名称>` 启用。契约在 `PLUGINS.md`，机制在第 5 节「插件机制」。
+命令行自带六个插件：溯源（`ledger`）、版本管理（`version`）、同步（`sync`）、部署（`deploy`）、搜索（`search`）、链接（`link`），名单在 `packages/cli/src/plugins.ts`。每个都按插件契约第 2 版写，碰资料库只经 `ctx.tools`：存储的词（看一眼、一览、比令牌、内容），自己的记录处和行；`node:fs` 只用在资料库外。`pneuma-base init <地址>` 只启用溯源，`--bare` 什么都不启用，别的由所有者 `plugin enable <插件名称>` 启用。契约在 `PLUGINS.md`，机制在第 5 节「插件机制」。
 
 ### 溯源与核对
 
@@ -830,6 +830,43 @@ interface AgentFace {
 - 文本是合法 UTF-8、不含 NUL 的文件。网页（`.html`、`.htm`、`.xhtml`）只取看得到的字。入索引和查询都用 `searchTerms(…, 'words')`，正文先按句切开。
 - 嵌入一批 32 块。`hash` 是 256 维的特征哈希。`http` 调 `/v1/embeddings`，超时 30 秒，地址结尾的 `/v1` 可写可不写；密钥是 `pneuma-base secret set search key` 设置的 `key`，作 Bearer 令牌发。服务记录里写着 `keyEnv` 的，只用来告诉所有者改用 `secret set search key`；环境变量不读。
 - 索引不是 sqlite 或版本不对就重建；被锁时等最多 30 秒。
+
+### 链接
+
+`packages/plugin-link`。链接是内容留在原处的条目：一个网页，或本机一个已经整理好的文件夹。库不镜像网页，也不把文件夹拷进来；它看一眼目标，记下标题和状态。Agent 读过目标后写摘要，挑几张关键的快照。
+
+一个链接是一个以 `.link` 结尾的带标记的目录：
+
+| 文件 | 谁写 | 内容 |
+| --- | --- | --- |
+| `link.json` | 插件 | `format`（1）、`kind`（`web` 或 `folder`）、`target`、`title`、`seen`（上次看到变化的时刻和状态，网页另有状态码、跳转后的地址、类型，文件夹另有第一层的项数；看不到时 `state` 是 null，`problem` 说为什么）、`summary`（摘要写入的时刻，和当时看到的状态） |
+| `summary.md` | Agent，经 `say summary` | 摘要 |
+| `snapshots/` | Agent，经 `say snapshot` | 首屏截图、一段原文摘录、文件夹里有代表性的几个文件 |
+
+**看一眼。** 网页：GET 一次，跟随跳转，等 15 秒，只读前 2 MB；状态取 ETag，没有时取 Last-Modified，都没有时取去掉脚本、样式和标记后的文字的 sha256；标题取 `og:title`，没有时取 `<title>`。4xx、5xx 和连不上记为看不到。文件夹：系统列出第一层，按名字排序的前 200 项加上大小和修改时刻，其余只算名字，合起来取 sha256；更深处的改动看不到。文件夹是资料库本身、在资料库里或包含资料库时拒绝。
+
+说的词，路径在链接里面时说的是那个链接，路径没有 `.link` 时补上：
+
+- `say link <路径> <网址或本机文件夹>`：新建，看一眼。相对路径和 `~/` 照调用者的工作目录（`ctx.session.cwd`）解析。
+- `say link <链接>`：再看一眼。状态不同就改写 `link.json`，此前的摘要随之可能已过期；相同不写；看不到时不改记录。给了另一个目标就改指向它。
+- `say summary <链接> <Markdown>`：写 `summary.md`，记下当时的状态。命令行上 `-` 读标准输入。
+- `say snapshot <链接> <本机文件>`：复制到 `snapshots/<文件名>`。
+
+**怎么改。** 每次改动都把链接的文件经存储读到系统临时目录（每个文件按 sha256 核对），在那里改，再经 `ctx.tools.put` 把整个目录放回原路径，来源是导入，原始来源是目标。所以溯源照常记一次修改，带上说明（「写入摘要」「添加快照 …」「目标已变化」），被替换的内容留作历史副本。
+
+- 只改写 `link.json`、只添加文件的改动：插件先把旧的记录作为事实写进自己的记录处，再在 `revise` 里答 `held`，没有溯源的资料库也能做。
+- 替换已有的 `summary.md` 或同名快照：插件答 `declined`，需要溯源留住旧内容，否则以 `would-overwrite` 拒绝。
+- `revise` 只对自己正在做、已经留住记录的改动答 `held`：进程里一张表记着哪个资料库的哪个链接正在改。
+
+| 钩子 | 它做什么 |
+| --- | --- |
+| `onSay` | `link`、`summary`、`snapshot` |
+| `revise` | 见上 |
+| `onInspect` | 一节「链接」：目标、标题、状态、摘要是否可能已过期 |
+
+| 存放（`.pneuma-base/link/`） | 性质 | 内容 |
+| --- | --- | --- |
+| `facts/` | 本体 | `record.replaced`：被替换的 `link.json` 的内容、时刻、执行者 |
 
 ## 9. 面
 

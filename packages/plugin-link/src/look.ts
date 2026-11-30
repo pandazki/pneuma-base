@@ -1,0 +1,140 @@
+// One look at a link's target, outside the library: a web page fetched once, or the first level of a
+// folder on this machine. Nothing is copied: the look keeps a state to compare the next one with, a
+// title, and what it saw. A folder inside the library, or one that holds it, is no target.
+import { createHash } from 'node:crypto'
+import { readdir, realpath, stat } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { basename, isAbsolute, relative, resolve, sep } from 'node:path'
+import { instant, PNEUMA_BASE_VERSION } from '@pneuma-base/kernel'
+import type { LinkKind, Seen } from './model.js'
+import { tr } from './tr.js'
+
+/** How long a web look waits, and how much of a page it reads. */
+const WEB_WAIT_MS = 15_000
+const WEB_BYTES = 2_000_000
+/** How many entries of a folder's first level its state counts by name, size and time; the rest only by number. */
+const FOLDER_ENTRIES = 200
+
+export type Target = { kind: LinkKind; target: string }
+export type Look = { seen: Seen; title: string | null }
+
+/**
+ * What a target the caller wrote names: an http or https address, or a folder on this machine
+ * (absolute, `~/`, or relative to `cwd`, where the caller works), by its real path. Null for anything
+ * else; a string for a folder that is the library's, or holds it.
+ */
+export async function targetOf(input: string, root: string, cwd: string): Promise<Target | string | null> {
+  const text = input.trim()
+  if (/^https?:\/\//i.test(text)) {
+    try {
+      return { kind: 'web', target: new URL(text).href }
+    } catch {
+      return null
+    }
+  }
+  if (/^[a-z][a-z0-9+.-]*:/i.test(text)) return null
+  const real = await realpath(local(text, cwd)).catch(() => null)
+  if (real === null || !(await stat(real)).isDirectory()) return null
+  const library = await realpath(root).catch(() => root)
+  const within = (inner: string, outer: string) => {
+    const rel = relative(outer, inner)
+    return !isAbsolute(rel) && rel.split(sep)[0] !== '..'
+  }
+  if (within(real, library) || within(library, real)) return tr`${real} 是资料库本身、资料库中的目录或包含资料库的目录，不能作为链接的目标。资料库中的内容直接查看即可。`
+  return { kind: 'folder', target: real }
+}
+
+/** The regular file `input` names on this machine (absolute, `~/`, or relative to `cwd`, where the caller works); null when there is none. */
+export async function localFile(input: string, cwd: string): Promise<string | null> {
+  const path = local(input.trim(), cwd)
+  return (await stat(path).catch(() => null))?.isFile() ? path : null
+}
+
+const local = (text: string, cwd: string) => (text === '~' || text.startsWith('~/') ? resolve(homedir(), text.slice(2)) : isAbsolute(text) ? text : resolve(cwd, text))
+
+export const lookAt = (t: Target): Promise<Look> => (t.kind === 'web' ? lookWeb(t.target) : lookFolder(t.target))
+
+const failed = (problem: string): Look => ({ seen: { at: instant(Date.now()), state: null, problem }, title: null })
+
+/** At most `limit` bytes of a response's body. */
+async function bodyOf(res: Response, limit: number): Promise<Uint8Array> {
+  if (res.body === null) return new Uint8Array()
+  const chunks: Uint8Array[] = []
+  let size = 0
+  const reader = res.body.getReader()
+  while (size < limit) {
+    const { done, value } = await reader.read()
+    if (done) break
+    chunks.push(value)
+    size += value.byteLength
+  }
+  await reader.cancel().catch(() => undefined)
+  return Buffer.concat(chunks).subarray(0, limit)
+}
+
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
+const decoded = (s: string) =>
+  s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
+    if (e[0] === '#') {
+      const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)
+      return Number.isFinite(n) ? String.fromCodePoint(n) : m
+    }
+    return ENTITIES[e.toLowerCase()] ?? m
+  })
+
+/** A page's title: its og:title, else its <title>; null when it has neither. */
+function titleOf(html: string): string | null {
+  const og = /<meta[^>]+property=["']og:title["'][^>]*>/i.exec(html)?.[0]
+  const content = og === undefined ? undefined : /content=["']([^"']*)["']/i.exec(og)?.[1]
+  const title = content ?? /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1]
+  const clean = title === undefined ? '' : decoded(title).replace(/\s+/g, ' ').trim()
+  return clean === '' ? null : clean
+}
+
+/** The text a page shows: its markup, scripts and styles left out, its spaces made one. What changes on every request (scripts, tokens in markup) does not count. */
+const textOf = (html: string) =>
+  decoded(html.replace(/<(script|style|noscript|template)[^>]*>[\s\S]*?<\/\1>/gi, ' ').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]+>/g, ' '))
+    .replace(/\s+/g, ' ')
+    .trim()
+
+const sha256 = (data: string | Uint8Array) => createHash('sha256').update(data).digest('hex')
+
+async function lookWeb(url: string): Promise<Look> {
+  let res: Response
+  try {
+    res = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(WEB_WAIT_MS), headers: { 'user-agent': `PneumaBase/${PNEUMA_BASE_VERSION}`, accept: 'text/html,application/xhtml+xml,*/*;q=0.8' } })
+  } catch (e) {
+    const cause = (e as { cause?: { code?: string } }).cause?.code
+    return failed((e as Error).name === 'TimeoutError' ? tr`${WEB_WAIT_MS / 1000} 秒内未响应` : cause ? tr`无法连接（${cause}）` : tr`无法连接`)
+  }
+  const type = res.headers.get('content-type')?.split(';')[0]?.trim() ?? ''
+  const base = { status: res.status, url: res.url, ...(type === '' ? {} : { type }) }
+  if (!res.ok) {
+    await res.body?.cancel().catch(() => undefined)
+    return { seen: { at: instant(Date.now()), state: null, problem: `HTTP ${res.status}`, ...base }, title: null }
+  }
+  const body = await bodyOf(res, WEB_BYTES)
+  const html = /html|xml/.test(type) || type === '' ? new TextDecoder().decode(body) : null
+  const etag = res.headers.get('etag')
+  const modified = res.headers.get('last-modified')
+  const state = etag ? `etag:${etag}` : modified ? `modified:${modified}` : `text:${sha256(html === null ? body : textOf(html))}`
+  return { seen: { at: instant(Date.now()), state, ...base }, title: html === null ? null : titleOf(html) }
+}
+
+/**
+ * A folder's first level, from the system: its entries' names, and the size and time of the first
+ * FOLDER_ENTRIES by name. What changes deeper down is not seen.
+ */
+async function lookFolder(dir: string): Promise<Look> {
+  const entries = await readdir(dir, { withFileTypes: true }).catch(() => null)
+  if (entries === null) return failed(tr`无法读取该文件夹`)
+  const names = entries.map((e) => `${e.name}${e.isDirectory() ? '/' : ''}`).sort()
+  const shown = await Promise.all(
+    names.slice(0, FOLDER_ENTRIES).map(async (name) => {
+      const s = await stat(resolve(dir, name)).catch(() => null)
+      return s === null ? name : `${name}\t${s.isDirectory() ? '' : s.size}\t${Math.round(s.mtimeMs)}`
+    }),
+  )
+  const state = `level:${sha256([...shown, ...names.slice(FOLDER_ENTRIES)].join('\n'))}`
+  return { seen: { at: instant(Date.now()), state, entries: names.length }, title: basename(dir) }
+}

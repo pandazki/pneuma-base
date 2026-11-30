@@ -1,6 +1,6 @@
 // The standard's behavioural rules, as the test kit checks them for a third party, over plugins that
-// break them, so each check is seen to catch what it names. The five built-in plugins passing every
-// check: conformance-ledger.slow.test.ts and the four beside it, one file each.
+// break them, so each check is seen to catch what it names. The six built-in plugins passing every
+// check: conformance-ledger.slow.test.ts and the five beside it, one file each.
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { conformance } from '@pneuma-base/sdk/testkit'

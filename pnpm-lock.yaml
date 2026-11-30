@@ -41,6 +41,9 @@ importers:
       '@pneuma-base/plugin-ledger':
         specifier: workspace:*
         version: link:../plugin-ledger
+      '@pneuma-base/plugin-link':
+        specifier: workspace:*
+        version: link:../plugin-link
       '@pneuma-base/plugin-search':
         specifier: workspace:*
         version: link:../plugin-search
@@ -78,6 +81,12 @@ importers:
         version: link:../kernel
 
   packages/plugin-ledger:
+    dependencies:
+      '@pneuma-base/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+
+  packages/plugin-link:
     dependencies:
       '@pneuma-base/kernel':
         specifier: workspace:*
