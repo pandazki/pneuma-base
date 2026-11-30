@@ -19,6 +19,9 @@ import { CustomView } from './frame'
 import { ViewIcon } from './icons'
 import { cellFont, extras, fitColumns, naturalColumns, textRoom, textWidth } from './measure'
 import { DropView, StepsView } from './steps'
+import { MediaGallery } from './pieces/media-gallery'
+import { ViewTabs } from './pieces/view-tabs'
+import { WebPreview } from './pieces/web-preview'
 import { FilePreview } from './preview'
 import { localMoments } from './time'
 import { tr } from './tr'
@@ -529,6 +532,10 @@ export function BlockView({ block }: { block: Block }) {
       return <TimelineView block={block} />
     case 'text':
       return <TextView block={block} />
+    case 'media-gallery':
+      return <MediaGallery items={block.items} />
+    case 'web-preview':
+      return <WebPreview key={block.path} block={block} />
     case 'preview':
       return <FilePreview path={block.path} file={block.file} />
     case 'actions':
@@ -538,6 +545,8 @@ export function BlockView({ block }: { block: Block }) {
       return <FeedView block={block} />
     case 'stats':
       return <StatsView block={block} />
+    case 'view-tabs':
+      return <ViewTabs block={block} />
     case 'tree':
       return <TreeView block={block} />
     case 'asks':

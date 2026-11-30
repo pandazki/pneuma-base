@@ -13,7 +13,7 @@ export type State = {
   /** In the navigation's order: each plugin's in configuration order, then the kernel's. */
   views: ListedView[]
   problems: PluginProblem[]
-  available: { name: string; title: string | null }[]
+  available: { name: string; title: string | null; selectedByDefault?: boolean }[]
   /** The agents drawn as their product's icon, and the names each goes by. */
   agentMarks: { product: string; title: string; names: string[] }[]
   /** How this machine's pages show the owner: a name, or null for 我; the picture's version, or null. */
@@ -136,6 +136,7 @@ export const api = {
   save: saved,
   init: (plugins: string[]) => request<CallReply>('/api/init', { plugins }),
   rev: () => request<{ rev: string }>('/api/rev'),
+  webPreview: (item: string) => request<{ base: string }>(`/api/web-preview?${new URLSearchParams({ item })}`),
   fileUrl: (path: string) => `/api/file?${new URLSearchParams({ path, token: TOKEN })}`,
   /** A file the item at `item` points at outside the library, by its path there. */
   outsideUrl: (item: string, file: string) => `/api/outside?${new URLSearchParams({ path: item, file, token: TOKEN })}`,

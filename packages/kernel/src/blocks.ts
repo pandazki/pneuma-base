@@ -101,7 +101,7 @@ const actorMark = shape({ kind: oneOf('agent', 'owner'), name: string, 'grant?':
 const who: Check = (v, at) => (typeof v === 'string' ? null : actorMark(v, at))
 const truth: Check = (v, at) => (v === true ? null : tr`${at} 只能为 true`)
 const reopen = shape({ url: nullable(string), run: nullable(shape({ command: string, cwd: string })), reveal: string })
-const cell = shape({ text: string, 'mono?': boolean, 'muted?': boolean, 'tag?': tag, 'link?': link, 'at?': string, 'icon?': string, 'href?': string, 'copy?': boolean, 'actor?': actorMark, 'normal?': truth, 'reopen?': reopen, 'sessionSource?': string, 'local?': truth })
+const cell = shape({ text: string, 'mono?': boolean, 'muted?': boolean, 'tag?': tag, 'link?': link, 'at?': string, 'icon?': string, 'href?': string, 'copy?': boolean, 'actor?': actorMark, 'normal?': truth, 'reopen?': reopen, 'sessionSource?': string, 'download?': string, 'local?': truth })
 const paging = shape({ first: number, shown: number, total: number, 'atLeast?': boolean, prev: nullable(link), next: nullable(link) })
 
 const call: Check = (v, at) => {
@@ -137,7 +137,7 @@ const feedRow = both(
 const feedGroup: Check = (v, at) => shape({ title: string, count: nullable(number), 'link?': link, rows: listOf(feedRow), 'reopen?': reopen, 'sessionSource?': string, 'groups?': listOf(feedGroup), 'day?': truth })(v, at)
 const treeNode: Check = (v, at) => shape({ value: string, label: string, count: nullable(number), children: listOf(treeNode) })(v, at)
 const ask = both(
-  shape({ key: string, by: who, text: string, 'command?': string, about: nullable(string), actions, 'suggested?': number, 'name?': cell, 'kind?': string, 'code?': string, 'why?': string, 'note?': string, 'more?': string }),
+  shape({ key: string, by: who, text: string, 'command?': string, 'open?': shape({ label: string, link }), about: nullable(string), actions, 'suggested?': number, 'name?': cell, 'kind?': string, 'code?': string, 'why?': string, 'note?': string, 'more?': string }),
   (v, at) => {
     const { suggested, actions: list } = v as { suggested?: number; actions: unknown[] }
     return suggested === undefined || (Number.isInteger(suggested) && suggested >= 0 && suggested < list.length) ? null : tr`${at}.suggested 应为 actions 中的索引`
@@ -173,12 +173,15 @@ const KINDS: Record<Block['kind'], Check> = {
   timeline: shape({ entries: listOf(shape({ at: string, title: cell, lines: listOf(string), tag: nullable(tag), 'actions?': actions, 'actor?': who })), 'page?': paging }),
   text: shape({ text: string, tone }),
   preview: shape({ path: string, 'file?': string }),
+  'media-gallery': shape({ items: listOf(shape({ path: entry, title: string, 'poster?': entry })) }),
+  'web-preview': shape({ path: string, revision: string, 'initial?': entry, pages: listOf(shape({ file: entry, title: string })), 'canvas?': shape({ width: number, height: number, 'theme?': entry, 'root?': entry }) }),
   actions: shape({ actions, 'head?': truth }),
   empty: shape({ title: string, hint: nullable(string) }),
   embed: shape({ url: httpUrl, title: string, height: number }),
   custom: shape({ entry, height: number, text: string, 'data?': anything, actions: recordOf(action) }),
   feed: shape({ groups: listOf(feedGroup), empty: string, 'page?': paging }),
   stats: shape({ stats: listOf(shape({ label: string, value: string, note: nullable(string) })) }),
+  'view-tabs': shape({ label: string, selected: string, tabs: listOf(shape({ key: string, label: string, link, 'counterpart?': link })) }),
   tree: shape({ param: string, selected: string, nodes: listOf(treeNode) }),
   asks: shape({ asks: listOf(ask), empty: string }),
   steps: shape({ steps: listOf(shape({ key: string, title: string, done: boolean, summary: nullable(string), blocks: listOf(anything) })) }),

@@ -73,7 +73,7 @@ function Head({ ask }: { ask: Ask }) {
 }
 
 function AskRow({ ask, compact, onAnswered }: { ask: Ask; compact: boolean; onAnswered(answer: string, done: Done): void }) {
-  const { onAction } = useEnv()
+  const { onAction, onLink } = useEnv()
   const [busy, setBusy] = useState<number | null>(null)
   const answer = async (i: number) => {
     const action = ask.actions[i]
@@ -87,6 +87,7 @@ function AskRow({ ask, compact, onAnswered }: { ask: Ask; compact: boolean; onAn
   // In the panel one line stands under the head: the reason, else how things stand.
   const note = compact && line !== null ? null : (ask.note ?? null)
   const tip = [ask.text, note === null ? ask.note : undefined, ask.command].filter((t) => t !== undefined && t !== line).join('\n')
+  const { open } = ask
   const { main, quiet, menu } = placeAnswers(ask.actions, ask.suggested)
   const button = (i: number, primary: boolean) => {
     const action = ask.actions[i] as Action
@@ -115,9 +116,10 @@ function AskRow({ ask, compact, onAnswered }: { ask: Ask; compact: boolean; onAn
           </p>
         ) : null}
       </div>
-      {main !== null ? (
+      {open || main !== null ? (
         <div className="asks-answers">
-          {button(main, true)}
+          {open ? <button type="button" role="link" className="btn btn-sm btn-primary" onClick={() => onLink(open.link)}>{open.label}</button> : null}
+          {main !== null ? button(main, !open) : null}
           {quiet !== null ? button(quiet, false) : null}
           <MoreMenu actions={menu.map((i) => ask.actions[i] as Action)} run={(a) => void answer(ask.actions.indexOf(a))} />
         </div>

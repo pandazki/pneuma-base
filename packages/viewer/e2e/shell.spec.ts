@@ -13,7 +13,7 @@ test('by keyboard: ⌘K goes to a page or finds an item by its text; in a table 
   // ⌘K: the pages to go to, walked with the arrows.
   await page.keyboard.press('ControlOrMeta+k')
   const pages = palette.getByRole('group', { name: '前往' })
-  await expect(pages.getByRole('option')).toHaveText(['首页', '资料库', '状态', '历史副本', '活动', '统计', '场景', '文件', '已归档', 'Agent', '设置'].map((t) => new RegExp(`^${t}`)))
+  await expect(pages.getByRole('option')).toHaveText(['首页', '资料库', '状态', '历史副本', '活动', '统计', '场景', '文件', '已归档', 'Agent', '设置', 'Pneuma Skills'].map((t) => new RegExp(`^${t}`)))
   for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown')
   await expect(pages.getByRole('option', { name: /^活动/ })).toHaveAttribute('aria-selected', 'true')
   await page.keyboard.press('Enter')

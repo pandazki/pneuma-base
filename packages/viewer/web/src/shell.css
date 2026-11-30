@@ -423,6 +423,22 @@ html[data-window='inactive'] .fresh {
   gap: 6px 12px;
   margin-left: 6px;
 }
+.filter-search {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  color: var(--ink-3);
+}
+.filter-search input {
+  width: min(15em, 30vw);
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+}
 .filter-menu > svg {
   width: 14px;
   height: 14px;

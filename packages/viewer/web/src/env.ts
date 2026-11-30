@@ -15,7 +15,8 @@ export type Done = { tone: 'good' | 'warn' | 'bad'; text: string }
  * answered, or null when the person cancelled its dialog.
  */
 export type BlockEnv = {
-  onLink(link: Link, newTab?: boolean): void
+  /** An optional counterpart identifies the same content in the opposite pane. */
+  onLink(link: Link, newTab?: boolean, counterpart?: Link | null): void
   onAction(action: Action, values?: Record<string, string>, filled?: boolean, confirmed?: boolean): Promise<Done | null>
   onParam(name: string, value: string): void
   /** Turns a long list to the page `link` names, in place of the one shown: in the main panel, or in the panel's front tab. */

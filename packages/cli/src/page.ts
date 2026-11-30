@@ -245,6 +245,10 @@ function blockLines(block: Block, commands: readonly OwnerCommandInfo[], depth: 
       ]
     case 'text':
       return block.text.split('\n').map((l, i) => `${indent}${i === 0 ? (TONE_LINE[block.tone]?.(l) ?? l) : l}`)
+    case 'media-gallery':
+      return block.items.map(item => `${indent}${item.title} · ${item.path}`)
+    case 'web-preview':
+      return block.pages.map(page => `${indent}${page.title} · ${page.file}`)
     case 'preview':
       return [tr`${indent}预览：${block.file === undefined ? block.path : `${block.path} → ${block.file}`}`]
     case 'actions':
@@ -260,12 +264,15 @@ function blockLines(block: Block, commands: readonly OwnerCommandInfo[], depth: 
       return [...block.groups.flatMap((g) => groupLines(g, commands, indent)), ...pageLines(block.page, indent)]
     case 'stats':
       return block.stats.map((s) => (s.note === null ? tr`${indent}${s.label}：${s.value}` : tr`${indent}${s.label}：${s.value}（${s.note}）`))
+    case 'view-tabs':
+      return [indent + block.label, ...block.tabs.map(tab => `${more}${tab.key === block.selected ? '● ' : ''}${tab.label} → ${linkCommand(tab.link)}`)]
     case 'tree':
       return [tr`${indent}文件夹（--${block.param}）：`, ...treeLines(block.nodes, block, req, more)]
     case 'asks':
       if (block.asks.length === 0) return [`${indent}${block.empty}`]
       return block.asks.flatMap((a) => [
         a.about === null ? tr`${indent}- ${a.text}（${whoText(a.by)}）` : tr`${indent}- ${a.text}（${whoText(a.by)}）  关于 ${a.about} → ${linkCommand({ view: 'item', params: { path: a.about }, target: 'panel' })}`,
+        ...(a.open ? [`${indent}    ${a.open.label} → ${linkCommand(a.open.link)}`] : []),
         ...(a.command === undefined ? [] : [`${indent}    ${a.command}`]),
         ...a.actions.map((x, i) => (i === a.suggested ? tr`${actionLine(x, commands, `${indent}    `)}（推荐）` : actionLine(x, commands, `${indent}    `))),
       ])
@@ -322,7 +329,7 @@ export function viewListText(list: ViewList): string[] {
     v.title,
     v.by,
     [
-      ...v.filters.map((f) => `[--${f.name} ${f.options.flatMap((o) => (o.value === '' ? [] : [o.value])).join('|')}]`),
+      ...v.filters.map((f) => `[--${f.name} ${f.as === 'search' ? '<' + f.label + '>' : f.options.flatMap((o) => (o.value === '' ? [] : [o.value])).join('|')}]`),
       ...(v.ownerOnly === true ? [tr`仅所有者`] : []),
       ...(shares(v) ? [tr`与 ${v.with} 共用入口`] : []),
       ...(v.nav ? [] : [tr`从其他页面的链接打开`]),

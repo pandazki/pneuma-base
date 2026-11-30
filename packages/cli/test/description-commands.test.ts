@@ -40,14 +40,15 @@ describe('the assembled description with every plugin enabled', () => {
     expect(r.code, `${args.join(' ')}\n${r.stdout}${r.stderr}`).toBe(0)
     return r
   }
-  expect(sb.run(['init', lib]).code).toBe(0)
-  for (const name of PLUGINS.slice(1)) owner(['plugin', 'enable', name])
+  expect(sb.run(['init', lib, '--bare']).code).toBe(0)
+  for (const name of PLUGINS) owner(['plugin', 'enable', name])
   const text = readFileSync(join(lib, 'PNEUMA-BASE.md'), 'utf8')
 
   it('stays under 160 lines, and with only the ledger it is no longer than before the plugins came; gives each plugin one section, in configuration order, each opening with the same sentence and a heading that names what it gives; says 版本 only in the version plugin’s section, and each rule once', () => {
     expect(text.split('\n').length - 1).toBeLessThan(160)
     const ledgerOnly = join(tempDir(), 'ledger-only')
-    expect(sb.run(['init', ledgerOnly]).code).toBe(0)
+    expect(sb.run(['init', ledgerOnly, '--bare']).code).toBe(0)
+    expect(sb.run(['--library', ledgerOnly, 'plugin', 'enable', 'ledger']).code).toBe(0)
     expect(readFileSync(join(ledgerOnly, 'PNEUMA-BASE.md'), 'utf8').split('\n').length - 1).toBeLessThanOrEqual(116)
 
     const titles = ['溯源', '版本管理', '部署', '同步', '搜索']

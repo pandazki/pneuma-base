@@ -78,6 +78,7 @@ test('the panel head’s icons name their keys and its menu goes by keyboard; a 
 test('a directory nobody registered waits on home with one answer, the others in its 「···」; one chosen there answers it in place', async ({ page, pb }) => {
   const lib = join(tempDir(), 'lib')
   pb.run(['init', lib])
+  pb.run(['--library', lib, 'pneuma-skills', 'source', 'dismiss'])
   write(lib, 'exports/a.txt', 'a\n')
   write(lib, 'exports/b.txt', 'b\n')
   const { url } = await pb.view(lib)

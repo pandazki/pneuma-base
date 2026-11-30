@@ -26,7 +26,15 @@ export async function openLibrary(dir: string, table: PluginTable): Promise<Libr
   if (root === null) return null
   const { declaration } = await storageOf(root).declaration.read().catch(() => ({ declaration: null }))
   if (declaration === null) return null
-  return libraryOf(root, parseConfig(declaration), table)
+  const config = parseConfig(declaration)
+  const defaults = table.libraryDefaults ?? []
+  const unseen = defaults.filter((name) => !config.knownDefaultPlugins?.includes(name))
+  if (unseen.length) {
+    // Empty libraries are intentionally bare. Remember the offer when the next owner change is saved.
+    if (config.plugins.length) config.plugins = [...new Set([...config.plugins, ...unseen])]
+    config.knownDefaultPlugins = [...(config.knownDefaultPlugins ?? []), ...unseen]
+  }
+  return libraryOf(root, config, table)
 }
 
 function libraryOf(root: string, config: LibraryConfig, table: PluginTable): Library {
@@ -100,5 +108,7 @@ function parseConfig(raw: unknown): LibraryConfig {
     if (x.area !== null && typeof x.area !== 'string') return fail(`grant ${x.name} has a bad area`)
     return { id: x.id as GrantId, name: x.name, agent: x.agent, area: x.area as LibraryPath | null, readOnly: x.readOnly === true }
   })
-  return { format: 1, id: r.id, plugins: r.plugins as PluginName[], grants }
+  const known = r.knownDefaultPlugins
+  if (known !== undefined && (!Array.isArray(known) || !known.every((name) => typeof name === 'string' && PLUGIN_NAME.test(name)))) return fail('knownDefaultPlugins is not a list of plugin names')
+  return { format: 1, id: r.id, plugins: r.plugins as PluginName[], grants, ...(known ? { knownDefaultPlugins: known as PluginName[] } : {}) }
 }

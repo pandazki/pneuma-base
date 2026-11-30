@@ -37,7 +37,8 @@ test('in the app: the drop area, what the app tells the page, and the menu bar p
   await tell({ link: { view: 'agents', params: {}, target: 'main' } })
   await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Agent' })).toBeVisible()
 
-  // Weeks later: four deployable sites nobody published, and two notes.
+  // Weeks later: setup was deferred, four sites await publishing, and two notes were added.
+  pb.run(['--library', lib, 'pneuma-skills', 'source', 'dismiss'], { env })
   pb.run(['--library', lib, 'plugin', 'enable', 'deploy'], { env })
   pb.run(['--library', lib, 'deploy', 'target', 'set', '--kind', 'folder', '--to', join(tempDir('pb-e2e-www-'), 'www')], { env })
   pb.run(['--library', lib, 'agent', 'connect', 'claude-code'], { env })

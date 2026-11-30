@@ -335,3 +335,30 @@ describe('a plugin’s own pages and the kit they load (custom blocks)', () => {
     expect(missing).toEqual([])
   })
 })
+
+describe('archived web previews', () => {
+  it('issues a read capability to the owner for only a presented bundle’s web root', async () => {
+    const plugin: Plugin = { contract: 2, name: 'web' as Plugin['name'], cognition: null, storage: [], statements: [], ownerCommands: [],
+      views: [{ id: 'web.item', title: 'Web', icon: 'box', nav: false, filters: [] }],
+      onView: async () => ({ title: 'Web', subtitle: null, blocks: [] }),
+      presents: [{ suffix: '.site', view: 'web.item', icon: 'box', webRoot: 'content' }] }
+    const lib = await library([plugin])
+    lib.write('one.site/.pneuma-item', '{}')
+    lib.write('one.site/content/index.html', '<h1>saved page</h1>')
+    lib.write('one.site/work.json', '{}')
+    const server = await serve(lib.root, { table: new Map([[plugin.name, plugin]]) })
+    const issue = '/api/web-preview?item=one.site'
+    expect((await http(server, issue, { token: null })).status).toBe(401)
+    const nested = await http(server, '/api/web-preview?item=one.site/content')
+    expect(nested.status, nested.text).toBe(404)
+    const { base } = (await http(server, issue)).json()
+    expect(base).not.toContain(server.token)
+    const read = await http(server, base + 'index.html', { token: null, headers: { origin: 'null' } })
+    expect(read.status).toBe(200)
+    expect(read.headers['referrer-policy']).toBe('no-referrer')
+    expect(read.headers['content-security-policy']).toContain("sandbox allow-scripts;")
+    expect(read.text).toBe('<h1>saved page</h1>')
+    expect((await http(server, base + 'work.json', { token: null })).status).toBe(404)
+    expect((await http(server, base + 'index.html', { token: null, body: {} })).status).toBe(404)
+  })
+})

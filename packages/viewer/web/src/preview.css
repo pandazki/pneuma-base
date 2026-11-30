@@ -385,3 +385,51 @@
 .md .hljs-strong {
   font-weight: 600;
 }
+
+.work-web-preview { margin: 0; overflow: hidden; }
+.work-web-stage { position: relative; overflow: hidden; background: white; }
+.work-web-stage:not([style]) { height: clamp(280px, 60vh, 760px); }
+.work-web-stage iframe { display: block; width: 100%; height: 100%; border: 0; }
+.work-web-stage[style] iframe { position: absolute; inset: 0 auto auto 0; }
+.work-web-stage p { padding: 16px; color: #525252; }
+.work-web-preview figcaption { display: flex; gap: 8px; align-items: center; padding: 4px 10px; border-top: 1px solid var(--line); }
+.work-web-preview figcaption span { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.work-web-preview select { flex: 1; min-width: 0; color: var(--ink); }
+
+.preview-tabs {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  padding: 5px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+}
+.preview-tabs > button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 5px 9px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.preview-tabs > button > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.preview-tabs > button:hover { background: var(--wash); }
+.preview-tabs > button[aria-selected='true'] { border-color: var(--line-strong); color: var(--ink); background: var(--wash); }
+.work-web-preview > .preview-tabs { border-bottom: 1px solid var(--line); }
+.media-gallery { min-width: 0; overflow: hidden; }
+.media-gallery .file-preview { margin: 0; border-radius: 0; box-shadow: none; }
+.media-gallery .preview-body:is([data-kind='image'], [data-kind='video']) { aspect-ratio: 16 / 10; max-height: min(55vh, 520px); padding: 12px; }
+.media-gallery .preview-media { min-height: 0; width: 100%; height: 100%; max-height: 100%; }
+.media-gallery .preview-tabs { border-top: 1px solid var(--line); }
+.media-gallery .preview-tabs > button { flex-direction: column; width: 78px; gap: 4px; padding: 4px; }
+.media-gallery .preview-tabs > button > svg { width: 24px; height: 32px; }
+.media-gallery .preview-tabs > button > span:last-child { max-width: 100%; }
+.gallery-thumb { position: relative; width: 48px; height: 32px; }
+.gallery-thumb > :is(canvas, img) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.gallery-caption { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 6px 10px; font-size: 12px; overflow-wrap: anywhere; }
+.gallery-caption > span + span { flex: none; color: var(--ink-3); font-variant-numeric: tabular-nums; }

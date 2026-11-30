@@ -15,13 +15,13 @@ import { tr } from './tr'
 type Kind = 'image' | 'video' | 'audio' | 'pdf' | 'markdown' | 'text'
 
 const KINDS: [RegExp, Kind][] = [
-  [/\.(png|jpe?g|gif|webp|avif|svg)$/i, 'image'],
+  [/\.(a?png|jpe?g|gif|webp|avif|svg)$/i, 'image'],
   [/\.(mp4|m4v|mov|webm)$/i, 'video'],
   [/\.(mp3|m4a|aac|wav|flac|ogg|oga|aiff?)$/i, 'audio'],
   [/\.pdf$/i, 'pdf'],
   [/\.(md|markdown)$/i, 'markdown'],
 ]
-const kindOf = (path: string): Kind => KINDS.find(([re]) => re.test(path))?.[1] ?? 'text'
+export const kindOf = (path: string): Kind => KINDS.find(([re]) => re.test(path))?.[1] ?? 'text'
 
 /** How much of a text the page draws. */
 const TEXT_LIMIT = 200_000

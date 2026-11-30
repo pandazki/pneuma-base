@@ -46,7 +46,7 @@ export async function loadPlugins(home: string, builtins: PluginTable): Promise<
     const loaded = await loadExternal(home, name)
     if (loaded !== null && !('failed' in loaded)) table.set(name, loaded)
   }
-  return table
+  return Object.assign(table, { libraryDefaults: builtins.libraryDefaults ?? [] })
 }
 
 /** The names of the plugin directories in this machine's plugin directory, sorted; temporary ones left out. */

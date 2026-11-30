@@ -140,7 +140,7 @@ export async function initLibrary(
   // Storage's part first (ARCHITECTURE.md「资料库」): its cache area, and the ignore rules declared at the root with the default names.
   await storageOf(root).init()
   const at = { actor: opts.actor, session: opts.session, home: opts.home, now: new Date().toISOString() as Instant }
-  const { library, problems } = await saveConfig(root, newConfig(opts.plugins as PluginName[]), opts.table, at)
+  const { library, problems } = await saveConfig(root, { ...newConfig(opts.plugins as PluginName[]), knownDefaultPlugins: [...(opts.table.libraryDefaults ?? [])] }, opts.table, at)
   const ctx = { ...at, library }
   const flags = { ...(opts.plugins.length === 0 ? { bare: true as const } : {}), ...(opts.provider ? { provider: [opts.provider] } : {}) }
   const args: OwnerArgs = { positional: [library.root], flags }

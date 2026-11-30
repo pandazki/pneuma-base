@@ -50,6 +50,18 @@ There is no release yet. Build the app from this repository ([Build from source]
      <img src="docs/assets/en/deploy-light.png" width="900" alt="The Deploy page: published websites, each with its address and a switch.">
    </picture>
 
+## Continue work from Pneuma Skills
+
+Open a library in the Mac app or with `pneuma-base view`. On first use, choose which Pneuma Skills projects or sessions to collect, or skip setup. You can return to **Settings → Pneuma Skills** at any time. Each library on this Mac starts with collection off.
+
+- Choose a project to collect its existing work and follow new sessions in that project.
+- Choose an individual session to collect its work and later edits. Other sessions in its project stay outside the library unless you select them too.
+- To collect future sessions across projects and quick sessions, turn on the separate new-session switch. It applies from the moment you turn it on. You can still choose older sessions individually.
+
+Collected work appears in **Files → Pneuma Skills** while the library is open. Each project gets a folder, and quick sessions share **Quick Sessions**. The plugin reads the Skills registry and the files named by selected sessions or their checkpoints. It skips internal sessions such as Evolve and sessions without work. Removing a source keeps the copies already in your library.
+
+Select a work to browse it in the detail panel. Turn or jump to any slide, switch between Webcraft sites in the project and pages within a site using tabs, or select a motion or media export in the thumbnail gallery. Expand **Work details** below the preview for its mode, project, and available handoff context. Double-click the work to browse the library's saved copy and original files. On the original Mac, the toolbar icons open the session in a compatible Pneuma Skills desktop app or its recorded thread in Codex. Hover or focus an icon to see its destination.
+
 ## Use the command line
 
 Everything in the app has a command. To use the app's own command line, turn on **Install command line tool** in its settings.

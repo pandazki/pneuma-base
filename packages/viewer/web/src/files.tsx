@@ -445,11 +445,17 @@ export function useFiles(block: Table): Files | null {
     [focus],
   )
 
+  const enter = useCallback((row: Placed) => {
+    const into = inside(row)
+    if (!into) return false
+    onLink(into, false, row.place.opens ? row.link : null)
+    return true
+  }, [onLink])
+
   /** Opens what is selected: one folder or directory item in the page; files and directory items with their applications in the Mac app, else a file in the page. */
   const open = useCallback(
     (on: Placed[]) => {
-      const into = on.length === 1 ? inside(on[0] as Placed) : null
-      if (into) return onLink(into)
+      if (on.length === 1 && on[0] && enter(on[0])) return
       const items = on.filter(isItem)
       if (IN_SHELL && items.length > 0) tellShell({ type: 'launch', paths: items.map((r) => r.place.path) })
       else {
@@ -457,17 +463,15 @@ export function useFiles(block: Table): Files | null {
         if (file) inPlace(file.place.path)
       }
     },
-    [onLink, inPlace],
+    [enter, inPlace],
   )
 
   /** A double-click: a folder or a directory item opens in the page, a file is shown in it. */
   const look = useCallback(
     (row: Placed) => {
-      const into = inside(row)
-      if (into) onLink(into)
-      else if (row.place.kind === 'file') inPlace(row.place.path)
+      if (!enter(row) && row.place.kind === 'file') inPlace(row.place.path)
     },
-    [onLink, inPlace],
+    [enter, inPlace],
   )
 
   const startRename = useCallback(

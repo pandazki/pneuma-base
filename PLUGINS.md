@@ -457,7 +457,7 @@ export default definePlugin({
 
 **自己的页。** 在 `views` 里声明，在 `onView` 里答 `{ title, subtitle, blocks, refresh?, open?, trail?, filters? }`（`filters` 见 4.4 的 `FilterOption`）。
 
-- `id` 必须以 `<插件名>.` 开头（检查：`names`）。`icon` 是 sdk 的 `IconName`（4.4），别的名字画成拼图。没给的筛选取它的 `default`，界面和 `show` 一样。
+- `id` 必须以 `<插件名>.` 开头（检查：`names`）。`icon` 是 sdk 的 `IconName`（4.4），别的名字画成拼图。没给的筛选取它的 `default`，界面和 `show` 一样。用 `{ name, label, as: 'search', default: '' }` 声明搜索框。用户提交的文字在 `req.params[name]` 里，插件先筛选再分页。
 - `nav: false` 的页只能经链接到达。一个插件在导航里只有一页时，导航上写插件的名字（第 2 节），不写这一页的 `title`。
 - `with: '<另一页的编号>'` 的页不单占导航的一项，和那一页共用一项：那几页的页头有一排图标在它们之间切换，命令面板的「前往」照样列出它，`show` 的页列表标出它和谁一个入口；写的编号不在时它自己占一项。导航短，人才找得到东西：一个插件的几页，除了主页都该 `with` 到主页或内核的某一页（比如设置一类的 `with: 'settings'`）。
 - 管理用的页声明 `ownerOnly: true`：在 agent 的会话里以 `agent-session` 拒绝，话和只给所有者的命令被拒时一样；别的页两边一样。
@@ -472,7 +472,7 @@ export default definePlugin({
 
 **桌面面板。** 视图声明 `desk: true`，它的块就放在 Mac 应用的桌面面板上，按配置次序，用每个筛选的默认值；通常同时 `nav: false`。面板放在桌面上一眼看的：最新的东西、刚发生的事。它是 Mac 应用自己画的，不照页面画，只画两样：第一个 `table` 的行是条目块，最多六个，要带 `place`（画它的缩略图，能拖出去），执行者取 `who` 列，来源取 `origin` 列，时刻取 `at` 列，`link` 点了在主窗口里打开；第一个 `feed` 的行是动态，最多六行，按给的次序。别的块和 `section` 的标题不画。几个插件都声明 `desk` 时，按配置次序取第一个表格和第一个动态。溯源插件这样给出「最新条目」和「最近动态」。`show desk` 印同一页。
 
-**问所有者。** `onAsks(ctx)` 答此刻只有所有者能定的事，`PluginAsk[]`，每件 `{ key, text, about, actions, suggested?, command? }`：`key` 在这个插件里不重复，`text` 是整件事的一句话，`about` 是关于的库内路径或 `null`，`actions` 是几个回答（只给所有者的命令也行），`suggested` 是推荐的那个回答在 `actions` 里的位置，`command` 是这件事说到的一条命令行。它们出现在首页的「待处理」里，也在 agent 的 `check` 里；`show` 和 `check` 印 `text`、`command` 和每个回答的命令。
+**问所有者。** `onAsks(ctx)` 答此刻只有所有者能定的事，`PluginAsk[]`，每件 `{ key, text, about, actions, suggested?, command?, open? }`：`key` 在这个插件里不重复，`text` 是整件事的一句话，`about` 是关于的库内路径或 `null`，`actions` 是几个回答（只给所有者的命令也行），`suggested` 是推荐的那个回答在 `actions` 里的位置，`command` 是这件事说到的一条命令行。如果要在另一页完成选择，`open: { label, link }` 提供进入该页的主按钮；打开页面时，待处理事项仍保留。它们出现在首页的「待处理」里，也在 agent 的 `check` 里；`show` 和 `check` 印 `text`、`command` 和每个回答的命令。
 
 页面说得少，按部分画，部分都可选：`name` 是头上的名称（一个 `Cell`，如 `{ text: 'brand/exports/', icon: 'folder' }`；不写时，关于一个路径的就以那个路径为头，否则是插件的名称），`kind` 是名称不说明是什么事时两到四个字的种类，`code` 是要所有者核对的码，`why` 是提的一方自己的原因，`note` 是一行灰字，用产品的话说推荐的回答会做什么（「启用插件 · 同步」）或现状（「未登记 · 3 个文件」），`more` 是其余，放在 ⓘ 里。一件部分都不给时，头是插件的名称，下面是 `text`。`text` 和 `command` 只在提示里，不在页面上。推荐的回答（没有推荐时第一个）是主按钮，其余里第一个不标 `as: 'menu'`、不危险的是旁边的普通按钮（拒绝），别的在「···」里。
 
@@ -955,6 +955,8 @@ export default definePlugin({ contract: CONTRACT, name: pluginName('copy'), cogn
 | `list` | `items`（每项 `{ cell, note, actions }`，`note` 可以是 `null`） | `page`；项的 `about`：这一项是什么，说完整，界面放在格旁的 ⓘ 里，`show` 印在说明后面；项的 `aside`：这一行的第二格（`Cell`），画在行尾、动作和开关之前，一行，放不下时从中间截短，带 `copy` 时复制的按钮在悬停或聚焦时出现，比如一个条目的地址；`show` 印在格后面；项的 `toggle`：`{ on, action }`，这一项是一个开或关的设置，界面在行尾画一个开关，拨它就做 `action`（先问它的 `confirm`），所以 `action` 是把它拨到另一边的那个，`show` 印「已启用」或「已停用」和这个动作的命令 | 列表；窄处要路径完整时用它，不用表格。设置写成带 `toggle` 的项：格是名字（可带 `icon`），`note` 是一行短话 |
 | `timeline` | `entries`（每条 `{ at, title, lines, tag }`，`title` 是 `Cell`，`tag` 可以是 `null`） | 条目的 `actions`、`actor`（谁做的，`ActorMark` 或名字：界面在线上画它的记号，名字进悬停，`show` 印名字）；`page` | 时间线 |
 | `text` | `text`、`tone` | | 一段字 |
+| `view-tabs` | `label`、`selected`、`tabs: [{ key, label, link }]` | 同组条目的页签。选择时沿条目链接打开对应的主区或详情面板。 |
+| `media-gallery` | `items: [{ path, title, poster? }]`，媒体和封面用资料库内路径 | 可通过缩略图或键盘切换的媒体预览；文本界面列出各项名称和文件 |
 | `preview` | `path`（库内路径） | `file`（条目指着的资料库外的文件，见 3.6 的 `presents`） | 一个文件的预览 |
 | `actions` | `actions` | `head: true`：这一排是对整页说的，画在页头（条目面板里画在面板的头），按键在页上就做 | 一排动作 |
 | `empty` | `title`、`hint`（文字或 `null`） | | 空的状态 |
@@ -1602,3 +1604,7 @@ export const rule: ProvenanceOpenRule = {
 | `plugin rollback <插件>` | 切换到上次使用的版本 |
 
 每次客户端更新，可用一次性工作区回放精确 ID、缺失 ID、新会话提示和结果未知这几个用例，再发布新版本的规则。规则的版本与资料库中的来源格式独立。
+
+### 条目中保存的网页
+
+展示目录条目的插件可在 `presents` 的声明中指定 `webRoot`，值是条目中一个仅包含作品及其资源的子目录名。插件视图用 `web-preview` 块给出条目路径、修订标识和有序的 `pages: [{ file, title }]`。页面和资源路径相对 `webRoot`。网站用页签切换页面，可用 `initial` 指定起始页；固定画布可按顺序翻页和跳页。自适应网页保持原来的相对链接；固定画布用可选的 `canvas: { width, height, theme? }`，片段的资源以画布根为基准。命令行列出页名。浏览器在隔离的 iframe 中加载库内副本，读取地址只允许访问当前条目声明的子目录，随管理服务退出失效。

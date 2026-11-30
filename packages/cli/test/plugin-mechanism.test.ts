@@ -147,6 +147,7 @@ describe('the gate (K7)', () => {
     expect(commands.filter(gated).map((c) => c.name)).toEqual([
       'ledger copies restore', 'ledger copies drop', 'ledger register', 'ledger dismiss', 'ledger export', 'version prune', 'sync target set',
       'deploy publish', 'deploy unpublish', 'deploy target set', 'deploy target remove', 'search embedding set', 'search embedding clear',
+      'pneuma-skills source set', 'pneuma-skills source dismiss',
     ])
     expect(commands.filter((c) => !gated(c)).map((c) => c.name)).toEqual([
       'ledger copies list', 'ledger stats', 'version list', 'version export', 'version restore', 'sync now', 'sync status', 'deploy sync', 'deploy list', 'deploy target list', 'search rebuild', 'search status', 'link check',

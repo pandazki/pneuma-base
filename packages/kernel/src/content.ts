@@ -6,9 +6,9 @@ import { parseLibraryPath, regionOf } from './paths.js'
 import { storageOf, type Storage } from './storage.js'
 import { outsideReader } from './outside.js'
 import { pluginContext } from './pipeline.js'
-import { presenterOf } from './presented.js'
+import { presentedAt, presenterOf } from './presented.js'
 import { BUNDLE_MARKER, levelOf, whatIsOne } from './items.js'
-import { isDescribed, isFailure, type Content, type Context, type FileFacts, type LibraryPath } from '@pneuma-base/sdk'
+import { isDescribed, isFailure, type Content, type Context, type FileFacts, type Library, type LibraryPath } from '@pneuma-base/sdk'
 
 /** The most text inspect gives: a long document or a page of a site fits; a dump or a data file does not. */
 export const CONTENT_LIMIT = 256 * 1024
@@ -16,6 +16,7 @@ export const CONTENT_LIMIT = 256 * 1024
 /** The media types a file's name says, for content that is not given as text. */
 const TYPES: Readonly<Record<string, string>> = {
   '.png': 'image/png',
+  '.apng': 'image/apng',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.gif': 'image/gif',
@@ -81,6 +82,7 @@ async function fileContent(store: Storage, path: LibraryPath, fetch: boolean): P
 /** What the file route serves by the file's name: images, sound, video and PDF, none of which the page runs. */
 const NAMED_TYPES: Readonly<Record<string, string>> = {
   '.png': 'image/png',
+  '.apng': 'image/apng',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.gif': 'image/gif',
@@ -136,6 +138,16 @@ export async function libraryFile(root: string, input: string, opts: { fetch?: b
     return { data: r.data, token: looked.same === 1 ? head.token : r.token }
   }
   return { kind: 'file', path, size: head.size, type: NAMED_TYPES[extname(path).toLowerCase()] ?? sniffed(head.data ?? new Uint8Array()), token: head.token, read }
+}
+
+// A presenter's read-only web root exists only for a directory item of its kind.
+export async function bundleWebRoot(library: Library, item: string): Promise<string | null> {
+  const path = parseLibraryPath(library.root, item)
+  if (!path || path !== item || regionOf(path) === 'kernel') return null
+  const subdir = presentedAt(library, path)?.webRoot
+  if (!subdir || !/^[a-zA-Z0-9_-]+$/.test(subdir)) return null
+  const at = await whatIsOne(storageOf(library.root), path)
+  return at.kind === 'bundle' ? posix.join(path, subdir) : null
 }
 
 /**

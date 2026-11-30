@@ -2,7 +2,7 @@
 import type { Cell, Tag, Tone } from '@pneuma-base/kernel'
 import { Check, Copy, FolderSearch, Info } from 'lucide-react'
 import { useEffect, useState, type KeyboardEvent, type MouseEvent } from 'react'
-import { outsideUrl } from './api'
+import { api, outsideUrl } from './api'
 import { ActorBadge } from './pieces/actor'
 import { useOwner } from './owner'
 import { useEnv } from './env'
@@ -136,7 +136,9 @@ export function CellView({ cell, line = false, first = false, room }: { cell: Ce
     <span className={`${style} ${line ? 'min-w-0 truncate' : ''}`}>
       <Moment at={cell.at} />
     </span>
-  ) : words === '' ? null : href ? (
+  ) : words === '' ? null : cell.download ? (
+    <a href={api.fileUrl(cell.download)} download={cell.download.split('/').at(-1)} className="text-link" onClick={stop}>{words}</a>
+  ) : href ? (
     <a
       href={href}
       target="_blank"
