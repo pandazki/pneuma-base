@@ -1,10 +1,10 @@
 // This machine's settings, as rows after the library's own on the settings page. In a browser,
 // how the page looks, kept in this browser. In the Mac app, how the app looks and the app's settings
-// of this machine, which the app keeps and tells again whenever one changes, wherever it was changed;
-// the settings window, from the section's head, has the same and what needs more room.
-import { FolderInput, Languages, Palette, PanelsTopLeft, Power, Settings2, SquareTerminal, type LucideIcon } from 'lucide-react'
+// of this machine, which the app keeps and tells again whenever one changes, wherever it was changed.
+// The app has no other settings window: its 设置… opens this page.
+import { ClipboardPaste, FolderInput, Languages, Palette, PanelsTopLeft, Power, SquareTerminal, Terminal, type LucideIcon } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { About } from './cells'
+import { About, CopyButton } from './cells'
 import { chooseScheme, useSchemeChoice, type SchemeChoice } from './scheme'
 import { IN_SHELL, tellShell, type LanguageChoice } from './shell'
 import { tr } from './tr'
@@ -21,7 +21,17 @@ type Machine = {
   loginNote: string | null
   pathLink: string | null
   pathFolder: string | null
+  /** The folders on the owner's PATH they can write, null until looked up. */
+  pathFolders: string[] | null
+  pathNote: string | null
+  /** The line to add to the shell profile when no folder can be written, and that profile's name. */
+  profileLine: string
+  profileFile: string
   launcherOnPath: boolean
+  /** The command agents run, at its path on this machine. */
+  launcher: string
+  /** Whether the app may read what other apps copied, in a few words. */
+  clipboard: { word: string; allowed: boolean }
 }
 
 const CHOICES: { value: SchemeChoice; label: string }[] = [
@@ -46,8 +56,29 @@ function parse(v: unknown): Machine | null {
   const m = v as Record<string, unknown>
   if (!isChoice(m.appearance)) return null
   const text = (x: unknown) => (typeof x === 'string' ? x : null)
-  return { appearance: m.appearance, language: isLanguage(m.language) ? m.language : 'system', ownerFiles: m.ownerFiles === true, desk: m.desk === true, deskSupported: m.deskSupported !== false, login: m.login === true, loginNote: text(m.loginNote), pathLink: text(m.pathLink), pathFolder: text(m.pathFolder), launcherOnPath: m.launcherOnPath === true }
+  const clip = typeof m.clipboard === 'object' && m.clipboard !== null ? (m.clipboard as Record<string, unknown>) : {}
+  return {
+    appearance: m.appearance,
+    language: isLanguage(m.language) ? m.language : 'system',
+    ownerFiles: m.ownerFiles === true,
+    desk: m.desk === true,
+    deskSupported: m.deskSupported !== false,
+    login: m.login === true,
+    loginNote: text(m.loginNote),
+    pathLink: text(m.pathLink),
+    pathFolder: text(m.pathFolder),
+    pathFolders: Array.isArray(m.pathFolders) ? m.pathFolders.filter((f): f is string => typeof f === 'string') : null,
+    pathNote: text(m.pathNote),
+    profileLine: text(m.profileLine) ?? '',
+    profileFile: text(m.profileFile) ?? '',
+    launcherOnPath: m.launcherOnPath === true,
+    launcher: text(m.launcher) ?? '',
+    clipboard: { word: text(clip.word) ?? '', allowed: clip.allowed === true },
+  }
 }
+
+/** A path with the home folder written as ~. */
+const tilde = (path: string) => path.replace(/^\/Users\/[^/]+/, '~')
 
 /** The app's word on this machine's settings, asked once and kept up to date. */
 function useMachine(): Machine | null {
@@ -121,20 +152,47 @@ function InBrowser() {
   )
 }
 
+/**
+ * 安装命令行工具: on, where the link is; already on PATH, that it is; else the folder to put it in,
+ * from the writable ones on the owner's PATH, or with none the line to add to their shell profile.
+ */
+function PathRow({ machine }: { machine: Machine }) {
+  const folders = machine.pathFolders ?? []
+  const note = machine.pathNote ?? (machine.pathLink ? tr`已在 ${tilde(machine.pathLink)} 创建指向本机命令的链接。停用后移除该链接。` : machine.launcherOnPath ? tr`已在 PATH 中，可在终端中直接运行 pneuma-base。` : null)
+  const unlinked = machine.pathLink === null && !machine.launcherOnPath
+  return (
+    <>
+      <Row icon={SquareTerminal} name={tr`安装命令行工具`} note={note} about={tr`在 PATH 中的一个文件夹内创建名为 pneuma-base 的链接，指向本机命令。可选文件夹为 PATH 中可写入的文件夹。`}>
+        <Switch name={tr`安装命令行工具`} on={machine.pathLink !== null} disabled={machine.launcherOnPath || (machine.pathLink === null && folders.length === 0)} onChange={(on) => tellShell({ type: 'machine-set', key: 'pathLink', value: on })} />
+      </Row>
+      {unlinked && folders.length > 0 ? (
+        <Row icon={FolderInput} name={tr`安装位置`}>
+          <span className="select">
+            <select aria-label={tr`安装位置`} value={machine.pathFolder ?? folders[0]} onChange={(e) => tellShell({ type: 'machine-set', key: 'pathFolder', value: e.target.value })}>
+              {folders.map((f) => (
+                <option key={f} value={f}>
+                  {tilde(f)}
+                </option>
+              ))}
+            </select>
+          </span>
+        </Row>
+      ) : null}
+      {unlinked && machine.pathFolders !== null && folders.length === 0 ? (
+        <Row icon={FolderInput} name={tr`PATH 中没有可写入的文件夹`} note={tr`将以下一行添加到 ${machine.profileFile}，然后打开新的终端窗口：${machine.profileLine}`}>
+          <CopyButton value={machine.profileLine} />
+        </Row>
+      ) : null}
+    </>
+  )
+}
+
 function InShell() {
   const machine = useMachine()
   if (machine === null) return null
-  const set = (key: 'ownerFiles' | 'desk' | 'login' | 'pathLink', value: boolean) => tellShell({ type: 'machine-set', key, value })
-  const path = machine.pathLink ?? (machine.launcherOnPath ? tr`已在 PATH 中` : null)
+  const set = (key: 'ownerFiles' | 'desk' | 'login', value: boolean) => tellShell({ type: 'machine-set', key, value })
   return (
-    <Section
-      title={tr`本机`}
-      tools={
-        <button type="button" className="icon-btn" aria-label={tr`在设置窗口中打开`} data-tip={tr`在设置窗口中打开`} onClick={() => tellShell({ type: 'settings' })}>
-          <Settings2 strokeWidth={1.75} aria-hidden />
-        </button>
-      }
-    >
+    <Section title={tr`本机`}>
       <Row icon={Palette} name={tr`外观`}>
         <Choice label={tr`外观`} choices={CHOICES} value={machine.appearance} onChange={(value) => tellShell({ type: 'machine-set', key: 'appearance', value })} />
       </Row>
@@ -152,11 +210,21 @@ function InShell() {
       >
         <Switch name={tr`在桌面上显示面板`} on={machine.desk} disabled={!machine.deskSupported} onChange={(on) => set('desk', on)} />
       </Row>
-      <Row icon={SquareTerminal} name={tr`安装命令行工具`} note={path} about={tr`在 PATH 中的一个文件夹内创建名为 pneuma-base 的链接，指向本机命令。文件夹在设置窗口中选择。`}>
-        <Switch name={tr`安装命令行工具`} on={machine.pathLink !== null} disabled={machine.launcherOnPath} onChange={(on) => set('pathLink', on)} />
-      </Row>
+      {machine.desk && machine.deskSupported ? (
+        <Row icon={ClipboardPaste} name={tr`读取剪贴板`} note={machine.clipboard.word} about={tr`允许后，其他应用复制的内容自动显示在桌面面板底部。`}>
+          {machine.clipboard.allowed ? null : (
+            <button type="button" className="btn" onClick={() => tellShell({ type: 'clipboard-guide' })}>
+              {tr`允许…`}
+            </button>
+          )}
+        </Row>
+      ) : null}
+      <PathRow machine={machine} />
       <Row icon={Power} name={tr`登录时启动`} note={machine.loginNote}>
         <Switch name={tr`登录时启动`} on={machine.login} onChange={(on) => set('login', on)} />
+      </Row>
+      <Row icon={Terminal} name={tr`命令路径`} note={tilde(machine.launcher)} about={tr`已连接的 Agent 通过此路径运行 pneuma-base。应用每次启动时将其指向内置的 Node 与命令行工具，移动或更新应用后重新打开一次即可。`}>
+        <CopyButton value={machine.launcher} />
       </Row>
     </Section>
   )
