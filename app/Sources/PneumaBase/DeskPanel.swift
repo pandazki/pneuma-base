@@ -323,6 +323,8 @@ enum DeskContent {
   case preview(URL)
   /// A presented item with no file to show: its kind, its title and where it points.
   case card(DeskCard)
+  /// A folder: its first level.
+  case folder([DeskEntry])
   case missing
 
   var word: String {
@@ -334,9 +336,19 @@ enum DeskContent {
     case .text: "text"
     case .preview: "preview"
     case .card: "card"
+    case .folder: "folder"
     case .missing: "missing"
     }
   }
+}
+
+/// One entry of a folder opened in the panel, and its file on this machine when there is one.
+struct DeskEntry: Identifiable {
+  let path: String
+  let file: Bool
+  let local: LocalFile?
+  var id: String { path }
+  var name: String { (path as NSString).lastPathComponent }
 }
 
 /// Things coming into the library through the panel: files over it, or files or a link on their way
@@ -403,6 +415,8 @@ final class DeskModel: ObservableObject {
   @Published private(set) var icons: [String: NSImage] = [:]
   /// A folder tile's newest entries, as their thumbnails.
   @Published private(set) var insides: [String: [NSImage]] = [:]
+  /// The thumbnails of the entries of the folder open in the panel, by path.
+  @Published private(set) var entryImages: [String: NSImage] = [:]
   /// Files over the panel or being added through it: while there are, they fill it.
   @Published private(set) var incoming: DeskIncoming?
   /// What was copied last, while it is shown, and what is learnt of it.
@@ -587,10 +601,16 @@ final class DeskModel: ObservableObject {
     if case .video(let player) = content { player.pause() }
     opened = nil
     content = nil
+    entryImages = [:]
   }
 
   /// The tile in the main window, on its item's panel.
   func openInWindow(_ tile: DeskTile) { open(tile.link) }
+
+  /// An entry of the open folder in its default application: the panel opens one level and no deeper.
+  func launch(_ entry: DeskEntry) {
+    onMessage?(["type": "launch", "paths": [entry.path]])
+  }
 
   /// The tile's file in its default application, as the window's 打开 opens it; a card's, the place it points at.
   func launch(_ tile: DeskTile) {
@@ -608,8 +628,30 @@ final class DeskModel: ObservableObject {
       return await read(file: shows)
     }
     if tile.bundle, let index = await local("\(tile.path)/index.html") { return .preview(index) }
+    if tile.folder, let entries = await entries(of: tile) { return .folder(entries) }
     if tile.bundle { return await local(tile.path).map(DeskContent.preview) ?? .missing }
     return await read(file: tile.path)
+  }
+
+  /// A folder's first level, as the first page of the files page lists it; the thumbnails come after, one by one.
+  private func entries(of tile: DeskTile) async -> [DeskEntry]? {
+    guard let address, let resolve, let page = await get(address, "/api/view", ["view": "files", "dir": tile.path]) else { return nil }
+    let rows = Self.flat(page["blocks"] as? [[String: Any]] ?? []).first { $0["kind"] as? String == "table" }?["rows"] as? [[String: Any]] ?? []
+    let places = rows.compactMap { $0["place"] as? [String: Any] }.compactMap { p -> (path: String, file: Bool)? in
+      (p["path"] as? String).map { ($0, p["kind"] as? String == "file") }
+    }
+    let found = Dictionary(await resolve(places.map(\.path)).map { ($0.place, $0) }) { a, _ in a }
+    let entries = places.map { DeskEntry(path: $0.path, file: $0.file, local: found[$0.path]) }
+    let opening = openings
+    Task {
+      guard let library = library?() else { return }
+      let jobs = entries.compactMap { e in e.local.map { Thumbnails.Job(path: e.path, token: $0.token, file: $0) } }
+      _ = await thumbnails.make(jobs, library: realPath(library), px: 240) { [weak self] job, src in
+        guard let self, self.openings == opening else { return }
+        self.entryImages[job.path] = Self.image(src)
+      }
+    }
+    return entries
   }
 
   /// An image, Markdown or text is read through the server and drawn; a video plays from the file on this
@@ -1060,6 +1102,8 @@ struct DeskView: View {
   let place: DeskPlace
   @Namespace private var glass
   @State private var hovering = false
+  /// How much the glass has swollen: a little, and back, each time the panel glints.
+  @State private var swell: CGFloat = 1
 
   /// The head's buttons: always in the menu bar panel; on the desktop while the pointer is on the panel or it has the keyboard.
   private var controlsShown: Bool { place == .tray || hovering || model.keyed }
@@ -1090,13 +1134,12 @@ struct DeskView: View {
           .environment(\.raised, place == .desktop && model.raised)
           .animation(.easeInOut(duration: 0.3), value: model.raised)
         }
-        // Asked to be looked at: the glass swells a little and settles, as a glint crosses it.
-        .keyframeAnimator(initialValue: 1.0, trigger: model.glint) { content, scale in
-          content.scaleEffect(scale)
-        } keyframes: { _ in
-          KeyframeTrack {
-            SpringKeyframe(1.018, duration: 0.22, spring: .smooth)
-            SpringKeyframe(1.0, duration: 0.7, spring: .bouncy(duration: 0.7, extraBounce: 0.1))
+        // Asked to be looked at: the glass swells a little and settles, as a glint crosses it. A plain
+        // scale, so what the drag below covers is the same view as without it.
+        .scaleEffect(swell)
+        .onChange(of: model.glint) {
+          withAnimation(.smooth(duration: 0.22)) { swell = 1.018 } completion: {
+            withAnimation(.bouncy(duration: 0.7, extraBounce: 0.1)) { swell = 1 }
           }
         }
         .background(Color.white.opacity(0.001))
@@ -1533,10 +1576,12 @@ private struct OpenedView: View {
   @ViewBuilder private var shown: some View {
     switch model.content {
     case nil:
-      if let image = model.images[model.key(tile)] { picture(image).opacity(0.6) } else { ProgressView().controlSize(.small) }
+      // Until it is read: its thumbnail, else its kind; never a spinner.
+      if let image = model.images[model.key(tile)] { picture(image).opacity(0.6) } else { Image(systemName: kindSymbol(tile)).font(.system(size: 34, weight: .light)).foregroundStyle(.tertiary) }
     case .image(let image): picture(image)
     case .pdf(let document): PDFPages(document: document).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-    case .video(let player): PlayerView(player: player).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    case .video(let player): VideoView(player: player, poster: model.images[model.key(tile)]).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    case .folder(let entries): FolderGrid(model: model, entries: entries)
     case .markdown(let blocks): paper(ScrollView { MarkdownView(blocks: blocks).padding(14) }.scrollIndicators(.automatic))
     case .text(let lines):
       paper(
@@ -1618,6 +1663,88 @@ private struct PDFPages: NSViewRepresentable {
 
 /// A video with the system's controls. AppKit's player view: SwiftUI's VideoPlayer does not load in an
 /// app built without Xcode.
+/// A video and its first frame: the system's thumbnail of it stands in until the player can draw the frame
+/// itself, so nothing spins and nothing is black while it loads.
+private struct VideoView: View {
+  let player: AVPlayer
+  let poster: NSImage?
+  @State private var ready = false
+
+  var body: some View {
+    PlayerView(player: player)
+      .overlay {
+        if !ready, let poster { Image(nsImage: poster).resizable().scaledToFit().transition(.opacity) }
+      }
+      .onReceive(player.publisher(for: \.currentItem?.status).filter { $0 == .readyToPlay }.first().delay(for: .milliseconds(150), scheduler: RunLoop.main)) { _ in
+        withAnimation(.easeOut(duration: 0.2)) { ready = true }
+      }
+      // As wide and tall as the video, so no black bars fill the rest of the glass.
+      .aspectRatio(poster.map { $0.size.width / max($0.size.height, 1) }, contentMode: .fit)
+  }
+}
+
+/// A folder opened in the panel: its first level as the files page lists it, each entry its thumbnail by
+/// the system (its icon until that comes) over its name, as Finder's icon view shows a folder; a few
+/// entries are drawn large, two to a row, many small. A click opens an entry in its default application.
+private struct FolderGrid: View {
+  @ObservedObject var model: DeskModel
+  let entries: [DeskEntry]
+
+  var body: some View {
+    let few = entries.count <= 4
+    if entries.isEmpty {
+      Text(L("文件夹为空。")).font(.system(size: 12)).foregroundStyle(.secondary)
+    } else {
+      ScrollView {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: few ? 140 : 88, maximum: few ? 220 : 124), spacing: 6)], spacing: 10) {
+          ForEach(entries) { entry in
+            EntryCell(entry: entry, image: model.entryImages[entry.path], side: few ? 120 : 64) { model.launch(entry) }
+          }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 12)
+      }
+      .scrollIndicators(.automatic)
+    }
+  }
+}
+
+private struct EntryCell: View {
+  let entry: DeskEntry
+  let image: NSImage?
+  let side: CGFloat
+  let open: () -> Void
+  @State private var hovering = false
+
+  var body: some View {
+    Button(action: open) {
+      VStack(spacing: 6) {
+        Group {
+          if let image {
+            Image(nsImage: image).resizable().scaledToFit()
+              .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+              .shadow(color: .black.opacity(0.2), radius: 2, y: 1)
+          } else if let url = entry.local?.url {
+            Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().scaledToFit()
+          } else {
+            Image(systemName: entry.file ? "doc" : "folder").font(.system(size: side * 0.44, weight: .light)).foregroundStyle(.secondary)
+          }
+        }
+        .frame(width: side, height: side)
+        Text(entry.name).font(.system(size: 11)).lineLimit(2).multilineTextAlignment(.center).truncationMode(.middle)
+          .frame(maxWidth: .infinity)
+      }
+      .padding(.vertical, 8)
+      .padding(.horizontal, 4)
+      .background(Color.primary.opacity(hovering ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+      .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+    .buttonStyle(.plain)
+    .help(entry.name)
+    .onHover { on in withAnimation(.easeOut(duration: 0.12)) { hovering = on } }
+  }
+}
+
 private struct PlayerView: NSViewRepresentable {
   let player: AVPlayer
 
