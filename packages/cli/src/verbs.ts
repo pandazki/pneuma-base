@@ -5,6 +5,7 @@ import { existsSync, statSync } from 'node:fs'
 import { isAbsolute, resolve } from 'node:path'
 import {
   agentFace,
+  isOriginRef,
   ownerFace,
   parseLibraryPath,
   quote,
@@ -115,23 +116,32 @@ function requireOrigin(origin: Origin<string> | null): Origin<string> {
  * when one is there, otherwise a path in the library. A file or directory outside the library is
  * placed; a path inside is registered, or moved when `--to` is given.
  */
-async function putRequest(v: OriginValues & { what: string; to: string | null; note: string | null; observed: boolean }, { bound, cwd, stdin }: VerbCall): Promise<PutRequest> {
+async function putRequest(v: OriginValues & { 'origin-ref': readonly string[]; what: string; to: string | null; note: string | null; observed: boolean }, { bound, cwd, stdin }: VerbCall): Promise<PutRequest> {
   const { what: first, to, note, observed } = v
   const origin = originOf(v)
+  const refs = v['origin-ref'].map(s => {
+    try {
+      const value: unknown = JSON.parse(s)
+      if (isOriginRef(value)) return value
+    } catch { /* A usage error below names the required shape. */ }
+    throw new UsageError(tr`来源引用须为含 namespace、id 和可选 scope 的 JSON 对象`)
+  })
+  if (refs.length > 64 || (refs.length && !v.generated)) throw new UsageError(tr`--origin-ref 仅用于 --generated，每次最多 64 个引用`)
+  const evidence = refs.length ? { references: refs } : {}
   if (observed && (origin?.kind !== 'imported' || origin.by !== 'owner' || to !== null || first === '-')) throw new UsageError(OBSERVED_HELP)
   if (first === '-') {
     if (to === null) throw new UsageError(tr`从标准输入添加时需指定 --to <库内路径>。`)
-    return { kind: 'place', from: { kind: 'stdin', content: await stdin() }, to, origin: requireOrigin(origin), note }
+    return { kind: 'place', from: { kind: 'stdin', content: await stdin() }, to, origin: requireOrigin(origin), ...evidence, note }
   }
   const local = resolve(cwd, first)
   const onDisk = isAbsolute(first) || existsSync(local)
   if (onDisk && parseLibraryPath(bound.library.root, local) === null) {
     if (to === null) throw new UsageError(tr`从外部添加时需指定 --to <库内路径>。`)
     const kind = statSync(local, { throwIfNoEntry: false })?.isDirectory() ? 'directory' : 'file'
-    return { kind: 'place', from: { kind, path: local }, to, origin: requireOrigin(origin), note }
+    return { kind: 'place', from: { kind, path: local }, to, origin: requireOrigin(origin), ...evidence, note }
   }
   const path = onDisk ? local : first
-  if (to === null) return { kind: 'register', path, origin: requireOrigin(origin), note, ...(observed ? { observed: true as const } : {}) }
+  if (to === null) return { kind: 'register', path, origin: requireOrigin(origin), ...evidence, note, ...(observed ? { observed: true as const } : {}) }
   if (origin || note !== null) throw new UsageError(tr`在资料库内移动时不使用 --imported、--generated 或 --note。`)
   return { kind: 'move', from: path, to }
 }
@@ -235,6 +245,7 @@ export const VERBS: readonly Verb[] = [
         { name: 'source', hint: tr`原始来源，需与 imported 同时使用`, kind: 'value' },
         { name: 'by', hint: tr`导入者，仅可为 owner，需与 imported 同时使用`, kind: 'value' },
         { name: 'from', hint: tr`依据的条目（库内路径），需与 generated 同时使用`, kind: 'list' },
+        { name: 'origin-ref', hint: tr`外部来源引用，每项为含 namespace、id 和可选 scope 的 JSON 对象`, kind: 'list' },
         { name: 'from-external', hint: tr`外部依据，每项一条说明，需与 generated 同时使用`, kind: 'list' },
         { name: 'note', hint: tr`本次修改的说明`, kind: 'value' },
         { name: 'observed', hint: tr`来源由所有者一侧自动检测，而非声明；仅所有者，需与 imported 和 by owner 同时使用`, kind: 'boolean' },

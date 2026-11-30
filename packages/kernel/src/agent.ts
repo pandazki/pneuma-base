@@ -1,3 +1,4 @@
+import { provenanceForPath, recoverProvenance } from './provenance.js'
 import { archive } from './archive.js'
 import { asksOf } from './asks.js'
 import { callableIn } from './blocks.js'
@@ -136,7 +137,7 @@ async function inspect(req: InspectRequest, ctx: Context): Promise<InspectResult
   const named = await namedBy(ctx, store, req.target, req.content !== undefined)
   const heard = await eachPlugin(ctx, (plugin, pctx) => plugin.onInspect?.(req, pctx))
   const request = named.file === null && named.place === undefined ? await requestNamed(ctx.library.root, req.target) : null
-  const result: InspectResult = { file: named.file, ...(named.place ? { place: named.place } : {}), sections: stamp(heard), problems: [...(named.problems ?? []), ...heard.problems], ...(request === null ? {} : { request }) }
+  const result: InspectResult = { file: named.file, ...(named.file ? { provenance: await provenanceForPath(ctx, named.file.path, named.file.token) } : {}), ...(named.place ? { place: named.place } : {}), sections: stamp(heard), problems: [...(named.problems ?? []), ...heard.problems], ...(request === null ? {} : { request }) }
   if (req.content === undefined) return result
   return { ...result, content: named.file === null ? { kind: 'unavailable', path: null, reason: 'no-such-file' } : await contentOf(ctx, store, named.file, req.content.file, req.content.fetch === true) }
 }
@@ -177,6 +178,7 @@ async function namedBy(ctx: Context, store: Storage, target: string, fingerprint
   const path = parseLibraryPath(ctx.library.root, target)
   if (path === null || regionOf(path) === 'kernel') return { file: null }
   const candidates = regionOf(path) === 'archive' ? [path] : [path, archivedPath(path)]
+  await Promise.all(candidates.map(p => recoverProvenance(ctx, p)))
   const ats = await whatIs(store, candidates)
   const item = ats.find((at) => at.kind === 'file' || at.kind === 'bundle')
   if (item !== undefined) return { file: await factsOf(store, item, fingerprint) }

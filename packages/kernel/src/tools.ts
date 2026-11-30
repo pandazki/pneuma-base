@@ -92,7 +92,7 @@ function pluginStorage(store: Storage, name: PluginName, places: readonly string
     changed: (mark) => changesWithin(store, mark),
     own: placeStore(store.own(name), name),
     records: store.records(name),
-    recordPlaces: async () => [REQUESTS, ...places],
+    recordPlaces: async () => [REQUESTS, 'provenance', ...places],
     recordPlace: (place) => ({ own: reader(placeStore(store.own(place), name)), facts: { since: store.records(place).since } }),
     carry(place) {
       const own = placeStore(store.own(place), name)

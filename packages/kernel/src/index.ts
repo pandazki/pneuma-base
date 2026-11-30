@@ -1,4 +1,5 @@
 export * from '@pneuma-base/sdk'
+export { provenanceForPath, recordedProvenanceForPath, provenanceHistoryForPath } from './provenance.js'
 export { actWords, PLUGIN_ACTS } from './acts.js'
 export { agentFace } from './agent.js'
 export { CONTENT_LIMIT, libraryFile, outsideFile } from './content.js'

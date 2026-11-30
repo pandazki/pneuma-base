@@ -104,7 +104,9 @@ export function inspectText(target: string, r: InspectResult, inner: string | nu
         ? []
         : [tr`资料库中不存在该文件：${target}`]
   const request = r.request ? requestText(r.request) : []
-  return [...request, ...sectionsText(r.sections), ...file, ...(r.content && r.file ? contentText(target, r.content, inner) : []), ...tail([], r.problems)]
+  const p = r.provenance
+  const provenance = !p ? [] : p.kind === 'agent-generated' ? [tr`Agent 生成 · ${p.creationId}`, ...p.references.map(ref => `  ${ref.namespace} · ${ref.id}${ref.scope ? ` (${ref.scope})` : ''}`)] : [p.kind === 'user-uploaded' ? tr`用户上传` : tr`来源待考`]
+  return [...request, ...sectionsText(r.sections), ...file.slice(0, 1), ...provenance, ...file.slice(1), ...(r.content && r.file ? contentText(target, r.content, inner) : []), ...tail([], r.problems)]
 }
 
 /** How many entries of a level the command line names before it gives the total and the command for the rest. */

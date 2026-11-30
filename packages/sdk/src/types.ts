@@ -1,5 +1,6 @@
-import type { WorkContext, WorkSubject } from './work-context.js'
 // The plugin contract's shapes, which a plugin and the kernel exchange. ARCHITECTURE.md「动词」 and 「插件机制」.
+import type { WorkContext, WorkSubject } from './work-context.js'
+import type { OriginRef, Provenance } from './provenance.js'
 import type { IconName } from './icons.js'
 import type { Description, PluginStorage, StorageFailure, Written } from './storage.js'
 
@@ -22,6 +23,7 @@ export type Session = {
   machine: string
   /** Null unless the id came from an agent product whose layout the kernel knows and the file is there. */
   transcript: Transcript | null
+  references?: OriginRef[]
 }
 
 /**
@@ -213,8 +215,8 @@ export type PlaceSource = { kind: 'file'; path: string } | { kind: 'directory'; 
  * somebody says replaces it.
  */
 export type PutRequest =
-  | { kind: 'register'; path: string; origin: Origin<string>; note?: string | null; observed?: true }
-  | { kind: 'place'; from: PlaceSource; to: string; origin: Origin<string>; note?: string | null }
+  | { kind: 'register'; path: string; origin: Origin<string>; references?: OriginRef[]; note?: string | null; observed?: true }
+  | { kind: 'place'; from: PlaceSource; to: string; origin: Origin<string>; references?: OriginRef[]; note?: string | null }
   | { kind: 'move'; from: string; to: string }
 
 /**
@@ -244,7 +246,7 @@ export type ThingNow = { token: string; kind: ItemKind; size: number | null; fil
  * fingerprints it in the same pass); a register or a move reads no content and gives null, and the
  * item is known by `now.token` until something asks for its content.
  */
-export type AcceptedPut =
+export type AcceptedPut = { references?: OriginRef[] } & (
   | { kind: 'register'; path: LibraryPath; fingerprint: Fingerprint | null; now: ThingNow; origin: Origin; note: string | null; observed?: true }
   | {
       kind: 'place'
@@ -265,6 +267,7 @@ export type AcceptedPut =
    * A plugin registers the ones it does not know and leaves the ones it knows as they are.
    */
   | { kind: 'register-files'; path: LibraryPath; files: { path: LibraryPath; now: ThingNow }[]; origin: Origin; note: string | null; observed?: true }
+)
 
 /**
  * What `revise` receives: a place onto a path whose content is to be replaced. `token` is the state of
@@ -349,7 +352,7 @@ export type Content =
  * what the target names. `content` is there only when the request asked for it; `request`, when the
  * target is a request's id.
  */
-export type InspectResult = { file: FileFacts | null; place?: PlaceFacts; sections: Section[]; problems: PluginProblem[]; content?: Content; request?: OwnerRequest }
+export type InspectResult = { provenance?: Provenance; file: FileFacts | null; place?: PlaceFacts; sections: Section[]; problems: PluginProblem[]; content?: Content; request?: OwnerRequest }
 
 export type SayRequest = { kind: string; about: string | null; text: string | null; args: Record<string, string[]> }
 export type SayResult =

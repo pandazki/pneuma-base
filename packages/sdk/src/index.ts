@@ -4,6 +4,7 @@
 import type { Instant, Plugin, PluginName } from './types.js'
 
 export * from './types.js'
+export * from './provenance.js'
 export * from './storage.js'
 export type { WorkContext, WorkSubject } from './work-context.js'
 export { ICON_NAMES, type IconName } from './icons.js'
@@ -79,6 +80,7 @@ export const KERNEL_COMMAND_NAMES = [
 export const RESERVED_PLUGIN_NAMES: readonly string[] = [
   'tmp',
   'requests',
+  'provenance',
   'kernel',
   'trash',
   'holds',
