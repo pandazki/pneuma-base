@@ -232,8 +232,8 @@ function TableView({ block: given }: { block: Extract<Block, { kind: 'table' }> 
                     const shown = cell && i === 0 ? { ...cell, link: undefined } : cell
                     return (
                       <td key={c.key}>
-                        {i === 0 ? <Unseen place={row.place} /> : null}
                         {shown ? <CellView cell={shown} line first={i === 0} room={shown.href && width !== undefined ? textRoom(shown, width, i === 0) : undefined} /> : null}
+                        {i === 0 ? <Unseen place={row.place} /> : null}
                       </td>
                     )
                   })}
