@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronDown, MessageSquareShare } from 'lucide-react'
+import { ChevronDown, MessageSquareReply } from 'lucide-react'
 import { tr } from './tr'
 import { api } from './api'
 
@@ -109,8 +109,11 @@ export function SessionButton({ source }: { source: string }) {
       setStatus(reply.text)
     } catch (error) { setStatus(String(error)) } finally { pending.current = false }
   }
-  return <><button type="button" className="icon-btn reopen" aria-label={tr`恢复会话`} title={tr`恢复会话`} onClick={(e) => { e.stopPropagation(); void resume() }}><MessageSquareShare strokeWidth={2} aria-hidden /></button>
-    <button type="button" className="icon-btn reopen" aria-label={tr`选择打开方式`} title={tr`选择打开方式`} onClick={(e) => { e.stopPropagation(); setStatus(''); setOpen(true) }}><ChevronDown aria-hidden /></button>
+  // One pill: going back into the conversation that made it, and beside it the choice of the client to open it in.
+  return <><span className="reopen">
+      <button type="button" className="reopen-main" title={tr`恢复会话`} onClick={(e) => { e.stopPropagation(); void resume() }}><MessageSquareReply strokeWidth={1.75} aria-hidden /><span>{tr`恢复会话`}</span></button>
+      <button type="button" className="reopen-more" aria-label={tr`选择打开方式`} title={tr`选择打开方式`} onClick={(e) => { e.stopPropagation(); setStatus(''); setOpen(true) }}><ChevronDown strokeWidth={2} aria-hidden /></button>
+    </span>
     {open ? <SessionPanel source={source} initialStatus={status} onClose={() => { setOpen(false); if (!pending.current) request.current = requestId() }} /> : null}</>
 }
 

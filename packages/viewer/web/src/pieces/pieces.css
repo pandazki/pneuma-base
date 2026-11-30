@@ -300,7 +300,9 @@
   min-width: 0;
   align-items: center;
   column-gap: 6px;
-  overflow: hidden;
+  /* Cut at its end only: a pill in it, such as 恢复会话, stands a little taller than the line. */
+  overflow-x: clip;
+  overflow-y: visible;
   color: var(--ink-3);
   font-size: 12px;
   line-height: 18px;
