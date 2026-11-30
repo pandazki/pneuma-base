@@ -63,15 +63,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
       self.pageSaid(body)
     }
     tray.onMessage = { [weak self] body in self?.pageSaid(body) }
-    desk.onMessage = { [weak self] body in self?.pageSaid(body) }
-    desk.onFiles = { [weak self] urls in self?.bring(urls, into: self?.window.currentFolder, from: "desktop panel") }
+    desk.onMessage = { [weak self] body in
+      guard let self, !self.files.handle(body) else { return }
+      self.pageSaid(body)
+    }
+    desk.onFiles = { [weak self] urls, each in self?.bring(urls, into: self?.window.currentFolder, from: "desktop panel", each: each) }
+    desk.chooseFiles = { [weak self] take in self?.chooseFiles(into: self?.window.currentFolder ?? "inbox", then: take) }
     desk.dropTarget = { [weak self] in "\(self?.window.currentFolder ?? "inbox")/" }
     desk.resolve = { [weak self] places in await self?.localFiles(places) ?? [] }
     desk.library = { [weak self] in self?.current }
-    desk.size = prefs.deskSize ?? .large
+    desk.size = prefs.deskSize ?? .medium
     desk.onSize = { [weak self] size in
       guard let self else { return }
-      self.prefs.deskSize = size == .large ? nil : size
+      self.prefs.deskSize = size == .medium ? nil : size
       self.prefs.save(self.config)
       Log.line("desk: size \(size.rawValue)")
     }
@@ -540,20 +544,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   /// line as brought by the owner, into `folder` (the folder the page shows, else inbox/), with the
   /// download address macOS kept, else the name of the folder they came from. The put marks its
   /// paths while it works, so the watcher leaves them alone.
-  private func bring(_ urls: [URL], into folder: String?, from place: String) {
-    guard let library = current, hasLibrary else { return }
+  /// With `each`, each file's place in the library is told as it is added (nil when it is not), and
+  /// the caller says what was added: no notice and no notification.
+  private func bring(_ urls: [URL], into folder: String?, from place: String, each: ((Int, String?) -> Void)? = nil) {
+    guard let library = current, hasLibrary else { return urls.indices.forEach { each?($0, nil) } }
     let folder = folder ?? "inbox"
     Task {
       var placed: [String] = []
-      for url in urls {
+      for (i, url) in urls.enumerated() {
         let r = await runCli(bringArgs(url, to: await freePath(for: url.lastPathComponent, in: folder, of: library), in: library), in: library, config: config)
-        if r.json?["outcome"] as? String == "accepted", let path = r.json?["path"] as? String { placed.append(path) } else { Log.line("drop: \(url.lastPathComponent) not placed: \(r.err.prefix(200)) \(String(decoding: r.out.prefix(300), as: UTF8.self))") }
+        let path = r.json?["outcome"] as? String == "accepted" ? r.json?["path"] as? String : nil
+        if let path { placed.append(path) } else { Log.line("drop: \(url.lastPathComponent) not placed: \(r.err.prefix(200)) \(String(decoding: r.out.prefix(300), as: UTF8.self))") }
+        each?(i, path)
       }
       Log.line("drop (\(place)): placed \(placed)")
       guard !placed.isEmpty else { return }
+      countWaiting()
+      guard each == nil else { return }
       let text = placed.count == 1 ? L("已添加 {0}，标记为我导入", placed[0]) : L("已添加到 {0}/：{1} 个条目，标记为我导入", folder, placed.count)
       if window.isOpen { window.notice(tone: "good", text: text) } else { notify(text) }
-      countWaiting()
     }
   }
 
@@ -598,7 +607,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   }
 
   /// Files or folders the owner picks after the page's 选择….
-  private func chooseFiles(into folder: String) {
+  /// With `take`, the files chosen are handed to it instead of added here.
+  private func chooseFiles(into folder: String, then take: (([URL]) -> Void)? = nil) {
     guard hasLibrary else { return }
     NSApp.activate()
     let panel = NSOpenPanel()
@@ -608,7 +618,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     panel.prompt = L("添加到资料库")
     panel.message = L("所选文件和文件夹将添加到 {0}/，标记为我导入。", folder)
     guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
-    bring(panel.urls, into: folder, from: "chooser")
+    if let take { take(panel.urls) } else { bring(panel.urls, into: folder, from: "chooser") }
   }
 
   // MARK: The page's messages
@@ -946,7 +956,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   /// `desk:on` and `desk:off` (as the 在桌面上显示面板 item does), `text-desk:<file>` (what the desktop
   /// panel shows, in words), `drop-desk:<path>` (through the same code as a file dropped on the desktop
   /// panel), `capture-desk:<file>` (a picture of it), `desk-at:<x>,<y>` (its bottom-left corner there)
-  /// and `desk-size:<small|medium|large>` (as its context menu chooses the size).
+  /// `desk-size:<small|medium|large>` (as its context menu chooses the size), `desk-open:<path>` (a tile
+  /// opened in the panel as a click opens it), `desk-back` (as its back button) and `hover-desk:<path>|…`
+  /// (files held over it; none when empty). `drop-desk` takes several paths the same way.
   /// With hooks, acts that reach outside the app (opening, revealing, the pasteboard, a terminal) are
   /// only logged, as `opener: …`.
   private func listenForTestCommands() {
@@ -996,7 +1008,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         case "desk": self.settings?.model.desk = rest == "on"
         case "text-desk": self.desk.textForTest(to: file)
         case "desk-size": self.desk.sizeForTest(rest)
-        case "drop-desk": self.desk.onFiles?([file])
+        case "desk-open": self.desk.openForTest(rest)
+        case "desk-back": self.desk.backForTest()
+        case "drop-desk": self.desk.dropForTest(rest.split(separator: "|").map { URL(fileURLWithPath: String($0)) })
+        case "hover-desk": self.desk.hoverForTest(rest.isEmpty ? nil : rest.split(separator: "|").map { URL(fileURLWithPath: String($0)) })
         case "capture-desk": captureWindow(self.desk.windowForTest, to: file)
         case "desk-at":
           let xy = rest.split(separator: ",").compactMap { Double($0) }

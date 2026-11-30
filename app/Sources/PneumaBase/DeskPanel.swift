@@ -1,5 +1,9 @@
+import AVKit
 import AppKit
+import PDFKit
+import Quartz
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The desktop panel: the library's latest items and the latest rows of what happened, drawn natively
 /// in pieces of the system's liquid glass, on the desktop at the system widgets' level: under every
@@ -8,7 +12,9 @@ import SwiftUI
 /// index.html's), a feed's rows as lines. It comes in three sizes, chosen in its context menu; the
 /// pieces flow into their places, out of and into each other, as the size changes. Any part of it that
 /// is not a control or a tile moves it, and it opens where it was left. Files dropped on it go to the library;
-/// a tile dragged out gives other applications a copy; a click opens what it names in the main window.
+/// a tile dragged out gives other applications a copy. A tile clicked opens in the panel, at its size: its
+/// glass grows over the others, which flow into it; from there it goes back, or on to the main window or
+/// its default application, and no further.
 /// It asks the server again when the library changes while it can be seen, and once it is seen again.
 /// The glass is macOS 26's: before that there is no desktop panel.
 @MainActor
@@ -22,10 +28,16 @@ final class DeskPanel: NSObject, NSWindowDelegate {
   private var panel: NSPanel?
   private let model: DeskModel
 
-  /// Files dropped on the panel.
-  var onFiles: (([URL]) -> Void)? {
+  /// Files to add, dropped on the panel or chosen from it: the app tells each file's place in the library
+  /// once it is added, nil when it could not be, in their order.
+  var onFiles: (([URL], @escaping (Int, String?) -> Void) -> Void)? {
     get { model.onFiles }
     set { model.onFiles = newValue }
+  }
+  /// The system's panel for choosing files to add, which hands back the ones chosen.
+  var chooseFiles: ((@escaping ([URL]) -> Void) -> Void)? {
+    get { model.chooseFiles }
+    set { model.chooseFiles = newValue }
   }
   /// Where files dropped now would go, as the panel says it while they are over it.
   var dropTarget: (() -> String)? {
@@ -116,9 +128,23 @@ final class DeskPanel: NSObject, NSWindowDelegate {
   /// With hooks: the size chosen as its context menu chooses it.
   func sizeForTest(_ word: String) { if let size = DeskSize(rawValue: word) { model.size = size } }
 
-  /// What the panel shows, in words, for verify.sh: its size, the library, each tile and each line.
+  /// With hooks: a tile opened in the panel as a click opens it, by its path; `back` as its back button.
+  func openForTest(_ path: String) {
+    if let tile = model.tiles.first(where: { $0.path == path }) { model.show(tile) } else { Log.line("desk: no tile \(path)") }
+  }
+
+  func backForTest() { model.close() }
+
+  /// With hooks: files dropped on the panel, through the same code as a drop; files held over it, or none.
+  func dropForTest(_ files: [URL]) { model.take(files) }
+  func hoverForTest(_ files: [URL]?) { model.hover(files) }
+
+  /// What the panel shows, in words, for verify.sh: its size, the library, each tile and each line, and
+  /// what is open in it.
   func textForTest(to file: URL) {
-    let lines = [model.size.rawValue, model.name] + model.tiles.map { "\($0.path) · \($0.mark.name) · \($0.origin)" } + model.lines.map { "\($0.mark.name) · \($0.act ?? "") · \($0.title)" }
+    let opened = model.opened.map { ["opened: \($0.path) · \(model.content?.word ?? "loading")"] } ?? []
+      + (model.incoming.map { ["incoming: \($0.phase) \($0.added)/\($0.files.count)"] } ?? [])
+    let lines = [model.size.rawValue, model.name] + opened + model.tiles.map { "\($0.path) · \($0.mark.name) · \($0.origin)" } + model.lines.map { "\($0.mark.name) · \($0.act ?? "") · \($0.title)" }
     try? (lines.joined(separator: "\n") + "\n").write(to: file, atomically: true, encoding: .utf8)
     Log.line("text: wrote \(file.lastPathComponent)")
   }
@@ -160,12 +186,12 @@ final class DeskPanel: NSObject, NSWindowDelegate {
 enum DeskSize: String, CaseIterable, Codable {
   case small, medium, large
 
-  var width: CGFloat { self == .small ? 220 : 360 }
+  var width: CGFloat { self == .large ? 560 : 360 }
   var height: CGFloat {
     switch self {
-    case .small: 244
-    case .medium: 268
-    case .large: 560
+    case .small: 268
+    case .medium: 560
+    case .large: 660
     }
   }
   var word: String {
@@ -176,11 +202,13 @@ enum DeskSize: String, CaseIterable, Codable {
     }
   }
   /// How many tiles stand in it, and how many columns they make.
-  var tiles: Int { self == .small ? 1 : self == .medium ? 3 : 4 }
-  var columns: Int { self == .small ? 1 : self == .medium ? 3 : 2 }
+  var tiles: Int { self == .small ? 3 : self == .medium ? 4 : 6 }
+  var columns: Int { self == .medium ? 2 : 3 }
   /// How many lines of what happened it has.
-  var lines: Int { self == .small ? 1 : self == .medium ? 2 : 4 }
-  var thumbnail: CGFloat { self == .small ? 104 : self == .medium ? 62 : 92 }
+  var lines: Int { self == .small ? 2 : self == .medium ? 4 : 6 }
+  var thumbnail: CGFloat { self == .small ? 62 : self == .medium ? 92 : 116 }
+  /// The add button's diameter.
+  var well: CGFloat { self == .large ? 76 : 64 }
 }
 
 /// Who did something, as the panel draws them: an agent's product icon, its letters, or the owner.
@@ -202,6 +230,50 @@ struct DeskTile: Identifiable {
   var name: String { (path as NSString).lastPathComponent }
 }
 
+/// What a tile opened in the panel shows: drawn by the panel itself when it can be, else by Quick Look.
+enum DeskContent {
+  case image(NSImage)
+  case pdf(PDFDocument)
+  case video(AVPlayer)
+  case markdown([MarkdownBlock])
+  case text(String)
+  /// The file on this machine, for Quick Look: a site's index.html, a PDF, anything else.
+  case preview(URL)
+  case missing
+
+  var word: String {
+    switch self {
+    case .image: "image"
+    case .pdf: "pdf"
+    case .video: "video"
+    case .markdown: "markdown"
+    case .text: "text"
+    case .preview: "preview"
+    case .missing: "missing"
+    }
+  }
+}
+
+/// Files coming into the library through the panel: over it, then added one at a time, then added.
+struct DeskIncoming {
+  enum Phase { case over, adding, done }
+
+  let files: [URL]
+  var phase: Phase
+  /// Each file's place in the library once it is added, by its index; "" for one that could not be.
+  var placed: [Int: String] = [:]
+
+  var added: Int { placed.values.filter { !$0.isEmpty }.count }
+
+  enum State { case waiting, adding, added, failed }
+
+  /// Files are added in their order: the first not yet told is the one being added.
+  func state(_ i: Int) -> State {
+    if let place = placed[i] { return place.isEmpty ? .failed : .added }
+    return phase == .adding && i == placed.count ? .adding : .waiting
+  }
+}
+
 struct DeskLine: Identifiable {
   let id: String
   let mark: DeskMark
@@ -215,7 +287,7 @@ struct DeskLine: Identifiable {
 
 @MainActor
 final class DeskModel: ObservableObject {
-  @Published var size: DeskSize = .large {
+  @Published var size: DeskSize = .medium {
     didSet { if size != oldValue { onSize?(size) } }
   }
   @Published private(set) var name = ""
@@ -224,11 +296,16 @@ final class DeskModel: ObservableObject {
   @Published private(set) var tilesEmpty = ""
   @Published private(set) var linesEmpty = ""
   @Published private(set) var images: [String: NSImage] = [:]
-  @Published var dropping = false
+  /// Files over the panel or being added through it: while there are, they fill it.
+  @Published private(set) var incoming: DeskIncoming?
+  /// The tile open in the panel, and what it shows once it is read.
+  @Published private(set) var opened: DeskTile?
+  @Published private(set) var content: DeskContent?
 
   var address: URL?
   var stale = false
-  var onFiles: (([URL]) -> Void)?
+  var onFiles: (([URL], @escaping (Int, String?) -> Void) -> Void)?
+  var chooseFiles: ((@escaping ([URL]) -> Void) -> Void)?
   var dropTarget: (() -> String)?
   var onMessage: (([String: Any]) -> Void)?
   var resolve: (([String]) async -> [LocalFile])?
@@ -247,10 +324,16 @@ final class DeskModel: ObservableObject {
   private var again = false
   /// Where the pointer holds the panel while it is moved, from its bottom-left corner.
   private var held: NSPoint?
+  /// Counts the tiles opened: a read that finishes after another tile was opened is dropped.
+  private var openings = 0
+  /// What the panel reads itself, through the server, and draws: more than this is Quick Look's.
+  private static let readLimit = 2 << 20
+  private static let pdfLimit = 64 << 20
 
   init(thumbnails: Thumbnails) { self.thumbnails = thumbnails }
 
   func clear() {
+    close()
     tiles = []
     lines = []
     images = [:]
@@ -309,12 +392,109 @@ final class DeskModel: ObservableObject {
 
   func key(_ tile: DeskTile) -> String { "\(tile.path)\u{0}\(tile.token ?? "")" }
 
+  // MARK: A tile open in the panel
+
+  func show(_ tile: DeskTile) {
+    close()
+    opened = tile
+    let opening = openings
+    Log.line("desk: open \(tile.path)")
+    Task {
+      let content = await read(tile)
+      guard opening == openings else { return }
+      self.content = content
+    }
+  }
+
+  func close() {
+    openings += 1
+    if case .video(let player) = content { player.pause() }
+    opened = nil
+    content = nil
+  }
+
+  /// The tile in the main window, on its item's panel.
+  func openInWindow(_ tile: DeskTile) { open(tile.link) }
+
+  /// The tile's file in its default application, as the window's 打开 opens it.
+  func launch(_ tile: DeskTile) { onMessage?(["type": "launch", "paths": [tile.path]]) }
+
+  /// An image, Markdown or text is read through the server and drawn; a video plays from the file on this
+  /// machine; anything else, and a site by its index.html, is Quick Look's.
+  private func read(_ tile: DeskTile) async -> DeskContent {
+    let ext = (tile.path as NSString).pathExtension.lowercased()
+    let type = UTType(filenameExtension: ext)
+    if !tile.bundle, let type {
+      let markdown = type.conforms(to: UTType("net.daringfireball.markdown") ?? .plainText) || ["md", "markdown"].contains(ext)
+      if type.conforms(to: .image), let data = await bytes(tile), let image = NSImage(data: data) { return .image(image) }
+      if type.conforms(to: .pdf), let data = await bytes(tile, upTo: Self.pdfLimit), let document = PDFDocument(data: data) { return .pdf(document) }
+      if markdown, let data = await bytes(tile), let text = String(data: data, encoding: .utf8) { return .markdown(MarkdownBlock.parse(text)) }
+      if type.conforms(to: .text), !type.conforms(to: .html), let data = await bytes(tile), let text = String(data: data, encoding: .utf8) { return .text(text) }
+      if type.conforms(to: .audiovisualContent), let file = await local(tile.path) { return .video(AVPlayer(url: file)) }
+    }
+    if tile.bundle, let index = await local("\(tile.path)/index.html") { return .preview(index) }
+    return await local(tile.path).map(DeskContent.preview) ?? .missing
+  }
+
+  /// A tile's bytes as the server reads them through storage, when they are few enough to draw.
+  private func bytes(_ tile: DeskTile, upTo limit: Int = readLimit) async -> Data? {
+    guard let address, let data = await fetch(address, "/api/file", ["path": tile.path]), data.count <= limit else { return nil }
+    return data
+  }
+
+  private func local(_ path: String) async -> URL? {
+    await resolve?([path]).first { $0.place == path }?.url
+  }
+
   func open(_ link: [String: Any]?) {
     onMessage?(link.map { ["type": "open", "link": $0] } ?? ["type": "open"])
   }
 
   func choose() {
-    onMessage?(["type": "choose", "to": (dropTarget?() ?? "inbox/").trimmingCharacters(in: CharacterSet(charactersIn: "/"))])
+    chooseFiles? { [weak self] files in self?.take(files) }
+  }
+
+  // MARK: Files coming in
+
+  /// Files over the panel, or none any more: while files are over it they show in it.
+  func hover(_ files: [URL]?) {
+    guard incoming == nil || incoming?.phase == .over else { return }
+    if let files {
+      if incoming?.files != files { incoming = DeskIncoming(files: files, phase: .over) }
+    } else if incoming != nil {
+      incoming = nil
+    }
+  }
+
+  /// Whether files can be dropped now: not while others are being added.
+  var takesFiles: Bool { incoming == nil || incoming?.phase == .over }
+
+  /// Files dropped or chosen: added one at a time, each shown as it is; once all are, the panel says so
+  /// and goes back to what it showed.
+  func take(_ files: [URL]) {
+    guard !files.isEmpty, takesFiles else { return }
+    close()
+    incoming = DeskIncoming(files: files, phase: .adding)
+    guard let onFiles else { return finish() }
+    onFiles(files) { [weak self] i, place in self?.added(i, place) }
+  }
+
+  private func added(_ i: Int, _ place: String?) {
+    guard var incoming, incoming.phase == .adding else { return }
+    incoming.placed[i] = place ?? ""
+    self.incoming = incoming
+    if incoming.placed.count == incoming.files.count { finish() }
+  }
+
+  /// How long the panel says the files were added before it goes back.
+  private static let doneFor: Duration = .milliseconds(1600)
+
+  private func finish() {
+    incoming?.phase = .done
+    Task {
+      try? await Task.sleep(for: Self.doneFor)
+      if incoming?.phase == .done { incoming = nil }
+    }
   }
 
   /// A press dragged where no piece takes it moves the panel: it follows the pointer from where it was held.
@@ -389,12 +569,18 @@ final class DeskModel: ObservableObject {
   }
 
   private func get(_ address: URL, _ path: String, _ query: [String: String] = [:]) async -> [String: Any]? {
+    guard let data = await fetch(address, path, query) else { return nil }
+    return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+  }
+
+  /// What the server answers with 200, the server's token kept.
+  private func fetch(_ address: URL, _ path: String, _ query: [String: String]) async -> Data? {
     guard var parts = URLComponents(url: address, resolvingAgainstBaseURL: false) else { return nil }
     let token = parts.queryItems?.first { $0.name == "token" }
     parts.path = path
     parts.queryItems = query.map { URLQueryItem(name: $0.key, value: $0.value) } + (token.map { [$0] } ?? [])
-    guard let url = parts.url, let (data, _) = try? await URLSession.shared.data(from: url) else { return nil }
-    return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+    guard let url = parts.url, let (data, response) = try? await URLSession.shared.data(from: url), (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+    return data
   }
 }
 
@@ -416,9 +602,11 @@ final class DeskHost: NSHostingView<AnyView> {
     info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
   }
 
-  /// Files over the size shown, from outside: a tile's own drag coming back over it is no drop.
+  /// Files over the size shown, from outside, while the panel takes files: a tile's own drag coming back
+  /// over it is no drop.
   private func takes(_ info: NSDraggingInfo) -> Bool {
-    guard !(info.draggingSource is FileDragSource), !files(info).isEmpty, let size = model?.size else { return false }
+    guard !(info.draggingSource is FileDragSource), !files(info).isEmpty, let model, model.takesFiles else { return false }
+    let size = model.size
     let p = convert(info.draggingLocation, from: nil)
     let top = isFlipped ? p.y : bounds.height - p.y
     return p.x >= bounds.width - size.width && top <= size.height
@@ -426,23 +614,20 @@ final class DeskHost: NSHostingView<AnyView> {
 
   private func over(_ info: NSDraggingInfo) -> NSDragOperation {
     let takes = takes(info)
-    if model?.dropping != takes { model?.dropping = takes }
+    model?.hover(takes ? files(info) : nil)
     return takes ? .copy : []
   }
 
   override func draggingEntered(_ info: NSDraggingInfo) -> NSDragOperation { over(info) }
   override func draggingUpdated(_ info: NSDraggingInfo) -> NSDragOperation { over(info) }
-  override func draggingExited(_ info: NSDraggingInfo?) { model?.dropping = false }
+  override func draggingExited(_ info: NSDraggingInfo?) { model?.hover(nil) }
   override func prepareForDragOperation(_ info: NSDraggingInfo) -> Bool { takes(info) }
 
   override func performDragOperation(_ info: NSDraggingInfo) -> Bool {
-    model?.dropping = false
     guard takes(info) else { return false }
-    model?.onFiles?(files(info))
+    model?.take(files(info))
     return true
   }
-
-  override func concludeDragOperation(_ info: NSDraggingInfo?) { model?.dropping = false }
 }
 
 // MARK: The pieces
@@ -462,9 +647,17 @@ struct DeskView: View {
       TimelineView(.periodic(from: .now, by: 60)) { _ in
         GlassEffectContainer(spacing: spacing) {
           VStack(alignment: .trailing, spacing: spacing) {
-            if size != .small { header }
-            tilesPart(size)
-            bottom(size)
+            header
+            if let incoming = model.incoming {
+              IncomingView(incoming: incoming, target: model.dropTarget?() ?? "inbox/")
+                .glassEffectID("well", in: glass)
+            } else if let opened = model.opened {
+              OpenedView(model: model, tile: opened)
+                .glassEffectID(opened.id, in: glass)
+            } else {
+              tilesPart(size)
+              bottom(size)
+            }
           }
           .padding(pad)
           .frame(width: size.width, height: size.height, alignment: .top)
@@ -473,11 +666,11 @@ struct DeskView: View {
         .contentShape(Rectangle())
         .gesture(DragGesture(minimumDistance: 3).onChanged { _ in model.follow() }.onEnded { _ in model.release() })
         .contextMenu { menu }
-        .overlay(alignment: .top) { dropNote }
       }
     }
     .animation(.spring(response: 0.55, dampingFraction: 0.78), value: model.size)
-    .animation(.spring(response: 0.35, dampingFraction: 0.7), value: model.dropping)
+    .animation(.spring(response: 0.5, dampingFraction: 0.82), value: model.opened?.id)
+    .animation(.spring(response: 0.5, dampingFraction: 0.8), value: model.incoming?.phase)
   }
 
   @ViewBuilder private var menu: some View {
@@ -491,24 +684,37 @@ struct DeskView: View {
 
   private var header: some View {
     HStack(spacing: 10) {
-      Text(model.name).font(.system(size: 15, weight: .semibold)).lineLimit(1)
-        .help(L("打开主窗口"))
-        .accessibilityAddTraits(.isButton)
-        .onTapGesture { model.open(["view": "home", "params": [String: String](), "target": "main"]) }
-      Spacer(minLength: 6)
-      HStack(spacing: -6) {
-        ForEach(agents, id: \.name) { Avatar(mark: $0, size: 24).overlay(Circle().stroke(.white.opacity(0.45), lineWidth: 1)) }
+      if let opened = model.opened {
+        openedHeader(opened)
+      } else {
+        libraryHeader
       }
-      Button { model.open(nil) } label: { Image(systemName: "macwindow").font(.system(size: 13)) }
-        .buttonStyle(.plain)
-        .foregroundStyle(.secondary)
-        .help(L("打开主窗口"))
-        .accessibilityLabel(L("打开主窗口"))
     }
     .padding(.horizontal, 18)
     .frame(height: 46)
     .glassEffect(.clear, in: Capsule())
     .glassEffectID("header", in: glass)
+  }
+
+  /// Over a tile open in the panel: back, its name, and on to the main window or its default application.
+  @ViewBuilder private func openedHeader(_ tile: DeskTile) -> some View {
+    HeaderButton(symbol: "chevron.left", help: L("返回")) { model.close() }
+    Text(tile.name).font(.system(size: 14, weight: .semibold)).lineLimit(1).truncationMode(.middle)
+    Spacer(minLength: 6)
+    HeaderButton(symbol: "macwindow", help: L("在主窗口中打开")) { model.openInWindow(tile) }
+    HeaderButton(symbol: "arrow.up.forward.app", help: L("在默认应用中打开")) { model.launch(tile) }
+  }
+
+  @ViewBuilder private var libraryHeader: some View {
+    Text(model.name).font(.system(size: 15, weight: .semibold)).lineLimit(1)
+      .help(L("打开主窗口"))
+      .accessibilityAddTraits(.isButton)
+      .onTapGesture { model.open(["view": "home", "params": [String: String](), "target": "main"]) }
+    Spacer(minLength: 6)
+    HStack(spacing: -6) {
+      ForEach(agents, id: \.name) { Avatar(mark: $0, size: 24).overlay(Circle().stroke(.white.opacity(0.45), lineWidth: 1)) }
+    }
+    HeaderButton(symbol: "macwindow", help: L("打开主窗口")) { model.open(nil) }
   }
 
   /// The agents of the tiles and lines shown, each once, at most three.
@@ -527,7 +733,7 @@ struct DeskView: View {
     } else {
       LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: spacing), count: size.columns), spacing: spacing) {
         ForEach(shown) { tile in
-          TileView(model: model, tile: tile, thumbnail: size.thumbnail, compact: size == .medium)
+          TileView(model: model, tile: tile, thumbnail: size.thumbnail, compact: size == .small)
             .glassEffectID(tile.id, in: glass)
         }
       }
@@ -537,55 +743,328 @@ struct DeskView: View {
   @ViewBuilder private func bottom(_ size: DeskSize) -> some View {
     HStack(alignment: .bottom, spacing: spacing) {
       let shown = Array(model.lines.prefix(size.lines))
-      if size == .small {
-        if let first = shown.first {
-          LineView(model: model, line: first, compact: true)
-            .padding(.horizontal, 12)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .glassEffect(.clear.interactive(), in: Capsule())
-            .glassEffectID("lines", in: glass)
-        } else {
-          Spacer()
-        }
-      } else {
-        VStack(alignment: .leading, spacing: 9) {
-          if shown.isEmpty { Text(model.linesEmpty).font(.system(size: 12)).foregroundStyle(.secondary) }
-          ForEach(shown) { LineView(model: model, line: $0) }
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .glassEffectID("lines", in: glass)
+      VStack(alignment: .leading, spacing: 9) {
+        if shown.isEmpty { Text(model.linesEmpty).font(.system(size: 12)).foregroundStyle(.secondary) }
+        ForEach(shown) { LineView(model: model, line: $0) }
       }
-      well(size == .small ? 44 : 64)
+      .padding(14)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+      .glassEffectID("lines", in: glass)
+      well(size.well)
     }
   }
 
+  /// The add button: files dragged over the panel, or chosen with it, grow it into the box that shows them.
   private func well(_ diameter: CGFloat) -> some View {
     Button { model.choose() } label: {
-      Image(systemName: model.dropping ? "arrow.down" : "plus")
+      Image(systemName: "plus")
         .font(.system(size: diameter * 0.34, weight: .medium))
         .frame(width: diameter, height: diameter)
         .contentShape(Circle())
+        .glassEffect(.clear.interactive(), in: Circle())
+        .glassEffectID("well", in: glass)
     }
     .buttonStyle(.plain)
-    .glassEffect(model.dropping ? .clear.tint(.accentColor.opacity(0.55)).interactive() : .clear.interactive(), in: Circle())
-    .glassEffectID("well", in: glass)
-    .scaleEffect(model.dropping ? 1.18 : 1)
     .help(L("添加到资料库"))
     .accessibilityLabel(L("添加到资料库"))
   }
+}
 
-  @ViewBuilder private var dropNote: some View {
-    if model.dropping {
-      Text(L("松开以添加到 {0}，标记为我导入", model.dropTarget?() ?? "inbox/"))
-        .font(.system(size: 12, weight: .medium))
-        .padding(.horizontal, 14)
-        .frame(height: 32)
-        .glassEffect(.clear.tint(.accentColor.opacity(0.35)), in: Capsule())
-        .padding(.top, pad + 7)
-        .transition(.opacity.combined(with: .scale(scale: 0.9)))
+/// The check that draws itself once the files are added; a mark of what went wrong when none was.
+@available(macOS 26.0, *)
+private struct DoneMark: View {
+  let added: Bool
+  @State private var drawn = false
+
+  var body: some View {
+    ZStack {
+      if drawn {
+        Image(systemName: added ? "checkmark.circle" : "exclamationmark.circle")
+          .font(.system(size: 46, weight: .medium))
+          .foregroundStyle(added ? Color.green : Color.orange)
+          .transition(.symbolEffect(.drawOn))
+      }
     }
+    .frame(width: 56, height: 56)
+    .onAppear { withAnimation(.easeOut(duration: 0.5)) { drawn = true } }
+  }
+}
+
+/// Files coming in, filling the panel: over it, their icons fanned out and where they will go; being
+/// added, each with how far it is; added, a check, and how many.
+@available(macOS 26.0, *)
+private struct IncomingView: View {
+  let incoming: DeskIncoming
+  let target: String
+
+  var body: some View {
+    ZStack {
+      switch incoming.phase {
+      case .over: over.transition(.opacity.combined(with: .scale(scale: 0.92)))
+      case .adding: adding.transition(.opacity)
+      case .done: done.transition(.opacity.combined(with: .scale(scale: 0.8)))
+      }
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .padding(14)
+    .glassEffect(.regular.tint(.accentColor.opacity(incoming.phase == .done ? 0.32 : 0.18)).interactive(), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+  }
+
+  private var name: String {
+    incoming.files.count == 1 ? incoming.files[0].lastPathComponent : L("{0} 项", incoming.files.count)
+  }
+
+  private var over: some View {
+    VStack(spacing: 14) {
+      ZStack {
+        ForEach(Array(incoming.files.prefix(3).enumerated().reversed()), id: \.offset) { i, file in
+          Image(nsImage: NSWorkspace.shared.icon(forFile: file.path)).resizable().frame(width: 58, height: 58)
+            .rotationEffect(.degrees(Double(i) * 9 - Double(min(incoming.files.count, 3) - 1) * 4.5))
+            .offset(x: CGFloat(i) * 14 - CGFloat(min(incoming.files.count, 3) - 1) * 7)
+            .shadow(color: .black.opacity(0.18), radius: 6, y: 3)
+        }
+      }
+      .frame(height: 70)
+      .phaseAnimator([0, -4]) { icons, lift in icons.offset(y: lift) } animation: { _ in .easeInOut(duration: 0.9) }
+      VStack(spacing: 4) {
+        Text(name).font(.system(size: 13, weight: .semibold)).lineLimit(1).truncationMode(.middle)
+        Text(L("松开以添加到 {0}，标记为我导入", target)).font(.system(size: 11.5)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+      }
+    }
+  }
+
+  private var adding: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      Text(L("正在添加到 {0}", target)).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+      ScrollView {
+        VStack(alignment: .leading, spacing: 8) {
+          ForEach(Array(incoming.files.enumerated()), id: \.offset) { i, file in
+            HStack(spacing: 9) {
+              Image(nsImage: NSWorkspace.shared.icon(forFile: file.path)).resizable().frame(width: 22, height: 22)
+              Text(file.lastPathComponent).font(.system(size: 12, weight: .medium)).lineLimit(1).truncationMode(.middle)
+              Spacer(minLength: 6)
+              mark(incoming.state(i))
+            }
+            .opacity(incoming.state(i) == .waiting ? 0.55 : 1)
+          }
+        }
+      }
+      .scrollIndicators(.never)
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    .animation(.spring(response: 0.35, dampingFraction: 0.75), value: incoming.placed.count)
+  }
+
+  @ViewBuilder private func mark(_ state: DeskIncoming.State) -> some View {
+    switch state {
+    case .waiting: Circle().fill(.tertiary).frame(width: 6, height: 6).frame(width: 18)
+    case .adding: ProgressView().controlSize(.small).frame(width: 18)
+    case .added: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).transition(.scale.combined(with: .opacity)).frame(width: 18)
+    case .failed: Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange).frame(width: 18)
+    }
+  }
+
+  private var done: some View {
+    let failed = incoming.files.count - incoming.added
+    return VStack(spacing: 10) {
+      DoneMark(added: incoming.added > 0)
+      if incoming.added > 0 {
+        Text(incoming.added == 1 ? L("已添加 {0}，标记为我导入", incoming.placed.values.first { !$0.isEmpty } ?? "") : L("已添加到 {0}/：{1} 个条目，标记为我导入", target.trimmingCharacters(in: CharacterSet(charactersIn: "/")), incoming.added))
+          .font(.system(size: 12.5, weight: .semibold)).multilineTextAlignment(.center).lineLimit(2)
+      }
+      if failed > 0 { Text(L("{0} 项未能添加", failed)).font(.system(size: 11.5)).foregroundStyle(.secondary) }
+    }
+  }
+}
+
+private struct HeaderButton: View {
+  let symbol: String
+  let help: String
+  let action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      Image(systemName: symbol).font(.system(size: 13, weight: .medium)).frame(width: 24, height: 24).contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .foregroundStyle(.secondary)
+    .help(help)
+    .accessibilityLabel(help)
+  }
+}
+
+/// A tile open in the panel, filling it: while it is read, its thumbnail.
+@available(macOS 26.0, *)
+private struct OpenedView: View {
+  @ObservedObject var model: DeskModel
+  let tile: DeskTile
+
+  var body: some View {
+    ZStack {
+      shown.transition(.opacity)
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .padding(8)
+    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+    .animation(.easeOut(duration: 0.25), value: model.content?.word)
+  }
+
+  @ViewBuilder private var shown: some View {
+    switch model.content {
+    case nil:
+      if let image = model.images[model.key(tile)] { picture(image).opacity(0.6) } else { ProgressView().controlSize(.small) }
+    case .image(let image): picture(image)
+    case .pdf(let document): PDFPages(document: document).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    case .video(let player): PlayerView(player: player).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    case .markdown(let blocks): ScrollView { MarkdownView(blocks: blocks).padding(14) }.scrollIndicators(.automatic)
+    case .text(let text): ScrollView { Text(text).font(.system(size: 11, design: .monospaced)).frame(maxWidth: .infinity, alignment: .leading).padding(14) }
+    case .preview(let url): QuickLookView(url: url).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    case .missing: Text(L("无法在面板中显示此条目")).font(.system(size: 12)).foregroundStyle(.secondary)
+    }
+  }
+
+  private func picture(_ image: NSImage) -> some View {
+    Image(nsImage: image).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+  }
+}
+
+/// A PDF's pages, one under another, at the panel's width.
+private struct PDFPages: NSViewRepresentable {
+  let document: PDFDocument
+
+  func makeNSView(context: Context) -> PDFView {
+    let view = PDFView()
+    view.displayMode = .singlePageContinuous
+    view.autoScales = true
+    view.backgroundColor = .clear
+    view.document = document
+    return view
+  }
+
+  func updateNSView(_ view: PDFView, context: Context) {
+    if view.document !== document { view.document = document }
+  }
+}
+
+/// A video with the system's controls. AppKit's player view: SwiftUI's VideoPlayer does not load in an
+/// app built without Xcode.
+private struct PlayerView: NSViewRepresentable {
+  let player: AVPlayer
+
+  func makeNSView(context: Context) -> AVPlayerView {
+    let view = AVPlayerView()
+    view.controlsStyle = .floating
+    view.videoGravity = .resizeAspect
+    view.player = player
+    return view
+  }
+
+  func updateNSView(_ view: AVPlayerView, context: Context) {
+    if view.player !== player { view.player = player }
+  }
+}
+
+/// A file as Quick Look shows it.
+private struct QuickLookView: NSViewRepresentable {
+  let url: URL
+
+  func makeNSView(context: Context) -> QLPreviewView {
+    let view = QLPreviewView(frame: .zero, style: .normal) ?? QLPreviewView()
+    view.shouldCloseWithWindow = false
+    view.previewItem = url as NSURL
+    return view
+  }
+
+  func updateNSView(_ view: QLPreviewView, context: Context) {
+    if (view.previewItem as? NSURL) as URL? != url { view.previewItem = url as NSURL }
+  }
+
+  static func dismantleNSView(_ view: QLPreviewView, coordinator: ()) { view.close() }
+}
+
+/// Markdown in blocks, as the panel draws it: headings, paragraphs, list items, quotes, code, rules. Their
+/// inline styles and links are the parser's own, which Text draws.
+struct MarkdownBlock: Identifiable {
+  enum Kind {
+    case heading(Int)
+    case paragraph
+    /// A list item: its bullet or number, and how deep its list is.
+    case item(String, depth: Int)
+    case quote
+    case code
+    case rule
+  }
+
+  let id: Int
+  let kind: Kind
+  let text: AttributedString
+
+  static func parse(_ source: String) -> [MarkdownBlock] {
+    let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .full, failurePolicy: .returnPartiallyParsedIfPossible)
+    guard let document = try? AttributedString(markdown: source, options: options) else { return [MarkdownBlock(id: 0, kind: .code, text: AttributedString(source))] }
+    return document.runs[\.presentationIntent].enumerated().compactMap { i, run in
+      run.0.map { MarkdownBlock(id: i, kind: kind(of: $0), text: AttributedString(document[run.1])) }
+    }
+  }
+
+  /// The innermost block a run is in decides; its lists, from the inside out, decide an item's bullet and depth.
+  private static func kind(of intent: PresentationIntent) -> Kind {
+    var lists: [Bool] = []
+    var ordinal: Int?
+    for component in intent.components {
+      switch component.kind {
+      case .orderedList: lists.append(true)
+      case .unorderedList: lists.append(false)
+      case .listItem(let n): if ordinal == nil { ordinal = n }
+      default: break
+      }
+    }
+    for component in intent.components {
+      switch component.kind {
+      case .header(let level): return .heading(level)
+      case .codeBlock: return .code
+      case .thematicBreak: return .rule
+      case .blockQuote: return .quote
+      default: break
+      }
+    }
+    if let ordinal, let ordered = lists.first { return .item(ordered ? "\(ordinal)." : "•", depth: lists.count) }
+    return .paragraph
+  }
+}
+
+private struct MarkdownView: View {
+  let blocks: [MarkdownBlock]
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      ForEach(blocks) { block in
+        switch block.kind {
+        case .heading(let level):
+          Text(block.text).font(.system(size: level == 1 ? 19 : level == 2 ? 16 : 14, weight: .semibold)).padding(.top, level <= 2 ? 6 : 2)
+        case .paragraph:
+          Text(block.text).font(.system(size: 12.5)).lineSpacing(3)
+        case .item(let bullet, let depth):
+          HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(bullet).foregroundStyle(.secondary)
+            Text(block.text).lineSpacing(3)
+          }
+          .font(.system(size: 12.5))
+          .padding(.leading, CGFloat(depth - 1) * 14)
+        case .quote:
+          Text(block.text).font(.system(size: 12.5)).foregroundStyle(.secondary).padding(.leading, 12)
+            .overlay(alignment: .leading) { Capsule().fill(.tertiary).frame(width: 3) }
+        case .code:
+          Text(block.text).font(.system(size: 11, design: .monospaced)).padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        case .rule:
+          Divider()
+        }
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
   }
 }
 
@@ -616,7 +1095,7 @@ private struct TileView: View {
     .help(tile.path)
     .accessibilityElement(children: .combine)
     .accessibilityAddTraits(.isButton)
-    .onTapGesture { model.open(tile.link) }
+    .onTapGesture { model.show(tile) }
     .gesture(
       DragGesture(minimumDistance: 4)
         .onChanged { _ in
@@ -642,16 +1121,14 @@ private struct TileView: View {
 private struct LineView: View {
   @ObservedObject var model: DeskModel
   let line: DeskLine
-  /// In the small size the line is its mark and its title; the rest is in its help.
-  var compact = false
 
   var body: some View {
     HStack(spacing: 8) {
       Avatar(mark: line.mark, size: 20)
-      if !compact { Image(systemName: ACT_ICONS[line.act ?? ""] ?? "circle.fill").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary) }
+      Image(systemName: ACT_ICONS[line.act ?? ""] ?? "circle.fill").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
       Text(line.title).font(.system(size: 12, weight: .medium)).lineLimit(1)
       Spacer(minLength: 4)
-      if !compact, let at = line.at { Text(ago(at)).font(.system(size: 10.5)).foregroundStyle(.secondary).lineLimit(1).fixedSize() }
+      if let at = line.at { Text(ago(at)).font(.system(size: 10.5)).foregroundStyle(.secondary).lineLimit(1).fixedSize() }
     }
     .contentShape(Rectangle())
     .help(line.sentence)
