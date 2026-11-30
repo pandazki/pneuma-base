@@ -82,7 +82,7 @@ export default definePlugin({
 | --- | --- |
 | 3.1 往说明里加一段 | `cognition`、`onDescribe` |
 | 3.2 参与六个动词 | `revise`、`onPut`、`onFind`、`onFound`、`onInspect`、`onCheck`、`onArchive` |
-| 3.3 听一种「说」 | `statements`、`onSay` |
+| 3.3 听一种「说」，给链接提供查看方式 | `statements`、`onSay`、`looks` |
 | 3.4 加所有者命令 | `ownerCommands` |
 | 3.5 旁听和生命周期 | `observe`、`onPurged`、`onAdd`、`onRemove`、`openDirs`、`catchUp`、`registered` |
 | 3.6 加页面和条目面板里的一节，给首页添内容，问所有者 | `views`、`onView`、`onItemView`、`presents`、`ui`、`onAsks` |
@@ -263,6 +263,8 @@ pneuma-base --library ../lib --as claude-code say nobody "没有插件听这一�
 ```
 
 插件拒绝的，退出码 2；没有插件听的，不算拒绝，退出码 0。
+
+**给链接提供查看方式。** 自带的链接插件看网页和本机文件夹。一个插件可以在 `looks` 里提供别的看法，每项 `{ name, title, accepts(target), look(target, ctx) }`，例如某个网站的 API、一个代码仓库。`accepts` 说它接不接受这样写的目标；`look` 答 `{ state, title, problem?, facts? }`：`state` 是和下一次比的状态，看不到时是 null，由 `problem` 说为什么；`facts` 是给人看的几项。链接插件添加链接时，按配置次序问已启用插件的 `looks`，第一个接受的记进链接（`kind` 是 `<插件名>.<name>`），以后每次再看都由它看；都不接受才看网页或文件夹。`say link <路径> <目标> --look <插件名>.<name>` 指定一个。`look` 拿到的 `ctx` 是提供它的插件自己的，抛错算没看到。
 
 ### 3.4 加所有者命令
 
@@ -1514,6 +1516,7 @@ pneuma-base plugin uninstall marks
 | `ownerCommands` | 列表，每项有文字的 `summary`、真假的 `destructive` 和 `ownerOnly`、函数 `run`，`readOnly` 和 `setup` 没有或是真假，`askable` 没有或是 `false`，名字以 `<插件名> ` 开头、不是内核的命令、不重复，参数表合 4.3，`act` 合 3.4 |
 | `views` | 没有，或列表，每项 `{ id, title, icon, nav, filters }`，可以带 `ownerOnly`、`home` 和 `desk`（真假）、`with`（文字），`title` 和 `icon` 是文字，`nav` 是真假，`filters` 是列表，`id` 以 `<插件名>.` 开头、不重复 |
 | `presents` | 没有，或列表，每项 `{ suffix, icon, view }`，可以带 `add`（函数），`suffix` 是以点开头的文字，`view` 是它自己的一个视图的 `id` |
+| `looks` | 没有，或列表，每项 `{ name, title, accepts, look }`，`name` 以小写字母开头、只用小写字母、数字和连字符、不重复，`title` 是文字，`accepts` 和 `look` 是函数 |
 | `secrets` | 没有，或列表，每项 `{ name, description }`，可以带 `title`（文字）和 `optional`（真假），`name` 合 `SECRET_NAME`，不重复 |
 | 钩子 | 给了的都是函数；`onDescribe` 只和不是 `null` 的 `cognition` 一起 |
 

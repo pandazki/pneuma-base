@@ -666,6 +666,8 @@ export interface Plugin {
   readonly views?: readonly ViewDecl[]
   /** The kinds of item it presents, each opened as one of its views. */
   readonly presents?: readonly PresentedKind[]
+  /** The ways it offers the link plugin to look at a link's target. */
+  readonly looks?: readonly TargetLook[]
   readonly onView?: (req: ViewRequest, ctx: PluginContext) => Promise<ViewAnswer>
   /**
    * What it knows about one library path, as one section of the kernel's item panel: onInspect's
@@ -685,6 +687,21 @@ export type PluginTable = ReadonlyMap<string, Plugin>
  * panel puts the plugin's own section first, in place of the bundle's first level. `add`: the actions
  * that add one in the folder `dir` (null: the root), beside the files page's own.
  */
+/**
+ * What one look at a link's target found: the state the next look is compared with, or null when the
+ * look failed and `problem` says why; the target's title, when it has one; a few facts for people.
+ */
+export type TargetSeen = { state: string | null; title: string | null; problem?: string; facts?: Readonly<Record<string, string | number>> }
+
+/**
+ * A way to look at a link's target outside the library, which a plugin offers the link plugin, such as
+ * one site's API or a repository: `accepts` says whether it looks at a target written so; `look` says
+ * what the target is now. The link plugin asks the enabled plugins' looks, in configuration order,
+ * before its own (web pages and local folders); `say link <path> <target> --look <plugin>.<name>`
+ * names one. A look that throws is a look that failed.
+ */
+export type TargetLook = { readonly name: string; readonly title: string; accepts(target: string): boolean; look(target: string, ctx: PluginContext): Promise<TargetSeen> }
+
 export type PresentedKind = { readonly suffix: string; readonly icon: IconName; readonly view: string; readonly add?: (dir: LibraryPath | null) => Action[] }
 
 // ---- the viewer face: read-only, sends no event ----

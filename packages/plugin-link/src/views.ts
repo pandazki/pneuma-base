@@ -6,6 +6,7 @@ import { posix } from 'node:path'
 import { recordAt } from './bundle.js'
 import { folderLevel, LISTED } from './look.js'
 import { SNAPSHOTS, SUMMARY, summaryStale, type LinkRecord } from './model.js'
+import { kindTitle } from './targets.js'
 import { tr } from './tr.js'
 
 export const ITEM_VIEW: ViewDecl = { id: 'link.item', title: tr`链接`, icon: 'link', nav: false, filters: [] }
@@ -42,14 +43,25 @@ export const addAction = (dir: LibraryPath | null): Action => ({
   call: { face: 'agent', verb: 'say', request: { kind: 'link', about: '{to}', text: '{url}{folder}', args: {} } },
 })
 
-/** The record as fields: the target, what it is, what the last look saw, and the summary's state. */
-function fields(r: LinkRecord): Block {
-  const target: Cell = r.kind === 'web' ? { text: r.target, href: r.target, copy: true, icon: 'globe' } : { text: r.target, local: true, icon: 'folder' }
+/** The target as a cell: an address opens, a local folder can be shown, anything else is said as written. */
+function targetCell(r: LinkRecord): Cell {
+  if (r.kind === 'folder') return { text: r.target, local: true, icon: 'folder' }
+  if (/^https?:\/\//i.test(r.target)) return { text: r.target, href: r.target, copy: true, icon: 'globe' }
+  return { text: r.target, mono: true, copy: true, icon: 'link' }
+}
+
+/** What the last look saw, in a few words. */
+function seenText(r: LinkRecord): string {
   const seen = r.seen
-  const state: Cell =
-    seen.state === null
-      ? { text: tr`无法访问`, tag: { text: tr`无法访问`, tone: 'bad', tip: seen.problem ?? '' } }
-      : { text: seen.entries !== undefined ? tr`第一层 ${seen.entries} 项` : [`HTTP ${seen.status ?? ''}`, ...(seen.type === undefined ? [] : [seen.type])].join(' · ') }
+  if (seen.entries !== undefined) return tr`第一层 ${seen.entries} 项`
+  if (seen.status !== undefined) return [`HTTP ${seen.status}`, ...(seen.type === undefined ? [] : [seen.type])].join(' · ')
+  return Object.entries(seen.facts ?? {}).map(([k, v]) => `${k} ${v}`).join(' · ')
+}
+
+/** The record as fields: the target, what it is, what the last look saw, and the summary's state. */
+function fields(ctx: PluginContext, r: LinkRecord): Block {
+  const seen = r.seen
+  const state: Cell = seen.state === null ? { text: tr`无法访问`, tag: { text: tr`无法访问`, tone: 'bad', tip: seen.problem ?? '' } } : { text: seenText(r) }
   const summary: Cell =
     r.summary === null
       ? { text: tr`暂无摘要`, muted: true }
@@ -59,8 +71,8 @@ function fields(r: LinkRecord): Block {
   return {
     kind: 'fields',
     fields: [
-      { label: tr`目标`, value: target },
-      { label: tr`类型`, value: { text: r.kind === 'web' ? tr`网页` : tr`本机文件夹` } },
+      { label: tr`目标`, value: targetCell(r) },
+      { label: tr`类型`, value: { text: kindTitle(ctx, r.kind) } },
       { label: tr`状态`, value: state },
       { label: tr`状态更新于`, value: { text: seen.at, at: seen.at } },
       { label: tr`摘要写入于`, value: summary },
@@ -127,7 +139,7 @@ export async function itemView(ctx: PluginContext, input: string, sub: string): 
   const snapshots = await snapshotsBlock(ctx, path, PAGE_SNAPSHOTS)
   const blocks: Block[] = [
     ...(live ? [{ kind: 'actions' as const, head: true as const, actions: [lookAgain(path)] }] : []),
-    fields(record),
+    fields(ctx, record),
     await summaryBlock(ctx, path),
     ...(snapshots === null ? [] : [snapshots]),
     ...(record.kind === 'folder' ? [await folderBlock(path, record, sub)] : []),
@@ -143,7 +155,7 @@ export async function itemSection(ctx: PluginContext, path: LibraryPath): Promis
   const opens: Block = { kind: 'list', items: [{ cell: { text: tr`在主面板中打开`, icon: 'link', link: itemLink(path) }, note: null, actions: [] }] }
   return {
     title: tr`链接`,
-    blocks: [fields(record), opens, await summaryBlock(ctx, path), ...(snapshots === null ? [] : [snapshots])],
+    blocks: [fields(ctx, record), opens, await summaryBlock(ctx, path), ...(snapshots === null ? [] : [snapshots])],
     actions: ctx.tools.regionOf(path) === 'content' ? [lookAgain(path)] : [],
   }
 }

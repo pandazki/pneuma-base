@@ -8,7 +8,6 @@ export const RECORD = 'link.json'
 export const SUMMARY = 'summary.md'
 export const SNAPSHOTS = 'snapshots'
 
-export type LinkKind = 'web' | 'folder'
 
 /**
  * What one look at the target found. `state`: what the target is now, compared with the next look:
@@ -25,10 +24,15 @@ export type Seen = {
   type?: string
   /** A folder: how many entries its first level holds. */
   entries?: number
+  /** What another plugin's look saw, for people. */
+  facts?: Readonly<Record<string, string | number>>
 }
 
-/** `summary`: when the summary was written, and the state of the target it was written against. */
-export type LinkRecord = { format: 1; kind: LinkKind; target: string; title: string; seen: Seen; summary: { at: Instant; state: string | null } | null }
+/**
+ * `kind`: whose look keeps the link: `web`, `folder`, or another plugin's (`<plugin>.<name>`).
+ * `summary`: when the summary was written, and the state of the target it was written against.
+ */
+export type LinkRecord = { format: 1; kind: string; target: string; title: string; seen: Seen; summary: { at: Instant; state: string | null } | null }
 
 export const isLinkPath = (path: string) => path.endsWith(SUFFIX) && path.length > SUFFIX.length && !path.endsWith(`/${SUFFIX}`)
 
@@ -47,7 +51,7 @@ export function parseRecord(text: string): LinkRecord | null {
   }
   if (typeof r !== 'object' || r === null) return null
   const o = r as Partial<LinkRecord>
-  if (o.format !== 1 || (o.kind !== 'web' && o.kind !== 'folder') || typeof o.target !== 'string' || typeof o.title !== 'string') return null
+  if (o.format !== 1 || typeof o.kind !== 'string' || typeof o.target !== 'string' || typeof o.title !== 'string') return null
   if (typeof o.seen !== 'object' || o.seen === null || typeof o.seen.at !== 'string') return null
   return { format: 1, kind: o.kind, target: o.target, title: o.title, seen: o.seen, summary: o.summary ?? null }
 }

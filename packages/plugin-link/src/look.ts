@@ -6,7 +6,7 @@ import { readdir, realpath, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { instant, PNEUMA_BASE_VERSION, type Instant } from '@pneuma-base/kernel'
-import type { LinkKind, Seen } from './model.js'
+import type { Seen } from './model.js'
 import { tr } from './tr.js'
 
 /** How long a web look waits, and how much of a page it reads. */
@@ -15,7 +15,8 @@ const WEB_BYTES = 2_000_000
 /** How many entries of a folder's first level its state counts by name, size and time; the rest only by number. */
 const FOLDER_ENTRIES = 200
 
-export type Target = { kind: LinkKind; target: string }
+/** A link's target: what is looked at, and whose look: `web`, `folder`, or another plugin's (`<plugin>.<name>`). */
+export type Target = { kind: string; target: string }
 export type Look = { seen: Seen; title: string | null }
 
 /**
@@ -52,9 +53,7 @@ export async function localFile(input: string, cwd: string): Promise<string | nu
 
 const local = (text: string, cwd: string) => (text === '~' || text.startsWith('~/') ? resolve(homedir(), text.slice(2)) : isAbsolute(text) ? text : resolve(cwd, text))
 
-export const lookAt = (t: Target): Promise<Look> => (t.kind === 'web' ? lookWeb(t.target) : lookFolder(t.target))
-
-const failed = (problem: string): Look => ({ seen: { at: instant(Date.now()), state: null, problem }, title: null })
+export const failed = (problem: string): Look => ({ seen: { at: instant(Date.now()), state: null, problem }, title: null })
 
 /** At most `limit` bytes of a response's body. */
 async function bodyOf(res: Response, limit: number): Promise<Uint8Array> {
@@ -99,7 +98,7 @@ const textOf = (html: string) =>
 
 const sha256 = (data: string | Uint8Array) => createHash('sha256').update(data).digest('hex')
 
-async function lookWeb(url: string): Promise<Look> {
+export async function lookWeb(url: string): Promise<Look> {
   let res: Response
   try {
     res = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(WEB_WAIT_MS), headers: { 'user-agent': `PneumaBase/${PNEUMA_BASE_VERSION}`, accept: 'text/html,application/xhtml+xml,*/*;q=0.8' } })
@@ -125,7 +124,7 @@ async function lookWeb(url: string): Promise<Look> {
  * A folder's first level, from the system: its entries' names, and the size and time of the first
  * FOLDER_ENTRIES by name. What changes deeper down is not seen.
  */
-async function lookFolder(dir: string): Promise<Look> {
+export async function lookFolder(dir: string): Promise<Look> {
   const entries = await readdir(dir, { withFileTypes: true }).catch(() => null)
   if (entries === null) return failed(tr`无法读取该文件夹`)
   const names = entries.map((e) => `${e.name}${e.isDirectory() ? '/' : ''}`).sort()
