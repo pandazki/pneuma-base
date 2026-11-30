@@ -7,6 +7,8 @@ import { archivedPath, originalPath, parseLibraryPath, regionOf } from './paths.
 import { PLACE as REQUESTS } from './requests.js'
 import { storageOf, type Area, type Source, type Storage, type StorageProgress } from './storage.js'
 import { probedOf } from './probes.js'
+import { pluginContext } from './pipeline.js'
+import { presentedLink, presenterOf } from './presented.js'
 import { loggedStorage } from './tool-log.js'
 import { rankHits, searchTerms, SENTENCE_HITS } from './terms.js'
 import { enclosingBundle, markBundle, ITEM_FILES, ITEM_RULE, whatIs } from './items.js'
@@ -109,6 +111,12 @@ export function pluginTools(ctx: Context, name: PluginName, heard?: StorageHeard
   const store = storageOf(root)
   return {
     probed: (path) => probedOf(ctx, name, path),
+    async presented(path) {
+      const at = presenterOf(ctx.library, path)
+      if (at === null) return null
+      const card = at.kind.card === undefined ? null : await at.kind.card(path, pluginContext(ctx, at.plugin.name)).catch(() => null)
+      return { icon: at.kind.icon, link: presentedLink(at.kind, path), card }
+    },
     async resolve(input) {
       const path = parseLibraryPath(root, input)
       return path === null ? null : { path, region: regionOf(path), bundle: regionOf(path) === 'kernel' ? null : await enclosingBundle(store, path) }

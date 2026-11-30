@@ -464,7 +464,7 @@ export default definePlugin({
 - `trail` 是从根起的一串 `Crumb`，页是一层层的文件夹时给：界面画成路径栏，代替标题和副标题，`show` 印上一层。
 - `open` 是一个开在面板里的链接（`target: 'panel'`），比如列表的第一行：界面打开这一页、面板关着、窗口放得下页和面板时，在面板里打开它，每到这一页一次；`show` 不印它。不是开在面板里的链接被去掉，记成问题。
 
-**自己的一种条目。** 一个插件可以认领名字以某个后缀结尾的带标记的目录，在 `presents` 里声明，每项 `{ suffix, icon, view, add? }`，例如链接插件的 `{ suffix: '.link', icon: 'link', view: 'link.item' }`。文件页、归档页和条目面板给这种目录画 `icon`，不标项数；页里双击或打开它，主面板显示插件的页 `view`，参数 `path` 是它的库内路径；条目面板里，这个插件 `onItemView` 的一节排在最前，代替目录的第一层。`add(dir)` 答一列动作，作为图标按钮放在文件页头上「从本机添加」的旁边，`dir` 是当前文件夹，在根目录时是 null。几个插件认领同一个后缀时，配置里靠前的算数。溯源插件给桌面面板的「在主窗口中打开」也用 `view`。这种条目指着资料库外的文件时（比如链接插件的文件夹链接），`file(path, file, ctx)` 答 `file` 这个名字对应的本机文件的绝对路径，不是时答 null；页上的 `preview` 块带上 `file`，就从这里取内容画出来，别的文件读不到。
+**自己的一种条目。** 一个插件可以认领名字以某个后缀结尾的带标记的目录，在 `presents` 里声明，每项 `{ suffix, icon, view, add? }`，例如链接插件的 `{ suffix: '.link', icon: 'link', view: 'link.item' }`。文件页、归档页和条目面板给这种目录画 `icon`，不标项数；页里双击或打开它，主面板显示插件的页 `view`，参数 `path` 是它的库内路径；条目面板里，这个插件 `onItemView` 的一节排在最前，代替目录的第一层。`add(dir)` 答一列动作，作为图标按钮放在文件页头上「从本机添加」的旁边，`dir` 是当前文件夹，在根目录时是 null。几个插件认领同一个后缀时，配置里靠前的算数。溯源插件给桌面面板的「在主窗口中打开」也用 `view`。这种条目指着资料库外的文件时（比如链接插件的文件夹链接），`file(path, file, ctx)` 答 `file` 这个名字对应的本机文件的绝对路径，不是时答 null；页上的 `preview` 块带上 `file`，就从这里取内容画出来，别的文件读不到。`card(path, ctx)` 答这个条目单独、画得很小时的样子（桌面面板）：`{ title, shows, opens }`，`title` 是名字，`shows` 是它里面的一个文件，画在它的位置上，`opens` 是它指着的资料库外的地方（http 或 https 的地址，或这台机器上的文件夹），「在默认应用中打开」打开它；`shows`、`opens` 可以是 null。别的插件用 `ctx.tools.presented(path)` 拿到某个条目的图标、打开它的页和这张卡，`card` 由认领它的插件用自己的上下文答。
 
 **条目面板里的一节。** 一个条目在右侧面板打开时，内核按配置次序调每个插件的 `onItemView(路径, ctx, 面板)`。`面板` 是 `{ params, size }`：面板的参数和一页几行，节里的长列表按它分页（`Paging`，`target: 'panel'`，各用一个 `name`）。答的 `{ title, blocks, actions? }` 盖上插件名，排在内核的头一行之后、文件的内容和事实之前；答 `null` 就没有这一节。`actions` 是对这个条目的动作，不放在节里，并进面板的头，排在归档和移动之后，照 4.4 的 `Action` 画：`as: 'primary'` 的是面板唯一的主按钮。路径上没有条目也调；只在归档区的条目，路径是 `_archive/…`；内核自己的文件不调。带标记的目录的面板列出里面的文件，每个文件也有自己的面板：这时 `onItemView` 拿到那个文件的库内路径，比如 `site/index.html`；面板里没有归档按钮，因为目录只能整个归档。
 
@@ -782,6 +782,7 @@ env -u CLAUDECODE -u CLAUDE_CODE_SESSION_ID -u CODEX_THREAD_ID -u ANTIGRAVITY_CO
 | `rankHits(候选, 词, match)` | 候选里的 `hit` 的列表 | 内核怎么排，`words` 匹配时最多 `sentenceHits` 条 |
 | `sentenceHits` | 数 | `words` 匹配时每个答复者最多给几条 |
 | `registered({ after, limit })`，异步 | `{ things, more, total, keeper }` | 资料库里登记过的条目的一页：每个 `{ place, kind, token, fingerprinted }`，`kind` 是 `file` 或 `bundle`，`token` 是记着登记的插件最后看到的状态令牌（没看过是 `null`），`fingerprinted` 说它知不知道内容的指纹。按位置的字节序；`more` 是 `{ after }`，没有下一页时 `null`；`total` 是一共几个，说不出时 `null`。答的是配置里第一个有 `registered` 钩子的插件（`keeper`）；没有时是空的一页，`keeper` 是 `null`。补录用它（3.5） |
+| `presented(路径)`，异步 | `{ icon, link, card }` 或 `null` | 认领这个目录条目后缀的插件怎么画它（3.6 的 `presents`）：那种条目的图标、打开它的页、那个插件给的卡（`card`，没有时 `null`）。没有插件认领时是 `null` |
 | `put(请求)`，异步 | 放的结果：`{ outcome: 'accepted', path, fingerprint, copied, notes, problems }` 或 `{ outcome: 'refused', reason, subject, notes, problems }` | 经 agent 面添加，行动者和会话是这次操作的：每个插件都听到，它发自己的事件。`fingerprint` 只有添加才有，登记和移动是 `null`。所有插件的 `onPut` 都会再被调，包括调它的插件自己；内核不防重入（第 9 节） |
 | `storage` | 见下表 | 存储，插件读写资料库的唯一的门 |
 
@@ -1517,7 +1518,7 @@ pneuma-base plugin uninstall marks
 | `statements` | 列表，每项是不空的文字，不重复 |
 | `ownerCommands` | 列表，每项有文字的 `summary`、真假的 `destructive` 和 `ownerOnly`、函数 `run`，`readOnly` 和 `setup` 没有或是真假，`askable` 没有或是 `false`，名字以 `<插件名> ` 开头、不是内核的命令、不重复，参数表合 4.3，`act` 合 3.4 |
 | `views` | 没有，或列表，每项 `{ id, title, icon, nav, filters }`，可以带 `ownerOnly`、`home` 和 `desk`（真假）、`with`（文字），`title` 和 `icon` 是文字，`nav` 是真假，`filters` 是列表，`id` 以 `<插件名>.` 开头、不重复 |
-| `presents` | 没有，或列表，每项 `{ suffix, icon, view }`，可以带 `add`、`file`（函数），`suffix` 是以点开头的文字，`view` 是它自己的一个视图的 `id` |
+| `presents` | 没有，或列表，每项 `{ suffix, icon, view }`，可以带 `add`、`file`、`card`（函数），`suffix` 是以点开头的文字，`view` 是它自己的一个视图的 `id` |
 | `probes` | 没有，或列表，每项 `{ name, applies, run }`，可以带 `every`（不小于 60 的秒数）和 `patience`（不小于 0 的天数），`name` 以小写字母开头、只用小写字母、数字和连字符、不重复，`applies` 和 `run` 是函数 |
 | `looks` | 没有，或列表，每项 `{ name, title, accepts, look }`，`name` 以小写字母开头、只用小写字母、数字和连字符、不重复，`title` 是文字，`accepts` 和 `look` 是函数 |
 | `secrets` | 没有，或列表，每项 `{ name, description }`，可以带 `title`（文字）和 `optional`（真假），`name` 合 `SECRET_NAME`，不重复 |

@@ -167,6 +167,11 @@ export interface PluginTools {
   registered(opts?: { after?: string; limit?: number }): Promise<RegisteredPage & { keeper: PluginName | null }>
   /** What its probes last found of the item at `path` on this machine, one per probe that has run; nothing runs for this. */
   probed(path: LibraryPath): Promise<Probed[]>
+  /**
+   * How the enabled plugin that presents the directory item at `path` shows it (`presents`): its kind's
+   * icon, the view that opens it, and its card as that plugin gives it. Null when no plugin presents it.
+   */
+  presented(path: LibraryPath): Promise<{ icon: IconName; link: Link; card: ItemCard | null } | null>
   /** Storage, where the plugin's records point: looking at places, content when asked, writes with expectations, its own record place. */
   readonly storage: PluginStorage
 }
@@ -748,7 +753,16 @@ export type PresentedKind = {
    * null when it points at no such file. The page reads it only through this answer.
    */
   readonly file?: (path: LibraryPath, file: string, ctx: PluginContext) => Promise<string | null>
+  /** The item drawn alone and small, as the desk panel draws it; null when it has nothing to say. */
+  readonly card?: (path: LibraryPath, ctx: PluginContext) => Promise<ItemCard | null>
 }
+
+/**
+ * A presented item as one small card: `title` names it; `shows`, a file inside it, is drawn in its place;
+ * `opens`, the place outside the library it points at (an http or https address, or a folder of this
+ * machine), is what its default application opens instead of the item.
+ */
+export type ItemCard = { title: string; shows: LibraryPath | null; opens: string | null }
 
 // ---- the viewer face: read-only, sends no event ----
 // A view is a page the management UI shows: typed blocks, rendered without knowing which plugin
@@ -795,8 +809,8 @@ export type Reopen = { url: string | null; run: { command: string; cwd: string }
  * storage's state token, which the page keeps only as the key of what it made of the file, such as
  * a thumbnail. `elsewhere`: only a placeholder is on this machine.
  */
-/** `opens`: where opening the row's item goes, when a plugin presents its kind. */
-export type RowPlace = { path: LibraryPath; kind: 'file' | 'bundle' | 'open' | 'closed'; token: string | null; elsewhere?: true; opens?: Link }
+/** `opens`: where opening the row's item goes, when a plugin presents its kind; `card`: that plugin's card of it, where the item is drawn alone (the desk panel). */
+export type RowPlace = { path: LibraryPath; kind: 'file' | 'bundle' | 'open' | 'closed'; token: string | null; elsewhere?: true; opens?: Link; card?: ItemCard }
 
 /** What a table that lists places can be sorted by. */
 export type SortKey = 'name' | 'modified' | 'kind' | 'size'
