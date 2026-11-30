@@ -52,6 +52,8 @@ app="$(pwd)/dist/Pneuma Base.app"
 work=$(mktemp -d "${TMPDIR:-/tmp}/pneuma-verify.XXXXXX")
 # As the system spells it: /private/var, one slash. The app and the command line both see it so.
 work=$(cd "$work" && pwd -P)
+# From macOS 26 the menu bar panel is the desktop panel's view on the system's glass; before, a page.
+glass=$([ "$(sw_vers -productVersion | cut -d. -f1)" -ge 26 ] && echo 1 || echo 0)
 fake_home="$work/home"
 pb_home="$work/pneuma-base-home"
 if [ "${1:-}" = pictures ] && [ -n "${PICTURES_HOME:-}" ]; then
@@ -160,7 +162,7 @@ if [ "${1:-}" = pictures ]; then
     picture capture "window-rail-$look"
     page_eval 'document.querySelector("[aria-label=展开侧边栏]").click(), "unfolded"' >/dev/null; sleep 1
     open_tray; picture capture-tray "tray-$look"
-    hook "tray-fit:$work/fit-$look.txt"; sleep 1; sed "s/^/     $look panel: /" "$work/fit-$look.txt" 2>/dev/null || true
+    [ "$glass" = 1 ] || { hook "tray-fit:$work/fit-$look.txt"; sleep 1; sed "s/^/     $look panel: /" "$work/fit-$look.txt" 2>/dev/null || true; }
     hook "route:"; sleep 0.5
   done
   hook system
@@ -357,6 +359,12 @@ page_shows home-4.txt "待处理" 10 && ! grep -q "连接 Agent" "$work/home-4.t
 
 hook tray
 wait_for "tray: shown" 5 && ok "a click on the icon opens the panel" || fail "the panel opens"
+if [ "$glass" = 1 ]; then
+  # From macOS 26 the panel is the desktop panel's view: the library, its items, and how many wait.
+  sleep 2; hook "text-tray:$work/tray.txt"; sleep 1
+  grep -q "我的库" "$work/tray.txt" && grep -qx "waiting: 1" "$work/tray.txt" && ok "the panel: the library, one thing waiting" || fail "the panel: $(head -c 300 "$work/tray.txt")"
+  hook tray; sleep 0.5
+else
 page_shows tray.txt "可部署 · 未发布" 10 text-tray && grep -q "我的库" "$work/tray.txt" && ok "the panel: the library, the ask" || fail "the panel: $(head -c 300 "$work/tray.txt")"
 snap snap-tray tray-app
 
@@ -371,6 +379,7 @@ fit fit-2.txt >/dev/null
 panel=$(sed -n 's/^panel: //p' "$work/fit-2.txt")
 [ "${panel:-999}" -le 300 ] && grep -qx "scrolls: true" "$work/fit-2.txt" && grep -qx "last row inside: true" "$work/fit-2.txt" && ok "with 300 pt under the menu bar: the panel is $panel pt and scrolls, the last row in reach" || fail "the panel on a small display: $(tr '\n' ' ' < "$work/fit-2.txt")"
 hook "tray-room:"; sleep 0.5
+fi
 
 # 在桌面上显示面板: the desktop panel shows the library, its latest items and rows; the size its menu
 # chooses is kept; a tile opens in it, a note as Markdown and a site by Quick Look, and goes back; a
@@ -402,17 +411,19 @@ logged "desk: hidden" 5 && ok "turned off, the panel leaves the desktop" || fail
 
 # 外观, from the panel's 「···」 and from the configuration page: the app, the window, the panel and both
 # pages follow at once, and the choice is kept.
+# Before macOS 26 the menu bar panel is a page of its own, and says its scheme too.
+tray_page() { [ "$glass" = 1 ] || printf 'tray page: %s ' "$1"; }
 appearance() { rm -f "$work/$1"; hook "text-appearance:$work/$1"; i=0; while [ ! -s "$work/$1" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done; tr '\n' ' ' < "$work/$1" 2>/dev/null || true; }
 mark; hook panel-menu
 logged "panel-menu: 外观 | 跟随系统 | 浅色 | 深色 | 资料库 | 我的库 | 新建或打开资料库… | 设置… | 退出 Pneuma Base" && ok "the panel's 「···」: 外观, the libraries, 设置…, 退出" || fail "the panel's menu: $(since_mark | grep 'panel-menu:')"
 hook "menu-pick:深色"; sleep 1
-[ "$(appearance look-1.txt)" = "choice: dark kept: dark app: dark window: dark tray: dark page: dark tray page: dark " ] && ok "深色 from the panel's menu: the window, the panel and both pages are dark, and it is kept" || fail "深色: $(appearance look-1.txt)"
+[ "$(appearance look-1.txt)" = "choice: dark kept: dark app: dark window: dark tray: dark page: dark $(tray_page dark)" ] && ok "深色 from the panel's menu: the window, the panel and both pages are dark, and it is kept" || fail "深色: $(appearance look-1.txt)"
 hook "route:view=settings"; sleep 2
 page_eval '[...document.querySelectorAll("main [aria-label=本机] [role=radio]")].find((b) => b.textContent === "浅色")?.click(), "clicked"' >/dev/null; sleep 1
-[ "$(appearance look-2.txt)" = "choice: light kept: light app: light window: light tray: light page: light tray page: light " ] && ok "浅色 from the configuration page's row: all light at once, kept" || fail "浅色 from the page: $(appearance look-2.txt)"
+[ "$(appearance look-2.txt)" = "choice: light kept: light app: light window: light tray: light page: light $(tray_page light)" ] && ok "浅色 from the configuration page's row: all light at once, kept" || fail "浅色 from the page: $(appearance look-2.txt)"
 hook panel-menu; hook "menu-pick:跟随系统"; sleep 1
 look=$(appearance look-3.txt); sys=$(echo "$look" | sed -n 's/.*app: \([a-z]*\).*/\1/p')
-[ "$look" = "choice: system kept: system app: $sys window: $sys tray: $sys page: $sys tray page: $sys " ] && ok "跟随系统: everything as the system is ($sys), kept" || fail "跟随系统: $look"
+[ "$look" = "choice: system kept: system app: $sys window: $sys tray: $sys page: $sys $(tray_page $sys)" ] && ok "跟随系统: everything as the system is ($sys), kept" || fail "跟随系统: $look"
 hook "route:"; sleep 1
 
 # A question before an act that cannot be undone is the system's sheet on the window: 断开 an agent, then 取消.
