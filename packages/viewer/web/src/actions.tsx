@@ -192,7 +192,8 @@ export function InlineAction({ action }: { action: Action }) {
     if (done?.tone === 'good') setValue('')
   }
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+    // WebKit sends the key that confirms an input method's candidate after the composition ends, as key code 229.
+    if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) {
       e.preventDefault()
       void send()
     } else if (e.key === 'Escape' && value !== '') {

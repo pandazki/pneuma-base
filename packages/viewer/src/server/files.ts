@@ -41,8 +41,9 @@ export async function pluginUiFile(ui: string, rest: string): Promise<string | n
 }
 
 /**
- * A stamp of a folder whose files are only added, each written once: the folder's own modification
- * time, which moves whenever an entry is added or removed. One look, however many files it holds.
+ * A stamp of a folder whose files are only added, or replaced whole by a fresh file renamed over them:
+ * the folder's own modification time, which moves whenever an entry is added, removed or renamed in.
+ * One look, however many files it holds.
  */
 export async function addedStamp(dir: string): Promise<string> {
   const s = await stat(dir, { bigint: true }).catch(() => null)

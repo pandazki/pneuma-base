@@ -204,13 +204,16 @@ export const ownerFace = {
   /**
    * Runs the owner command `name`, the kernel's or an enabled plugin's, through the gate. An
    * unknown name, or a command that needs a library called without one, is refused before any
-   * operation begins, so it sends no event.
+   * operation begins, so it sends no event; a personal one sends none, a library at hand or not.
    */
   dispatch(call: OwnerCall, name: string, args: OwnerArgs): Promise<OwnerResult> {
     const refuse = (reason: string, text: string): Promise<OwnerResult> => Promise.resolve({ outcome: 'refused', reason, text, problems: [] })
     const kernel = KERNEL_COMMANDS.find((c) => c.name === name)
     const ctx = call.ctx
-    if (kernel?.scope === 'machine') return gated(call, name, kernel, args, kernel.params, (values) => kernel.run(values, call))
+    if (kernel?.scope === 'machine') {
+      const own: OwnerCall = kernel.personal ? { ...call, ctx: { ...ctx, library: null } } : call
+      return gated(own, name, kernel, args, kernel.params, (values) => kernel.run(values, own))
+    }
     if (ctx.library === null) {
       return kernel
         ? refuse('no-library', tr`「${name}」需用 @<授权名称> 或 --library <资料库目录> 指定资料库。`)

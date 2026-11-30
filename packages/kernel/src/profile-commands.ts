@@ -2,7 +2,7 @@
 // from the settings page or the command line.
 import type { Block } from '@pneuma-base/sdk'
 import { command, done, refused, type KernelCommand } from './kernel-command.js'
-import { OWNER_NAME_MAX, ownerProfile, setOwnerAvatar, setOwnerName } from './owner-profile.js'
+import { characters, OWNER_NAME_MAX, ownerProfile, setOwnerAvatar, setOwnerName } from './owner-profile.js'
 import { kernelAction } from './view-parts.js'
 import { tr } from './tr.js'
 
@@ -13,6 +13,7 @@ export const PROFILE_COMMANDS: KernelCommand[] = [
   command({
     ...access,
     scope: 'machine',
+    personal: true,
     name: 'profile set',
     summary: tr`设置本机页面上所有者的名称或头像`,
     params: {
@@ -24,7 +25,7 @@ export const PROFILE_COMMANDS: KernelCommand[] = [
     async run({ name, avatar }, call) {
       const named = name?.trim() ?? null
       if (named === null && avatar === null) return refused('usage', tr`请指定 --name 或 --avatar。`)
-      if (named !== null && (named === '' || [...named].length > OWNER_NAME_MAX)) return refused('usage', tr`名称须为 1 到 ${OWNER_NAME_MAX} 个字符。`)
+      if (named !== null && (named === '' || characters(named).length > OWNER_NAME_MAX)) return refused('usage', tr`名称须为 1 到 ${OWNER_NAME_MAX} 个字符。`)
       try {
         if (avatar !== null) await setOwnerAvatar(call.ctx.home, avatar)
         if (named !== null) await setOwnerName(call.ctx.home, named)
@@ -37,6 +38,7 @@ export const PROFILE_COMMANDS: KernelCommand[] = [
   command({
     ...access,
     scope: 'machine',
+    personal: true,
     name: 'profile reset',
     summary: tr`恢复本机页面上所有者的默认名称或头像`,
     params: {

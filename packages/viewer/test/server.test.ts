@@ -262,6 +262,23 @@ describe('a library with no plugin over HTTP', () => {
   })
 })
 
+describe('the owner’s name and picture', () => {
+  it('set from the settings page, change /api/state and /api/rev, so every open page fetches again; a profile.json cut short reads as none and breaks no page', async () => {
+    const lib = await library()
+    const server = await serve(lib.root, { home: lib.home })
+    const rev = async () => (await http(server, '/api/rev')).json().rev as string
+    const before = await rev()
+    const set = await http(server, '/api/call', { body: { call: { face: 'owner', command: 'profile set', args: { positional: [], flags: { name: ['熊猫'] } } }, confirmed: false } })
+    expect(set.json()).toMatchObject({ tone: 'good', result: { outcome: 'done' } })
+    expect((await http(server, '/api/state')).json().owner).toMatchObject({ name: '熊猫' })
+    expect(await rev()).not.toBe(before)
+    writeFileSync(join(lib.home, 'owner', 'profile.json'), '{"name":"熊')
+    const state = await http(server, '/api/state')
+    expect(state.status).toBe(200)
+    expect(state.json().owner).toMatchObject({ name: null, avatar: null })
+  })
+})
+
 describe('a directory that is not a library', () => {
   it('says so, and init makes it a library with the chosen plugins', async () => {
     const dir = tempDir('pb-v-plain-')
