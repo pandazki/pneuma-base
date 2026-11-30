@@ -1,7 +1,7 @@
 // What a link shows: its own page in the main panel (`link.item`), its section in the item panel, and
 // the action that adds one. Each is read from the link's record and its files; a folder link's target
 // is listed one level at a time, read only. Showing changes nothing: what the buttons do is `say link`.
-import { isFailure, sizeText, type Action, type Block, type Cell, type ItemSection, type LibraryPath, type Link, type PluginContext, type Probed, type TableRow, type ViewAnswer, type ViewDecl } from '@pneuma-base/kernel'
+import { isFailure, sizeText, type Action, type Block, type Cell, type ItemCard, type ItemSection, type LibraryPath, type Link, type PluginContext, type Probed, type TableRow, type ViewAnswer, type ViewDecl } from '@pneuma-base/kernel'
 import { posix } from 'node:path'
 import { recordAt } from './bundle.js'
 import { folderLevel, insideTarget, LISTED } from './look.js'
@@ -176,6 +176,19 @@ export async function itemView(ctx: PluginContext, input: string, sub: string, f
     ...(record.kind === 'folder' ? [await folderBlock(path, record, sub)] : []),
   ]
   return { title: record.title, subtitle: path, blocks }
+}
+
+/** A link as one small card: its title, its summary (else its first snapshot) drawn in its place, and its target, which its default application opens. */
+export async function linkCard(path: LibraryPath, ctx: PluginContext): Promise<ItemCard | null> {
+  const record = await recordAt(ctx, path)
+  if (record === null) return null
+  const summary = posix.join(path, SUMMARY) as LibraryPath
+  const [at] = await ctx.tools.what([summary])
+  const level = at?.kind === 'file' ? null : await ctx.tools.storage.overview(posix.join(path, SNAPSHOTS), { limit: 1 })
+  const snapshot = level === null || isFailure(level) ? undefined : level.entries.find((e) => e.kind === 'file')
+  const shows = at?.kind === 'file' ? summary : ((snapshot?.place as LibraryPath | undefined) ?? null)
+  const opens = record.kind === 'folder' || /^https?:\/\//i.test(record.target) ? record.target : null
+  return { title: record.title, shows, opens }
 }
 
 /** The link's part of the item panel: its record, its summary, its first snapshots, and where its own page is. */

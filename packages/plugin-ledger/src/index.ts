@@ -297,7 +297,7 @@ export const ledger: Plugin = {
       }
       case DESK_VIEW:
         await stateOf(ctx)
-        return deskAnswer(recs, await latestItems(recs), grants, ctx.library.titles, ctx.now, ctx.library.plugins.flatMap((p) => p.presents ?? []))
+        return deskAnswer(recs, await latestItems(recs), grants, ctx.library.titles, ctx.now, ctx.tools.presented)
       case ACTIVITY_VIEW:
         await stateOf(ctx)
         return activityAnswer(recs, req.params, grants, ctx.library.titles, ctx.now, [exportAction()], rowsOf(req))

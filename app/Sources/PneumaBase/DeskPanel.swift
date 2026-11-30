@@ -136,6 +136,9 @@ final class DeskPanel: NSObject, NSWindowDelegate {
 
   func backForTest() { model.close() }
 
+  /// With hooks: the open tile's 在默认应用中打开.
+  func launchForTest() { if let tile = model.opened { model.launch(tile) } else { Log.line("desk: nothing open") } }
+
   /// With hooks: files dropped on the panel, through the same code as a drop; files held over it, or none.
   func dropForTest(_ files: [URL]) { model.take(files) }
   func hoverForTest(_ files: [URL]?) { model.hover(files) }
@@ -221,6 +224,14 @@ struct DeskMark {
   let product: String?
 }
 
+/// A directory item as the plugin that presents it draws it alone (`ItemCard`): its title, a file inside
+/// it drawn in its place, and the place outside the library its default application opens.
+struct DeskCard {
+  let title: String
+  let shows: String?
+  let opens: String?
+}
+
 struct DeskTile: Identifiable {
   let id: String
   let path: String
@@ -230,7 +241,14 @@ struct DeskTile: Identifiable {
   let origin: String
   let at: Date?
   let link: [String: Any]?
-  var name: String { (path as NSString).lastPathComponent }
+  /// The icon of its kind, when a plugin presents it.
+  let icon: String?
+  let card: DeskCard?
+  var name: String { card?.title ?? (path as NSString).lastPathComponent }
+  /// The picture a card shows, its thumbnail.
+  var picture: String? {
+    card?.shows.flatMap { UTType(filenameExtension: ($0 as NSString).pathExtension)?.conforms(to: .image) == true ? $0 : nil }
+  }
 }
 
 /// What a tile opened in the panel shows: drawn by the panel itself when it can be, else by Quick Look.
@@ -243,6 +261,8 @@ enum DeskContent {
   case text([String])
   /// The file on this machine, for Quick Look: a site's index.html, a PDF, anything else.
   case preview(URL)
+  /// A presented item with no file to show: its kind, its title and where it points.
+  case card(DeskCard)
   case missing
 
   var word: String {
@@ -253,6 +273,7 @@ enum DeskContent {
     case .markdown: "markdown"
     case .text: "text"
     case .preview: "preview"
+    case .card: "card"
     case .missing: "missing"
     }
   }
@@ -377,14 +398,16 @@ final class DeskModel: ObservableObject {
     await look()
   }
 
-  /// The tiles' files on this machine, and their thumbnails: a site's from its index.html when it has one.
+  /// The tiles' files on this machine, and their thumbnails: a site's from its index.html when it has one,
+  /// a card's from its picture; a card without one has its kind's icon.
   private func look() async {
     guard let resolve, let library = library?() else { return }
-    let sites = tiles.filter(\.bundle).map { "\($0.path)/index.html" }
-    let found = Dictionary(await resolve(tiles.map(\.path) + sites).map { ($0.place, $0) }) { a, _ in a }
+    let sites = tiles.filter { $0.bundle && $0.card == nil }.map { "\($0.path)/index.html" }
+    let found = Dictionary(await resolve(tiles.map(\.path) + sites + tiles.compactMap(\.picture)).map { ($0.place, $0) }) { a, _ in a }
     files = Dictionary(uniqueKeysWithValues: tiles.compactMap { t in found[t.path].map { (t.path, $0.url) } })
     let jobs = tiles.compactMap { t -> Thumbnails.Job? in
-      guard images[key(t)] == nil, let file = (t.bundle ? found["\(t.path)/index.html"] : nil) ?? found[t.path] else { return nil }
+      let pictured = t.card != nil ? t.picture.flatMap { found[$0] } : (t.bundle ? found["\(t.path)/index.html"] : nil) ?? found[t.path]
+      guard images[key(t)] == nil, let file = pictured else { return nil }
       return Thumbnails.Job(path: key(t), token: t.token, file: file)
     }
     guard !jobs.isEmpty else { return }
@@ -428,32 +451,47 @@ final class DeskModel: ObservableObject {
   /// The tile in the main window, on its item's panel.
   func openInWindow(_ tile: DeskTile) { open(tile.link) }
 
-  /// The tile's file in its default application, as the window's 打开 opens it.
-  func launch(_ tile: DeskTile) { onMessage?(["type": "launch", "paths": [tile.path]]) }
-
-  /// An image, Markdown or text is read through the server and drawn; a video plays from the file on this
-  /// machine; anything else, and a site by its index.html, is Quick Look's.
-  private func read(_ tile: DeskTile) async -> DeskContent {
-    let ext = (tile.path as NSString).pathExtension.lowercased()
-    let type = UTType(filenameExtension: ext)
-    if !tile.bundle, let type {
-      let markdown = type.conforms(to: UTType("net.daringfireball.markdown") ?? .plainText) || ["md", "markdown"].contains(ext)
-      // Decoded and parsed off the main thread: the glass is moving while they are.
-      if type.conforms(to: .image), let data = await bytes(tile), let image = await Self.decoded(data) ?? NSImage(data: data) { return .image(image) }
-      if type.conforms(to: .pdf), let data = await bytes(tile, upTo: Self.pdfLimit), let document = PDFDocument(data: data) { return .pdf(document) }
-      if markdown, let data = await bytes(tile), let text = String(data: data, encoding: .utf8) { return .markdown(await Task.detached { MarkdownBlock.parse(text) }.value) }
-      if type.conforms(to: .text), !type.conforms(to: .html), let data = await bytes(tile), let text = String(data: data, encoding: .utf8) {
-        return .text(await Task.detached { text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init) }.value)
-      }
-      if type.conforms(to: .audiovisualContent), let file = await local(tile.path) { return .video(AVPlayer(url: file)) }
+  /// The tile's file in its default application, as the window's 打开 opens it; a card's, the place it points at.
+  func launch(_ tile: DeskTile) {
+    if let opens = tile.card?.opens {
+      onMessage?(["type": "open-target", "target": opens])
+    } else {
+      onMessage?(["type": "launch", "paths": [tile.path]])
     }
-    if tile.bundle, let index = await local("\(tile.path)/index.html") { return .preview(index) }
-    return await local(tile.path).map(DeskContent.preview) ?? .missing
   }
 
-  /// A tile's bytes as the server reads them through storage, when they are few enough to draw.
-  private func bytes(_ tile: DeskTile, upTo limit: Int = readLimit) async -> Data? {
-    guard let address, let data = await fetch(address, "/api/file", ["path": tile.path]), data.count <= limit else { return nil }
+  /// A card shows its file, or itself; a site is its index.html by Quick Look; a file is read as `read(file:)` reads it.
+  private func read(_ tile: DeskTile) async -> DeskContent {
+    if let card = tile.card {
+      guard let shows = card.shows else { return .card(card) }
+      return await read(file: shows)
+    }
+    if tile.bundle, let index = await local("\(tile.path)/index.html") { return .preview(index) }
+    if tile.bundle { return await local(tile.path).map(DeskContent.preview) ?? .missing }
+    return await read(file: tile.path)
+  }
+
+  /// An image, Markdown or text is read through the server and drawn; a video plays from the file on this
+  /// machine; anything else is Quick Look's.
+  private func read(file path: String) async -> DeskContent {
+    let ext = (path as NSString).pathExtension.lowercased()
+    if let type = UTType(filenameExtension: ext) {
+      let markdown = type.conforms(to: UTType("net.daringfireball.markdown") ?? .plainText) || ["md", "markdown"].contains(ext)
+      // Decoded and parsed off the main thread: the glass is moving while they are.
+      if type.conforms(to: .image), let data = await bytes(path), let image = await Self.decoded(data) ?? NSImage(data: data) { return .image(image) }
+      if type.conforms(to: .pdf), let data = await bytes(path, upTo: Self.pdfLimit), let document = PDFDocument(data: data) { return .pdf(document) }
+      if markdown, let data = await bytes(path), let text = String(data: data, encoding: .utf8) { return .markdown(await Task.detached { MarkdownBlock.parse(text) }.value) }
+      if type.conforms(to: .text), !type.conforms(to: .html), let data = await bytes(path), let text = String(data: data, encoding: .utf8) {
+        return .text(await Task.detached { text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init) }.value)
+      }
+      if type.conforms(to: .audiovisualContent), let file = await local(path) { return .video(AVPlayer(url: file)) }
+    }
+    return await local(path).map(DeskContent.preview) ?? .missing
+  }
+
+  /// A file's bytes as the server reads them through storage, when they are few enough to draw.
+  private func bytes(_ path: String, upTo limit: Int = readLimit) async -> Data? {
+    guard let address, let data = await fetch(address, "/api/file", ["path": path]), data.count <= limit else { return nil }
     return data
   }
 
@@ -570,10 +608,13 @@ final class DeskModel: ObservableObject {
   private func tile(_ row: [String: Any]) -> DeskTile? {
     guard let place = row["place"] as? [String: Any], let path = place["path"] as? String else { return nil }
     let cells = row["cells"] as? [String: [String: Any]] ?? [:]
+    let card = (place["card"] as? [String: Any]).flatMap { c in
+      (c["title"] as? String).map { DeskCard(title: $0, shows: c["shows"] as? String, opens: c["opens"] as? String) }
+    }
     return DeskTile(
       id: row["key"] as? String ?? path, path: path, bundle: place["kind"] as? String == "bundle", token: place["token"] as? String,
       mark: mark(cells["who"]?["actor"], text: cells["who"]?["text"] as? String), origin: cells["origin"]?["text"] as? String ?? "",
-      at: Self.date(cells["at"]?["at"]), link: row["link"] as? [String: Any])
+      at: Self.date(cells["at"]?["at"]), link: row["link"] as? [String: Any], icon: cells["path"]?["icon"] as? String, card: card)
   }
 
   private func line(_ row: [String: Any]) -> DeskLine? {
@@ -961,6 +1002,17 @@ private struct OpenedView: View {
           .padding(14)
         })
     case .preview(let url): QuickLookView(url: url).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    case .card(let card):
+      paper(
+        VStack(spacing: 10) {
+          Image(systemName: kindSymbol(tile)).font(.system(size: 30)).foregroundStyle(.secondary)
+          Text(card.title).font(.system(size: 14, weight: .semibold)).multilineTextAlignment(.center)
+          if let opens = card.opens {
+            Text(opens).font(.system(size: 11)).foregroundStyle(.secondary).multilineTextAlignment(.center).lineLimit(3).truncationMode(.middle).textSelection(.enabled)
+          }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity))
     case .missing: Text(L("无法在面板中显示此条目")).font(.system(size: 12)).foregroundStyle(.secondary)
     }
   }
@@ -1161,7 +1213,7 @@ private struct TileView: View {
     if let image = model.images[model.key(tile)] {
       Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
     } else {
-      Image(systemName: tile.bundle ? "globe" : "doc.text").font(.system(size: 26)).foregroundStyle(.secondary)
+      Image(systemName: kindSymbol(tile)).font(.system(size: 26)).foregroundStyle(.secondary)
     }
   }
 }
@@ -1221,6 +1273,14 @@ private struct Avatar: View {
 }
 
 /// Each act of a feed row as its symbol.
+/// The symbol of a tile's kind: a presented item's icon, else a site's globe or a file's page.
+private func kindSymbol(_ tile: DeskTile) -> String {
+  tile.icon.flatMap { KIND_SYMBOLS[$0] } ?? (tile.bundle ? "globe" : "doc.text")
+}
+
+/// The icons a plugin may give its kind (`PresentedKind.icon`), as symbols.
+private let KIND_SYMBOLS: [String: String] = ["link": "link", "globe": "globe", "folder": "folder", "package": "shippingbox", "file": "doc"]
+
 private let ACT_ICONS: [String: String] = [
   "generated": "sparkles", "imported": "arrow.down.to.line", "changed": "pencil", "moved": "arrow.right", "archived": "archivebox",
   "restored": "arrow.uturn.backward", "note": "text.bubble", "decision": "checkmark.seal", "task": "flag", "basis": "link",

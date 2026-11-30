@@ -1,6 +1,7 @@
 // The ledger's part of the desktop panel: the items that changed last, and the latest rows of what
-// happened, seen or not. From the rows alone: no file is read.
-import type { Block, FeedGroup, FeedRow, Grant, Instant, Link, PresentedKind, TableRow, ViewAnswer } from '@pneuma-base/kernel'
+// happened, seen or not. From the rows alone: no file is read, except for a presented item's card,
+// which the plugin that presents it reads.
+import type { Block, FeedGroup, FeedRow, Grant, Instant, PluginTools, TableRow, ViewAnswer } from '@pneuma-base/kernel'
 import type { ItemId } from './facts.js'
 import { activityAnswer } from './feeds.js'
 import { originColumnCell } from './items-page.js'
@@ -28,26 +29,24 @@ const COLUMNS = [
   { key: 'at', label: tr`时间` },
 ]
 
-/** Where a directory item opens in the main window: the view of the plugin that presents its kind, else its first level. */
-function bundleLink(path: ItemRow['path'], presented: readonly PresentedKind[]): Link {
-  const name = path.slice(path.lastIndexOf('/') + 1)
-  const kind = presented.find((k) => name.endsWith(k.suffix) && name.length > k.suffix.length)
-  return kind === undefined ? folderLink(path) : { view: kind.view, params: { path }, target: 'main' }
-}
-
 /**
  * The panel's two sections: the latest items, each a place the panel can drag out, and the latest rows
- * of the activity page. `presented`: the kinds of directory item the enabled plugins present.
+ * of the activity page. `presented`: how the plugin that presents a directory item shows it, if one does.
  */
-export async function deskAnswer(recs: Records, latest: readonly ItemRow[], grants: readonly Grant[], titles: ReadonlyMap<string, string>, now: Instant, presented: readonly PresentedKind[] = []): Promise<ViewAnswer> {
-  const rows: TableRow[] = latest.map((item) => ({
-    key: item.id,
-    cells: { path: { ...pathCell(item), text: shownPath(item) }, origin: originColumnCell(item.origin, item.entered.how), who: actorCell(item.entered.actor, grants), at: moment(item.last.at) },
-    // In the main window a file is shown on the library page at its folder, and a directory item opens to its first level or its plugin's view.
-    link: item.bundle ? bundleLink(item.path, presented) : previewLink(item.path),
-    actions: [],
-    place: { path: item.path, kind: item.bundle ? 'bundle' : 'file', token: item.now?.token ?? item.token },
-  }))
+export async function deskAnswer(recs: Records, latest: readonly ItemRow[], grants: readonly Grant[], titles: ReadonlyMap<string, string>, now: Instant, presented: PluginTools['presented']): Promise<ViewAnswer> {
+  const rows: TableRow[] = await Promise.all(
+    latest.map(async (item) => {
+      const shown = item.bundle ? await presented(item.path) : null
+      return {
+        key: item.id,
+        cells: { path: { ...pathCell(item), text: shownPath(item), ...(shown === null ? {} : { icon: shown.icon }) }, origin: originColumnCell(item.origin, item.entered.how), who: actorCell(item.entered.actor, grants), at: moment(item.last.at) },
+        // In the main window a file is shown on the library page at its folder, and a directory item opens to its first level or its plugin's view.
+        link: shown?.link ?? (item.bundle ? folderLink(item.path) : previewLink(item.path)),
+        actions: [],
+        place: { path: item.path, kind: item.bundle ? 'bundle' : 'file', token: item.now?.token ?? item.token, ...(shown?.card ? { card: shown.card } : {}) },
+      }
+    }),
+  )
   const activity = await activityAnswer(recs, {}, grants, titles, now, [], DESK_ROWS)
   // The first rows, one list, newest first: the days, scenes and paging stay on the activity page.
   const found = activity.blocks.find((b): b is Extract<Block, { kind: 'feed' }> => b.kind === 'feed')

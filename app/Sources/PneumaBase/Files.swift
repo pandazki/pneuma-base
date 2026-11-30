@@ -59,8 +59,10 @@ enum FileMessage {
   case drag([String])
   case selection(Int)
   case reopen(url: URL?, run: (command: String, cwd: String)?, reveal: String?)
-  /// An absolute path the page was given as a local cell: only the current library's folder or a place in it.
+  /// An absolute path the page was given as a local cell: the library's folder, a place in it, a folder a link points at.
   case revealLocal(String)
+  /// The place outside the library a presented item points at: an http or https address, or a folder of this machine.
+  case openTarget(String)
 
   init?(_ body: [String: Any]) {
     let paths = body["paths"] as? [String] ?? []
@@ -91,6 +93,8 @@ enum FileMessage {
       self = .reopen(url: (body["url"] as? String).flatMap(URL.init(string:)), run: run, reveal: (body["reveal"] as? String).flatMap { $0.isEmpty ? nil : $0 })
     case "reveal-local": guard let path = body["path"] as? String else { return nil }
       self = .revealLocal(path)
+    case "open-target": guard let target = body["target"] as? String else { return nil }
+      self = .openTarget(target)
     default: return nil
     }
   }
@@ -199,16 +203,29 @@ final class FileActions {
     case .selection(let count): selection = count
     case .reopen(let url, let run, let reveal): reopen(url: url, run: run, reveal: reveal)
     case .revealLocal(let path): revealLocal(path)
+    case .openTarget(let target): openTarget(target)
     }
     return true
   }
 
-  /// Shows the library's folder, or a place in it, in Finder; a path anywhere else is refused.
+  /// Shows a place of this machine a page names in Finder, selected: the library's folder, a place in it, a
+  /// folder a link points at. Finder opens nothing; a path that is not there is refused.
   private func revealLocal(_ path: String) {
-    guard let root = library()?.standardizedFileURL.path else { return Log.line("reveal-local: no library") }
-    let asked = URL(fileURLWithPath: path).standardizedFileURL.path
-    guard asked == root || asked.hasPrefix(root + "/") else { return Log.line("reveal-local: refused \(path)") }
-    opener.reveal([URL(fileURLWithPath: asked)])
+    let asked = URL(fileURLWithPath: path).standardizedFileURL
+    guard path.hasPrefix("/"), FileManager.default.fileExists(atPath: asked.path) else { return Log.line("reveal-local: refused \(path)") }
+    opener.reveal([asked])
+  }
+
+  /// An address in the browser, or a folder in Finder: a folder that is a package, such as an app, and
+  /// anything else is refused, so nothing runs.
+  private func openTarget(_ target: String) {
+    if let url = URL(string: target), ["http", "https"].contains(url.scheme?.lowercased() ?? "") { return opener.open(url: url) }
+    let folder = URL(fileURLWithPath: target).standardizedFileURL
+    var isFolder: ObjCBool = false
+    guard target.hasPrefix("/"), FileManager.default.fileExists(atPath: folder.path, isDirectory: &isFolder), isFolder.boolValue, !NSWorkspace.shared.isFilePackage(atPath: folder.path) else {
+      return Log.line("open-target: refused \(target)")
+    }
+    opener.open([folder])
   }
 
   /// Acts on the files these places are, when there are any.

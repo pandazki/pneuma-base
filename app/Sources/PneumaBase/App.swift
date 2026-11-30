@@ -958,7 +958,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   /// panel shows, in words), `drop-desk:<path>` (through the same code as a file dropped on the desktop
   /// panel), `capture-desk:<file>` (a picture of it), `desk-at:<x>,<y>` (its bottom-left corner there)
   /// `desk-size:<small|medium|large>` (as its context menu chooses the size), `desk-open:<path>` (a tile
-  /// opened in the panel as a click opens it), `desk-back` (as its back button) and `hover-desk:<path>|…`
+  /// opened in the panel as a click opens it), `desk-back` (as its back button), `desk-launch` (as its 在默认应用中打开) and `hover-desk:<path>|…`
   /// (files held over it; none when empty). `drop-desk` takes several paths the same way.
   /// With hooks, acts that reach outside the app (opening, revealing, the pasteboard, a terminal) are
   /// only logged, as `opener: …`.
@@ -1011,6 +1011,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         case "desk-size": self.desk.sizeForTest(rest)
         case "desk-open": self.desk.openForTest(rest)
         case "desk-back": self.desk.backForTest()
+        case "desk-launch": self.desk.launchForTest()
         case "drop-desk": self.desk.dropForTest(rest.split(separator: "|").map { URL(fileURLWithPath: String($0)) })
         case "hover-desk": self.desk.hoverForTest(rest.isEmpty ? nil : rest.split(separator: "|").map { URL(fileURLWithPath: String($0)) })
         case "capture-desk": captureWindow(self.desk.windowForTest, to: file)

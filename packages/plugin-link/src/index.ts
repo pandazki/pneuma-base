@@ -20,7 +20,7 @@ import { isLinkPath, linkPath, SNAPSHOTS, SUFFIX, SUMMARY, summaryStale, type Li
 import { recheck } from './recheck.js'
 import { kindTitle, lookAt, reachable, targetFor, titleFallback } from './targets.js'
 import { tr } from './tr.js'
-import { addAction, itemSection, itemView, ITEM_VIEW } from './views.js'
+import { addAction, itemSection, itemView, ITEM_VIEW, linkCard } from './views.js'
 
 /** The link `input` names: the path itself or the link it lies in; with `loose`, also the path with `.link` added. */
 async function linkNamed(ctx: PluginContext, input: string, loose = true): Promise<{ path: LibraryPath; record: LinkRecord } | null> {
@@ -123,7 +123,7 @@ export const linkPlugin: Plugin = {
   statements: Object.keys(STATEMENTS),
   ownerCommands: LINK_COMMANDS,
   views: [ITEM_VIEW],
-  presents: [{ suffix: SUFFIX, icon: 'link', view: ITEM_VIEW.id, add: (dir) => [addAction(dir)], file: fileInTarget }],
+  presents: [{ suffix: SUFFIX, icon: 'link', view: ITEM_VIEW.id, add: (dir) => [addAction(dir)], file: fileInTarget, card: linkCard }],
   probes: [{ name: 'target', applies: isLinkPath, every: 600, patience: 7, run: probeTarget }],
 
   /** The looks other enabled plugins offer, so an agent knows it can name one. */
