@@ -45,7 +45,7 @@ describe('the tool list', () => {
       additionalProperties: false,
     })
     expect(tool('put')?.inputSchema.required).toBeUndefined()
-    expect(Object.keys(tool('put')?.inputSchema.properties ?? {})).toEqual(['what', 'to', 'imported', 'generated', 'source', 'by', 'from', 'origin-ref', 'from-external', 'note', 'observed', 'text', 'base64'])
+    expect(Object.keys(tool('put')?.inputSchema.properties ?? {})).toEqual(['what', 'to', 'imported', 'generated', 'source', 'by', 'via', 'from', 'origin-ref', 'from-external', 'note', 'observed', 'text', 'base64'])
     expect(tool('inspect')?.inputSchema).toMatchObject({ properties: { target: { type: 'string' }, file: { type: 'string' }, content: { type: 'boolean' } }, required: ['target'] })
     expect(tool('ask')?.inputSchema).toMatchObject({ properties: { why: { type: 'string' }, command: { type: 'array', items: { type: 'string' } }, withdraw: { type: 'string' } } })
   })

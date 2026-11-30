@@ -243,7 +243,7 @@ function useClearCorner(path: string | null, src: string | null): boolean {
  * by type for the rest. A presented item shows its card's picture or icon, a folder or another
  * directory item its first entries; a placeholder never has its content read.
  */
-function TileArt({ place, icon }: { place: RowPlace; icon?: string | undefined }) {
+export function TileArt({ place, icon }: { place: RowPlace; icon?: string | undefined }) {
   const [ref, visible] = useVisible()
   const file = place.kind === 'file'
   const own = usePicture(file && (IN_SHELL || !place.elsewhere) ? place.path : null, place.token, visible)

@@ -8,7 +8,7 @@ import { isObject, parseCall } from './call.js'
 import { pluginTitle } from './claims.js'
 import { ownerFace } from './owner.js'
 import { checkArgs } from './params.js'
-import { CHART_SERIES_MAX, FEED_ACTS, type Action, type Block, type Library, type Link, type OwnerParams, type Plugin, type PluginProblem, type ViewAnswer, type ViewDecl } from '@pneuma-base/sdk'
+import { CHART_SERIES_MAX, FEED_ACTS, OWNER_VIAS, type Action, type Block, type Library, type Link, type OwnerParams, type Plugin, type PluginProblem, type ViewAnswer, type ViewDecl } from '@pneuma-base/sdk'
 import { tr } from './tr.js'
 
 type Raw = Record<string, unknown>
@@ -129,12 +129,12 @@ const both =
   (v, at) =>
     a(v, at) ?? b(v, at)
 
+const rowPlace = shape({ path: string, kind: oneOf('file', 'bundle', 'open', 'closed'), token: nullable(string), 'elsewhere?': truth })
 const feedRow = both(
-  shape({ key: string, at: string, actor: who, text: string, meta: listOf(cell), 'whose?': oneOf('agent', 'owner', 'approved', 'observed'), 'action?': action, 'settled?': string, link: nullable(link), 'act?': oneOf(...FEED_ACTS), 'path?': string, 'name?': string, 'note?': string }),
+  shape({ key: string, at: string, actor: who, text: string, meta: listOf(cell), 'whose?': oneOf('agent', 'owner', 'approved', 'observed'), 'action?': action, 'settled?': string, link: nullable(link), 'act?': oneOf(...FEED_ACTS), 'path?': string, 'name?': string, 'note?': string, 'place?': rowPlace, 'icon?': string, 'via?': oneOf(...OWNER_VIAS) }),
   (v, at) => ((v as Raw).action !== undefined && (v as Raw).settled !== undefined ? tr`${at} 不能同时有 action 和 settled` : null),
 )
 const feedGroup: Check = (v, at) => shape({ title: string, count: nullable(number), 'link?': link, rows: listOf(feedRow), 'reopen?': reopen, 'sessionSource?': string, 'groups?': listOf(feedGroup), 'day?': truth })(v, at)
-const rowPlace = shape({ path: string, kind: oneOf('file', 'bundle', 'open', 'closed'), token: nullable(string), 'elsewhere?': truth })
 const treeNode: Check = (v, at) => shape({ value: string, label: string, count: nullable(number), children: listOf(treeNode) })(v, at)
 const ask = both(
   shape({ key: string, by: who, text: string, 'command?': string, about: nullable(string), actions, 'suggested?': number, 'name?': cell, 'kind?': string, 'code?': string, 'why?': string, 'note?': string, 'more?': string }),

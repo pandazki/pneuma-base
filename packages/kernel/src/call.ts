@@ -1,7 +1,7 @@
 // A Call parsed from JSON, or what is wrong with it: at the viewer's POST /api/call, and for the
 // actions a view's blocks carry (blocks.ts).
-import { isOriginRef } from '@pneuma-base/sdk'
-import type { Call, Instant, LibraryPath, Origin, OwnerArgs, PutRequest } from '@pneuma-base/sdk'
+import { isOriginRef, OWNER_VIAS } from '@pneuma-base/sdk'
+import type { Call, Instant, LibraryPath, Origin, OwnerArgs, OwnerVia, PutRequest } from '@pneuma-base/sdk'
 
 type Raw = Record<string, unknown>
 
@@ -22,7 +22,8 @@ function origin(raw: unknown): Origin<string> {
   const o = raw as Raw
   if (o.kind === 'imported') {
     need(isStringOrNull(o.source) && isStringOrNull(o.by), 'imported origin needs source and by, each a string or null')
-    return { kind: 'imported', source: o.source as string | null, by: o.by as string | null }
+    need(o.via === undefined || (o.by === 'owner' && OWNER_VIAS.includes(o.via as OwnerVia)), 'imported origin has via only with by owner, one of upload, paste and clipboard')
+    return { kind: 'imported', source: o.source as string | null, by: o.by as string | null, ...(o.via === undefined ? {} : { via: o.via as OwnerVia }) }
   }
   need(o.kind === 'generated' && isStrings(o.from) && isStrings(o.outside), 'origin is neither imported nor generated')
   return { kind: 'generated', from: o.from as string[], outside: o.outside as string[] }

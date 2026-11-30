@@ -3,7 +3,11 @@
  * a row of figures, a folder tree, a chart. Only the tokens of theme.css. Not part of the frame kit.
  */
 
-/* ---- the mark of who did something: a known product's icon, else an agent's letters on a tint of its hue; the owner a grey circle ---- */
+/*
+ * ---- the mark of who did something: the owner a button drawn with what they did, else a person in a
+ * line; an agent its product's glyph, else a face, a plugin a puzzle piece, in one colour on nothing,
+ * so they never look like buttons ----
+ */
 
 .actor {
   display: inline-grid;
@@ -11,54 +15,45 @@
   place-items: center;
   width: 18px;
   height: 18px;
-  border-radius: 5px;
-  background: var(--chip);
-  box-shadow: inset 0 0 0 0.5px var(--line-strong);
   color: var(--ink-2);
-  font-size: 9px;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
   user-select: none;
 }
 .actor[data-size='24'] {
   width: 24px;
   height: 24px;
-  border-radius: 7px;
-  font-size: 10.5px;
 }
-.actor[data-one] {
-  font-size: 10.5px;
-}
-.actor[data-size='24'][data-one] {
-  font-size: 12.5px;
-}
-.actor[data-kind='agent'] {
-  background: oklch(0.94 0.045 var(--hue));
-  box-shadow: none;
-  color: oklch(0.47 0.15 var(--hue));
-}
-.actor[data-kind='owner'] {
-  border-radius: 999px;
-  background: var(--ink-2);
-  box-shadow: none;
-  color: var(--surface);
-}
-/* a known product: its own icon in its own colours */
-.actor[data-kind='product'] {
-  background: var(--mark-ground);
-  box-shadow: inset 0 0 0 0.5px var(--line-strong);
-  color: var(--mark-ink);
-}
-.actor[data-kind='product'] > svg {
-  width: 72%;
-  height: 72%;
+.actor > svg {
+  width: 100%;
+  height: 100%;
   pointer-events: none;
 }
-:where([data-scheme='dark']) .actor[data-kind='agent'] {
-  background: oklch(0.34 0.06 var(--hue));
-  color: oklch(0.86 0.09 var(--hue));
+.actor[data-kind='owner'] {
+  border-radius: 5px;
+  background: var(--surface);
+  box-shadow:
+    inset 0 0 0 1px var(--line-strong),
+    0 1px 0 var(--line);
+}
+.actor[data-kind='owner'][data-size='24'] {
+  border-radius: 7px;
+}
+.actor[data-kind='owner'] > svg {
+  width: 11px;
+  height: 11px;
+  stroke-width: 1.75;
+}
+.actor[data-kind='owner'][data-size='24'] > svg {
+  width: 13px;
+  height: 13px;
+}
+/* A product's glyph, or the face of any other agent, a little inside its square, so a solid one weighs no more than the owner's button; a plugin's puzzle piece as thin as the rest. */
+.actor[data-kind='agent'] > svg {
+  width: 80%;
+  height: 80%;
+}
+.actor[data-kind='agent'] > svg:not([fill]) {
+  width: 88%;
+  height: 88%;
 }
 .actor-named {
   display: inline-flex;
@@ -185,6 +180,79 @@
   font-size: 12px;
   line-height: 18px;
   white-space: nowrap;
+}
+/* The item's thumbnail, as the library page draws its tile, small; a row about no item keeps the column, not the height. */
+.feed-thumb {
+  display: grid;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+}
+.feed-thumb:empty {
+  height: auto;
+}
+.feed-thumb .tile-art {
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--chip);
+}
+.feed-thumb .tile-art > :is(img, video) {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  border-radius: 0;
+  box-shadow: none;
+  object-fit: cover;
+}
+.feed-thumb .tile-art[data-kind='file'] {
+  box-shadow: inset 0 0 0 0.5px var(--line-strong);
+}
+.feed-thumb .tile-icon {
+  width: 20px;
+  height: 20px;
+}
+.feed-thumb .inside {
+  width: 32px;
+  height: 26px;
+  margin-top: 4px;
+  padding: 2px;
+  gap: 1.5px;
+  border-radius: 2px 5px 5px 5px;
+}
+.feed-thumb .inside::before {
+  top: -3px;
+  width: 13px;
+  height: 3.5px;
+  border-radius: 2px 2px 0 0;
+}
+.feed-thumb .inside-cell {
+  border-radius: 2px;
+}
+.feed-thumb .inside-cell .tile-icon {
+  width: 9px;
+  height: 9px;
+}
+.feed-thumb .icon-wash {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+.feed-thumb .icon-wash::before {
+  inset: -8px;
+  filter: blur(8px);
+}
+.feed-thumb .tile-art .icon-wash > img {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+.feed-thumb .tile-art .icon-wash > img[data-clear] {
+  padding: 2px;
 }
 .feed-main {
   display: flex;

@@ -150,7 +150,6 @@ export default {
   "选择文件…": "Choose file…",
   // pieces/actor.tsx
   "{0} · 授权 {1}": "{0} · grant {1}",
-  "我": "Me",
   // pieces/chart.tsx
   "合计": "Total",
   // pieces/feed.tsx
@@ -183,6 +182,8 @@ export default {
   "清除": "Clear",
   "执行": "Run",
   "请求": "Request",
+  "上传": "Upload",
+  "粘贴": "Paste",
   // pieces/pager.tsx
   "无": "None",
   "第 {0} 项": "{0}",
