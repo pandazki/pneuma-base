@@ -21,7 +21,9 @@
 | 存储的契约 | `cargo test`（`core/`） | `core/contract` | `core/` 改了时（Core 工作流）。`STORAGE.md` 一句一个检查；`storage install` 对每个要装的提供者跑 |
 | 应用 | `app/verify.sh` | `app/` | 改了 Mac 应用时。建好的应用沿新所有者走的路，不要人 |
 
-发版（打 `v*` 标签）或手动时，Full 工作流在三个 Node 版本上跑全部。`scripts/bench-*.mjs` 量性能，只报告，不拦（`ARCHITECTURE.md` 第 13 节）。
+发版（打 `v*` 标签）或手动时，Full 工作流在三个 Node 版本上跑全部，并在 Apple 芯片的 macOS 上打包：应用的 zip、命令行和 sdk 的包文件、它们的 sha256。手动跑时包留在工作流的产物里；标签的各个任务都通过后，这些包挂上以标签为名的 GitHub Release，说明是 `CHANGELOG.md` 里这个版本的那一节。
+
+发一个版本：把 `CHANGELOG.md` 里这个版本的「（未发布）」换成日期，提交到 main，再推一个和各包版本相同的标签（`git tag v0.10.0 && git push origin v0.10.0`）。标签和版本对不上、那一节还写着「未发布」时，打包这一步直接失败。`scripts/bench-*.mjs` 量性能，只报告，不拦（`ARCHITECTURE.md` 第 13 节）。
 
 ## 命令行在测试里怎么跑
 

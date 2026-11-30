@@ -196,7 +196,7 @@ README 里的六张图由 `node scripts/readme-pictures.mjs` 重拍（先 `app/b
 
 ## 发给别人
 
-`app/build.sh --node <…> --dist` 在 `app/dist/` 里打一个 zip，约 45 MB。应用只有本机签名（ad hoc），没有开发者证书，没有经过 Apple 公证。下面的步骤按 Apple 的说明写，没有从网上下载实际走过一遍。
+`app/build.sh --node <…> --dist` 在 `app/dist/` 里打一个 zip，约 45 MB；发版时 CI 打同一个 zip，挂在 GitHub Release 上（见 `TESTING.md`）。应用只有本机签名（ad hoc），没有开发者证书，没有经过 Apple 公证。下面的步骤按 Apple 的说明写，没有从网上下载实际走过一遍。
 
 别人下载之后，在 macOS 15 和 26 上第一次打开要做的：
 
