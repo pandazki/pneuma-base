@@ -10,11 +10,27 @@ import { storageOf } from './storage.js'
 import { BUNDLE_MARKER, enclosingBundle, whatIsOne } from './items.js'
 import { asOneItem, elsewhereText, field, folderLink, IMAGE, itemLink, kernelAction, ignoreAction, modified, nameOf, placeActions, placeholderOf, sizeText } from './view-parts.js'
 import type { ViewerCall } from './viewer.js'
-import { isDescribed, isFailure, pageAt, pageOfList, pagingOf, type Action, type Block, type Cell, type Context, type Crumb, type Description, type LibraryPath, type Link, type Paging, type RowPlace, type SortKey, type TableRow } from '@pneuma-base/sdk'
+import { isDescribed, isFailure, pageAt, pageOfList, pagingOf, type Action, type Block, type Cell, type Context, type Crumb, type Description, type Library, type LibraryPath, type Link, type Paging, type Plugin, type PresentedKind, type RowPlace, type SortKey, type TableRow } from '@pneuma-base/sdk'
 import { tr } from './tr.js'
 
-/** An entry's name cell: a bundle with its own icon and how many entries its first level has, when storage said; an image or a file with theirs. */
-export function itemName(text: string, kind: 'file' | 'bundle', entries: number | null = null): Cell {
+/** The enabled plugin that presents the bundle at `path`, by the end of its name, and as what kind; null when none does. */
+export function presenterOf(library: Library, path: string): { plugin: Plugin; kind: PresentedKind } | null {
+  const name = nameOf(path)
+  for (const plugin of library.plugins) for (const kind of plugin.presents ?? []) if (name.endsWith(kind.suffix) && name.length > kind.suffix.length) return { plugin, kind }
+  return null
+}
+
+export const presentedAt = (library: Library, path: string): PresentedKind | null => presenterOf(library, path)?.kind ?? null
+
+/** Where opening a bundle a plugin presents goes: the plugin's view of it. */
+export const presentedLink = (kind: PresentedKind, path: LibraryPath): Link => ({ view: kind.view, params: { path }, target: 'main' })
+
+/**
+ * An entry's name cell: a bundle with its own icon, the one of the kind a plugin presents it as, and how
+ * many entries its first level has, when storage said and no plugin presents it; an image or a file with theirs.
+ */
+export function itemName(text: string, kind: 'file' | 'bundle', entries: number | null = null, presented: PresentedKind | null = null): Cell {
+  if (kind === 'bundle' && presented !== null) return { text, mono: true, icon: presented.icon }
   if (kind === 'bundle') return { text, mono: true, icon: 'package', ...(entries === null ? {} : { tag: { text: tr`${entries} 项`, tone: 'neutral' as const } }) }
   return { text, mono: true, icon: IMAGE.test(text) ? 'image' : 'file' }
 }
@@ -104,10 +120,17 @@ export async function levelPage(root: string, dir: string, params: Record<string
 }
 
 /** A listed entry as the place a row stands for; null for what is no file or directory. */
-export function rowPlace({ entry, kind }: Listed, open: boolean): RowPlace | null {
+export function rowPlace({ entry, kind }: Listed, open: boolean, presented: PresentedKind | null = null): RowPlace | null {
   if (kind === 'other') return null
   const placeKind = kind === 'folder' ? (open ? 'open' : 'closed') : kind
-  return { path: entry.place as LibraryPath, kind: placeKind, token: entry.token ?? null, ...(placeholderOf(entry) === null ? {} : { elsewhere: true as const }) }
+  const path = entry.place as LibraryPath
+  return {
+    path,
+    kind: placeKind,
+    token: entry.token ?? null,
+    ...(placeholderOf(entry) === null ? {} : { elsewhere: true as const }),
+    ...(kind === 'bundle' && presented !== null ? { opens: presentedLink(presented, path) } : {}),
+  }
 }
 
 /** The folders from the root of a view's listing to `dir`, each with the link that shows it; `root` names the first. */
@@ -175,7 +198,8 @@ export async function filesPage(params: Record<string, string>, { ctx }: ViewerC
     const { entry, kind } = listed
     const name = nameOf(entry.place)
     const path = entry.place as LibraryPath
-    const place = rowPlace(listed, open.has(path))
+    const presented = kind === 'bundle' ? presentedAt(ctx.library, path) : null
+    const place = rowPlace(listed, open.has(path), presented)
     const at = place === null ? {} : { place }
     if (kind === 'folder' && open.has(path)) {
       tableRows.push({ key: path, cells: { name: { text: `${name}/`, mono: true, icon: 'folder', link: folderLink(path) }, size: { text: '' }, modified: modified(entry.modified) }, link: folderLink(path), actions: [], ...at })
@@ -193,7 +217,7 @@ export async function filesPage(params: Record<string, string>, { ctx }: ViewerC
       tableRows.push({ key: path, cells: { name: { text: name, mono: true, muted: true }, size: { text: tr`链接或特殊文件，不属于资料库条目`, muted: true }, modified: modified(entry.modified) }, link: null, actions: [] })
     } else {
       const placeholder = placeholderOf(entry)
-      const named = itemName(name, kind, kind === 'bundle' ? entriesOf(entry) : null)
+      const named = itemName(name, kind, kind === 'bundle' ? entriesOf(entry) : null, presented)
       const cells = placeholder === null
         ? { name: named, size: { text: kind === 'file' ? sizeText(entry.size ?? 0) : '', muted: true }, modified: modified(entry.modified) }
         : { name: { ...named, tag: { text: tr`未下载`, tone: 'warn' as const } }, size: { text: elsewhereText(placeholder), muted: true }, modified: modified(entry.modified) }
@@ -201,7 +225,9 @@ export async function filesPage(params: Record<string, string>, { ctx }: ViewerC
     }
   }
   const table: Block = { kind: 'table', columns: FILE_COLUMNS, rows: tableRows, empty: tr`文件夹为空。可将文件拷入此文件夹，或由 Agent 通过 put 添加。`, page: level.paging, sorted: sorting, each: placeActions() }
-  return { ...shown(tr`文件`, dir, [{ kind: 'actions', head: true, actions: [{ ...placeAction(dir), as: 'icon', icon: 'plus', key: 'n' }] }, table], heard.problems), trail: trailOf(tr`文件`, dir, folderLink) }
+  const adds = ctx.library.plugins.flatMap((p) => (p.presents ?? []).flatMap((k) => k.add?.(dir) ?? [])).map((a): Action => ({ ...a, as: 'icon' }))
+  const head: Block = { kind: 'actions', head: true, actions: [{ ...placeAction(dir), as: 'icon', icon: 'plus', key: 'n' }, ...adds] }
+  return { ...shown(tr`文件`, dir, [head, table], heard.problems), trail: trailOf(tr`文件`, dir, folderLink) }
 }
 
 /** One page of one folder of `_archive/`, each item with the path it came from; to take back one, or to purge them all. */
@@ -228,16 +254,18 @@ export async function archivePage(params: Record<string, string>, { ctx }: Viewe
       tableRows.push({ key: path, cells: { name: { text: `${originalPath(path) ?? path}/`, mono: true, icon: 'folder', link }, size: { text: '' }, modified: { text: '' } }, link, actions: [], ...(kind === 'folder' ? { place: { path, kind: 'open' as const, token: entry.token ?? null } } : {}) })
       continue
     }
+    const presented = kind === 'bundle' ? presentedAt(ctx.library, path) : null
+    const place = rowPlace(one, false, presented)
     tableRows.push({
       key: path,
       cells: {
-        name: itemName(originalPath(path) ?? path, kind, kind === 'bundle' ? entriesOf(entry) : null),
+        name: itemName(originalPath(path) ?? path, kind, kind === 'bundle' ? entriesOf(entry) : null, presented),
         size: { text: kind === 'file' ? sizeText(entry.size ?? 0) : '', muted: true },
         modified: modified(entry.modified),
       },
       link: itemLink(path),
       actions: [{ label: tr`取消归档`, tone: 'default', confirm: null, inputs: [], call: { face: 'agent', verb: 'archive', request: { kind: 'unarchive', path } }, as: 'icon', icon: 'archive-restore' }],
-      ...(rowPlace(one, false) === null ? {} : { place: rowPlace(one, false) as RowPlace }),
+      ...(place === null ? {} : { place }),
     })
   }
   const any = listed.length > 0 || dir !== ARCHIVE_DIR

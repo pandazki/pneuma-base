@@ -1,0 +1,149 @@
+// What a link shows: its own page in the main panel (`link.item`), its section in the item panel, and
+// the action that adds one. Each is read from the link's record and its files; a folder link's target
+// is listed one level at a time, read only. Showing changes nothing: what the buttons do is `say link`.
+import { isFailure, sizeText, type Action, type Block, type Cell, type ItemSection, type LibraryPath, type Link, type PluginContext, type TableRow, type ViewAnswer, type ViewDecl } from '@pneuma-base/kernel'
+import { posix } from 'node:path'
+import { recordAt } from './bundle.js'
+import { folderLevel, LISTED } from './look.js'
+import { SNAPSHOTS, SUMMARY, summaryStale, type LinkRecord } from './model.js'
+import { tr } from './tr.js'
+
+export const ITEM_VIEW: ViewDecl = { id: 'link.item', title: tr`链接`, icon: 'link', nav: false, filters: [] }
+
+/** How many snapshots the page shows, and the item panel. */
+const PAGE_SNAPSHOTS = 24
+const PANEL_SNAPSHOTS = 4
+
+const itemLink = (path: LibraryPath, sub?: string): Link => ({ view: ITEM_VIEW.id, params: { path, ...(sub ? { sub } : {}) }, target: 'main' })
+
+/** `say link <path>`: looks at the target again and records a change. */
+const lookAgain = (path: LibraryPath): Action => ({
+  label: tr`检查变化`,
+  tone: 'default',
+  confirm: null,
+  inputs: [],
+  call: { face: 'agent', verb: 'say', request: { kind: 'link', about: path, text: null, args: {} } },
+  as: 'icon',
+  icon: 'refresh-cw',
+})
+
+/** Adds a link in `dir`: a web page by its address, or a folder of this machine picked. */
+export const addAction = (dir: LibraryPath | null): Action => ({
+  label: tr`添加链接`,
+  tone: 'default',
+  confirm: null,
+  icon: 'link',
+  inputs: [
+    { name: 'kind', label: tr`目标`, placeholder: null, value: 'web', options: [{ value: 'web', label: tr`网页` }, { value: 'folder', label: tr`本机文件夹` }] },
+    { name: 'url', label: tr`网址`, placeholder: 'https://', value: null, options: null, pattern: 'https?://.+', when: [{ input: 'kind', is: ['web'] }] },
+    { name: 'folder', label: tr`文件夹`, placeholder: null, value: null, options: null, pick: 'local-folder', when: [{ input: 'kind', is: ['folder'] }] },
+    { name: 'to', label: tr`路径`, placeholder: null, value: dir === null ? '' : `${dir}/`, options: null, pick: 'place', hint: tr`名称后自动加上 .link` },
+  ],
+  call: { face: 'agent', verb: 'say', request: { kind: 'link', about: '{to}', text: '{url}{folder}', args: {} } },
+})
+
+/** The record as fields: the target, what it is, what the last look saw, and the summary's state. */
+function fields(r: LinkRecord): Block {
+  const target: Cell = r.kind === 'web' ? { text: r.target, href: r.target, copy: true, icon: 'globe' } : { text: r.target, local: true, icon: 'folder' }
+  const seen = r.seen
+  const state: Cell =
+    seen.state === null
+      ? { text: tr`无法访问`, tag: { text: tr`无法访问`, tone: 'bad', tip: seen.problem ?? '' } }
+      : { text: seen.entries !== undefined ? tr`第一层 ${seen.entries} 项` : [`HTTP ${seen.status ?? ''}`, ...(seen.type === undefined ? [] : [seen.type])].join(' · ') }
+  const summary: Cell =
+    r.summary === null
+      ? { text: tr`暂无摘要`, muted: true }
+      : summaryStale(r)
+        ? { text: r.summary.at, at: r.summary.at, tag: { text: tr`可能已过期`, tone: 'warn', tip: tr`摘要写入之后，目标有变化` } }
+        : { text: r.summary.at, at: r.summary.at }
+  return {
+    kind: 'fields',
+    fields: [
+      { label: tr`目标`, value: target },
+      { label: tr`类型`, value: { text: r.kind === 'web' ? tr`网页` : tr`本机文件夹` } },
+      { label: tr`状态`, value: state },
+      { label: tr`状态更新于`, value: { text: seen.at, at: seen.at } },
+      { label: tr`摘要写入于`, value: summary },
+    ],
+  }
+}
+
+const section = (title: string, blocks: Block[], count: number | null = null): Block => ({ kind: 'section', title, note: null, count, blocks, actions: [], collapse: 'open' })
+
+/** The summary, drawn as the file it is; or that there is none yet. */
+async function summaryBlock(ctx: PluginContext, path: LibraryPath): Promise<Block> {
+  const [at] = await ctx.tools.what([posix.join(path, SUMMARY) as LibraryPath])
+  if (at?.kind === 'file') return section(tr`摘要`, [{ kind: 'preview', path: posix.join(path, SUMMARY) as LibraryPath }])
+  return section(tr`摘要`, [{ kind: 'empty', title: tr`暂无摘要`, hint: tr`Agent 读过目标后写入：say summary ${path} "<Markdown>"` }])
+}
+
+/** The snapshots, each drawn as the file it is, at most `most`. */
+async function snapshotsBlock(ctx: PluginContext, path: LibraryPath, most: number): Promise<Block | null> {
+  const level = await ctx.tools.storage.overview(posix.join(path, SNAPSHOTS), { limit: most })
+  if (isFailure(level)) return null
+  const files = level.entries.filter((e) => e.kind === 'file')
+  if (files.length === 0) return null
+  const more = level.more === null ? 0 : level.more.at_least
+  const blocks: Block[] = files.map((e) => ({ kind: 'preview', path: e.place as LibraryPath }))
+  if (more > 0) blocks.push({ kind: 'text', tone: 'neutral', text: tr`另有至少 ${more} 个快照，在 ${path}/${SNAPSHOTS} 中。` })
+  return section(tr`快照`, blocks, more > 0 ? null : files.length)
+}
+
+/** One level of a folder link's target, read only: its folders open here, one level at a time. */
+async function folderBlock(path: LibraryPath, r: LinkRecord, sub: string): Promise<Block> {
+  const level = await folderLevel(r.target, sub)
+  if (level === null) return section(tr`文件夹内容`, [{ kind: 'text', tone: 'warn', text: tr`无法读取 ${posix.join(r.target, sub)}。` }])
+  const rows: TableRow[] = []
+  if (sub !== '') {
+    const up = itemLink(path, posix.dirname(sub) === '.' ? '' : posix.dirname(sub))
+    rows.push({ key: '..', cells: { name: { text: '../', mono: true, icon: 'corner-left-up', link: up }, size: { text: '' }, modified: { text: '' } }, link: up, actions: [] })
+  }
+  for (const e of level.entries) {
+    const link = e.dir ? itemLink(path, sub === '' ? e.name : `${sub}/${e.name}`) : null
+    rows.push({
+      key: e.name,
+      cells: {
+        name: { text: e.dir ? `${e.name}/` : e.name, mono: true, icon: e.dir ? 'folder' : 'file', ...(link === null ? {} : { link }) },
+        size: { text: e.size === null ? '' : sizeText(e.size), muted: true },
+        modified: e.modified === null ? { text: '' } : { text: e.modified, at: e.modified },
+      },
+      link,
+      actions: [],
+    })
+  }
+  const columns = [{ key: 'name', label: tr`名称` }, { key: 'size', label: tr`大小`, optional: true }, { key: 'modified', label: tr`修改时间`, optional: true }]
+  const blocks: Block[] = [{ kind: 'table', columns, rows, empty: tr`文件夹为空` }]
+  if (level.total > LISTED) blocks.push({ kind: 'text', tone: 'neutral', text: tr`只列出前 ${LISTED} 项，共 ${level.total} 项。` })
+  return section(sub === '' ? tr`文件夹内容` : tr`文件夹内容：${sub}`, blocks, level.total)
+}
+
+/** The link's own page: its record, its summary, its snapshots, and a folder target's content. Null when `path` names no link. */
+export async function itemView(ctx: PluginContext, input: string, sub: string): Promise<ViewAnswer | null> {
+  const r = await ctx.tools.resolve(input)
+  const path = r === null ? null : (r.bundle ?? r.path)
+  const record = path === null ? null : await recordAt(ctx, path)
+  if (path === null || record === null) return null
+  const live = ctx.tools.regionOf(path) === 'content'
+  const snapshots = await snapshotsBlock(ctx, path, PAGE_SNAPSHOTS)
+  const blocks: Block[] = [
+    ...(live ? [{ kind: 'actions' as const, head: true as const, actions: [lookAgain(path)] }] : []),
+    fields(record),
+    await summaryBlock(ctx, path),
+    ...(snapshots === null ? [] : [snapshots]),
+    ...(record.kind === 'folder' ? [await folderBlock(path, record, sub)] : []),
+  ]
+  return { title: record.title, subtitle: path, blocks }
+}
+
+/** The link's part of the item panel: its record, its summary, its first snapshots, and where its own page is. */
+export async function itemSection(ctx: PluginContext, path: LibraryPath): Promise<ItemSection | null> {
+  const record = await recordAt(ctx, path)
+  if (record === null) return null
+  const snapshots = await snapshotsBlock(ctx, path, PANEL_SNAPSHOTS)
+  const opens: Block = { kind: 'list', items: [{ cell: { text: tr`在主面板中打开`, icon: 'link', link: itemLink(path) }, note: null, actions: [] }] }
+  return {
+    title: tr`链接`,
+    blocks: [fields(record), opens, await summaryBlock(ctx, path), ...(snapshots === null ? [] : [snapshots])],
+    actions: ctx.tools.regionOf(path) === 'content' ? [lookAgain(path)] : [],
+  }
+}

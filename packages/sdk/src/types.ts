@@ -664,6 +664,8 @@ export interface Plugin {
 
   /** The views it adds to the management UI. Each id starts with `<name>.`. */
   readonly views?: readonly ViewDecl[]
+  /** The kinds of item it presents, each opened as one of its views. */
+  readonly presents?: readonly PresentedKind[]
   readonly onView?: (req: ViewRequest, ctx: PluginContext) => Promise<ViewAnswer>
   /**
    * What it knows about one library path, as one section of the kernel's item panel: onInspect's
@@ -676,6 +678,14 @@ export interface Plugin {
 }
 
 export type PluginTable = ReadonlyMap<string, Plugin>
+
+/**
+ * A kind of item a plugin presents: a bundle whose name ends with `suffix`, such as `.link`. Listings
+ * show it with `icon`; opening it shows the plugin's view `view` with the parameter `path`, and the item
+ * panel puts the plugin's own section first, in place of the bundle's first level. `add`: the actions
+ * that add one in the folder `dir` (null: the root), beside the files page's own.
+ */
+export type PresentedKind = { readonly suffix: string; readonly icon: IconName; readonly view: string; readonly add?: (dir: LibraryPath | null) => Action[] }
 
 // ---- the viewer face: read-only, sends no event ----
 // A view is a page the management UI shows: typed blocks, rendered without knowing which plugin
@@ -722,7 +732,8 @@ export type Reopen = { url: string | null; run: { command: string; cwd: string }
  * storage's state token, which the page keeps only as the key of what it made of the file, such as
  * a thumbnail. `elsewhere`: only a placeholder is on this machine.
  */
-export type RowPlace = { path: LibraryPath; kind: 'file' | 'bundle' | 'open' | 'closed'; token: string | null; elsewhere?: true }
+/** `opens`: where opening the row's item goes, when a plugin presents its kind. */
+export type RowPlace = { path: LibraryPath; kind: 'file' | 'bundle' | 'open' | 'closed'; token: string | null; elsewhere?: true; opens?: Link }
 
 /** What a table that lists places can be sorted by. */
 export type SortKey = 'name' | 'modified' | 'kind' | 'size'

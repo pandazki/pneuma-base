@@ -262,6 +262,14 @@ function whatIsWrong(p: unknown, name: string | null): string[] {
   eachOf(p.statements, 'statements', wrong, (k) => (isText(k) && k !== '' ? null : tr`statements 的每一项须为非空字符串`), (k) => k)
   eachOf(p.ownerCommands, 'ownerCommands', wrong, (cmd) => commandWrong(cmd, own), (cmd) => (isObject(cmd) ? cmd.name : undefined))
   if (p.views !== undefined) eachOf(p.views, 'views', wrong, (v) => viewWrong(v, own), (v) => (isObject(v) ? v.id : undefined))
+  if (p.presents !== undefined) {
+    const views = Array.isArray(p.views) ? p.views.flatMap((v) => (isObject(v) && isText(v.id) ? [v.id] : [])) : []
+    const presentedWrong = (k: unknown) =>
+      isObject(k) && isText(k.suffix) && /^\.[^/]+$/.test(k.suffix) && isText(k.icon) && isText(k.view) && views.includes(k.view) && optional(k.add, (v) => typeof v === 'function')
+        ? null
+        : tr`presents 的每一项须为 { suffix, icon, view }，可带函数 add；suffix 须以点开头、不含 /，view 须是它自己的一个视图`
+    eachOf(p.presents, 'presents', wrong, presentedWrong, (k) => (isObject(k) ? k.suffix : undefined))
+  }
   if (p.secrets !== undefined) {
     const secretWrong = (s: unknown) =>
       isObject(s) && isText(s.name) && SECRET_NAME.test(s.name) && isText(s.description) && optional(s.title, isText) && (s.optional === undefined || typeof s.optional === 'boolean')

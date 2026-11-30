@@ -4,7 +4,7 @@ import { posix } from 'node:path'
 import { fileFacts, ignoreRuleOf } from './agent.js'
 import { callableIn, checkBlocks, type Callable } from './blocks.js'
 import { pluginTitle } from './claims.js'
-import { closedAnswers, levelPage, rowPlace, itemName } from './files-page.js'
+import { closedAnswers, levelPage, presentedAt, presenterOf, rowPlace, itemName } from './files-page.js'
 import { originalPath, parseLibraryPath, regionOf } from './paths.js'
 import { messageOf, pluginContext } from './pipeline.js'
 import { keepsRecords, openDirectories, probeWords } from './places.js'
@@ -59,7 +59,8 @@ async function takenBack(root: string, target: string) {
 /** A section of the item panel; a plugin's part is stamped with the plugin's name. */
 const section = (title: string, blocks: Block[], plugin?: PluginName, count: number | null = null): Block => ({ kind: 'section', title, note: null, count, blocks, actions: [], ...(plugin === undefined ? {} : { plugin }) })
 
-type Parts = { blocks: Block[]; actions: Action[]; problems: PluginProblem[] }
+/** `lead`: the section of the plugin that presents the item, which shows what it is. */
+type Parts = { blocks: Block[]; lead: Block[]; actions: Action[]; problems: PluginProblem[] }
 
 /**
  * Each enabled plugin's section about `path`, in configuration order, and the actions each gives
@@ -67,6 +68,8 @@ type Parts = { blocks: Block[]; actions: Action[]; problems: PluginProblem[] }
  */
 async function pluginSections(ctx: Context, path: LibraryPath, callable: Callable, panel: { params: Record<string, string>; size: number }): Promise<Parts> {
   const blocks: Block[] = []
+  const lead: Block[] = []
+  const presenter = presenterOf(ctx.library, path)?.plugin.name ?? null
   const actions: Action[] = []
   const problems: PluginProblem[] = []
   for (const plugin of ctx.library.plugins) {
@@ -77,7 +80,7 @@ async function pluginSections(ctx: Context, path: LibraryPath, callable: Callabl
       if (!answered(answer)) throw new Error('onItemView answered something that is not a section')
       const checked = checkBlocks(answer.blocks, plugin, callable)
       // A part with only actions for the panel's head says nothing of its own.
-      if (checked.blocks.length > 0) blocks.push(section(answer.title, checked.blocks, plugin.name))
+      if (checked.blocks.length > 0) (plugin.name === presenter ? lead : blocks).push(section(answer.title, checked.blocks, plugin.name))
       problems.push(...checked.problems)
       const own = checkBlocks([{ kind: 'actions', actions: answer.actions ?? [] }], plugin, callable, 'actions')
       const [row] = own.blocks
@@ -90,7 +93,7 @@ async function pluginSections(ctx: Context, path: LibraryPath, callable: Callabl
       blocks.push(section(tr`插件 ${pluginTitle(plugin)}`, [{ kind: 'empty', title: tr`插件 ${pluginTitle(plugin)} 出错，无法显示其内容`, hint: message }], plugin.name))
     }
   }
-  return { blocks, actions, problems }
+  return { blocks, lead, actions, problems }
 }
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string') : [])
@@ -227,7 +230,7 @@ export async function itemPage(params: Record<string, string>, { ctx }: ViewerCa
   const target = params.path ?? ''
   const facts = target === '' ? null : ((await fileFacts(root, target)) ?? (await takenBack(root, target)))
   const path = facts?.path ?? parseLibraryPath(root, target)
-  const known = path === null || regionOf(path) === 'kernel' ? { blocks: [], actions: [], problems: [] } : await pluginSections(ctx, path, callableIn(ctx.library), { params, size: rows })
+  const known = path === null || regionOf(path) === 'kernel' ? { blocks: [], lead: [], actions: [], problems: [] } : await pluginSections(ctx, path, callableIn(ctx.library), { params, size: rows })
   const head = (own: Action[]): Block[] => (own.length + known.actions.length > 0 ? [{ kind: 'actions', actions: [...own, ...known.actions], head: true }] : [])
   if (!facts) {
     const place = path === null || regionOf(path) !== 'content' ? null : await placePanel(ctx, path, params, rows, known)
@@ -238,7 +241,10 @@ export async function itemPage(params: Record<string, string>, { ctx }: ViewerCa
   const original = facts.archived ? (originalPath(facts.path) ?? facts.path) : facts.path
   const bundle = facts.kind === 'file' ? await enclosingBundle(storageOf(root), facts.path) : null
   const own = bundle !== null ? [] : facts.archived ? [archiveAction('unarchive', facts.path)] : [archiveAction('archive', original), moveAction(original)]
-  const icon = facts.kind === 'bundle' ? 'package' : IMAGE.test(original) ? 'image' : 'file'
+  const presented = facts.kind === 'bundle' ? presentedAt(ctx.library, facts.path) : null
+  const icon = presented?.icon ?? (facts.kind === 'bundle' ? 'package' : IMAGE.test(original) ? 'image' : 'file')
   const sections = await itemSections(ctx, facts, bundle, params, rows)
-  return { ...shown(posix.basename(original), facts.path, [...head(own), ...departure(facts), ...sections.content, ...known.blocks, ...sections.facts], known.problems), icon }
+  // A plugin that presents the item shows what it is, in place of the bundle's first level.
+  const content = known.lead.length > 0 ? known.lead : sections.content
+  return { ...shown(posix.basename(original), facts.path, [...head(own), ...departure(facts), ...content, ...known.blocks, ...sections.facts], known.problems), icon }
 }

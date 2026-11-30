@@ -1,6 +1,6 @@
 // The ledger's part of the desktop panel: the items that changed last, and the latest rows of what
 // happened, seen or not. From the rows alone: no file is read.
-import type { Block, FeedGroup, FeedRow, Grant, Instant, TableRow, ViewAnswer } from '@pneuma-base/kernel'
+import type { Block, FeedGroup, FeedRow, Grant, Instant, Link, PresentedKind, TableRow, ViewAnswer } from '@pneuma-base/kernel'
 import type { ItemId } from './facts.js'
 import { activityAnswer } from './feeds.js'
 import { originColumnCell } from './items-page.js'
@@ -28,13 +28,23 @@ const COLUMNS = [
   { key: 'at', label: tr`时间` },
 ]
 
-/** The panel's two sections: the latest items, each a place the panel can drag out, and the latest rows of the activity page. */
-export async function deskAnswer(recs: Records, latest: readonly ItemRow[], grants: readonly Grant[], titles: ReadonlyMap<string, string>, now: Instant): Promise<ViewAnswer> {
+/** Where a directory item opens in the main window: the view of the plugin that presents its kind, else its first level. */
+function bundleLink(path: ItemRow['path'], presented: readonly PresentedKind[]): Link {
+  const name = path.slice(path.lastIndexOf('/') + 1)
+  const kind = presented.find((k) => name.endsWith(k.suffix) && name.length > k.suffix.length)
+  return kind === undefined ? folderLink(path) : { view: kind.view, params: { path }, target: 'main' }
+}
+
+/**
+ * The panel's two sections: the latest items, each a place the panel can drag out, and the latest rows
+ * of the activity page. `presented`: the kinds of directory item the enabled plugins present.
+ */
+export async function deskAnswer(recs: Records, latest: readonly ItemRow[], grants: readonly Grant[], titles: ReadonlyMap<string, string>, now: Instant, presented: readonly PresentedKind[] = []): Promise<ViewAnswer> {
   const rows: TableRow[] = latest.map((item) => ({
     key: item.id,
     cells: { path: { ...pathCell(item), text: shownPath(item) }, origin: originColumnCell(item.origin, item.entered.how), who: actorCell(item.entered.actor, grants), at: moment(item.last.at) },
-    // In the main window a file is shown on the library page at its folder, and a directory item opens to its first level.
-    link: item.bundle ? folderLink(item.path) : previewLink(item.path),
+    // In the main window a file is shown on the library page at its folder, and a directory item opens to its first level or its plugin's view.
+    link: item.bundle ? bundleLink(item.path, presented) : previewLink(item.path),
     actions: [],
     place: { path: item.path, kind: item.bundle ? 'bundle' : 'file', token: item.now?.token ?? item.token },
   }))

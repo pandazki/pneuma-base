@@ -14,8 +14,9 @@ import {
 } from '@pneuma-base/kernel'
 import { keptAlready, putLink, recordAt, type Change } from './bundle.js'
 import { localFile, lookAt, targetOf, type Look } from './look.js'
-import { isLinkPath, linkPath, SNAPSHOTS, SUMMARY, summaryStale, type LinkRecord, type Seen } from './model.js'
+import { isLinkPath, linkPath, SNAPSHOTS, SUFFIX, SUMMARY, summaryStale, type LinkRecord, type Seen } from './model.js'
 import { tr } from './tr.js'
+import { addAction, itemSection, itemView, ITEM_VIEW } from './views.js'
 
 const heard = (note: string): SayAnswer => ({ outcome: 'heard', note })
 const refused = (note: string): SayAnswer => ({ outcome: 'not-heard', reason: 'refused', note })
@@ -149,6 +150,8 @@ export const linkPlugin: Plugin = {
   storage: [{ dir: 'facts', kind: 'body' }],
   statements: Object.keys(STATEMENTS),
   ownerCommands: [],
+  views: [ITEM_VIEW],
+  presents: [{ suffix: SUFFIX, icon: 'link', view: ITEM_VIEW.id, add: (dir) => [addAction(dir)] }],
 
   async onSay(req, ctx) {
     return STATEMENTS[req.kind as keyof typeof STATEMENTS](req, ctx)
@@ -167,5 +170,14 @@ export const linkPlugin: Plugin = {
     const { record } = named
     const lines = [tr`目标：${record.target}（${KIND_WORD[record.kind]()}）`, tr`标题：${record.title}`, tr`状态：${seenLine(record.seen)}`, tr`摘要：${summaryLine(record)}`]
     return [{ title: tr`链接`, body: lines.join('\n'), data: { ...record, stale: summaryStale(record) } }]
+  },
+
+  async onView(req, ctx) {
+    const shown = await itemView(ctx, req.params.path ?? '', req.params.sub ?? '')
+    return shown ?? { title: tr`链接`, subtitle: req.params.path ?? null, blocks: [{ kind: 'empty', title: tr`不是链接`, hint: req.params.path ?? null }] }
+  },
+
+  async onItemView(path, ctx) {
+    return isLinkPath(path) ? itemSection(ctx, path) : null
   },
 }
