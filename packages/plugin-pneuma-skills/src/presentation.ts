@@ -3,9 +3,11 @@ import { tr } from './tr.js'
 import { galleryItems } from './gallery.js'
 import { jsonFile, workAt } from './work-files.js'
 import { siteTabs } from './site-tabs.js'
-import { record, skillsReference, type WorkManifest } from './work-manifest.js'
+import { isWebcraftSite, record, skillsReference, type WorkManifest } from './work-manifest.js'
 
 const SUFFIX = '.pneuma-skills'
+/** The component in ui/ that draws a work's deck, site or gallery. */
+const PREVIEW = 'preview.js'
 const VIEW = 'pneuma-skills.work'
 const CLIENT = 'pneuma-skills.desktop'
 const title = 'Pneuma Skills'
@@ -79,8 +81,23 @@ function firstMedia(work: WorkManifest): string | undefined {
 
 type SavedWork = NonNullable<Awaited<ReturnType<typeof workAt>>>
 type PreviewFor = { kind: 'panel' } | { kind: 'work'; file: string | null }
+type Page = { file: string; title: string }
 
-async function workPreview(ctx: PluginContext, path: LibraryPath, { work, revision }: SavedWork, forView: PreviewFor): Promise<Block> {
+/**
+ * What ui/preview.js draws, with every word it shows: a deck one slide at a time on a canvas of a fixed
+ * size, a site page by page, or a gallery of finished media. Pages are relative to the web root.
+ */
+type PreviewData =
+  | { kind: 'deck'; revision: string; pages: Page[]; canvas: { width: number; height: number; theme?: string; root?: string }; labels: { region: string; pager: string; previous: string; next: string; choose: string; failed: string } }
+  | { kind: 'site'; revision: string; pages: Page[]; initial?: string; labels: { region: string; pages: string; failed: string } }
+  | { kind: 'gallery'; items: { path: LibraryPath; title: string; poster?: LibraryPath }[]; labels: { region: string; items: string } }
+
+/** How a work is shown: by the plugin's own component, with its data and what it draws in words, or as a block of the page's own. */
+type Shown = { data: PreviewData; text: string } | { block: Block }
+
+const listed = (titles: string[]) => titles.join(tr`、`)
+
+async function workShown(ctx: PluginContext, path: LibraryPath, { work, revision }: SavedWork, forView: PreviewFor): Promise<Shown> {
   const selected = forView.kind === 'work' ? forView.file : null
   const primary = work.entryFile
   const pages = await pagesOf(ctx, path, work)
@@ -93,25 +110,38 @@ async function workPreview(ctx: PluginContext, path: LibraryPath, { work, revisi
   if (selected ? html.test(selected) : hasWebOutput || entry) {
     const explicit = selected ?? (pages.length ? null : entry)
     const shown = explicit ? [{ file: explicit, title: pages.find(p => p.file === explicit)?.title ?? explicit }] : pages
-    const theme = (work.contentRoot ? work.contentRoot + '/' : '') + 'theme.css'
-    const canvas = work.mode === 'slide' ? { width: work.slideWidth ?? 1280, height: work.slideHeight ?? 720, ...(work.contentRoot ? { root: work.contentRoot } : {}), ...(work.files.includes(theme) ? { theme: 'theme.css' } : {}) } : undefined
-    return { kind: 'web-preview', path, pages: shown, revision, ...(entry && !selected && work.mode !== 'slide' ? { initial: entry } : {}), ...(canvas ? { canvas } : {}) }
+    const titles = listed(shown.map(p => p.title))
+    const failed = tr`无法打开预览`
+    if (work.mode === 'slide') {
+      const theme = (work.contentRoot ? work.contentRoot + '/' : '') + 'theme.css'
+      const canvas = { width: work.slideWidth ?? 1280, height: work.slideHeight ?? 720, ...(work.contentRoot ? { root: work.contentRoot } : {}), ...(work.files.includes(theme) ? { theme: 'theme.css' } : {}) }
+      const labels = { region: tr`作品预览`, pager: tr`分页`, previous: tr`上一页`, next: tr`下一页`, choose: tr`选择页面`, failed }
+      return { data: { kind: 'deck', revision, pages: shown, canvas, labels }, text: tr`幻灯片，共 ${shown.length} 页：${titles}` }
+    }
+    const initial = entry && !selected ? { initial: entry } : {}
+    return { data: { kind: 'site', revision, pages: shown, ...initial, labels: { region: tr`作品预览`, pages: tr`网站页面`, failed } }, text: tr`网站，共 ${shown.length} 页：${titles}` }
   }
   if (!selected && (!primary || galleryMode)) {
     const items = await galleryItems(ctx, path, work)
-    if (items.length) return { kind: 'media-gallery', items }
+    if (items.length) return { data: { kind: 'gallery', items, labels: { region: tr`素材画廊`, items: tr`素材` } }, text: tr`素材，共 ${items.length} 项：${listed(items.map(i => i.title))}` }
     if (['sprite', 'sticker', 'remotion'].includes(work.mode)) {
       const cover = picture(path, work)
-      return cover ? { kind: 'preview', path: cover } : unavailablePreview()
+      return { block: cover ? { kind: 'preview', path: cover } : unavailablePreview() }
     }
   }
   const file = selected ?? preferredMedia
   const at = file && (forView.kind === 'work' || media.test(file)) ? asset(path, file) : picture(path, work)
-  if (at) return { kind: 'preview', path: at }
-  if (forView.kind === 'work' && primary) return { kind: 'preview', path: asset(path, primary) }
+  if (at) return { block: { kind: 'preview', path: at } }
+  if (forView.kind === 'work' && primary) return { block: { kind: 'preview', path: asset(path, primary) } }
   const plain = primary ?? work.files.find(f => /\.txt$/i.test(f))
-  if (plain && /\.txt$/i.test(plain)) return { kind: 'preview', path: asset(path, plain) }
-  return unavailablePreview()
+  if (plain && /\.txt$/i.test(plain)) return { block: { kind: 'preview', path: asset(path, plain) } }
+  return { block: unavailablePreview() }
+}
+
+/** The work as one block: the plugin's component where it draws the work, else the page's own preview or empty state. */
+async function workPreview(ctx: PluginContext, path: LibraryPath, found: SavedWork, forView: PreviewFor): Promise<Block> {
+  const shown = await workShown(ctx, path, found, forView)
+  return 'block' in shown ? shown.block : { kind: 'component', module: PREVIEW, path, data: shown.data, text: shown.text, height: shown.data.kind === 'gallery' ? 320 : 240 }
 }
 
 function unavailablePreview(): Block {
@@ -159,9 +189,14 @@ export const presentation = {
     if (!found) return null
     const { work } = found
     const image = picture(path, work)
-    const first = firstMedia(work)
+    // A deck or a site is drawn by its preview; a file of its own, such as its outline, does not stand for it.
+    const first = work.mode === 'slide' || isWebcraftSite(work) ? undefined : firstMedia(work)
     return { title: work.title, opens: null, shows: image ?? (first ? asset(path, first) : null), picture: image, about: work.description }
-  } }],
+  }, preview: { web: PREVIEW, async data(path, ctx) {
+    const found = await workAt(ctx, path)
+    const shown = found ? await workShown(ctx, path, found, { kind: 'panel' }) : null
+    return shown && 'data' in shown ? shown.data : null
+  } } }],
   onView: (req, ctx) => workView(ctx, req.params, req.size ?? 40),
   async onItemView(path, ctx) {
     const found = await workAt(ctx, path)

@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { CONTRACT, type Plugin } from '@pneuma-base/kernel'
 import { collectionAsks } from './collect.js'
 import { followMove, NAME } from './ingest.js'
@@ -25,6 +26,7 @@ export const pneumaSkills: Plugin = {
     return null
   },
   ...presentation,
+  ui: fileURLToPath(new URL('../ui/', import.meta.url)),
   views: [...presentation.views, SOURCES],
   onView: (req, ctx) => req.view === SOURCES.id ? sourcePicker(req, ctx) : presentation.onView(req, ctx),
 }
