@@ -120,7 +120,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     desk.model.onPlace = { [weak self] place in
       guard let self else { return }
       self.machine?.desk = place == .desktop
-      if place == .desktop { self.deskTray.close() }
+      // Either way the panel opens where it went and ripples, so the owner sees where that is.
+      if place == .desktop {
+        self.deskTray.close()
+        self.desk.summon()
+      } else if let button = self.statusItem?.button {
+        if !self.deskTray.isShown { self.deskTray.show(at: button) }
+        self.desk.model.ripple += 1
+      }
     }
     welcome.onChoose = { [weak self] choice in self?.chooseFolder(in: choice) }
     welcome.onInstallOther = { [weak self] in self?.installOther() }
@@ -745,7 +752,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
       Task { await showWelcome() }
       return
     }
-    if DeskPanel.supported { deskTray.toggle(at: button) } else { tray.toggle(at: button) }
+    guard DeskPanel.supported else { return tray.toggle(at: button) }
+    // Pinned to the desktop, the panel is already open there: the click calls it up instead of opening a second one.
+    if desk.isShown { desk.summon() } else { deskTray.toggle(at: button) }
   }
 
   private func showMenu() {

@@ -458,6 +458,7 @@ struct ClipView: View {
         .padding(5)
     }
     .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+    .rippling(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     .glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     .onHover { on in
       withAnimation(.easeOut(duration: 0.15)) { hovering = on }

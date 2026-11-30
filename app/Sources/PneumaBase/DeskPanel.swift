@@ -142,7 +142,23 @@ final class DeskPanel: NSObject, NSWindowDelegate {
 
   /// While the panel has the keyboard, its head shows its buttons.
   func windowDidBecomeKey(_ notification: Notification) { model.keyed = true }
-  func windowDidResignKey(_ notification: Notification) { model.keyed = false }
+  func windowDidResignKey(_ notification: Notification) {
+    model.keyed = false
+    // Called up over the windows, it goes back down to the desktop once the owner is elsewhere.
+    if let panel, panel.level != Self.level { panel.level = Self.level }
+  }
+
+  /// The panel called up from the menu bar or just pinned: over the windows while it has the keyboard,
+  /// its head's buttons shown, and a ripple across it to say where it is.
+  func summon() {
+    guard let panel, panel.isVisible else { return }
+    panel.level = .floating
+    panel.orderFrontRegardless()
+    NSApp.activate()
+    panel.makeKey()
+    model.ripple += 1
+    Log.line("desk: summoned")
+  }
 
   func windowDidChangeOcclusionState(_ notification: Notification) {
     guard panel?.occlusionState.contains(.visible) == true, model.stale else { return }
@@ -420,6 +436,8 @@ final class DeskModel: ObservableObject {
   @Published var keyed = false
   /// The pin in the head: to the desktop, or off it and back to the menu bar.
   var onPlace: ((DeskPlace) -> Void)?
+  /// Counts the times the panel asked to be looked at: each one ripples across it.
+  @Published var ripple = 0
 
   private let thumbnails: Thumbnails
   private let dragSource = FileDragSource()
@@ -1063,6 +1081,17 @@ struct DeskView: View {
           }
           .padding(pad)
           .frame(width: size.width, height: size.height, alignment: .top)
+          .environment(\.wave, Wave(count: model.ripple, middle: CGPoint(x: size.width / 2, y: size.height / 2), reach: hypot(size.width, size.height) * 0.55))
+          .coordinateSpace(.named(Wave.space))
+        }
+        // Asked to be looked at: the glass swells a little and settles, as a ring of light spreads across it.
+        .keyframeAnimator(initialValue: 1.0, trigger: model.ripple) { content, scale in
+          content.scaleEffect(scale)
+        } keyframes: { _ in
+          KeyframeTrack {
+            SpringKeyframe(1.018, duration: 0.22, spring: .smooth)
+            SpringKeyframe(1.0, duration: 0.7, spring: .bouncy(duration: 0.7, extraBounce: 0.1))
+          }
         }
         .background(Color.white.opacity(0.001))
         .contentShape(Rectangle())
@@ -1097,6 +1126,7 @@ struct DeskView: View {
     }
     .padding(.horizontal, 18)
     .frame(height: 46)
+    .rippling(in: Capsule())
     .glassEffect(.clear, in: Capsule())
     .glassEffectID("header", in: glass)
   }
@@ -1165,6 +1195,7 @@ struct DeskView: View {
     } else if shown.isEmpty {
       Text(model.tilesEmpty).font(.system(size: 12)).foregroundStyle(.secondary)
         .frame(maxWidth: .infinity, minHeight: 80)
+        .rippling(in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .glassEffectID("empty", in: glass)
     } else {
@@ -1202,6 +1233,7 @@ struct DeskView: View {
     .padding(14)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .clipped()
+    .rippling(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     .glassEffectID("lines", in: glass)
     .glassEffectTransition(.materialize)
@@ -1219,6 +1251,7 @@ struct DeskView: View {
       .frame(maxWidth: .infinity)
       .frame(height: size.zone)
       .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+      .rippling(in: RoundedRectangle(cornerRadius: 22, style: .continuous))
       .glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
       .glassEffectID("well", in: glass)
     }
@@ -1265,6 +1298,7 @@ private struct IncomingView: View {
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .padding(14)
+    .rippling(in: RoundedRectangle(cornerRadius: 26, style: .continuous))
     .glassEffect(.regular.tint(.accentColor.opacity(incoming.phase == .done ? 0.32 : 0.18)).interactive(), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
   }
 
@@ -1336,31 +1370,95 @@ private struct IncomingView: View {
   }
 }
 
-/// The panel's three sizes side by side, each drawn as a square of its size: the one shown is lit.
+/// A ripple across the panel each time it asks to be looked at: two rings of light from its middle, the second
+/// fainter and a little later, spreading past its edges as they fade. Each piece of glass shows the part of the
+/// rings that crosses it, so the light runs through the glass and not over the desktop between the pieces.
+struct Wave: Equatable {
+  static let space = "desk"
+  static let duration: TimeInterval = 1.25
+  var count = 0
+  var middle = CGPoint.zero
+  var reach: CGFloat = 0
+}
+
+extension EnvironmentValues {
+  @Entry var wave = Wave()
+}
+
+extension View {
+  /// The panel's ripple, on a piece of glass of this shape.
+  func rippling<S: Shape>(in shape: S) -> some View {
+    overlay { WaveLight().clipShape(shape).allowsHitTesting(false) }
+  }
+}
+
+private struct WaveLight: View {
+  @Environment(\.wave) private var wave
+  @State private var start: Date?
+
+  var body: some View {
+    TimelineView(.animation(paused: start == nil)) { context in
+      GeometryReader { geo in
+        let frame = geo.frame(in: .named(Wave.space))
+        Canvas { g, _ in
+          guard let start else { return }
+          let t = context.date.timeIntervalSince(start)
+          let middle = CGPoint(x: wave.middle.x - frame.minX, y: wave.middle.y - frame.minY)
+          for (delay, strength) in [(0.0, 1.0), (0.2, 0.55)] {
+            let p = (t - delay) / Wave.duration
+            guard p > 0, p < 1 else { continue }
+            let r = wave.reach * (0.06 + 0.94 * (1 - pow(1 - p, 2)))
+            let ring = Path(ellipseIn: CGRect(x: middle.x - r, y: middle.y - r, width: 2 * r, height: 2 * r))
+            let fade = (1 - p) * strength
+            var glow = g
+            glow.addFilter(.blur(radius: 6))
+            glow.stroke(ring, with: .color(.white.opacity(0.35 * fade)), lineWidth: 10 * (1 - p) + 2)
+            g.stroke(ring, with: .color(.accentColor.opacity(0.55 * fade)), lineWidth: 1.2)
+          }
+        }
+      }
+    }
+    .onChange(of: wave.count) {
+      let now = Date.now
+      start = now
+      DispatchQueue.main.asyncAfter(deadline: .now() + Wave.duration + 0.3) { if start == now { start = nil } }
+    }
+  }
+}
+
+/// The panel's size as one button: drawn as the panel's own shape at that size (wide and low, narrow and
+/// tall, large), which flows into the next with the panel; a click goes small, medium, large, and round again.
 struct SizeSwitch: View {
   @Binding var size: DeskSize
 
-  var body: some View {
-    HStack(spacing: 1) {
-      ForEach(DeskSize.allCases, id: \.self) { choice in
-        let side: CGFloat = choice == .small ? 7 : choice == .medium ? 10 : 13
-        Button { size = choice } label: {
-          RoundedRectangle(cornerRadius: side * 0.28, style: .continuous)
-            .strokeBorder(lineWidth: 1.4)
-            .frame(width: side, height: side)
-            .frame(width: 24, height: 20)
-            .background(choice == size ? Color.primary.opacity(0.16) : .clear, in: Capsule())
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(choice == size ? .primary : .secondary)
-        .help(choice.word)
-        .accessibilityLabel(choice.word)
-        .accessibilityAddTraits(choice == size ? .isSelected : [])
-      }
+  /// The panel's shape at each size, in points: its width and height, scaled down to fit a button.
+  private var shape: CGSize {
+    switch size {
+    case .small: CGSize(width: 12, height: 9)
+    case .medium: CGSize(width: 10, height: 15)
+    case .large: CGSize(width: 15, height: 17)
     }
-    .padding(2)
-    .background(Color.primary.opacity(0.07), in: Capsule())
+  }
+
+  private var next: DeskSize {
+    let all = DeskSize.allCases
+    return all[(all.firstIndex(of: size)! + 1) % all.count]
+  }
+
+  var body: some View {
+    Button {
+      size = next
+    } label: {
+      RoundedRectangle(cornerRadius: 3, style: .continuous)
+        .strokeBorder(lineWidth: 1.5)
+        .frame(width: shape.width, height: shape.height)
+        .frame(width: 24, height: 24)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .foregroundStyle(.secondary)
+    .help(L("尺寸：{0}", size.word))
+    .accessibilityLabel(L("尺寸：{0}", size.word))
   }
 }
 
@@ -1392,6 +1490,7 @@ private struct OpenedView: View {
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .padding(8)
+    .rippling(in: RoundedRectangle(cornerRadius: 26, style: .continuous))
     .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
     .animation(.easeOut(duration: 0.16), value: model.content?.word)
   }
@@ -1626,6 +1725,7 @@ private struct TileView: View {
       }
     }
     .padding(compact ? 7 : 9)
+    .rippling(in: RoundedRectangle(cornerRadius: compact ? 18 : 22, style: .continuous))
     .glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: compact ? 18 : 22, style: .continuous))
     .contentShape(RoundedRectangle(cornerRadius: 22))
     .help(tile.path)
