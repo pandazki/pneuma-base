@@ -14,7 +14,7 @@ import { TreeView } from './pieces/tree'
 import { ActionBar, InlineAction, placeActions } from './actions'
 import { About, CellView, Moment, TagView, wantsTab } from './cells'
 import { useEnv } from './env'
-import { IconGrid, placed, RenameField, useFiles } from './files'
+import { IconGrid, placed, RenameField, Unseen, useFiles } from './files'
 import { CustomView } from './frame'
 import { ViewIcon } from './icons'
 import { cellFont, extras, fitColumns, naturalColumns, textRoom, textWidth } from './measure'
@@ -230,7 +230,12 @@ function TableView({ block: given }: { block: Extract<Block, { kind: 'table' }> 
                       )
                     // The row opens on a double-click; its name is no link of its own.
                     const shown = cell && i === 0 ? { ...cell, link: undefined } : cell
-                    return <td key={c.key}>{shown ? <CellView cell={shown} line first={i === 0} room={shown.href && width !== undefined ? textRoom(shown, width, i === 0) : undefined} /> : null}</td>
+                    return (
+                      <td key={c.key}>
+                        {i === 0 ? <Unseen place={row.place} /> : null}
+                        {shown ? <CellView cell={shown} line first={i === 0} room={shown.href && width !== undefined ? textRoom(shown, width, i === 0) : undefined} /> : null}
+                      </td>
+                    )
                   })}
                   {withActions ? (
                     <td>

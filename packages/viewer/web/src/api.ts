@@ -133,6 +133,8 @@ export const api = {
     }),
   view: (req: ViewRequest) => request<ViewResult>(`/api/view?${new URLSearchParams({ ...req.params, view: req.view })}`),
   call: (call: Call, confirmed: boolean) => request<CallReply>('/api/call', { call, confirmed }),
+  /** Opening an item is the person's look at it (their inspect): what an agent added is no longer 未读 to them. Nothing is said. */
+  look: (path: string) => void request<CallReply>('/api/call', { call: { face: 'agent', verb: 'inspect', request: { target: path } }, confirmed: false }).catch(() => undefined),
   save: saved,
   init: (plugins: string[]) => request<CallReply>('/api/init', { plugins }),
   rev: () => request<{ rev: string }>('/api/rev'),

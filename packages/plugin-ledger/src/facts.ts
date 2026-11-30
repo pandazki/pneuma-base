@@ -38,6 +38,7 @@ export type FactBody =
   | { kind: 'owner.op'; command: string; summary: string; destructive: boolean; readOnly?: true; setup?: true; request?: { id: string; by: FactActor }; refused?: string; declined?: { id: string; by: FactActor | null }; line?: string; act?: FeedAct | 'brought'; object?: string } // request: the owner approved it at an agent's request; refused: the command's reason when it then refused; declined: the request a `request decline` turned down, and who had asked; line: the command as given, its name and arguments, under the name it had then (words.ts reads it as now); act and object: what it did and to what, as the command declares (`brought`: what `ledger register` declared before it was `imported`) (readOnly: only in facts an older ledger wrote; looking is not recorded)
   | { kind: 'request'; act: 'asked' | 'withdrawn'; request: string; line: string; why?: string; does?: FeedAct; object?: string } // an agent asked the owner to run a command, or took the request back; does and object: what the asked command does and to what, as it declares (absent in facts an older ledger wrote)
   | { kind: 'checked' } // the actor looked at what changed: its check, or the owner's 全部标为已读 on the home page
+  | { kind: 'opened'; items: ItemId[] } // a person opened items an agent added that were 未读 to them: inspected them, on a page, in the desktop panel or in the command line
   | { kind: 'unowned.left'; paths: LibraryPath[] } // the owner dismissed these items: they stay unregistered and are not asked about again
 
 /** `id`: their key, absent in facts written before actors had keys (actorKey). */
@@ -120,7 +121,10 @@ const toldByItsCommand = (f: Fact) => f.kind === 'items.enter' || f.kind === 'un
 const QUIET_OWNER_COMMANDS: ReadonlySet<string> = new Set(['init', 'grant create', 'grant revoke', 'skill install'])
 
 /** Whether a feed tells a fact: every one but the looks, which are no news, and what the row of an owner command tells. */
-export const isTold = (f: Fact) => f.kind !== 'checked' && !toldByItsCommand(f)
+/** A look: the actor saw something, which changes nothing and is told to nobody. */
+export const isLook = (f: Fact): f is Fact & { kind: 'checked' | 'opened' } => f.kind === 'checked' || f.kind === 'opened'
+
+export const isTold = (f: Fact) => !isLook(f) && !toldByItsCommand(f)
 
 /** Whether a fact is an act, a row of the activity page and counted there: a told fact, but not a scene's task, which is its context, nor an older record of looking. */
 export const isAct = (f: Fact) => isTold(f) && !(f.kind === 'said' && f.flavor === 'doing') && !(f.kind === 'owner.op' && f.readOnly === true)

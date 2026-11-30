@@ -2,7 +2,7 @@
 // folders and the closed directories right in the folder; and the query that reads its rows (`itemsPage`).
 import { pageAt, pagingOf, placeActions, probeWords, type Block, type Cell, type Grant, type LibraryPath, type PluginContext, type Probe, type Tag, type TableRow, type TreeNode, type ViewAnswer } from '@pneuma-base/kernel'
 import type { How, ItemId } from './facts.js'
-import { archived, stateOfRow, type ItemRow, type OriginLike } from './model.js'
+import { archived, itemPlace, stateOfRow, type ItemRow, type OriginLike } from './model.js'
 import { counters, getAll, statusList } from './queries.js'
 import { pagesOf } from './rows.js'
 import { actorCell, counted, folderLink, ITEMS_VIEW, itemLink, MARK_TONE, moment, originCell, pathCell, SHOWS, shownPath, STATE_TONE, STATUS_VIEW } from './ui.js'
@@ -97,7 +97,7 @@ export function itemsAnswer(page: ItemsPage, grants: readonly Grant[]): ViewAnsw
       link: itemLink(item.path),
       actions: [],
       ...(group === '' ? {} : { group: dir === '' ? group : `${dir}/${group}` }),
-      place: { path: item.path, kind: item.bundle ? 'bundle' : 'file', token: item.now?.token ?? item.token },
+      place: itemPlace(item),
     }
   })
   const empty =

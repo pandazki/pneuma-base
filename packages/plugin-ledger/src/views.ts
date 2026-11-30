@@ -290,6 +290,8 @@ export function factLine(lookup: Lookup, f: Fact): string {
       return f.act === 'asked' ? tr`请求所有者执行 ${lineNow(f.line)}：${f.why ?? ''}` : tr`撤回请求 ${f.request}：${lineNow(f.line)}`
     case 'checked':
       return tr`已查看资料库变化`
+    case 'opened':
+      return tr`打开了 ${f.items.map((id) => pathOf(lookup, id)).join(tr`、`)}`
     case 'unowned.left':
       return tr`忽略 ${f.paths.length} 个未登记的文件，不再提示`
   }

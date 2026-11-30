@@ -250,8 +250,14 @@ export function TileArt({ place, icon }: { place: RowPlace; icon?: string | unde
   return (
     <span ref={ref} className="tile-art" data-kind={place.kind}>
       {place.card ? <CardArt place={place} icon={icon} visible={visible} /> : file ? own ? <Picture path={place.path} src={own} /> : <TypeIcon place={place} icon={icon} /> : <InsideArt place={place} icon={icon} visible={visible} />}
+      <Unseen place={place} />
     </span>
   )
+}
+
+/** 未读: an item an agent added that the person has not opened: a small dot, which asks nothing of them. */
+export function Unseen({ place }: { place: RowPlace }) {
+  return place.unseen ? <span className="unseen" role="img" aria-label={tr`未读`} data-tip={tr`未读`} /> : null
 }
 
 // ---- the browser's own preview ----
@@ -457,7 +463,10 @@ export function useFiles(block: Table): Files | null {
     (on: Placed[]) => {
       if (on.length === 1 && on[0] && enter(on[0])) return
       const items = on.filter(isItem)
-      if (IN_SHELL && items.length > 0) tellShell({ type: 'launch', paths: items.map((r) => r.place.path) })
+      if (IN_SHELL && items.length > 0) {
+        tellShell({ type: 'launch', paths: items.map((r) => r.place.path) })
+        for (const r of items) api.look(r.place.path)
+      }
       else {
         const file = items.find((r) => r.place.kind === 'file')
         if (file) inPlace(file.place.path)
