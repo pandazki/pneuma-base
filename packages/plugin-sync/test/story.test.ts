@@ -104,6 +104,11 @@ describe('two libraries, one target', () => {
 
     const inspect = (lib: Library, path: string) => ok(lib.agent(['inspect', path, '--json'])).json().sections
     expect(inspect(b, 'notes/summary.md')).toEqual(inspect(a, 'notes/summary.md'))
+    for (const path of ['notes/summary.md', 'sites/one', 'notes/moved.md', '_archive/notes/old.md', 'doc.md']) {
+      const provenance = (lib: Library) => ok(lib.agent(['inspect', path, '--json'])).json().provenance
+      expect(provenance(a)).toMatchObject({kind: 'agent-generated'})
+      expect(provenance(b)).toEqual(provenance(a))
+    }
     expect(ok(b.agent(['inspect', 'notes/summary.md'])).stdout).toContain('sources/s.md')
     const ledger = (lib: Library, path: string) => inspect(lib, path).find((x: any) => x.plugin === 'ledger')?.body
     for (const path of ['notes/n.md', 'sites/one', 'notes/moved.md', '_archive/notes/old.md', 'doc.md']) expect(ledger(b, path), path).toBe(ledger(a, path))

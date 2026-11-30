@@ -36,6 +36,7 @@ export default {
   "Agent 生成 · {0}": "Agent-generated · {0}",
   "用户上传": "User-uploaded",
   "来源待考": "Unknown provenance",
+  "来源登记尚未完成": "Provenance registration is pending",
   "  {0} 字节": "  {0} {0|byte|bytes}",
   "第一层，至少 {0} 项：": "First level, at least {0} {0|entry|entries}:",
   "第一层，共 {0} 项：": "First level, {0} {0|entry|entries}:",

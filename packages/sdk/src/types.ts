@@ -1,6 +1,6 @@
 // The plugin contract's shapes, which a plugin and the kernel exchange. ARCHITECTURE.md「动词」 and 「插件机制」.
 import type { WorkContext, WorkSubject } from './work-context.js'
-import type { OriginRef, Provenance } from './provenance.js'
+import type { OriginRef, Provenance, ProvenanceVersion } from './provenance.js'
 import type { IconName } from './icons.js'
 import type { Description, PluginStorage, StorageFailure, Written } from './storage.js'
 
@@ -352,7 +352,7 @@ export type Content =
  * what the target names. `content` is there only when the request asked for it; `request`, when the
  * target is a request's id.
  */
-export type InspectResult = { provenance?: Provenance; file: FileFacts | null; place?: PlaceFacts; sections: Section[]; problems: PluginProblem[]; content?: Content; request?: OwnerRequest }
+export type InspectResult = { provenance?: Provenance; provenancePending?: true; version?: ProvenanceVersion; file: FileFacts | null; place?: PlaceFacts; sections: Section[]; problems: PluginProblem[]; content?: Content; request?: OwnerRequest }
 
 export type SayRequest = { kind: string; about: string | null; text: string | null; args: Record<string, string[]> }
 export type SayResult =

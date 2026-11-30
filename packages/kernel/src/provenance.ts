@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { isFailure, isOriginRef, type AcceptedPut, type Context, type Fingerprint, type LibraryPath, type Origin, type OriginEvidence, type OriginRef, type Provenance, type ProvenanceVersion, type RecordPlace, type Row } from '@pneuma-base/sdk'
 import { eachPlugin } from './pipeline.js'
 import { isObject } from './call.js'
+import { mayRead } from './access.js'
 import { fingerprintOf, whatIsOne, markBundle, ITEM_RULE, ITEM_FILES } from './items.js'
 import { storageOf } from './storage.js'
 
@@ -93,7 +94,7 @@ async function versionsForPut(ctx: Context, put: WrittenPut, supplied: readonly 
     const old = binding?.version ? previous.get(binding.version) : undefined
     const copied = put.kind === 'place' && put.copied
     const fingerprint = put.kind === 'register-files' ? null : put.fingerprint
-    const id = randomUUID()
+    const id = 'pv-' + randomUUID()
     const provenance = recorded(ctx, id, put.origin, put.note, supplied, put.kind === 'place' && ctx.actor.kind === 'owner')
     const same = old && (binding?.token === now.token || fingerprint && old.fingerprint === fingerprint)
     if (same && !copied && (old.provenance.kind !== 'unknown' || provenance.kind === 'unknown')) continue
@@ -134,7 +135,7 @@ export async function recordedProvenanceForPath(ctx: Context, path: LibraryPath,
   const actual = token ?? (await whatIsOne(store, path)).entry?.token
   if (actual === undefined) return null
   if (actual === head.token) return version.provenance
-  if (version.fingerprint && (await fingerprintOf(store, path))?.fingerprint === version.fingerprint) return version.provenance
+  if (mayRead(ctx, path) && version.fingerprint && (await fingerprintOf(store, path))?.fingerprint === version.fingerprint) return version.provenance
   return unknown
 }
 
@@ -148,6 +149,17 @@ export async function provenanceForPath(ctx: Context, path: LibraryPath, token?:
     if (!known.fingerprint || (await fingerprintOf(storageOf(ctx.library.root), path))?.fingerprint !== known.fingerprint) return unknown
   }
   return known.provenance
+}
+
+/** A creation id continues to name that version after another version is written or the file is moved. */
+export async function provenanceVersion(ctx: Context, id: string): Promise<ProvenanceVersion | null> {
+  if (!/^pv-[a-f0-9-]{36}$/.test(id)) return null
+  const records = recordsOf(ctx)
+  await bindings(records, [])
+  const row = (await records.get<Version>('versions', [id])).rows[0]
+  if (!row) return null
+  const { previous: _previous, ...version } = row.value
+  return version
 }
 
 export async function provenanceHistoryForPath(ctx: Context, path: LibraryPath): Promise<ProvenanceVersion[]> {
@@ -226,15 +238,15 @@ export async function prepareMovedProvenance(ctx: Context, from: LibraryPath, to
 }
 
 /** Replays only a receipt whose published bytes match. Failure before publication leaves the old binding intact. */
-export async function recoverProvenance(ctx: Context, path: LibraryPath): Promise<void> {
+export async function recoverProvenance(ctx: Context, path: LibraryPath): Promise<boolean> {
   const own = journal(ctx)
   const name = pendingPath(path)
   const data = await own.read(name, {})
   if (isFailure(data)) {
-    if (data.reason === 'no_such_place') return
+    if (data.reason === 'no_such_place') return false
     throw new Error('Could not read pending provenance: ' + data.reason)
   }
-  if (!data.data) return
+  if (!data.data) return true
   const value: unknown = JSON.parse(new TextDecoder().decode(data.data))
   if (!isObject(value) || typeof value.target !== 'string' || (value.target !== path && value.from !== path) ||
       typeof value.fingerprint !== 'string' || !Array.isArray(value.facts) || !value.facts.length || !value.facts.every(isFact) ||
@@ -242,36 +254,38 @@ export async function recoverProvenance(ctx: Context, path: LibraryPath): Promis
     throw new Error('Invalid provenance receipt')
   }
   const intent = value as Intent
+  if (!mayRead(ctx, intent.target) || (intent.from && !mayRead(ctx, intent.from))) return true
   const store = storageOf(ctx.library.root)
   const paths = intent.from ? [intent.from, intent.target] : [intent.target]
   const held = await store.hold(paths, 120_000)
-  if (isFailure(held)) return
+  if (isFailure(held)) return true
   try {
     // A writer may have replaced the receipt between the first read and the hold.
     const [still] = await own.glance([name])
-    if (!still || !('token' in still) || still.token !== data.token) return
+    if (!still || !('token' in still) || still.token !== data.token) return true
     const target = intent.target
     let at = await whatIsOne(store, target)
-    if (intent.from && (await whatIsOne(store, intent.from)).entry) return
+    if (intent.from && (await whatIsOne(store, intent.from)).entry) return true
     if (intent.bundle && at.kind === 'folder') {
       const content = await store.content(target, { rule: ITEM_RULE, limit: ITEM_FILES })
-      if (isFailure(content) || content.fingerprint !== intent.fingerprint) return
-      if (isFailure(await markBundle(store, target, held.hold))) return
+      if (isFailure(content) || content.fingerprint !== intent.fingerprint) return true
+      if (isFailure(await markBundle(store, target, held.hold))) return true
       at = await whatIsOne(store, target)
     }
-    if (!at.entry?.token || (at.kind !== 'file' && at.kind !== 'bundle')) return
+    if (!at.entry?.token || (at.kind !== 'file' && at.kind !== 'bundle')) return true
     const records = recordsOf(ctx)
     const head = (await bindings(records, [target])).get(target)
     const dest = intent.facts.find(f => f.path === target)
-    if (!dest) return
+    if (!dest) return true
     if (head?.id !== dest.binding.id) {
-      if ((await fingerprintOf(store, target, at.kind))?.fingerprint !== intent.fingerprint) return
+      if ((await fingerprintOf(store, target, at.kind))?.fingerprint !== intent.fingerprint) return true
       await finish(ctx, intent, at.entry.token)
     }
     for (const pending of paths.map(pendingPath)) {
       const [g] = await own.glance([pending])
       if (g && 'token' in g && g.token) await own.remove(pending, g.token)
     }
+    return false
   } finally {
     await store.release(held.hold)
   }

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { agentFace, identifySession, makeContext, parseLibraryPath, provenanceHistoryForPath, type Origin, type PutRequest } from '../src/index.js'
+import { agentFace, identifySession, isFailure, makeContext, parseLibraryPath, provenanceHistoryForPath, type Origin, type PutRequest } from '../src/index.js'
 import { fixture, plugin, session } from './support.js'
 
 const imported: Origin<string> = { kind: 'imported', source: null, by: 'owner' }
@@ -37,6 +37,54 @@ it('keeps the user upload and the agent revision as separate immutable versions'
   expect(history.map(v => v.provenance.kind)).toEqual(['agent-generated','user-uploaded'])
   expect(history[0]?.provenance).toMatchObject({references:[job]})
   expect(history[0]?.id).not.toBe(history[1]?.id)
+  const first = await agentFace.inspect({target:history[1]!.id},f.ctx)
+  expect(first.provenance).toEqual({kind:'user-uploaded'})
+  expect(first.version?.id).toBe(history[1]!.id)
   f.write('old','unregistered')
   expect((await agentFace.inspect({target:'old'},f.ctx)).provenance).toEqual({kind:'unknown'})
+})
+
+it('finishes the original creation receipt after interruption between publishing the file and appending its provenance', async () => {
+  const { createHash } = await import('node:crypto')
+  const { storageOf } = await import('../src/storage.js')
+  const { preparePlacedProvenance, prepareMovedProvenance } = await import('../src/provenance.js')
+  const f = await fixture()
+  const author = makeContext(f.library, {kind:'agent',name:'painter',grant:null}, session, f.home)
+  const path = parseLibraryPath(f.root, 'picture')!
+  const target = parseLibraryPath(f.root, 'renamed')!
+  const bytes = 'picture content'
+  const store = storageOf(f.root)
+  const digest = createHash('sha256').update(bytes).digest('hex') as import('../src/index.js').Fingerprint
+  await preparePlacedProvenance(author,{
+    kind:'place', path, now:{kind:'file',token:'',files:null,size:bytes.length,modifiedAt:author.now},
+    fingerprint:digest, origin:{kind:'generated',from:[],outside:[]}, note:'original claim',source:{kind:'stdin'},copied:true,previous:null,
+  }, [job])
+  expect(await agentFace.inspect({target:path},f.ctx)).toMatchObject({file:null,provenancePending:true})
+  const written = await store.write(path, {data: bytes}, 'empty')
+  if (isFailure(written)) throw Error(written.reason)
+  // The writer exits here without calling finish.
+  const first = (await agentFace.inspect({target:path}, f.ctx)).provenance
+  expect(first).toMatchObject({kind:'agent-generated',references:[job],actor:{name:'painter'},note:'original claim'})
+  await prepareMovedProvenance(f.ctx, path, target, 'file')
+  await store.move(path,target,{from:written.entry.token!,to:'empty'})
+  expect((await agentFace.inspect({target},f.ctx)).provenance).toEqual(first)
+  expect(await provenanceHistoryForPath(f.ctx,target)).toHaveLength(1)
+})
+
+it('carries public facts independently of the local index and matches copied bytes on a second machine', async () => {
+  const { storageOf } = await import('../src/storage.js')
+  const f = await fixture()
+  const other = await fixture()
+  const author = makeContext(f.library, {kind:'agent',name:'painter',grant:null}, session, f.home)
+  const dest = makeContext(other.library, f.ctx.actor, {...session,machine:'second'}, other.home)
+  await agentFace.put({kind:'place',to:'image',from:source('picture content'),origin:generated,references:[job]},author)
+  const original = (await agentFace.inspect({target:'image'},f.ctx)).provenance
+  const facts = await storageOf(f.root).records('provenance').since(null)
+  await storageOf(other.root).records('provenance').append(facts!.facts.map(fact => fact.fact))
+  other.write('image','picture content')
+  expect((await agentFace.inspect({target:'image'},dest)).provenance).toEqual(original)
+  await storageOf(other.root).records('provenance').reset()
+  expect((await agentFace.inspect({target:'image'},dest)).provenance).toEqual(original)
+  other.write('image','unrelated')
+  expect((await agentFace.inspect({target:'image'},dest)).provenance).toEqual({kind:'unknown'})
 })
