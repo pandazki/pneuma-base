@@ -310,7 +310,6 @@ async function place(req: Extract<PutRequest, { kind: 'place' }>, ctx: Context, 
   const expect = action === 'copy' ? 'empty' : (at.entry?.token ?? 'empty')
   const stage = store.own('kernel')
   const stagePath = incoming.kind === 'bundle' ? (await clearStagedBundle(ctx, target.path)) + '/' + randomUUID() : ''
-  let stageToken: string | undefined
   try {
     // A directory has no digest before storage copies it. Keep that copy private until
     // the receipt names its digest, and publish from the exact bytes storage inspected.
@@ -319,7 +318,6 @@ async function place(req: Extract<PutRequest, { kind: 'place' }>, ctx: Context, 
     if (incoming.kind === 'bundle') {
       const staged = await stage.write(stagePath, incoming.source, 'empty', { rule: ITEM_RULE, limit: ITEM_FILES })
       if (isFailure(staged)) return refusalOf(staged, req.from.kind === 'stdin' ? '-' : req.from.path)
-      stageToken = staged.entry.token
       payload = { records: 'kernel', place: stagePath }
       digest = staged.fingerprint
     }
@@ -350,7 +348,7 @@ async function place(req: Extract<PutRequest, { kind: 'place' }>, ctx: Context, 
     }
     return result
   } finally {
-    if (stageToken) await stage.remove(stagePath, stageToken)
+    if (stagePath) await clearStagedBundle(ctx, target.path)
   }
 }
 
