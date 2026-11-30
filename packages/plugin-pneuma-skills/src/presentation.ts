@@ -1,5 +1,6 @@
 import { isFailure, pageOfList, pagingOf, type Action, type Block, type LibraryPath, type Link, type Plugin, type PluginContext, type ViewAnswer } from '@pneuma-base/kernel'
 import { tr } from './tr.js'
+import { galleryItems } from './gallery.js'
 import { isWorkManifest, record, type WorkManifest } from './work-manifest.js'
 
 const SUFFIX = '.pneuma-skills'
@@ -42,7 +43,7 @@ function metadata(work: WorkManifest) {
   return rows.flatMap(([label, text]) => label && text ? [{ label, value: { text } }] : [])
 }
 
-const media = /\.(?:pdf|md|markdown|png|jpe?g|svg|avif|gif|webp|mp4|m4v|mov|webm|mp3|m4a|aac|wav|flac|oga|ogg|aiff?)$/i
+const media = /\.(?:pdf|md|markdown|a?png|jpe?g|svg|avif|gif|webp|mp4|m4v|mov|webm|mp3|m4a|aac|wav|flac|oga|ogg|aiff?)$/i
 const html = /\.html?$/i
 
 /** Manifest order and labels come from Skills, including web sites whose front page is not index.html. */
@@ -58,10 +59,15 @@ async function pagesOf(ctx: PluginContext, path: LibraryPath, work: WorkManifest
     if (typeof file !== 'string' || !files.delete(prefix + file)) continue
     pages.push({ file: prefix + file, title: record(entry) && typeof entry.title === 'string' && entry.title ? entry.title : file })
   }
-  if (pages.length) return pages
-  const index = [...files].find(file => /^index\.html?$/i.test(file.slice(prefix.length)))
-  if (index) { files.delete(index); pages.push({ file: index, title: work.title }) }
-  return pages.concat([...files].map(file => ({ file, title: file })))
+  const site = work.mode === 'webcraft' || work.mode === 'kami'
+  if (pages.length && !site) return pages
+  const remaining = [...files].filter(file => {
+    const local = file.slice(prefix.length)
+    return !site || file === work.entryFile || (!local.startsWith('_') && (!local.includes('/') || local.startsWith('pages/')))
+  })
+  const index = remaining.find(file => /^index\.html?$/i.test(file.slice(prefix.length)))
+  if (index) pages.push({ file: index, title: work.title })
+  return pages.concat(remaining.filter(file => file !== index).map(file => ({ file, title: file.slice(prefix.length) })))
 }
 
 const picture = (path: LibraryPath, work: WorkManifest) => work.thumbnail ? `${path}/${work.thumbnail}` as LibraryPath : undefined
@@ -78,18 +84,28 @@ type PreviewFor = { kind: 'panel' } | { kind: 'work'; file: string | null }
 
 async function workPreview(ctx: PluginContext, path: LibraryPath, { work, revision }: SavedWork, forView: PreviewFor): Promise<Block> {
   const selected = forView.kind === 'work' ? forView.file : null
-  const pages = await pagesOf(ctx, path, work)
   const primary = work.entryFile
+  const pages = await pagesOf(ctx, path, work)
   const drawn = primary && /\.(?:drawio|excalidraw)$/i.test(primary)
   const companion = drawn && primary ? work.files.find(f => (f.startsWith(primary + '.') || f.slice(0, f.lastIndexOf('.')) === primary.slice(0, primary.lastIndexOf('.'))) && /\.(?:svg|png|pdf)$/i.test(f)) : undefined
   const preferredMedia = primary && !drawn ? primary : companion ?? firstMedia(work)
-  const hasWebOutput = pages.length > 0 && (!primary && !['sprite', 'remotion'].includes(work.mode) || !preferredMedia)
-  const pageFile = selected ?? (primary && html.test(primary) ? primary : null)
-  if ((pageFile && html.test(pageFile)) || (!selected && hasWebOutput)) {
-    const shown = pageFile ? [{ file: pageFile, title: pages.find(p => p.file === pageFile)?.title ?? pageFile }] : pages
+  const galleryMode = ['sprite', 'sticker', 'illustrate', 'remotion', 'clipcraft'].includes(work.mode)
+  const hasWebOutput = pages.length > 0 && !galleryMode && (!primary || !preferredMedia)
+  const entry = primary && html.test(primary) ? primary : undefined
+  if (selected ? html.test(selected) : hasWebOutput || entry) {
+    const explicit = selected ?? (pages.length ? null : entry)
+    const shown = explicit ? [{ file: explicit, title: pages.find(p => p.file === explicit)?.title ?? explicit }] : pages
     const theme = (work.contentRoot ? work.contentRoot + '/' : '') + 'theme.css'
     const canvas = work.mode === 'slide' ? { width: work.slideWidth ?? 1280, height: work.slideHeight ?? 720, ...(work.contentRoot ? { root: work.contentRoot } : {}), ...(work.files.includes(theme) ? { theme: 'theme.css' } : {}) } : undefined
-    return { kind: 'web-preview', path, pages: forView.kind === 'panel' ? shown.slice(0, 1) : shown, revision, ...(canvas ? { canvas } : {}) }
+    return { kind: 'web-preview', path, pages: shown, revision, ...(entry && !selected && work.mode !== 'slide' ? { initial: entry } : {}), ...(canvas ? { canvas } : {}) }
+  }
+  if (!selected && (!primary || galleryMode)) {
+    const items = await galleryItems(ctx, path, work)
+    if (items.length) return { kind: 'media-gallery', items }
+    if (['sprite', 'sticker', 'remotion'].includes(work.mode)) {
+      const cover = picture(path, work)
+      return cover ? { kind: 'preview', path: cover } : unavailablePreview()
+    }
   }
   const file = selected ?? preferredMedia
   const at = file && (forView.kind === 'work' || media.test(file)) ? asset(path, file) : picture(path, work)
@@ -97,6 +113,10 @@ async function workPreview(ctx: PluginContext, path: LibraryPath, { work, revisi
   if (forView.kind === 'work' && primary) return { kind: 'preview', path: asset(path, primary) }
   const plain = primary ?? work.files.find(f => /\.txt$/i.test(f))
   if (plain && /\.txt$/i.test(plain)) return { kind: 'preview', path: asset(path, plain) }
+  return unavailablePreview()
+}
+
+function unavailablePreview(): Block {
   return { kind: 'empty', title: tr`暂无作品预览`, hint: tr`可在 Pneuma Skills 中打开原会话查看作品。` }
 }
 

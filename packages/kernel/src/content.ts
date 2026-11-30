@@ -16,6 +16,7 @@ export const CONTENT_LIMIT = 256 * 1024
 /** The media types a file's name says, for content that is not given as text. */
 const TYPES: Readonly<Record<string, string>> = {
   '.png': 'image/png',
+  '.apng': 'image/apng',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.gif': 'image/gif',
@@ -81,6 +82,7 @@ async function fileContent(store: Storage, path: LibraryPath, fetch: boolean): P
 /** What the file route serves by the file's name: images, sound, video and PDF, none of which the page runs. */
 const NAMED_TYPES: Readonly<Record<string, string>> = {
   '.png': 'image/png',
+  '.apng': 'image/apng',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.gif': 'image/gif',

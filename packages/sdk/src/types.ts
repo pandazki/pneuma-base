@@ -1123,8 +1123,9 @@ export type Block =
   | { kind: 'timeline'; entries: { at: Instant; title: Cell; lines: string[]; tag: Tag | null; actions?: Action[]; actor?: ActorMark | string }[]; page?: Paging }
   | { kind: 'text'; text: string; tone: Tone }
   | { kind: 'preview'; path: LibraryPath; file?: string }
+  | { kind: 'media-gallery'; items: { path: LibraryPath; title: string; poster?: LibraryPath }[] }
   /** Ordered HTML pages inside the presenter's webRoot. A canvas displays fixed-size pages, relative to the root and styled by the optional theme. */
-  | { kind: 'web-preview'; path: LibraryPath; revision: string; pages: { file: string; title: string }[]; canvas?: { width: number; height: number; theme?: string; root?: string } }
+  | { kind: 'web-preview'; path: LibraryPath; revision: string; pages: { file: string; title: string }[]; initial?: string; canvas?: { width: number; height: number; theme?: string; root?: string } }
   | { kind: 'actions'; actions: Action[]; head?: true }
   | { kind: 'empty'; title: string; hint: string | null }
   | { kind: 'embed'; url: string; title: string; height: number }

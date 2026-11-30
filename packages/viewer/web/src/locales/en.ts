@@ -183,6 +183,9 @@ export default {
   "清除": "Clear",
   "执行": "Run",
   "请求": "Request",
+  // pieces/media-gallery.tsx
+  "素材画廊": "Media gallery",
+  "素材": "Assets",
   // pieces/pager.tsx
   "无": "None",
   "第 {0} 项": "{0}",
@@ -193,6 +196,7 @@ export default {
   "下一页": "Next page",
   // pieces/web-preview.tsx
   "作品预览": "Work preview",
+  "网站页面": "Site pages",
   "预览加载中": "Loading preview",
   "无法打开预览": "Preview unavailable",
   "选择页面": "Select a page",
