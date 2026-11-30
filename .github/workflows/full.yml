@@ -1,4 +1,5 @@
-# Everything, on every supported Node: for a release (a version tag) or when asked. A change is
+# Everything, on every supported Node, and the packages built on an Apple-silicon Mac: for a release
+# (a version tag) or when asked. A tag whose jobs all pass becomes a GitHub release. A change is
 # checked by ci.yml, which runs the tests of what it touches.
 name: Full
 
@@ -88,3 +89,76 @@ jobs:
       - name: Plugins written outside the repository still pass
         run: pnpm pack:dist && sh scripts/test-example-plugins.sh
         timeout-minutes: 10
+
+  package:
+    # What a release carries, built where the product runs: the app's zip, the command line's and the
+    # sdk's package files, and their sha256. Asked for by hand, it stops at the workflow's artifact.
+    name: Package (Apple silicon)
+    runs-on: macos-latest
+    env:
+      APP_NODE: v24.21.0
+    steps:
+      - uses: actions/checkout@v4
+      - name: A tag names the version the packages declare, and CHANGELOG.md has its dated section
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          declared=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' packages/sdk/package.json)
+          [ "$version" = "$declared" ] || { echo "$GITHUB_REF_NAME, but packages/sdk/package.json says $declared" >&2; exit 1; }
+          heading=$(grep -m1 "^## $version" CHANGELOG.md || true)
+          case $heading in ''|*未发布*) echo "CHANGELOG.md: \"$heading\"; date the section of $version before tagging" >&2; exit 1 ;; esac
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+      # The app carries a Node that depends on nothing outside macOS (app/build.sh): nodejs.org's, checked against its SHASUMS256.txt.
+      - name: The app's Node
+        run: |
+          name="node-$APP_NODE-darwin-arm64"
+          curl -fsSLO "https://nodejs.org/dist/$APP_NODE/$name.tar.xz"
+          curl -fsSL "https://nodejs.org/dist/$APP_NODE/SHASUMS256.txt" | grep " $name.tar.xz\$" | shasum -a 256 -c -
+          tar -xJf "$name.tar.xz" -C "$RUNNER_TEMP"
+          echo "APP_NODE_BIN=$RUNNER_TEMP/$name/bin/node" >> "$GITHUB_ENV"
+      - run: pnpm install --frozen-lockfile
+      - name: The app and the package files
+        run: |
+          app/build.sh --node "$APP_NODE_BIN" --dist
+          node scripts/pack-dist.mjs
+          version=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' packages/sdk/package.json)
+          mkdir release
+          cp "app/dist/Pneuma-Base-$version-arm64.zip" "dist-packages/pneuma-base-$version.tgz" "dist-packages/pneuma-base-sdk-$version.tgz" release/
+          (cd release && shasum -a 256 * > SHA256SUMS)
+          ls -l release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: release/
+
+  release:
+    # Only for a tag, and only once every other job passed: the GitHub release, its notes the version's
+    # section of CHANGELOG.md.
+    name: GitHub release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [check, e2e, scaffold, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: release
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          awk -v v="## $version" '/^## /{ if (on) exit; if (index($0, v) == 1) { on = 1; next } } on' CHANGELOG.md > notes.md
+          printf '\n---\n\n应用没有用开发者证书签名，也没有经过 Apple 公证，只支持 Apple 芯片的 Mac。第一次打开的步骤见 [app/README.md「发给别人」](https://github.com/%s/blob/%s/app/README.md#发给别人)。\n' "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" >> notes.md
+          gh release create "$GITHUB_REF_NAME" release/* --title "Pneuma Base $version" --notes-file notes.md
