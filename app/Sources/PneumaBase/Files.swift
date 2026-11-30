@@ -63,6 +63,8 @@ enum FileMessage {
   case revealLocal(String)
   /// The place outside the library a presented item points at: an http or https address, or a folder of this machine.
   case openTarget(String)
+  /// The system's settings where the owner lets the app read the clipboard, from the desktop panel.
+  case pastePrivacy
 
   init?(_ body: [String: Any]) {
     let paths = body["paths"] as? [String] ?? []
@@ -95,6 +97,7 @@ enum FileMessage {
       self = .revealLocal(path)
     case "open-target": guard let target = body["target"] as? String else { return nil }
       self = .openTarget(target)
+    case "paste-privacy": self = .pastePrivacy
     default: return nil
     }
   }
@@ -204,6 +207,7 @@ final class FileActions {
     case .reopen(let url, let run, let reveal): reopen(url: url, run: run, reveal: reveal)
     case .revealLocal(let path): revealLocal(path)
     case .openTarget(let target): openTarget(target)
+    case .pastePrivacy: if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Pasteboard") { opener.open(url: url) }
     }
     return true
   }

@@ -26,7 +26,7 @@
 # the exact command lines the installed skill names and the command the fake Claude Desktop's MCP
 # entry names work, and what they do is the agent's; an ask puts the dot on the icon and shows in the
 # menu bar panel; the desktop panel shows the latest items and rows, keeps the size chosen, opens a tile in itself, takes a
-# dropped file into inbox/ and leaves the desktop when turned off; the local endpoint's address is in machine state and its sentence on the agents page,
+# dropped file into inbox/, saves text copied from its foot, and leaves the desktop when turned off; the local endpoint's address is in machine state and its sentence on the agents page,
 # its guide names the launcher, a foreign Host or Origin is refused, a pairing asked over HTTP shows on
 # home with its code and, allowed, lets the application put by MCP over HTTP under its own name;
 # 安装命令行工具 puts a link in a folder on PATH and takes it out; a moved copy
@@ -399,6 +399,10 @@ mark; hook "drop-desk:$work/desk-note.md"
 # Under the windows the panel is not seen and asks nothing; it asks when it is seen again. The command line reads the same page.
 logged 'drop (desktop panel): placed ["inbox/desk-note.md"]' 15 && pb --library "$lib" show desk | sed -n '5p' | grep -q "^inbox/desk-note.md " && page_shows desk.txt "^medium$" 1 text-desk && i=0 && while grep -q "^incoming:" "$work/desk.txt" && [ $i -lt 8 ]; do sleep 1; page_text desk.txt text-desk >/dev/null; i=$((i+1)); done && ! grep -q "^incoming:" "$work/desk.txt" \
   && ok "a file dropped on the desktop panel goes to inbox/, is its latest item, and the panel goes back to its tiles" || fail "a drop on the desktop panel: $(since_mark | grep 'drop' | head -2) $(pb --library "$lib" show desk | head -5) $(sed -n 3p "$work/desk.txt")"
+# The panel watches a clipboard of the check's own, never the owner's.
+mark; hook "clip-text:从剪贴板保存的一段文字"
+page_shows desk.txt "^clip: text · " 5 text-desk && hook desk-save-clip && logged 'drop (clipboard): placed ["inbox/从剪贴板保存的一段文字.txt"]' 15 \
+  && ok "text copied shows faintly at the desktop panel's foot and, clicked, goes to inbox/" || fail "text copied, saved on the desktop panel: $(since_mark | grep -E 'copied|clipboard' | head -3) $(sed -n 3p "$work/desk.txt")"
 mark; hook "desk:off"
 logged "desk: hidden" 5 && ok "turned off, the panel leaves the desktop" || fail "the desktop panel hides"
 

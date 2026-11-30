@@ -68,6 +68,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
       self.pageSaid(body)
     }
     desk.onFiles = { [weak self] urls, each in self?.bring(urls, into: self?.window.currentFolder, from: "desktop panel", each: each) }
+    desk.onClip = { [weak self] save, each in
+      switch save {
+      case .files(let urls, let made):
+        self?.bring(urls, into: self?.window.currentFolder, from: "clipboard", how: made ? .written : .pasted) { i, place in each(i, place, nil) }
+      case .link(let target, let name):
+        self?.bringLink(target, named: name, into: self?.window.currentFolder) { place, problem in each(0, place, problem) }
+      }
+    }
+    // With hooks the panel watches a clipboard of the check's own: the owner's is neither read nor written.
+    if let hooks = Config.hooksName { desk.pasteboard = NSPasteboard(name: NSPasteboard.Name("\(hooks).clipboard")) }
     desk.chooseFiles = { [weak self] take in self?.chooseFiles(into: self?.window.currentFolder ?? "inbox", then: take) }
     desk.dropTarget = { [weak self] in "\(self?.window.currentFolder ?? "inbox")/" }
     desk.resolve = { [weak self] places in await self?.localFiles(places) ?? [] }
@@ -546,13 +556,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   /// paths while it works, so the watcher leaves them alone.
   /// With `each`, each file's place in the library is told as it is added (nil when it is not), and
   /// the caller says what was added: no notice and no notification.
-  private func bring(_ urls: [URL], into folder: String?, from place: String, each: ((Int, String?) -> Void)? = nil) {
+  private func bring(_ urls: [URL], into folder: String?, from place: String, how: Brought = .dropped, each: ((Int, String?) -> Void)? = nil) {
     guard let library = current, hasLibrary else { return urls.indices.forEach { each?($0, nil) } }
     let folder = folder ?? "inbox"
     Task {
       var placed: [String] = []
       for (i, url) in urls.enumerated() {
-        let r = await runCli(bringArgs(url, to: await freePath(for: url.lastPathComponent, in: folder, of: library), in: library), in: library, config: config)
+        let r = await runCli(bringArgs(url, to: await freePath(for: url.lastPathComponent, in: folder, of: library), in: library, how: how), in: library, config: config)
         let path = r.json?["outcome"] as? String == "accepted" ? r.json?["path"] as? String : nil
         if let path { placed.append(path) } else { Log.line("drop: \(url.lastPathComponent) not placed: \(r.err.prefix(200)) \(String(decoding: r.out.prefix(300), as: UTF8.self))") }
         each?(i, path)
@@ -566,10 +576,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     }
   }
 
-  private func bringArgs(_ url: URL, to path: String, in library: URL) -> [String] {
-    let source = downloadAddress(of: url) ?? url.deletingLastPathComponent().lastPathComponent
+  /// How files came to be brought: dropped or chosen; copied and pasted; or written by the desktop panel
+  /// from the clipboard's text or picture, which came from no file.
+  enum Brought { case dropped, pasted, written }
+
+  private func bringArgs(_ url: URL, to path: String, in library: URL, how: Brought = .dropped) -> [String] {
+    let source = how == .written ? L("剪贴板") : downloadAddress(of: url) ?? url.deletingLastPathComponent().lastPathComponent
+    let note = switch how {
+    case .dropped: L("拖入的文件")
+    case .pasted: L("粘贴的文件")
+    case .written: L("粘贴的内容")
+    }
     return ["--library", library.path, "--session", config.session, "put", url.path, "--to", path,
-            "--imported", "--by", "owner", "--source", source, "--note", L("拖入的文件"), "--json"]
+            "--imported", "--by", "owner", "--source", source, "--note", note, "--json"]
+  }
+
+  /// A web address or a folder of this machine, copied and saved on the desktop panel: a link in
+  /// `folder` (else inbox/), named for it, through the command line as the owner. `then` is told its
+  /// place, or why there is none, such as that no enabled plugin takes links.
+  private func bringLink(_ target: String, named name: String, into folder: String?, then: @escaping (String?, String?) -> Void) {
+    guard let library = current, hasLibrary else { return then(nil, nil) }
+    Task {
+      let path = await freePath(for: "\(name).link", in: folder ?? "inbox", of: library)
+      let r = await runCli(["--library", library.path, "--session", config.session, "say", "link", path, target, "--json"], in: library, config: config)
+      guard r.json?["outcome"] as? String == "heard" else {
+        let why = (r.json?["note"] as? String) ?? (r.json?["reason"] as? String)
+        Log.line("paste: no link \(path): \(why ?? r.err.prefix(200).description)")
+        return then(nil, why)
+      }
+      Log.line("paste: linked \(path)")
+      countWaiting()
+      then(path, nil)
+    }
   }
 
   /// `<folder>/<name>`, or `<folder>/<name> 2.<ext>` and so on when that is taken, as Finder names copies:
@@ -959,7 +997,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   /// panel), `capture-desk:<file>` (a picture of it), `desk-at:<x>,<y>` (its bottom-left corner there)
   /// `desk-size:<small|medium|large>` (as its context menu chooses the size), `desk-open:<path>` (a tile
   /// opened in the panel as a click opens it), `desk-back` (as its back button), `desk-launch` (as its 在默认应用中打开) and `hover-desk:<path>|…`
-  /// (files held over it; none when empty). `drop-desk` takes several paths the same way.
+  /// (files held over it; none when empty). `drop-desk` takes several paths the same way. The panel
+  /// watches a clipboard of the check's own: `clip-text:<text>`, `clip-file:<path>|…` and
+  /// `clip-picture:<image file>` copy onto it, `clip-access:<default|ask|allow|deny>` stands for how
+  /// the system lets the app read it, `desk-paste` is ⌘V on the panel and `desk-save-clip` a click on
+  /// what was copied.
   /// With hooks, acts that reach outside the app (opening, revealing, the pasteboard, a terminal) are
   /// only logged, as `opener: …`.
   private func listenForTestCommands() {
@@ -1012,6 +1054,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         case "desk-open": self.desk.openForTest(rest)
         case "desk-back": self.desk.backForTest()
         case "desk-launch": self.desk.launchForTest()
+        case "desk-paste": self.desk.pasteForTest()
+        case "desk-save-clip": self.desk.saveClipForTest()
+        case "clip-access": self.desk.accessForTest(rest)
+        case "clip-text":
+          self.desk.pasteboard.clearContents()
+          self.desk.pasteboard.setString(rest, forType: .string)
+        case "clip-file":
+          self.desk.pasteboard.clearContents()
+          self.desk.pasteboard.writeObjects(rest.split(separator: "|").map { URL(fileURLWithPath: String($0)) as NSURL })
+        case "clip-picture":
+          self.desk.pasteboard.clearContents()
+          if let image = NSImage(byReferencingFile: rest) { self.desk.pasteboard.writeObjects([image]) }
         case "drop-desk": self.desk.dropForTest(rest.split(separator: "|").map { URL(fileURLWithPath: String($0)) })
         case "hover-desk": self.desk.hoverForTest(rest.isEmpty ? nil : rest.split(separator: "|").map { URL(fileURLWithPath: String($0)) })
         case "capture-desk": captureWindow(self.desk.windowForTest, to: file)
