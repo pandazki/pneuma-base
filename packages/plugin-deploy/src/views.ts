@@ -132,13 +132,34 @@ function itemBlocks(plane: Plane, l: Look, s: Seen | null): Block[] {
 /**
  * What ui/board.html draws: a card per switched-on site, then the switched-off ones. `key` also names
  * the site's switch among the block's actions. `visible`: where a site cannot be framed, the line the
- * card shows in place of its preview.
+ * card shows in place of its preview. The page has no words of its own: `words` and each card's
+ * `releaseText` and `trafficText` are said here, in the language of the process; a word with `{0}`,
+ * `{1}` is filled on the page, with what only the browser knows (its clock, its time zone).
  */
 export type BoardData = {
-  cards: { key: string; path: string; site: string | null; url: string | null; state: Tag; release: number | null; requests: number | null; errors: number | null; lastAccessAt: number | null; spark: number[] | null }[]
+  cards: { key: string; path: string; site: string | null; url: string | null; state: Tag; release: number | null; releaseText: string | null; requests: number | null; errors: number | null; trafficText: string | null; lastAccessAt: number | null; spark: number[] | null }[]
   off: { key: string; path: string; state: Tag }[]
   visible: string | null
+  words: typeof BOARD_WORDS
 }
+
+/** The board page's words; `{0}`, `{1}` are filled on the page. */
+const BOARD_WORDS = {
+  none: tr`暂无开关已开启的站点。`,
+  off: tr`开关已关闭`,
+  open: tr`在新标签页中打开`,
+  publish: tr`发布`,
+  unpublish: tr`取消发布`,
+  never: tr`无访问记录`,
+  seen: tr`最近访问 ${'{0}'}`,
+  framed: tr`${'{0}'} 的已发布页面`,
+  spark: tr`过去 24 小时每小时请求数：${'{0}'}`,
+  hour: tr`${'{0}'} 点起：${'{1}'} 次`,
+  list: tr`、`,
+}
+
+/** A site's traffic in words: its requests, and its errors when there are any. */
+const trafficText = (requests: number | null, errors: number | null) => (requests === null ? null : errors ? tr`${requests} 次请求 · 错误 ${errors}` : tr`${requests} 次请求`)
 
 /**
  * The board in words, from the same data the frame draws: each card's item, state, address, release
@@ -183,14 +204,17 @@ function boardBlock(plane: Plane, all: readonly Look<Seen>[], plugin: string): B
           url: l.status === 'published' ? l.url : null,
           state: STATUS[l.status],
           release: live?.release ?? null,
+          releaseText: live?.release === undefined || live.release === null ? null : tr`版本 ${live.release}`,
           requests: live?.requests ?? null,
           errors: live?.errors ?? null,
+          trafficText: trafficText(live?.requests ?? null, live?.errors ?? null),
           lastAccessAt: live?.lastAccessAt ?? null,
           spark: l.detail?.spark ?? null,
         }
       }),
     off: shown.filter((l) => !l.thing.on).map((l) => ({ key: l.thing.id, path: l.thing.path, state: STATUS[l.status] })),
     visible: plane.framed ? null : plane.visible,
+    words: BOARD_WORDS,
   }
   return {
     kind: 'section',

@@ -13,7 +13,7 @@ import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs'
 import { join, relative, dirname, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
-import { catalogProblems, catalogSource, codeFiles, keysOf as keysIn, readCatalog as readCatalogFile, textFileProblems } from '../packages/sdk/src/testkit/languages.ts'
+import { catalogProblems, catalogSource, codeFiles, keysOf as keysIn, pageProblems, readCatalog as readCatalogFile, textFileProblems } from '../packages/sdk/src/testkit/languages.ts'
 
 const quoted = (s, n) => JSON.stringify(s).slice(0, n)
 /** A problem of the shared kit, said as this script says its own. */
@@ -25,6 +25,7 @@ const said = (p) =>
     missing: () => `${p.file}  missing`,
     markers: () => `${p.file}  its {{…}} markers differ from ${p.source}`,
     opening: () => `${p.file}  does not open as a cognition section in its language`,
+    page: () => `${p.file}:${p.line}  words of a page's own, not sent in its block's data: ${quoted(p.text, 80)}`,
   })[p.kind]()
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -217,6 +218,12 @@ const NAMES = { en: 'English', ja: 'Japanese' }
 const writeCatalog = (unit, lang, keys, said) =>
   writeFileSync(catalogPath(unit, lang), catalogSource(`${NAMES[lang]} for ${unit.dir}. Keys are the Chinese in the code, in the order it says them; node scripts/i18n.mjs sync keeps them in step.`, unit.sdk, join(ROOT, unit.dir), keys, said))
 
+/** The folders of the pages plugins draw themselves: the built-in plugins' ui/ and the plugin templates' src/ui/. */
+const pageDirs = () => [
+  ...readdirSync(join(ROOT, 'packages')).map((pkg) => join(ROOT, 'packages', pkg, 'ui')),
+  ...readdirSync(join(ROOT, 'packages/cli/templates')).map((kind) => join(ROOT, 'packages/cli/templates', kind, 'src/ui')),
+]
+
 /** The folders of texts an agent reads, each in Chinese beside its en/ and ja/ translations. */
 const cognitionDirs = () => readdirSync(join(ROOT, 'packages')).map((pkg) => join(ROOT, 'packages', pkg, 'cognition')).filter((dir) => existsSync(dir))
 
@@ -231,6 +238,7 @@ async function check() {
   const keys = swiftKeys()
   for (const lang of LANGUAGES) problems.push(...catalogProblems(`${SWIFT.catalogs}/${lang}.json`, keys, readSwiftCatalog(lang)).map(said))
   for (const dir of cognitionDirs()) problems.push(...textFileProblems(dir, LANGUAGES, ROOT).map(said))
+  for (const dir of pageDirs()) problems.push(...pageProblems(dir, 'zh', ROOT).map(said))
   for (const p of problems) console.log(p)
   console.log(problems.length === 0 ? 'i18n: every text is translated' : `i18n: ${problems.length} problem(s); node scripts/i18n.mjs sync, then translate`)
   return problems.length === 0

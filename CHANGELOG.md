@@ -17,7 +17,8 @@
   - `pneuma-base plugin new` 生成的项目从一开始就说三种：`src/tr.ts`、`src/locales/` 的两个目录、认知段的两份译文。改了文字之后运行 `npm run i18n`，目录跟着代码重写，新的键留空待翻译。
   - 符合性检查多了一项 `languages`：说不止一种语言的插件，每个键都要有译文，占位符要和键一样，认知段要有译文。只说一种语言的插件照样通过，只多一条提醒。
   - 代码可以用三种语言里的任一种写，缺省是中文：`translator(LOCALE, catalogs, source)`、`localizedText(dir, name, source)`。
-  - 插件自己画的页从 `onData` 收到 `lang`，页的 `<html lang>` 也设成它。
+  - 插件自己画的页从 `onData` 收到 `lang`，页的 `<html lang>` 也设成它。页上没有自己的字：字由插件经 `tr` 写好，放进块的 `data`。`languages` 查 `src/ui/` 下的页，注释以外有源语言的字就指出那一行。
+  - 部署插件的看板（`ui/board.html`）也说三种语言：按钮、卡片上的版本和请求数、访问时间、开关已关闭的一节。
   - 两个示例插件 `links` 和 `pulse` 也说三种语言了。
 - 符合性检查认三种语言的认知段第一句：中文「此资料库已启用**<标题>**插件。」，日文「このライブラリでは**<标题>**プラグインが有効です。」，英文「This library has the **<标题>** plugin enabled.」。认知段用哪种语言写由插件定，在说哪种语言的机器上跑插件自己的 `npm test` 都一样。
 
