@@ -1,5 +1,5 @@
 // The API face: `pneuma-base @<grant> mcp` serves a library to an MCP client over standard input and
-// output, with tools generated from the command table. On a library with the five built-in plugins:
+// output, with tools generated from the command table. On a library with the six built-in plugins:
 // - every business verb and command is a tool and no management command is; one called by name is
 //   refused as the command line refuses it;
 // - a tool answers what the command line answers with the same arguments, the text and the result object;
