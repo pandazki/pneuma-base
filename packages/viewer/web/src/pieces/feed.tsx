@@ -44,7 +44,7 @@ import {
   Upload,
   type LucideIcon,
 } from 'lucide-react'
-import { createContext, useContext, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { createContext, useContext, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { ActionButton } from '../actions'
 import { CellView, wantsTab } from '../cells'
 import { SessionButton } from '../session'
@@ -52,7 +52,7 @@ import { useEnv } from '../env'
 import { feedMoments, fullTime, useNow } from '../time'
 import { TileArt } from '../files'
 import { ViewIcon } from '../icons'
-import { ActorBadge, type OwnerAct } from './actor'
+import { ActorBadge } from './actor'
 import { Pager, turns } from './pager'
 import { tr } from '../tr'
 
@@ -101,19 +101,21 @@ const VIAS: Record<OwnerVia, { icon: LucideIcon; word: string }> = {
 }
 
 /**
- * What the owner did in a row, for their button: an import by how they brought it (an item of a kind a
- * plugin presents, such as a link, by that kind's icon); any other act by its icon; a row without parts
- * is a command.
+ * The icon of a row's act: what the owner did, for their imports how they brought the item (an item of a
+ * kind a plugin presents, such as a link, by that kind's icon); any other act by its own.
  */
-function ownerAct(row: FeedRow): OwnerAct {
-  const draw = (Icon: LucideIcon) => <Icon strokeWidth={1.75} aria-hidden />
-  if (row.act === 'imported') {
-    if (row.via) return { icon: draw(VIAS[row.via].icon), word: VIAS[row.via].word }
-    if (row.icon) return { icon: <ViewIcon name={row.icon} />, word: ACTS.imported.word }
-    return { icon: draw(Upload), word: ACTS.imported.word }
-  }
-  const act = ACTS[row.act ?? 'command']
-  return { icon: draw(act.icon), word: act.word }
+function actIcon(row: FeedRow, act: { icon: LucideIcon; word: string }): ReactNode {
+  const drawn = (Icon: LucideIcon, word: string) => <Icon className="feed-act" strokeWidth={1.75} role="img" aria-label={word} />
+  const owner = typeof row.actor !== 'string' && row.actor.kind === 'owner'
+  if (!owner || row.act !== 'imported') return drawn(act.icon, act.word)
+  if (row.via) return drawn(VIAS[row.via].icon, VIAS[row.via].word)
+  if (row.icon)
+    return (
+      <span className="feed-act" role="img" aria-label={act.word}>
+        <ViewIcon name={row.icon} />
+      </span>
+    )
+  return drawn(Upload, act.word)
 }
 
 /** The row of the feed shown as the one open in the panel: the one last opened from it, else the first whose link is open. */
@@ -179,12 +181,11 @@ const SPOKEN: ReadonlySet<FeedAct> = new Set(['note', 'decision'])
 function Line({ row, folder, dense }: { row: FeedRow; folder: string | null; dense: boolean }) {
   const act = row.act ? ACTS[row.act] : null
   if (!act) return <>{row.text}</>
-  const Icon = act.icon
   const item = row.path !== undefined ? { ...split(row.path), ...(row.title === undefined ? {} : { name: row.title }) } : row.name !== undefined ? { folder: '', name: row.name } : null
   const grey = noteInPlace(row, dense) ? row.note : folder
   return (
     <>
-      <Icon className="feed-act" strokeWidth={1.75} role="img" aria-label={act.word} />
+      {actIcon(row, act)}
       {item ? (
         <>
           <span className="feed-name">{item.name}</span>
@@ -243,7 +244,6 @@ function Row({ row, folder, moment, dense }: { row: FeedRow; folder: string | nu
   }
   const whose = row.whose ? WHOSE[row.whose] : null
   const current = shown.key === row.key
-  const act = typeof row.actor !== 'string' && row.actor.kind === 'owner' ? ownerAct(row) : undefined
   const parts = row.act !== undefined
   const about = row.path !== undefined || row.name !== undefined
   // With parts, the note is the second line in place of the cells, which stay in the tooltip; a note that is the first line is not said twice.
@@ -264,7 +264,7 @@ function Row({ row, folder, moment, dense }: { row: FeedRow; folder: string | nu
   if (dense)
     return (
       <li className="feed-row" data-dense="" data-link={open ? '' : undefined} onClick={open?.onClick} onAuxClick={open?.onAuxClick}>
-        <ActorBadge actor={row.actor} size={18} titled act={act} />
+        <ActorBadge actor={row.actor} size={18} titled />
         <div className="feed-main">{line}</div>
         <span className="feed-time">{moment !== null ? <When row={row} text={moment} /> : null}</span>
       </li>
@@ -272,7 +272,7 @@ function Row({ row, folder, moment, dense }: { row: FeedRow; folder: string | nu
   return (
     <li className="feed-row" data-link={open ? '' : undefined} data-current={current || undefined} onClick={open?.onClick} onAuxClick={open?.onAuxClick}>
       <span className="feed-time">{moment !== null ? <When row={row} text={moment} /> : null}</span>
-      <ActorBadge actor={row.actor} size={24} titled act={act} />
+      <ActorBadge actor={row.actor} size={24} titled />
       <span className="feed-thumb" aria-hidden>
         {row.place ? <TileArt place={row.place} icon={row.icon} /> : null}
       </span>
