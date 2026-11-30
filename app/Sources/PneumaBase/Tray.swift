@@ -2,14 +2,18 @@ import AppKit
 import WebKit
 
 /// The menu bar panel: a borderless panel dropped under the icon, as the system's own menu bar extras
-/// are, rounded, with a hairline and a shadow, holding the page's panel layout (`?shell=mac&panel=tray`),
-/// the home page's blocks drawn small on the page's own ground. It closes when it stops being the key
-/// window (a click anywhere else), on Escape, and on a second click on the icon. The web view is made
-/// the first time the panel opens and kept, so it opens at once after that; the page asks the server
-/// anything only while the panel is on screen. The page tells the app its height, and how many things wait.
+/// are, holding the page's panel layout (`?shell=mac&panel=tray`), the home page's blocks drawn small. On
+/// macOS 26 and later it is a piece of the system's glass and the page draws no ground (`&glass=1`);
+/// before that it is rounded, with a hairline, on the page's own ground. It closes when it stops being
+/// the key window (a click anywhere else), on Escape, and on a second click on the icon. The page is
+/// loaded once the library's server is up, so the first click finds it drawn; a click before that opens
+/// the panel once the page says it has its content. The page tells the app its height, and how many
+/// things wait; it asks the server anything only while the panel is on screen.
 @MainActor
 final class TrayPanel: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKNavigationDelegate {
   static let width: CGFloat = 340
+  /// The panel's corners, on the glass as on the page's ground.
+  static let radius: CGFloat = 14
   /// The tallest the panel grows: what fits under the menu bar of a 13-inch display at its larger text size.
   static let tallest: CGFloat = 600
   /// Between the menu bar and the panel's top, in points.
@@ -19,6 +23,12 @@ final class TrayPanel: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKNav
   private var web: WKWebView?
   private var address: URL?
   private var height: CGFloat = 360
+  /// Whether the page loaded last has its content; until then a click waits for it.
+  private var ready = false
+  /// The icon clicked while the page was not ready: the panel opens under it once the page is.
+  private var waiting: NSStatusBarButton?
+  /// How long a click waits for the page before the panel opens anyway.
+  private static let readyWait: TimeInterval = 1.5
   /// The page's messages other than its height: open, its 「···」 menu, quit, how many wait.
   var onMessage: (([String: Any]) -> Void)?
   /// With hooks, the height of the room under the menu bar, as a small display would give it.
@@ -30,7 +40,7 @@ final class TrayPanel: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKNav
   /// A click on the icon while the panel is open closes it: the mouse going down outside the panel
   /// has closed it already, so the click that follows must not open it again.
   func toggle(at button: NSStatusBarButton) {
-    if isShown { return close() }
+    if isShown || waiting != nil { return close() }
     if Date().timeIntervalSince(closedAt) < 0.3 { return }
     show(at: button)
   }
@@ -40,11 +50,15 @@ final class TrayPanel: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKNav
   private var anchor: NSRect?
 
   func show(at button: NSStatusBarButton) {
-    let web = self.web ?? make()
-    let panel = self.panel ?? makePanel()
+    let (web, panel) = prepare()
+    if web.url == nil, let address { load(address) }
+    guard ready else {
+      waiting = button
+      DispatchQueue.main.asyncAfter(deadline: .now() + Self.readyWait) { [weak self] in self?.showWaiting() }
+      return
+    }
     // The app's appearance, when it has one of its own, wins over the menu bar's.
     panel.appearance = NSApp.appearance
-    if web.url == nil, let address { load(address) }
     anchor = button.window.map { $0.convertToScreen(button.convert(button.bounds, to: nil)) }
     place()
     panel.alphaValue = 0
@@ -58,7 +72,15 @@ final class TrayPanel: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKNav
     Log.line("tray: shown")
   }
 
+  private func showWaiting() {
+    guard let button = waiting else { return }
+    waiting = nil
+    ready = true
+    show(at: button)
+  }
+
   func close() {
+    waiting = nil
     guard let panel, panel.isVisible else { return }
     panel.orderOut(nil)
     closedAt = Date()
@@ -121,7 +143,8 @@ final class TrayPanel: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKNav
   /// The server of the current library, at a new address: the page loads from it the next time, or now if made.
   func serverReady(_ address: URL) {
     self.address = address
-    if web != nil { load(address) }
+    prepare()
+    load(address)
   }
 
   /// No library any more: the panel has nothing to show until there is one.
@@ -134,7 +157,18 @@ final class TrayPanel: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKNav
   private func load(_ address: URL) {
     guard var components = URLComponents(url: address, resolvingAgainstBaseURL: false) else { return }
     components.queryItems = (components.queryItems ?? []) + [URLQueryItem(name: "shell", value: "mac"), URLQueryItem(name: "panel", value: "tray")]
+      + (Self.onGlass ? [URLQueryItem(name: "glass", value: "1")] : [])
+    ready = false
     if let url = components.url { web?.load(URLRequest(url: url)) }
+  }
+
+  private static var onGlass: Bool { if #available(macOS 26.0, *) { true } else { false } }
+
+  /// The web view in the panel, made once; the panel is not shown.
+  @discardableResult private func prepare() -> (WKWebView, TrayWindow) {
+    if let web, let panel { return (web, panel) }
+    let web = self.web ?? make()
+    return (web, self.panel ?? makePanel(holding: web))
   }
 
   private func make() -> WKWebView {
@@ -142,15 +176,20 @@ final class TrayPanel: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKNav
     config.websiteDataStore = pageStore
     config.userContentController.add(WeakHandler(self), name: "shell")
     let web = WKWebView(frame: NSRect(x: 0, y: 0, width: Self.width, height: height), configuration: config)
-    web.underPageBackgroundColor = pageColor
     web.allowsMagnification = false
+    if Self.onGlass {
+      // Nothing of its own under the page: the glass shows through.
+      web.setValue(false, forKey: "drawsBackground")
+      web.underPageBackgroundColor = .clear
+    } else {
+      web.underPageBackgroundColor = pageColor
+    }
     web.navigationDelegate = self
     self.web = web
-    frame.web = web
     return web
   }
 
-  private func makePanel() -> TrayWindow {
+  private func makePanel(holding web: WKWebView) -> TrayWindow {
     let panel = TrayWindow(contentRect: NSRect(x: 0, y: 0, width: Self.width, height: height), styleMask: [.borderless], backing: .buffered, defer: true)
     panel.isOpaque = false
     panel.backgroundColor = .clear
@@ -161,8 +200,19 @@ final class TrayPanel: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKNav
     panel.collectionBehavior = [.moveToActiveSpace, .transient, .ignoresCycle]
     panel.delegate = self
     panel.onEscape = { [weak self] in self?.close() }
-    frame.frame = NSRect(x: 0, y: 0, width: Self.width, height: height)
-    panel.contentView = frame
+    let bounds = NSRect(x: 0, y: 0, width: Self.width, height: height)
+    if #available(macOS 26.0, *) {
+      let glass = NSGlassEffectView(frame: bounds)
+      glass.cornerRadius = Self.radius
+      web.frame = bounds
+      web.autoresizingMask = [.width, .height]
+      glass.contentView = web
+      panel.contentView = glass
+    } else {
+      frame.frame = bounds
+      frame.web = web
+      panel.contentView = frame
+    }
     self.panel = panel
     return panel
   }
@@ -173,6 +223,11 @@ final class TrayPanel: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKNav
     if type == "height", let height = body["height"] as? Double {
       self.height = CGFloat(height)
       if isShown { place() }
+      return
+    }
+    if type == "ready" {
+      ready = true
+      showWaiting()
       return
     }
     // A link or a button that leads to the window closes the panel first.
@@ -188,7 +243,6 @@ final class TrayPanel: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKNav
 
 /// The panel's frame: the web view, rounded as the system's menus are, with a hairline over its edge.
 private final class TrayFrame: NSView {
-  static let radius: CGFloat = 12
   var web: WKWebView? {
     didSet {
       oldValue?.removeFromSuperview()
@@ -202,7 +256,7 @@ private final class TrayFrame: NSView {
   override init(frame: NSRect) {
     super.init(frame: frame)
     wantsLayer = true
-    layer?.cornerRadius = Self.radius
+    layer?.cornerRadius = TrayPanel.radius
     layer?.cornerCurve = .continuous
     layer?.masksToBounds = true
     layer?.borderWidth = 0.5

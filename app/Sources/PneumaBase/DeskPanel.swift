@@ -949,19 +949,27 @@ private struct OpenedView: View {
     case .image(let image): picture(image)
     case .pdf(let document): PDFPages(document: document).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     case .video(let player): PlayerView(player: player).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-    case .markdown(let blocks): ScrollView { MarkdownView(blocks: blocks).padding(14) }.scrollIndicators(.automatic)
+    case .markdown(let blocks): paper(ScrollView { MarkdownView(blocks: blocks).padding(14) }.scrollIndicators(.automatic))
     case .text(let lines):
-      ScrollView {
-        LazyVStack(alignment: .leading, spacing: 0) {
-          ForEach(lines.indices, id: \.self) { Text(lines[$0].isEmpty ? " " : lines[$0]) }
-        }
-        .font(.system(size: 11, design: .monospaced))
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-      }
+      paper(
+        ScrollView {
+          LazyVStack(alignment: .leading, spacing: 0) {
+            ForEach(lines.indices, id: \.self) { Text(lines[$0].isEmpty ? " " : lines[$0]) }
+          }
+          .font(.system(size: 11, design: .monospaced))
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(14)
+        })
     case .preview(let url): QuickLookView(url: url).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     case .missing: Text(L("无法在面板中显示此条目")).font(.system(size: 12)).foregroundStyle(.secondary)
     }
+  }
+
+  /// Text on the page's ground, in the app's appearance, a little of the glass showing through: on the glass alone it is hard to read.
+  private func paper(_ content: some View) -> some View {
+    content
+      .background(Color(nsColor: pageColor).opacity(0.92), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+      .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
   }
 
   private func picture(_ image: NSImage) -> some View {

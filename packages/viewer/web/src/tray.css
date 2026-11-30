@@ -17,6 +17,12 @@ html[data-panel='tray'] #root {
   overflow: hidden;
   background: var(--panel);
 }
+/* On the system's glass the glass is the ground. */
+html[data-panel='tray'][data-glass],
+html[data-panel='tray'][data-glass] body,
+html[data-panel='tray'][data-glass] #root {
+  background: transparent;
+}
 .tray {
   display: flex;
   height: 100%;

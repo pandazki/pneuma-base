@@ -97,6 +97,12 @@ export function Tray() {
     if (home?.outcome === 'shown') tellShell({ type: 'waiting', count: asks.length })
   }, [home, asks.length])
 
+  // The app shows the panel once there is something in it: the first answer, or that the server is down.
+  const answered = home !== null || down
+  useEffect(() => {
+    if (answered) tellShell({ type: 'ready' })
+  }, [answered])
+
   // The app sizes its window to the content: the head and everything under it, however much of it the
   // body now shows; past the room the app gives, the body scrolls.
   useLayoutEffect(() => {
