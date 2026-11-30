@@ -120,13 +120,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     desk.model.onPlace = { [weak self] place in
       guard let self else { return }
       self.machine?.desk = place == .desktop
-      // Either way the panel opens where it went and ripples, so the owner sees where that is.
+      // Either way the panel opens where it went and glints, so the owner sees where that is.
       if place == .desktop {
         self.deskTray.close()
         self.desk.summon()
       } else if let button = self.statusItem?.button {
         if !self.deskTray.isShown { self.deskTray.show(at: button) }
-        self.desk.model.ripple += 1
+        self.desk.model.glint += 1
       }
     }
     welcome.onChoose = { [weak self] choice in self?.chooseFolder(in: choice) }

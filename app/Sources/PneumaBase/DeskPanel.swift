@@ -150,7 +150,7 @@ final class DeskPanel: NSObject, NSWindowDelegate {
   }
 
   /// The panel called up from the menu bar or just pinned: over the windows while it has the keyboard,
-  /// its head's buttons shown, and a ripple across it to say where it is.
+  /// its head's buttons shown, and a glint across it to say where it is.
   func summon() {
     guard let panel, panel.isVisible else { return }
     panel.level = .floating
@@ -158,7 +158,7 @@ final class DeskPanel: NSObject, NSWindowDelegate {
     panel.orderFrontRegardless()
     NSApp.activate()
     panel.makeKey()
-    model.ripple += 1
+    model.glint += 1
     Log.line("desk: summoned")
   }
 
@@ -438,8 +438,8 @@ final class DeskModel: ObservableObject {
   @Published var keyed = false
   /// The pin in the head: to the desktop, or off it and back to the menu bar.
   var onPlace: ((DeskPlace) -> Void)?
-  /// Counts the times the panel asked to be looked at: each one ripples across it.
-  @Published var ripple = 0
+  /// Counts the times the panel asked to be looked at: each one glints across it.
+  @Published var glint = 0
   /// Called up over the windows: its glass is frosted there, as text behind clear glass would show through.
   @Published var raised = false
 
@@ -1085,13 +1085,13 @@ struct DeskView: View {
           }
           .padding(pad)
           .frame(width: size.width, height: size.height, alignment: .top)
-          .environment(\.wave, Wave(count: model.ripple, middle: CGPoint(x: size.width / 2, y: size.height / 2), reach: hypot(size.width, size.height) * 0.55))
-          .coordinateSpace(.named(Wave.space))
+          .environment(\.glint, Glint(count: model.glint, size: CGSize(width: size.width, height: size.height)))
+          .coordinateSpace(.named(Glint.space))
           .environment(\.raised, place == .desktop && model.raised)
           .animation(.easeInOut(duration: 0.3), value: model.raised)
         }
-        // Asked to be looked at: the glass swells a little and settles, as a ring of light spreads across it.
-        .keyframeAnimator(initialValue: 1.0, trigger: model.ripple) { content, scale in
+        // Asked to be looked at: the glass swells a little and settles, as a glint crosses it.
+        .keyframeAnimator(initialValue: 1.0, trigger: model.glint) { content, scale in
           content.scaleEffect(scale)
         } keyframes: { _ in
           KeyframeTrack {
@@ -1300,7 +1300,7 @@ private struct IncomingView: View {
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .padding(14)
-    .rippling(in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+    .glinting(in: RoundedRectangle(cornerRadius: 26, style: .continuous))
     .glassEffect(.regular.tint(.accentColor.opacity(incoming.phase == .done ? 0.32 : 0.18)).interactive(), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
   }
 
@@ -1372,30 +1372,32 @@ private struct IncomingView: View {
   }
 }
 
-/// A ripple across the panel each time it asks to be looked at: two rings of light from its middle, the second
-/// fainter and a little later, spreading past its edges as they fade. Each piece of glass shows the part of the
-/// rings that crosses it, so the light runs through the glass and not over the desktop between the pieces.
-struct Wave: Equatable {
+/// A glint across the panel each time it asks to be looked at: one soft band of light, slanted, crossing
+/// from its top left to its bottom right as light runs over glass, brightest where it catches the edges.
+/// Every piece of glass shows the part of the band that crosses it, measured in the panel's space, so the
+/// pieces light up together and nothing is drawn on the desktop between them.
+struct Glint: Equatable {
   static let space = "desk"
-  static let duration: TimeInterval = 1.25
+  static let duration: TimeInterval = 1.1
+  /// The band's slant: it runs along this direction, 25 degrees below the horizontal.
+  static let along = CGVector(dx: cos(25 * Double.pi / 180), dy: sin(25 * Double.pi / 180))
   var count = 0
-  var middle = CGPoint.zero
-  var reach: CGFloat = 0
+  var size = CGSize.zero
 }
 
 extension EnvironmentValues {
-  @Entry var wave = Wave()
+  @Entry var glint = Glint()
   /// The panel is over the windows (`DeskModel.raised`).
   @Entry var raised = false
 }
 
 extension View {
-  /// The panel's ripple, on a piece of glass of this shape.
-  func rippling<S: Shape>(in shape: S) -> some View {
-    overlay { WaveLight().clipShape(shape).allowsHitTesting(false) }
+  /// The panel's glint, on a piece of glass of this shape.
+  func glinting<S: Shape>(in shape: S) -> some View {
+    overlay { GlintLight(shape: shape).clipShape(shape).allowsHitTesting(false) }
   }
 
-  /// One of the panel's pieces of glass, rippling with it: clear on the desktop, where the wallpaper is behind
+  /// One of the panel's pieces of glass, glinting with it: clear on the desktop, where the wallpaper is behind
   /// it; the system's regular, frosted glass over the windows, so their text does not show through its own.
   @available(macOS 26.0, *)
   func pane<S: Shape>(in shape: S, interactive: Bool = false) -> some View {
@@ -1411,40 +1413,50 @@ private struct Pane<S: Shape>: ViewModifier {
 
   func body(content: Content) -> some View {
     let glass: Glass = raised ? .regular : .clear
-    content.rippling(in: shape).glassEffect(interactive ? glass.interactive() : glass, in: shape)
+    content.glinting(in: shape).glassEffect(interactive ? glass.interactive() : glass, in: shape)
   }
 }
 
-private struct WaveLight: View {
-  @Environment(\.wave) private var wave
+private struct GlintLight<S: Shape>: View {
+  let shape: S
+  @Environment(\.glint) private var glint
+  @Environment(\.colorScheme) private var scheme
   @State private var start: Date?
 
   var body: some View {
     TimelineView(.animation(paused: start == nil)) { context in
       GeometryReader { geo in
-        let frame = geo.frame(in: .named(Wave.space))
-        Canvas { g, _ in
+        let frame = geo.frame(in: .named(Glint.space))
+        Canvas { g, size in
           guard let start else { return }
-          let t = context.date.timeIntervalSince(start)
-          let middle = CGPoint(x: wave.middle.x - frame.minX, y: wave.middle.y - frame.minY)
-          for (delay, strength) in [(0.0, 1.0), (0.2, 0.55)] {
-            let p = (t - delay) / Wave.duration
-            guard p > 0, p < 1 else { continue }
-            let r = wave.reach * (0.06 + 0.94 * (1 - pow(1 - p, 2)))
-            let ring = Path(ellipseIn: CGRect(x: middle.x - r, y: middle.y - r, width: 2 * r, height: 2 * r))
-            let fade = (1 - p) * strength
-            var glow = g
-            glow.addFilter(.blur(radius: 6))
-            glow.stroke(ring, with: .color(.white.opacity(0.35 * fade)), lineWidth: 10 * (1 - p) + 2)
-            g.stroke(ring, with: .color(.accentColor.opacity(0.55 * fade)), lineWidth: 1.2)
+          let p = min(1, context.date.timeIntervalSince(start) / Glint.duration)
+          let eased = p * p * (3 - 2 * p)
+          let along = Glint.along
+          // How far the panel reaches along the slant, and the band's half width on it.
+          let span = glint.size.width * along.dx + glint.size.height * along.dy
+          let half = max(56, span * 0.15)
+          let at = -half + (span + 2 * half) * eased
+          let mid = CGPoint(x: along.dx * at - frame.minX, y: along.dy * at - frame.minY)
+          let from = CGPoint(x: mid.x - along.dx * half, y: mid.y - along.dy * half)
+          let to = CGPoint(x: mid.x + along.dx * half, y: mid.y + along.dy * half)
+          let strength = sin(Double.pi * p)
+          let dark = scheme == .dark
+          let band = { (peak: Double) in
+            GraphicsContext.Shading.linearGradient(
+              Gradient(stops: [.init(color: .white.opacity(0), location: 0), .init(color: .white.opacity(peak * strength), location: 0.5), .init(color: .white.opacity(0), location: 1)]),
+              startPoint: from, endPoint: to)
           }
+          var light = g
+          if dark { light.blendMode = .plusLighter }
+          light.fill(Path(CGRect(origin: .zero, size: size)), with: band(dark ? 0.10 : 0.22))
+          light.stroke(shape.path(in: CGRect(origin: .zero, size: size).insetBy(dx: 0.75, dy: 0.75)), with: band(dark ? 0.75 : 0.95), lineWidth: 1.5)
         }
       }
     }
-    .onChange(of: wave.count) {
+    .onChange(of: glint.count) {
       let now = Date.now
       start = now
-      DispatchQueue.main.asyncAfter(deadline: .now() + Wave.duration + 0.3) { if start == now { start = nil } }
+      DispatchQueue.main.asyncAfter(deadline: .now() + Glint.duration + 0.3) { if start == now { start = nil } }
     }
   }
 }
@@ -1513,7 +1525,7 @@ private struct OpenedView: View {
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .padding(8)
-    .rippling(in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+    .glinting(in: RoundedRectangle(cornerRadius: 26, style: .continuous))
     .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
     .animation(.easeOut(duration: 0.16), value: model.content?.word)
   }
