@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { once } from 'node:events'
 import { expect, it } from 'vitest'
@@ -61,17 +61,24 @@ it('adds a compact Codex action only after Skills records the actual thread', as
   const item = 'Pneuma Skills/Cafe/Coffee shop.pneuma-skills'
   const server = viewer(sb, lib)
   try {
-    const actions = () => sb.run(['show', 'item', '--path', item, '--library', lib, '--json']).json().blocks
+    const actions = (path = item) => sb.run(['show', 'item', '--path', path, '--library', lib, '--json']).json().blocks
       .find((block: { kind: string }) => block.kind === 'actions')?.actions ?? []
     const action = (target: string) => expect.objectContaining({ as: 'icon', call: expect.objectContaining({
-      command: 'session resume', args: { positional: [], flags: { source: ['path:' + item], target: [target] } },
+      command: 'session resume', args: { positional: [], flags: { source: [expect.stringMatching(/^revision:/)], target: [target] } },
     }) })
-    await expect.poll(actions, { timeout: 8000 }).toContainEqual(action('pneuma-skills.desktop'))
+    await expect.poll(() => actions(), { timeout: 8000 }).toContainEqual(action('pneuma-skills.desktop'))
     expect(actions()).not.toContainEqual(action('codex-desktop'))
     writeFileSync(state, JSON.stringify({ ...info, agentSessionId: thread }))
-    await expect.poll(actions, { timeout: 8000 }).toContainEqual(action('codex-desktop'))
+    await expect.poll(() => actions(), { timeout: 8000 }).toContainEqual(action('codex-desktop'))
     const provenance = sb.run(['inspect', item, '--library', lib, '--json']).json().provenance
     expect(provenance.references).toContainEqual({ namespace: 'codex/thread', id: thread })
+    const copy = join(tempDir(), 'copy')
+    cpSync(join(lib, item), copy, { recursive: true })
+    const elsewhere = 'Reimported.pneuma-skills'
+    sb.run(['put', copy, '--generated', '--to', elsewhere, '--library', lib, '--origin-ref',
+      JSON.stringify({ namespace: 'codex/thread', id: '737a938d-6c73-47b0-9528-651b63492853' })])
+    expect(actions(elsewhere)).not.toContainEqual(action('codex-desktop'))
+    expect(actions(elsewhere)).not.toContainEqual(action('pneuma-skills.desktop'))
   } finally { await server.stop() }
 })
 

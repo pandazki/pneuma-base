@@ -26,6 +26,10 @@ export interface WorkManifest {
   files: string[]
 }
 
+export function skillsReference(work: Pick<WorkManifest, 'sessionKey' | 'createdAt'>) {
+  return { namespace: 'pneuma-skills/session', id: work.createdAt ? work.sessionKey + '.' + Date.parse(work.createdAt) : work.sessionKey }
+}
+
 export const record = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every(v => typeof v === 'string')
 const optional = (value: unknown) => value === undefined || typeof value === 'string'

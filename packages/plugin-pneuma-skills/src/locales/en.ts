@@ -27,7 +27,6 @@ export default {
   "建议文件": "Suggested files",
   "关键决定": "Key decisions",
   "暂无作品预览": "No preview available",
-  "可在 Pneuma Skills 中打开原会话查看作品。": "Open the original session in Pneuma Skills to view this work.",
   "作品信息": "Work details",
   "无法读取作品信息": "Work information unavailable",
   "全部原始文件（{0} 个）": "All original files ({0})",

@@ -955,6 +955,7 @@ export default definePlugin({ contract: CONTRACT, name: pluginName('copy'), cogn
 | `list` | `items`（每项 `{ cell, note, actions }`，`note` 可以是 `null`） | `page`；项的 `about`：这一项是什么，说完整，界面放在格旁的 ⓘ 里，`show` 印在说明后面；项的 `aside`：这一行的第二格（`Cell`），画在行尾、动作和开关之前，一行，放不下时从中间截短，带 `copy` 时复制的按钮在悬停或聚焦时出现，比如一个条目的地址；`show` 印在格后面；项的 `toggle`：`{ on, action }`，这一项是一个开或关的设置，界面在行尾画一个开关，拨它就做 `action`（先问它的 `confirm`），所以 `action` 是把它拨到另一边的那个，`show` 印「已启用」或「已停用」和这个动作的命令 | 列表；窄处要路径完整时用它，不用表格。设置写成带 `toggle` 的项：格是名字（可带 `icon`），`note` 是一行短话 |
 | `timeline` | `entries`（每条 `{ at, title, lines, tag }`，`title` 是 `Cell`，`tag` 可以是 `null`） | 条目的 `actions`、`actor`（谁做的，`ActorMark` 或名字：界面在线上画它的记号，名字进悬停，`show` 印名字）；`page` | 时间线 |
 | `text` | `text`、`tone` | | 一段字 |
+| `view-tabs` | `label`、`selected`、`tabs: [{ key, label, link }]` | 同组条目的页签。选择时沿条目链接打开对应的主区或详情面板。 |
 | `media-gallery` | `items: [{ path, title, poster? }]`，媒体和封面用资料库内路径 | 可通过缩略图或键盘切换的媒体预览；文本界面列出各项名称和文件 |
 | `preview` | `path`（库内路径） | `file`（条目指着的资料库外的文件，见 3.6 的 `presents`） | 一个文件的预览 |
 | `actions` | `actions` | `head: true`：这一排是对整页说的，画在页头（条目面板里画在面板的头），按键在页上就做 | 一排动作 |

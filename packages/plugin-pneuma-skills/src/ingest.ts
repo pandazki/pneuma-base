@@ -6,10 +6,10 @@ import {
   type Library, type LibraryPath, type PluginContext,
 } from '@pneuma-base/kernel'
 import { tr } from './tr.js'
+import { skillsReference } from './work-manifest.js'
 import type { StagedWork, SkillsSession } from './source.js'
 
 export const NAME = pluginName('pneuma-skills')
-export const ORIGIN = 'pneuma-skills/session'
 const hash = (input: string) => createHash('sha256').update(input).digest('hex')
 
 function portableName(text: string) {
@@ -163,13 +163,12 @@ async function rememberSite(ctx: PluginContext, session: SkillsSession, work: St
 
 /** The ordinary put pipeline owns the copy, immutable provenance, replaced bytes and plugin notifications. */
 export async function collectWork(library: Library, home: string, session: SkillsSession, work: StagedWork): Promise<void> {
-  const id = work.metadata.createdAt ? session.sessionKey + '.' + Date.parse(work.metadata.createdAt) : session.sessionKey
-  const ref = { namespace: ORIGIN, id }
+  const ref = skillsReference(work.metadata)
   const references = [ref]
   if (work.metadata.codexThreadId) references.push({ namespace: 'codex/thread', id: work.metadata.codexThreadId })
   const actor = { kind: 'agent' as const, name: work.metadata.backend || 'pneuma-skills', grant: null }
   const ctx = pluginContext(makeContext(library, actor, {
-    id, source: 'flag', cwd: session.workspace, machine: hostname(), transcript: null, references,
+    id: ref.id, source: 'flag', cwd: session.workspace, machine: hostname(), transcript: null, references,
   }, home), NAME)
   const linked = await binding(ctx, work.key).read()
   const title = label(work.metadata.title || work.metadata.contentSet || work.metadata.mode, 'Work')
@@ -181,7 +180,7 @@ export async function collectWork(library: Library, home: string, session: Skill
       async recover(candidate) {
         const [at] = await ctx.tools.what([candidate])
         const origin = await recordedProvenanceForPath(ctx, candidate, at?.entry?.token)
-        return origin?.kind === 'agent-generated' && origin.references.some(r => r.namespace === ORIGIN && r.id === ref.id)
+        return origin?.kind === 'agent-generated' && origin.references.some(r => r.namespace === ref.namespace && r.id === ref.id)
       },
     })
     path = parseLibraryPath(library.root, parent + '/' + name)
@@ -191,7 +190,7 @@ export async function collectWork(library: Library, home: string, session: Skill
   if (!at || (at.kind === 'none' && linked)) return // The owner removed this work.
   if (at.kind !== 'none') {
     const origin = await recordedProvenanceForPath(ctx, path, at.entry?.token)
-    if (origin?.kind !== 'agent-generated' || !origin.references.some((r) => r.namespace === ORIGIN && r.id === ref.id)) {
+    if (origin?.kind !== 'agent-generated' || !origin.references.some((r) => r.namespace === ref.namespace && r.id === ref.id)) {
       throw new Error(tr`资料库中的作品已被单独修改：${path}`)
     }
     if ((await provenanceVersion(ctx, origin.creationId))?.fingerprint === work.fingerprint) {

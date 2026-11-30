@@ -54,7 +54,7 @@ There is no release yet. Build the app from this repository ([Build from source]
 
 Open a library in the Mac app or with `pneuma-base view`. The built-in **Pneuma Skills** plugin collects work from local Skills sessions into **Files → Pneuma Skills**. It reads the Skills session registry, project session records, and the files named by those records or their checkpoints. Each project gets a folder, and quick sessions share **Quick Sessions**. Internal sessions such as Evolve and sessions without work are skipped. Changes are collected while the library is open. You can turn collection off in **Settings**.
 
-Select a work to browse it in the detail panel. Turn or jump to any slide, switch between saved site pages using tabs, or select a motion or media export in the thumbnail gallery. Expand **Work details** below the preview for its mode, project, and available handoff context. Double-click the work to browse the library's saved copy and original files. On the original Mac, choose **Continue in Pneuma Skills** to return to that session in a compatible Skills desktop app.
+Select a work to browse it in the detail panel. Turn or jump to any slide, switch between Webcraft sites in the project and pages within a site using tabs, or select a motion or media export in the thumbnail gallery. Expand **Work details** below the preview for its mode, project, and available handoff context. Double-click the work to browse the library's saved copy and original files. On the original Mac, the toolbar icons open the session in a compatible Pneuma Skills desktop app or its recorded thread in Codex. Hover or focus an icon to see its destination.
 
 ## Use the command line
 

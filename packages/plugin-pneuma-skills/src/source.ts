@@ -600,10 +600,17 @@ export async function stageSkillsSession(session: SkillsSession, temporaryRoot: 
       hashes = packed.hashes
       archive = packed.archive
     }
-    const manifestFile = posix.join(contentRoot ?? '', 'manifest.json')
-    const manifest = files.includes(manifestFile) ? record(await optionalJson(join(source, 'content', manifestFile), 1024 * 1024)) : {}
+    const nativeManifest = Object.hasOwn(marker, session.mode) ? marker[session.mode] : undefined
+    const candidates = ['manifest.json']
+    if (nativeManifest?.endsWith('.json') && nativeManifest !== 'manifest.json') candidates.push(nativeManifest)
+    let workTitle: string | undefined
+    for (const name of candidates) {
+      const file = posix.join(contentRoot ?? '', name)
+      if (files.includes(file)) workTitle = field(record(await optionalJson(join(source, 'content', file), 32 * 1024 * 1024)), 'title')
+      if (workTitle) break
+    }
     const metadata: WorkManifest = {
-      version: 1, sessionKey: session.sessionKey, mode: session.mode, title: field(manifest, 'title') ?? (entryFile ? basename(entryFile, extname(entryFile)) : set || title),
+      version: 1, sessionKey: session.sessionKey, mode: session.mode, title: workTitle ?? (entryFile ? basename(entryFile, extname(entryFile)) : set || title),
       sessionTitle: title, entryFile, contentRoot, contentSet: prefix || undefined, project: session.project, backend, codexThreadId,
       description, sourceSessionId: field(info, 'sourceSessionId') ?? (handoff && field(h, 'source_session_id')),
       createdAt: birth === null ? undefined : new Date(birth).toISOString(),

@@ -16,12 +16,12 @@ test('selecting a work previews it in place and keeps its session details folded
   write(deck, 'content/draft.html', '<h1>Unlisted draft</h1>')
   const site = tempDir()
   write(site, 'work.json', JSON.stringify({ version: 1, sessionKey: 'e'.repeat(64), title: 'Exhibition', mode: 'webcraft',
-    files: ['manifest.json', 'about.html', 'index.html', 'components/footer.html'], entryFile: 'index.html' }))
+    files: ['manifest.json', 'exhibits/about.html', 'index.html', 'components/footer.html'], entryFile: 'index.html' }))
   write(site, 'content/manifest.json', JSON.stringify({ pages: [{ file: 'index.html', title: 'Welcome' }] }))
-  write(site, 'content/index.html', '<h1>Exhibition home</h1><a href="about.html">Meet the artist</a>')
+  write(site, 'content/index.html', '<h1>Exhibition home</h1><a href="exhibits/about.html">Meet the artist</a>')
   write(site, 'content/components/footer.html', '<footer>Page footer</footer>')
-  write(site, 'content/about.html', '<h1>About the artist</h1>')
-  pb.run(['put', deck, '--to', 'deck.pneuma-skills', '--generated', '--library', lib])
+  write(site, 'content/exhibits/about.html', '<h1>About the artist</h1>')
+  pb.run(['put', deck, '--to', 'deck.pneuma-skills', '--generated', '--origin-ref', JSON.stringify({ namespace: 'pneuma-skills/session', id: 'd'.repeat(64) }), '--library', lib])
   pb.run(['put', site, '--to', 'site.pneuma-skills', '--generated', '--library', lib])
   const { url } = await pb.view(lib)
   const resumes: string[] = []
@@ -72,7 +72,7 @@ test('selecting a work previews it in place and keeps its session details folded
   await page.goBack()
   await expect(page.getByRole('main').getByText('site.pneuma-skills', { exact: true })).toBeVisible()
   await expect(frame.getByRole('heading')).toHaveText('Exhibition home')
-  await page.goto(url + '#view=pneuma-skills.work&view.path=site.pneuma-skills&view.file=about.html')
+  await page.goto(url + '#view=pneuma-skills.work&view.path=site.pneuma-skills&view.file=exhibits/about.html')
   await expect(page.getByRole('main').frameLocator('iframe').getByRole('heading')).toHaveText('About the artist')
   await expect(page.getByRole('tablist', { name: '网站页面' })).toHaveCount(0)
   expect(resumes).toEqual([])
@@ -92,7 +92,7 @@ test('an archived deck opens in manifest order, with its shared styling, image a
   write(work, 'content/assets/mark.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><circle cx="12" cy="12" r="12" fill="orange"/></svg>')
   write(work, 'content/slides/b.html', '<div class="slide"><img src="assets/mark.svg"><h1>Design review</h1></div>')
   write(work, 'content/slides/a.html', '<h1>Continue with the next iteration</h1>')
-  pb.run(['put', work, '--to', item, '--generated', '--library', lib])
+  pb.run(['put', work, '--to', item, '--generated', '--origin-ref', JSON.stringify({ namespace: 'pneuma-skills/session', id: 'a'.repeat(64) }), '--library', lib])
   rmSync(work, { recursive: true })
   const { url } = await pb.view(lib)
   await page.goto(url + '#view=files')
@@ -139,7 +139,7 @@ test('the item panel shows a native cover, text, or the original-session action 
   await expect(panel.getByText('Reference notes')).toBeVisible()
   await select('Scene')
   await expect(panel.getByText('暂无作品预览')).toBeVisible()
-  await expect(panel.getByRole('button', { name: '在 Pneuma Skills 中继续' })).toBeVisible()
+  await expect(panel.getByRole('button', { name: '在 Pneuma Skills 中继续' })).toHaveCount(0)
 })
 
 test('the saved web site runs its scripts and navigates to a second saved page', async ({ page, pb }) => {

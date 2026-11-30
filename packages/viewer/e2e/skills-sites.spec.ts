@@ -10,7 +10,7 @@ test('site tabs open the selected project work in place with its own pages, meta
     const work = tempDir()
     write(work, 'work.json', JSON.stringify({ version: 1, sessionKey: session.repeat(64), title, mode, project, files: ['index.html'], sessionTitle: title + ' session' }))
     write(work, 'content/index.html', '<h1>' + title + '</h1>')
-    pb.run(['put', work, '--to', group + '/' + file + '.pneuma-skills', '--generated', '--library', lib])
+    pb.run(['put', work, '--to', group + '/' + file + '.pneuma-skills', '--generated', '--origin-ref', JSON.stringify({ namespace: 'pneuma-skills/session', id: session.repeat(64) }), '--library', lib])
   }
   save(group, 'catalog', 'Photo catalog', 'a', 'webcraft', 'Exhibition')
   save(group, 'visitors', 'Visitor guide', 'b', 'webcraft', 'Exhibition')
@@ -36,7 +36,9 @@ test('site tabs open the selected project work in place with its own pages, meta
   await page.route('**/api/call', route => route.fulfill({ json: { tone: 'good', result: {}, text: 'ok' } }))
   const resume = page.waitForRequest(r => r.url().endsWith('/api/call') && r.postData()?.includes('session resume') === true)
   await panel.getByRole('button', { name: '在 Pneuma Skills 中继续' }).click()
-  expect((await resume).postDataJSON().call.args.flags.source).toEqual(['path:' + picked])
+  const [source] = (await resume).postDataJSON().call.args.flags.source
+  expect(source.startsWith('revision:')).toBe(true)
+  expect(JSON.parse(source.slice('revision:'.length))).toEqual([picked, expect.any(String)])
   await page.goto(url + '#view=pneuma-skills.work&view.path=' + encodeURIComponent(picked))
   const main = page.getByRole('main')
   await main.getByRole('tablist', { name: '站点' }).getByRole('tab', { name: 'Photo catalog' }).click()

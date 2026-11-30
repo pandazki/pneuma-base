@@ -1,8 +1,8 @@
-import { isFailure, pageOfList, pagingOf, type Action, type Block, type LibraryPath, type Link, type Plugin, type PluginContext, type ViewAnswer } from '@pneuma-base/kernel'
+import { isFailure, recordedProvenanceForPath, pageOfList, pagingOf, type Action, type Block, type LibraryPath, type Link, type Plugin, type PluginContext, type ViewAnswer } from '@pneuma-base/kernel'
 import { tr } from './tr.js'
 import { galleryItems } from './gallery.js'
 import { siteTabs } from './site-tabs.js'
-import { isWorkManifest, record, type WorkManifest } from './work-manifest.js'
+import { isWorkManifest, record, skillsReference, type WorkManifest } from './work-manifest.js'
 
 const SUFFIX = '.pneuma-skills'
 const VIEW = 'pneuma-skills.work'
@@ -24,13 +24,22 @@ async function workAt(ctx: PluginContext, path: LibraryPath) {
   return f && isWorkManifest(f.data) ? { work: f.data, revision: f.token } : null
 }
 
-function openActions(path: LibraryPath, work: WorkManifest): Action[] {
+async function openActions(ctx: PluginContext, path: LibraryPath, work: WorkManifest): Promise<Action[]> {
+  const origin = await recordedProvenanceForPath(ctx, path)
+  if (origin?.kind !== 'agent-generated') return []
+  const source = 'revision:' + JSON.stringify([path, origin.creationId])
+  const matches = (namespace: string, id: string) => {
+    const refs = origin.references.filter(ref => ref.namespace === namespace)
+    return refs.length === 1 && refs[0]?.id === id
+  }
+  const skills = skillsReference(work)
+  if (!matches(skills.namespace, skills.id)) return []
   const open = (client: string, label: string, icon: 'layers' | 'code'): Action => ({
     label, as: 'icon', icon, tone: 'default', inputs: [], confirm: null,
-    call: { face: 'owner', command: 'session resume', args: { positional: [], flags: { source: [`path:${path}`], target: [client] } } },
+    call: { face: 'owner', command: 'session resume', args: { positional: [], flags: { source: [source], target: [client] } } },
   })
   const actions = [open(CLIENT, tr`在 Pneuma Skills 中继续`, 'layers')]
-  if (work.codexThreadId) actions.push(open('codex-desktop', tr`在 Codex 中打开原对话`, 'code'))
+  if (work.codexThreadId && matches('codex/thread', work.codexThreadId)) actions.push(open('codex-desktop', tr`在 Codex 中打开原对话`, 'code'))
   return actions
 }
 
@@ -64,7 +73,7 @@ async function pagesOf(ctx: PluginContext, path: LibraryPath, work: WorkManifest
   if (pages.length && !site) return pages
   const remaining = [...files].filter(file => {
     const local = file.slice(prefix.length)
-    return !site || file === work.entryFile || (!local.startsWith('_') && (!local.includes('/') || local.startsWith('pages/')))
+    return !site || file === work.entryFile || !/(?:^|\/)(?:_[^/]*|components|partials|templates)(?:\/|$)/i.test(local)
   })
   const index = remaining.find(file => /^index\.html?$/i.test(file.slice(prefix.length)))
   if (index) pages.push({ file: index, title: work.title })
@@ -118,7 +127,7 @@ async function workPreview(ctx: PluginContext, path: LibraryPath, { work, revisi
 }
 
 function unavailablePreview(): Block {
-  return { kind: 'empty', title: tr`暂无作品预览`, hint: tr`可在 Pneuma Skills 中打开原会话查看作品。` }
+  return { kind: 'empty', title: tr`暂无作品预览`, hint: null }
 }
 
 function workInfo(work: WorkManifest): Block {
@@ -136,7 +145,7 @@ async function workView(ctx: PluginContext, params: Record<string, string>, size
   const { work } = found
   const selected = params.file && work.files.includes(params.file) ? params.file : null
   const blocks: Block[] = [
-    { kind: 'actions', head: true, actions: openActions(path, work) },
+    { kind: 'actions', head: true, actions: await openActions(ctx, path, work) },
     ...await siteTabs(ctx, path, work, 'main', peer => workAt(ctx, peer)),
     await workPreview(ctx, path, found, { kind: 'work', file: selected }),
     workInfo(work),
@@ -169,7 +178,7 @@ export const presentation = {
   async onItemView(path, ctx) {
     const found = await workAt(ctx, path)
     if (!found) return null
-    return { title: found.work.title, actions: openActions(path, found.work), blocks: [
+    return { title: found.work.title, actions: await openActions(ctx, path, found.work), blocks: [
       ...await siteTabs(ctx, path, found.work, 'panel', peer => workAt(ctx, peer)),
       await workPreview(ctx, path, found, { kind: 'panel' }),
       workInfo(found.work),
