@@ -4,8 +4,8 @@
 import { createHash } from 'node:crypto'
 import { readdir, realpath, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { basename, isAbsolute, relative, resolve, sep } from 'node:path'
-import { instant, PNEUMA_BASE_VERSION } from '@pneuma-base/kernel'
+import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { instant, PNEUMA_BASE_VERSION, type Instant } from '@pneuma-base/kernel'
 import type { LinkKind, Seen } from './model.js'
 import { tr } from './tr.js'
 
@@ -137,4 +137,32 @@ async function lookFolder(dir: string): Promise<Look> {
   )
   const state = `level:${sha256([...shown, ...names.slice(FOLDER_ENTRIES)].join('\n'))}`
   return { seen: { at: instant(Date.now()), state, entries: names.length }, title: basename(dir) }
+}
+
+export type FolderEntry = { name: string; dir: boolean; size: number | null; modified: Instant | null }
+
+/** How many entries of one level of a folder link's target a page lists. */
+export const LISTED = 200
+
+/**
+ * One level of a folder link's target, read only: `sub`, a folder in it named by its parts, or the
+ * target itself. The first LISTED entries by name, folders first, and how many there are. Null when it
+ * cannot be read, or `sub` leads outside the target.
+ */
+export async function folderLevel(target: string, sub: string): Promise<{ entries: FolderEntry[]; total: number } | null> {
+  const parts = sub === '' ? [] : sub.split('/')
+  if (parts.some((p) => p === '' || p === '.' || p === '..')) return null
+  const root = await realpath(target).catch(() => null)
+  const dir = root === null ? null : await realpath(join(root, ...parts)).catch(() => null)
+  if (root === null || dir === null || (dir !== root && !dir.startsWith(`${root}${sep}`))) return null
+  const all = await readdir(dir, { withFileTypes: true }).catch(() => null)
+  if (all === null) return null
+  const sorted = all.filter((e) => !e.name.startsWith('.')).sort((a, b) => Number(b.isDirectory()) - Number(a.isDirectory()) || a.name.localeCompare(b.name))
+  const entries = await Promise.all(
+    sorted.slice(0, LISTED).map(async (e): Promise<FolderEntry> => {
+      const s = await stat(join(dir, e.name)).catch(() => null)
+      return { name: e.name, dir: e.isDirectory(), size: s === null || e.isDirectory() ? null : s.size, modified: s === null ? null : instant(s.mtimeMs) }
+    }),
+  )
+  return { entries, total: sorted.length }
 }

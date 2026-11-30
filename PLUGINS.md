@@ -85,7 +85,7 @@ export default definePlugin({
 | 3.3 听一种「说」 | `statements`、`onSay` |
 | 3.4 加所有者命令 | `ownerCommands` |
 | 3.5 旁听和生命周期 | `observe`、`onPurged`、`onAdd`、`onRemove`、`openDirs`、`catchUp`、`registered` |
-| 3.6 加页面和条目面板里的一节，给首页添内容，问所有者 | `views`、`onView`、`onItemView`、`ui`、`onAsks` |
+| 3.6 加页面和条目面板里的一节，给首页添内容，问所有者 | `views`、`onView`、`onItemView`、`presents`、`ui`、`onAsks` |
 | 3.7 记自己的数据 | `storage`、`secrets` |
 
 ### 3.1 往说明里加一段：认知段
@@ -459,6 +459,8 @@ export default definePlugin({
 - 管理用的页声明 `ownerOnly: true`：在 agent 的会话里以 `agent-session` 拒绝，话和只给所有者的命令被拒时一样；别的页两边一样。
 - `trail` 是从根起的一串 `Crumb`，页是一层层的文件夹时给：界面画成路径栏，代替标题和副标题，`show` 印上一层。
 - `open` 是一个开在面板里的链接（`target: 'panel'`），比如列表的第一行：界面打开这一页、面板关着、窗口放得下页和面板时，在面板里打开它，每到这一页一次；`show` 不印它。不是开在面板里的链接被去掉，记成问题。
+
+**自己的一种条目。** 一个插件可以认领名字以某个后缀结尾的带标记的目录，在 `presents` 里声明，每项 `{ suffix, icon, view, add? }`，例如链接插件的 `{ suffix: '.link', icon: 'link', view: 'link.item' }`。文件页、归档页和条目面板给这种目录画 `icon`，不标项数；页里双击或打开它，主面板显示插件的页 `view`，参数 `path` 是它的库内路径；条目面板里，这个插件 `onItemView` 的一节排在最前，代替目录的第一层。`add(dir)` 答一列动作，作为图标按钮放在文件页头上「从本机添加」的旁边，`dir` 是当前文件夹，在根目录时是 null。几个插件认领同一个后缀时，配置里靠前的算数。溯源插件给桌面面板的「在主窗口中打开」也用 `view`。
 
 **条目面板里的一节。** 一个条目在右侧面板打开时，内核按配置次序调每个插件的 `onItemView(路径, ctx, 面板)`。`面板` 是 `{ params, size }`：面板的参数和一页几行，节里的长列表按它分页（`Paging`，`target: 'panel'`，各用一个 `name`）。答的 `{ title, blocks, actions? }` 盖上插件名，排在内核的头一行之后、文件的内容和事实之前；答 `null` 就没有这一节。`actions` 是对这个条目的动作，不放在节里，并进面板的头，排在归档和移动之后，照 4.4 的 `Action` 画：`as: 'primary'` 的是面板唯一的主按钮。路径上没有条目也调；只在归档区的条目，路径是 `_archive/…`；内核自己的文件不调。带标记的目录的面板列出里面的文件，每个文件也有自己的面板：这时 `onItemView` 拿到那个文件的库内路径，比如 `site/index.html`；面板里没有归档按钮，因为目录只能整个归档。
 
@@ -1511,6 +1513,7 @@ pneuma-base plugin uninstall marks
 | `statements` | 列表，每项是不空的文字，不重复 |
 | `ownerCommands` | 列表，每项有文字的 `summary`、真假的 `destructive` 和 `ownerOnly`、函数 `run`，`readOnly` 和 `setup` 没有或是真假，`askable` 没有或是 `false`，名字以 `<插件名> ` 开头、不是内核的命令、不重复，参数表合 4.3，`act` 合 3.4 |
 | `views` | 没有，或列表，每项 `{ id, title, icon, nav, filters }`，可以带 `ownerOnly`、`home` 和 `desk`（真假）、`with`（文字），`title` 和 `icon` 是文字，`nav` 是真假，`filters` 是列表，`id` 以 `<插件名>.` 开头、不重复 |
+| `presents` | 没有，或列表，每项 `{ suffix, icon, view }`，可以带 `add`（函数），`suffix` 是以点开头的文字，`view` 是它自己的一个视图的 `id` |
 | `secrets` | 没有，或列表，每项 `{ name, description }`，可以带 `title`（文字）和 `optional`（真假），`name` 合 `SECRET_NAME`，不重复 |
 | 钩子 | 给了的都是函数；`onDescribe` 只和不是 `null` 的 `cognition` 一起 |
 

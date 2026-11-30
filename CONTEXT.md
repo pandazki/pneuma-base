@@ -135,7 +135,7 @@ Pneuma Base 要给 agent 的是最基础的那个心智：**我有一个自己�
 
 ## 6. 做到哪了
 
-- **做成了的**：六个动词加 `start`、`ask`、`show`；主人和 agent 的门；请求；配对和本机的指引端点；一步接上 Claude Code、Codex、Cursor、Claude Desktop；MCP（命令和 URL 两种接法）；插件标准第 2 版和脚手架；首页、库、活动、统计、场景、Agent、配置各页，处处分页；Mac 应用（液态玻璃的托盘和桌面面板、拖放、文件监听、第一次启动）；存储提供者的登记和安装；部署从页面上用（连接本机检测到的 PneumaSpace，发布和取消发布条目）；应用上的文字统一成一套用词，认得出的 Agent 用官方图标；整个产品说简体中文、日本語、English 三种语言，在 Mac 应用的设置里选（`ARCHITECTURE.md`「语言」，用词表在 `docs/translating.md`）。
+- **做成了的**：六个动词加 `start`、`ask`、`show`；主人和 agent 的门；请求；配对和本机的指引端点；一步接上 Claude Code、Codex、Cursor、Claude Desktop；MCP（命令和 URL 两种接法）；插件标准第 2 版和脚手架；首页、库、活动、统计、场景、Agent、配置各页，处处分页；Mac 应用（液态玻璃的托盘和桌面面板、拖放、文件监听、第一次启动）；存储提供者的登记和安装；部署从页面上用（连接本机检测到的 PneumaSpace，发布和取消发布条目）；应用上的文字统一成一套用词，认得出的 Agent 用官方图标；链接（收藏网页和接入本机文件夹，内容留在原处，Agent 写摘要和快照，页面上能添加和查看）；整个产品说简体中文、日本語、English 三种语言，在 Mac 应用的设置里选（`ARCHITECTURE.md`「语言」，用词表在 `docs/translating.md`）。
 - **地基**：2026-11-26 到 27 按新架构从存储到界面重做了一遍。实测：一个只登记了一篇笔记、里面克隆了 React 仓库并装好依赖的库（86,161 个文件），agent 的一次 `start` 从 11 秒、6.9 MB 输出，到 0.12 秒、不到 2 KB，和空库一样。
 - **只做了 Apple 芯片的 Mac。**
 - **还没做的**：签名和公证（要 Apple 开发者证书）；发布到 Homebrew、npm（GitHub Release 由推版本标签时的 CI 打包发布，见 `TESTING.md`）；第二种存储（对象存储）；Windows、Linux、Intel 的 Mac；每条命令约 0.1 秒的启动底；应用里去掉自带的 Node。

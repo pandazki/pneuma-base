@@ -349,3 +349,7 @@ html[data-window='inactive'] .tile[aria-selected='true'] .tile-name {
   width: 96px;
   height: 96px;
 }
+/* A directory item a plugin presents draws its kind's icon, as thin as the type icons. */
+.tile-icon-kind {
+  stroke-width: 1.25;
+}

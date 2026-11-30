@@ -11,6 +11,7 @@ import { createPortal } from 'react-dom'
 import { api } from './api'
 import { BlockView } from './blocks'
 import { Menu, type MenuEntry } from './controls'
+import { ViewIcon } from './icons'
 import { useEnv } from './env'
 import { IN_SHELL, tellShell, type MenuItem, type ShellCommand, type ShellFileEvent } from './shell'
 import { tr } from './tr'
@@ -20,10 +21,14 @@ type Placed = TableRow & { place: RowPlace }
 export const placed = (r: TableRow): r is Placed => r.place !== undefined
 const isItem = (r: Placed) => r.place.kind === 'file' || r.place.kind === 'bundle'
 const isFolder = (r: Placed) => r.place.kind === 'open' || r.place.kind === 'closed'
-/** Where a folder, or a directory registered as one item, opens in the page: its own level, in the archive's page when it is archived; null for a file. */
+/**
+ * Where a folder, or a directory registered as one item, opens in the page: the view of the plugin that
+ * presents it, else its own level, in the archive's page when it is archived; null for a file.
+ */
 const inside = (r: Placed): Link | null => {
   if (isFolder(r)) return r.link
   if (r.place.kind !== 'bundle') return null
+  if (r.place.opens) return r.place.opens
   return { view: r.place.path.startsWith('_archive/') ? 'archive' : 'files', params: { dir: r.place.path }, target: 'main' }
 }
 const baseName = (path: string) => path.slice(path.lastIndexOf('/') + 1)
@@ -116,8 +121,9 @@ const KINDS: [RegExp, typeof File][] = [
   [/\.(js|mjs|ts|tsx|jsx|json|py|rs|go|swift|c|h|cpp|java|rb|sh|html?|css|ya?ml|toml|xml)$/i, FileCode],
 ]
 
-/** The icon a page draws for a place by its kind and name, where no thumbnail is. */
-function TypeIcon({ place }: { place: RowPlace }) {
+/** The icon a page draws for a place by its kind and name, where no thumbnail is; a directory item a plugin presents, by the icon its kind has. */
+function TypeIcon({ place, icon }: { place: RowPlace; icon?: string | undefined }) {
+  if (place.opens && icon) return <ViewIcon name={icon} className="tile-icon tile-icon-kind" />
   const Icon = place.kind === 'bundle' ? Package : place.kind === 'open' || place.kind === 'closed' ? Folder : (KINDS.find(([re]) => re.test(place.path))?.[1] ?? File)
   return <Icon className="tile-icon" strokeWidth={1.25} aria-hidden />
 }
@@ -127,7 +133,7 @@ function TypeIcon({ place }: { place: RowPlace }) {
  * in view; in a browser an image itself, through the file route, and an icon by type for the rest. A
  * directory item shows its mark; a placeholder never has its content read.
  */
-function TileArt({ place }: { place: RowPlace }) {
+function TileArt({ place, icon }: { place: RowPlace; icon?: string | undefined }) {
   const [ref, visible] = useVisible()
   const key = thumbKey(place.path, place.token)
   const src = useSyncExternalStore(subscribe, () => thumbs.get(key) ?? null)
@@ -138,7 +144,7 @@ function TileArt({ place }: { place: RowPlace }) {
   const shown = IN_SHELL ? src : image
   return (
     <span ref={ref} className="tile-art" data-kind={place.kind}>
-      {shown ? <img src={shown} alt="" draggable={false} decoding="async" /> : <TypeIcon place={place} />}
+      {shown ? <img src={shown} alt="" draggable={false} decoding="async" /> : <TypeIcon place={place} icon={icon} />}
     </span>
   )
 }
@@ -168,7 +174,7 @@ function QuickView({ row, onClose, onArrow }: { row: Placed; onClose(): void; on
             <X strokeWidth={2} aria-hidden />
           </button>
         </div>
-        <div className="quick-view-body">{row.place.kind === 'file' && !row.place.elsewhere ? <BlockView block={{ kind: 'preview', path: row.place.path }} /> : <TypeIcon place={row.place} />}</div>
+        <div className="quick-view-body">{row.place.kind === 'file' && !row.place.elsewhere ? <BlockView block={{ kind: 'preview', path: row.place.path }} /> : <TypeIcon place={row.place} icon={row.cells.name?.icon} />}</div>
       </div>
     </div>,
     document.body,
@@ -678,7 +684,7 @@ export function IconGrid({ block, files, pager }: { block: Table; files: Files; 
                   )
                 return (
                   <div key={row.key} className="tile" role="option" title={name} {...files.itemProps(row)}>
-                    <TileArt place={row.place} />
+                    <TileArt place={row.place} icon={row.cells.name?.icon} />
                     <Badges row={row} />
                     {files.renaming === row.key ? <RenameField name={baseName(row.place.path)} onDone={files.rename} /> : <span className="tile-name">{name}</span>}
                   </div>

@@ -540,6 +540,7 @@ export default {
   "cognition 既不是 null 也不是 { title, text }": "cognition が null でも { title, text } でもありません",
   "storage 的每一项须为 { dir, kind: 'body' | 'cache' }": "storage の各項目は { dir, kind: 'body' | 'cache' } である必要があります",
   "statements 的每一项须为非空字符串": "statements の各項目は空でない文字列である必要があります",
+  "presents 的每一项须为 { suffix, icon, view }，可带函数 add；suffix 须以点开头、不含 /，view 须是它自己的一个视图": "presents の各項目は { suffix, icon, view } でなければなりません（関数 add は任意）。suffix はドットで始まり / を含まず、view は自分のビューのいずれかでなければなりません",
   "secrets 的每一项须为 { name, description }，可带字符串 title 和 optional: true 或 false；name 须以小写字母开头，仅含小写字母、数字和连字符": "secrets の各項目は { name, description } である必要があり、文字列の title と optional: true または false を付けられます。name は小文字の英字で始まり、小文字の英字、数字、ハイフンのみを含む必要があります",
   "{0} 不是函数": "{0} は関数ではありません",
   "onDescribe 的段落接在认知段之后，cognition 为 null 时不得声明 onDescribe": "onDescribe の段落は認知セクションの後に続くため、cognition が null の場合は onDescribe を宣言できません",
