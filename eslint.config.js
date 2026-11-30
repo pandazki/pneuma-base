@@ -141,7 +141,7 @@ const MAY_TOUCH_FILES = {
   'packages/kernel/src/storage.ts': 'the door itself: it starts the storage program and finds its binary',
   'packages/kernel/src/address.ts': "a library's address: the real path of the folder a caller names, and the folder init makes, before storage can answer for it",
   'packages/kernel/src/paths.ts': 'an absolute path a caller wrote, resolved through links to the library path it names; a path already under the root is taken as written',
-  'packages/kernel/src/outside.ts': "a put's source outside the library: its kind, size and sha256",
+  'packages/kernel/src/outside.ts': "a put's source outside the library: its kind, size and sha256; and a file an item points at outside the library, read for its page",
   'packages/kernel/src/cognition.ts': "the package's own texts",
   'packages/kernel/src/tool-log.ts': 'the log of what plugins ask storage, at a path outside every library a test harness names in PNEUMA_BASE_TOOL_LOG',
   'packages/kernel/src/probes.ts': "what plugins' probes found, a file per plugin in the library's cache under $PNEUMA_BASE_HOME",

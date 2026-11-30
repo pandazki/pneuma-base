@@ -8,7 +8,7 @@ import { extname, isAbsolute, join, normalize, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { dropEndpoint, libraryFile, LOCALE, openLibrary, PREFERRED_PORT, recordEndpoint, stopListening, stopProbes, type Env, type Instant, type PluginTable } from '@pneuma-base/kernel'
 import { agentRoutes, type McpEndpoint } from './agent.js'
-import { call, changes, init, passOf, save, state, stop, tableOf, view, type Served } from './api.js'
+import { call, changes, init, outside, passOf, save, state, stop, tableOf, view, type Served } from './api.js'
 import { addedStamp, pluginUiFile } from './files.js'
 import { readBody, sendJson, TooLarge } from './http.js'
 import { listenLoopback } from './listen.js'
@@ -134,6 +134,18 @@ async function sendLibraryFile(req: IncomingMessage, res: ServerResponse, served
   const file = await libraryFile(library.root, query.get('path') ?? '', { fetch: query.get('fetch') === '1' })
   if (!file) return sendJson(res, { status: 404, json: { error: 'no such file in the content or the archive' } })
   if (file.kind === 'elsewhere') return sendJson(res, { status: 409, json: { error: 'elsewhere', size: file.size } })
+  return sendFile(req, res, file)
+}
+
+/** A file an item points at outside the library, only as the plugin presenting the item resolves it. */
+async function sendOutsideFile(req: IncomingMessage, res: ServerResponse, served: Served, query: URLSearchParams): Promise<void> {
+  const file = await outside(served, query)
+  if (!file || file.kind !== 'file') return sendJson(res, { status: 404, json: { error: 'the item points at no such file' } })
+  return sendFile(req, res, file)
+}
+
+/** A file's bytes, a range of them when asked, read a chunk at a time and cut short when the file changes meanwhile. */
+async function sendFile(req: IncomingMessage, res: ServerResponse, file: { size: number; type: string; token: string; read(offset: number, length: number): Promise<{ data: Uint8Array; token: string } | null> }): Promise<void> {
   const range = rangeOf(req.headers.range, file.size)
   if (range === 'unsatisfiable') {
     res.writeHead(416, { 'content-range': `bytes */${file.size}` })
@@ -200,6 +212,8 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL, served: 
       return sendJson(res, stop(served, await readJson(req)))
     case 'GET /api/file':
       return sendLibraryFile(req, res, served, url.searchParams)
+    case 'GET /api/outside':
+      return sendOutsideFile(req, res, served, url.searchParams)
     case 'GET /api/rev':
       // Pairings are machine state, not the library's: the home page hears of one, and of the owner's decision, through the same stamp.
       return sendJson(res, { status: 200, json: { rev: `${await changes(served)}-${await addedStamp(join(served.home, 'pairings'))}` } })

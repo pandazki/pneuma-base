@@ -198,3 +198,16 @@ export async function reach(t: Target): Promise<ProbeResult> {
     return { ok: false, problem: (e as Error).name === 'TimeoutError' ? tr`${REACH_WAIT_MS / 1000} 秒内未响应` : cause ? tr`无法连接（${cause}）` : tr`无法连接` }
   }
 }
+
+/**
+ * The regular file `file` names inside a folder link's target, by its real path; null when it names
+ * none, or leads outside the target.
+ */
+export async function insideTarget(target: string, file: string): Promise<string | null> {
+  const parts = file.split('/')
+  if (parts.some((p) => p === '' || p === '.' || p === '..')) return null
+  const root = await realpath(target).catch(() => null)
+  const at = root === null ? null : await realpath(join(root, ...parts)).catch(() => null)
+  if (root === null || at === null || !at.startsWith(`${root}${sep}`)) return null
+  return (await stat(at).catch(() => null))?.isFile() ? at : null
+}

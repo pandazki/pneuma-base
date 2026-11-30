@@ -15,7 +15,7 @@ import {
 import { heard, refused, seenLine, summaryLine, written } from './answers.js'
 import { keptAlready, putLink, recordAt, type Change } from './bundle.js'
 import { LINK_COMMANDS } from './commands.js'
-import { localFile } from './look.js'
+import { insideTarget, localFile } from './look.js'
 import { isLinkPath, linkPath, SNAPSHOTS, SUFFIX, SUMMARY, summaryStale, type LinkRecord } from './model.js'
 import { recheck } from './recheck.js'
 import { kindTitle, lookAt, reachable, targetFor, titleFallback } from './targets.js'
@@ -104,6 +104,12 @@ async function probeTarget(path: LibraryPath, ctx: PluginContext): Promise<Probe
   return record === null ? { ok: true } : reachable(ctx, { kind: record.kind, target: record.target })
 }
 
+/** A file inside a folder link's target, for the page to show; a web link points at no file. */
+async function fileInTarget(path: LibraryPath, file: string, ctx: PluginContext): Promise<string | null> {
+  const record = await recordAt(ctx, path)
+  return record?.kind === 'folder' ? insideTarget(record.target, file) : null
+}
+
 /** 链接: items whose content stays where it is, a web page or a folder on this machine, with a summary and snapshots. */
 export const linkPlugin: Plugin = {
   contract: CONTRACT,
@@ -117,7 +123,7 @@ export const linkPlugin: Plugin = {
   statements: Object.keys(STATEMENTS),
   ownerCommands: LINK_COMMANDS,
   views: [ITEM_VIEW],
-  presents: [{ suffix: SUFFIX, icon: 'link', view: ITEM_VIEW.id, add: (dir) => [addAction(dir)] }],
+  presents: [{ suffix: SUFFIX, icon: 'link', view: ITEM_VIEW.id, add: (dir) => [addAction(dir)], file: fileInTarget }],
   probes: [{ name: 'target', applies: isLinkPath, every: 600, patience: 7, run: probeTarget }],
 
   /** The looks other enabled plugins offer, so an agent knows it can name one. */
@@ -146,7 +152,7 @@ export const linkPlugin: Plugin = {
   },
 
   async onView(req, ctx) {
-    const shown = await itemView(ctx, req.params.path ?? '', req.params.sub ?? '')
+    const shown = await itemView(ctx, req.params.path ?? '', req.params.sub ?? '', req.params.file ?? '')
     return shown ?? { title: tr`链接`, subtitle: req.params.path ?? null, blocks: [{ kind: 'empty', title: tr`不是链接`, hint: req.params.path ?? null }] }
   },
 

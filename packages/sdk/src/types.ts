@@ -737,7 +737,18 @@ export type TargetSeen = { state: string | null; title: string | null; problem?:
  */
 export type TargetLook = { readonly name: string; readonly title: string; accepts(target: string): boolean; look(target: string, ctx: PluginContext): Promise<TargetSeen> }
 
-export type PresentedKind = { readonly suffix: string; readonly icon: IconName; readonly view: string; readonly add?: (dir: LibraryPath | null) => Action[] }
+export type PresentedKind = {
+  readonly suffix: string
+  readonly icon: IconName
+  readonly view: string
+  readonly add?: (dir: LibraryPath | null) => Action[]
+  /**
+   * The absolute path of a file on this machine, outside the library, that the item at `path` points at
+   * as `file` (a path inside what it points at, such as a folder link's target), for the page to show;
+   * null when it points at no such file. The page reads it only through this answer.
+   */
+  readonly file?: (path: LibraryPath, file: string, ctx: PluginContext) => Promise<string | null>
+}
 
 // ---- the viewer face: read-only, sends no event ----
 // A view is a page the management UI shows: typed blocks, rendered without knowing which plugin
@@ -1021,7 +1032,9 @@ export type Step = { key: string; title: string; done: boolean; summary: string 
  * whose part it is, stamped by the kernel. `fields` with `line`: values that explain themselves, such
  * as who, when and in which scene, said as one line without their labels, which stay in the text form
  * and in each value's tooltip. `actions` with `head`: what can be done with what the whole page
- * shows, drawn in its head beside the title. `embed`: an outside http or https page in a sandboxed frame. `custom`: a page of the plugin's own, `entry`
+ * shows, drawn in its head beside the title. `preview`: the file at `path` drawn as it is; with `file`, the file
+ * that the item at `path` points at outside the library, by its path there, as the plugin presenting the item
+ * resolves it (`PresentedKind.file`). `embed`: an outside http or https page in a sandboxed frame. `custom`: a page of the plugin's own, `entry`
  * relative to its `ui` directory, sent `data` and the names of `actions`, which it may ask to run;
  * `text` says in words what the frame shows, for the command line, screen readers and the page
  * that failed to load; `plugin` is stamped by the kernel. `feed`, `asks`: `empty` is the one grey
@@ -1053,7 +1066,7 @@ export type Block =
   | { kind: 'list'; items: ListItem[]; page?: Paging }
   | { kind: 'timeline'; entries: { at: Instant; title: Cell; lines: string[]; tag: Tag | null; actions?: Action[]; actor?: ActorMark | string }[]; page?: Paging }
   | { kind: 'text'; text: string; tone: Tone }
-  | { kind: 'preview'; path: LibraryPath }
+  | { kind: 'preview'; path: LibraryPath; file?: string }
   | { kind: 'actions'; actions: Action[]; head?: true }
   | { kind: 'empty'; title: string; hint: string | null }
   | { kind: 'embed'; url: string; title: string; height: number }

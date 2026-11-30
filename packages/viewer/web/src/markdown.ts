@@ -36,8 +36,9 @@ const marked = new Marked(
   }),
 )
 
-/** The folder the Markdown being sanitized is in, for its relative links and pictures. */
+/** The folder the Markdown being sanitized is in, for its relative links and pictures, and how a picture beside it is read. */
 let folder = ''
+let pictureUrl: (path: string) => string = api.fileUrl
 
 // A link out of the library opens outside the page; one into it names the library file it points at.
 // A picture in the library is read through the file route.
@@ -57,18 +58,20 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
     if (/^(https?|data):/i.test(src)) return
     const path = resolvePath(folder, src)
     if (path === null) node.removeAttribute('src')
-    else node.setAttribute('src', api.fileUrl(path))
+    else node.setAttribute('src', pictureUrl(path))
   }
 })
 
-/** The Markdown of a file in `dir` as sanitized HTML. */
-export function render(source: string, dir: string): string {
+/** The Markdown of a file in `dir` as sanitized HTML; `urlOf` reads a picture it names, by its path beside the file. */
+export function render(source: string, dir: string, urlOf: (path: string) => string = api.fileUrl): string {
   folder = dir
+  pictureUrl = urlOf
   try {
     const html = marked.parse(source, { async: false })
     return DOMPurify.sanitize(html, { USE_PROFILES: { html: true, svg: true, mathMl: true }, ADD_ATTR: ['target'] })
   } finally {
     folder = ''
+    pictureUrl = api.fileUrl
   }
 }
 

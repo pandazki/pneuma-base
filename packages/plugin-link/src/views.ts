@@ -4,7 +4,7 @@
 import { isFailure, sizeText, type Action, type Block, type Cell, type ItemSection, type LibraryPath, type Link, type PluginContext, type Probed, type TableRow, type ViewAnswer, type ViewDecl } from '@pneuma-base/kernel'
 import { posix } from 'node:path'
 import { recordAt } from './bundle.js'
-import { folderLevel, LISTED } from './look.js'
+import { folderLevel, insideTarget, LISTED } from './look.js'
 import { SNAPSHOTS, SUMMARY, summaryStale, type LinkRecord } from './model.js'
 import { kindTitle } from './targets.js'
 import { tr } from './tr.js'
@@ -15,7 +15,7 @@ export const ITEM_VIEW: ViewDecl = { id: 'link.item', title: tr`链接`, icon: '
 const PAGE_SNAPSHOTS = 24
 const PANEL_SNAPSHOTS = 4
 
-const itemLink = (path: LibraryPath, sub?: string): Link => ({ view: ITEM_VIEW.id, params: { path, ...(sub ? { sub } : {}) }, target: 'main' })
+const itemLink = (path: LibraryPath, sub?: string, file?: string): Link => ({ view: ITEM_VIEW.id, params: { path, ...(sub ? { sub } : {}), ...(file ? { file } : {}) }, target: 'main' })
 
 /** `say link <path>`: looks at the target again and records a change. */
 const lookAgain = (path: LibraryPath): Action => ({
@@ -128,11 +128,12 @@ async function folderBlock(path: LibraryPath, r: LinkRecord, sub: string): Promi
     rows.push({ key: '..', cells: { name: { text: '../', mono: true, icon: 'corner-left-up', link: up }, size: { text: '' }, modified: { text: '' } }, link: up, actions: [] })
   }
   for (const e of level.entries) {
-    const link = e.dir ? itemLink(path, sub === '' ? e.name : `${sub}/${e.name}`) : null
+    const at = sub === '' ? e.name : `${sub}/${e.name}`
+    const link = e.dir ? itemLink(path, at) : itemLink(path, undefined, at)
     rows.push({
       key: e.name,
       cells: {
-        name: { text: e.dir ? `${e.name}/` : e.name, mono: true, icon: e.dir ? 'folder' : 'file', ...(link === null ? {} : { link }) },
+        name: { text: e.dir ? `${e.name}/` : e.name, mono: true, icon: e.dir ? 'folder' : 'file', link },
         size: { text: e.size === null ? '' : sizeText(e.size), muted: true },
         modified: e.modified === null ? { text: '' } : { text: e.modified, at: e.modified },
       },
@@ -146,12 +147,25 @@ async function folderBlock(path: LibraryPath, r: LinkRecord, sub: string): Promi
   return section(sub === '' ? tr`文件夹内容` : tr`文件夹内容：${sub}`, blocks, level.total)
 }
 
-/** The link's own page: its record, its summary, its snapshots, and a folder target's content. Null when `path` names no link. */
-export async function itemView(ctx: PluginContext, input: string, sub: string): Promise<ViewAnswer | null> {
+/** A file of a folder link's target, as its own page: where it is, the folder it lies in, and the file drawn as it is. */
+async function filePage(path: LibraryPath, r: LinkRecord, file: string): Promise<ViewAnswer> {
+  const at = await insideTarget(r.target, file)
+  const dir = posix.dirname(file) === '.' ? '' : posix.dirname(file)
+  const folder: Cell = { text: dir === '' ? r.title : `${r.title}/${dir}`, icon: 'folder', link: itemLink(path, dir) }
+  const blocks: Block[] =
+    at === null
+      ? [{ kind: 'text', tone: 'warn', text: tr`无法读取 ${posix.join(r.target, file)}。` }]
+      : [{ kind: 'fields', fields: [{ label: tr`位置`, value: { text: at, local: true, icon: 'file' } }, { label: tr`所在文件夹`, value: folder }] }, { kind: 'preview', path, file }]
+  return { title: posix.basename(file), subtitle: path, blocks }
+}
+
+/** The link's own page: its record, its summary, its snapshots, and a folder target's content; a file picked in that content is a page of its own. Null when `path` names no link. */
+export async function itemView(ctx: PluginContext, input: string, sub: string, file: string): Promise<ViewAnswer | null> {
   const r = await ctx.tools.resolve(input)
   const path = r === null ? null : (r.bundle ?? r.path)
   const record = path === null ? null : await recordAt(ctx, path)
   if (path === null || record === null) return null
+  if (record.kind === 'folder' && file !== '') return filePage(path, record, file)
   const live = ctx.tools.regionOf(path) === 'content'
   const snapshots = await snapshotsBlock(ctx, path, PAGE_SNAPSHOTS)
   const blocks: Block[] = [

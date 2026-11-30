@@ -464,7 +464,7 @@ export default definePlugin({
 - `trail` 是从根起的一串 `Crumb`，页是一层层的文件夹时给：界面画成路径栏，代替标题和副标题，`show` 印上一层。
 - `open` 是一个开在面板里的链接（`target: 'panel'`），比如列表的第一行：界面打开这一页、面板关着、窗口放得下页和面板时，在面板里打开它，每到这一页一次；`show` 不印它。不是开在面板里的链接被去掉，记成问题。
 
-**自己的一种条目。** 一个插件可以认领名字以某个后缀结尾的带标记的目录，在 `presents` 里声明，每项 `{ suffix, icon, view, add? }`，例如链接插件的 `{ suffix: '.link', icon: 'link', view: 'link.item' }`。文件页、归档页和条目面板给这种目录画 `icon`，不标项数；页里双击或打开它，主面板显示插件的页 `view`，参数 `path` 是它的库内路径；条目面板里，这个插件 `onItemView` 的一节排在最前，代替目录的第一层。`add(dir)` 答一列动作，作为图标按钮放在文件页头上「从本机添加」的旁边，`dir` 是当前文件夹，在根目录时是 null。几个插件认领同一个后缀时，配置里靠前的算数。溯源插件给桌面面板的「在主窗口中打开」也用 `view`。
+**自己的一种条目。** 一个插件可以认领名字以某个后缀结尾的带标记的目录，在 `presents` 里声明，每项 `{ suffix, icon, view, add? }`，例如链接插件的 `{ suffix: '.link', icon: 'link', view: 'link.item' }`。文件页、归档页和条目面板给这种目录画 `icon`，不标项数；页里双击或打开它，主面板显示插件的页 `view`，参数 `path` 是它的库内路径；条目面板里，这个插件 `onItemView` 的一节排在最前，代替目录的第一层。`add(dir)` 答一列动作，作为图标按钮放在文件页头上「从本机添加」的旁边，`dir` 是当前文件夹，在根目录时是 null。几个插件认领同一个后缀时，配置里靠前的算数。溯源插件给桌面面板的「在主窗口中打开」也用 `view`。这种条目指着资料库外的文件时（比如链接插件的文件夹链接），`file(path, file, ctx)` 答 `file` 这个名字对应的本机文件的绝对路径，不是时答 null；页上的 `preview` 块带上 `file`，就从这里取内容画出来，别的文件读不到。
 
 **条目面板里的一节。** 一个条目在右侧面板打开时，内核按配置次序调每个插件的 `onItemView(路径, ctx, 面板)`。`面板` 是 `{ params, size }`：面板的参数和一页几行，节里的长列表按它分页（`Paging`，`target: 'panel'`，各用一个 `name`）。答的 `{ title, blocks, actions? }` 盖上插件名，排在内核的头一行之后、文件的内容和事实之前；答 `null` 就没有这一节。`actions` 是对这个条目的动作，不放在节里，并进面板的头，排在归档和移动之后，照 4.4 的 `Action` 画：`as: 'primary'` 的是面板唯一的主按钮。路径上没有条目也调；只在归档区的条目，路径是 `_archive/…`；内核自己的文件不调。带标记的目录的面板列出里面的文件，每个文件也有自己的面板：这时 `onItemView` 拿到那个文件的库内路径，比如 `site/index.html`；面板里没有归档按钮，因为目录只能整个归档。
 
@@ -954,7 +954,7 @@ export default definePlugin({ contract: CONTRACT, name: pluginName('copy'), cogn
 | `list` | `items`（每项 `{ cell, note, actions }`，`note` 可以是 `null`） | `page`；项的 `about`：这一项是什么，说完整，界面放在格旁的 ⓘ 里，`show` 印在说明后面；项的 `aside`：这一行的第二格（`Cell`），画在行尾、动作和开关之前，一行，放不下时从中间截短，带 `copy` 时复制的按钮在悬停或聚焦时出现，比如一个条目的地址；`show` 印在格后面；项的 `toggle`：`{ on, action }`，这一项是一个开或关的设置，界面在行尾画一个开关，拨它就做 `action`（先问它的 `confirm`），所以 `action` 是把它拨到另一边的那个，`show` 印「已启用」或「已停用」和这个动作的命令 | 列表；窄处要路径完整时用它，不用表格。设置写成带 `toggle` 的项：格是名字（可带 `icon`），`note` 是一行短话 |
 | `timeline` | `entries`（每条 `{ at, title, lines, tag }`，`title` 是 `Cell`，`tag` 可以是 `null`） | 条目的 `actions`、`actor`（谁做的，`ActorMark` 或名字：界面在线上画它的记号，名字进悬停，`show` 印名字）；`page` | 时间线 |
 | `text` | `text`、`tone` | | 一段字 |
-| `preview` | `path`（库内路径） | | 一个文件的预览 |
+| `preview` | `path`（库内路径） | `file`（条目指着的资料库外的文件，见 3.6 的 `presents`） | 一个文件的预览 |
 | `actions` | `actions` | `head: true`：这一排是对整页说的，画在页头（条目面板里画在面板的头），按键在页上就做 | 一排动作 |
 | `empty` | `title`、`hint`（文字或 `null`） | | 空的状态 |
 | `embed` | `url`（http 或 https）、`title`、`height` | | 资料库外的一个页面，放在沙箱框架里，带「在新标签页中打开」 |
@@ -1517,7 +1517,7 @@ pneuma-base plugin uninstall marks
 | `statements` | 列表，每项是不空的文字，不重复 |
 | `ownerCommands` | 列表，每项有文字的 `summary`、真假的 `destructive` 和 `ownerOnly`、函数 `run`，`readOnly` 和 `setup` 没有或是真假，`askable` 没有或是 `false`，名字以 `<插件名> ` 开头、不是内核的命令、不重复，参数表合 4.3，`act` 合 3.4 |
 | `views` | 没有，或列表，每项 `{ id, title, icon, nav, filters }`，可以带 `ownerOnly`、`home` 和 `desk`（真假）、`with`（文字），`title` 和 `icon` 是文字，`nav` 是真假，`filters` 是列表，`id` 以 `<插件名>.` 开头、不重复 |
-| `presents` | 没有，或列表，每项 `{ suffix, icon, view }`，可以带 `add`（函数），`suffix` 是以点开头的文字，`view` 是它自己的一个视图的 `id` |
+| `presents` | 没有，或列表，每项 `{ suffix, icon, view }`，可以带 `add`、`file`（函数），`suffix` 是以点开头的文字，`view` 是它自己的一个视图的 `id` |
 | `probes` | 没有，或列表，每项 `{ name, applies, run }`，可以带 `every`（不小于 60 的秒数）和 `patience`（不小于 0 的天数），`name` 以小写字母开头、只用小写字母、数字和连字符、不重复，`applies` 和 `run` 是函数 |
 | `looks` | 没有，或列表，每项 `{ name, title, accepts, look }`，`name` 以小写字母开头、只用小写字母、数字和连字符、不重复，`title` 是文字，`accepts` 和 `look` 是函数 |
 | `secrets` | 没有，或列表，每项 `{ name, description }`，可以带 `title`（文字）和 `optional`（真假），`name` 合 `SECRET_NAME`，不重复 |

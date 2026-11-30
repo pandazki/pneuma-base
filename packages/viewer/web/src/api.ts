@@ -133,6 +133,8 @@ export const api = {
   init: (plugins: string[]) => request<CallReply>('/api/init', { plugins }),
   rev: () => request<{ rev: string }>('/api/rev'),
   fileUrl: (path: string) => `/api/file?${new URLSearchParams({ path, token: TOKEN })}`,
+  /** A file the item at `item` points at outside the library, by its path there. */
+  outsideUrl: (item: string, file: string) => `/api/outside?${new URLSearchParams({ path: item, file, token: TOKEN })}`,
   /** A file of a plugin's ui directory. It carries no token: the frame that loads it must never hold one. */
   pluginUiUrl: (plugin: string, entry: string) => `/plugin-ui/${encodeURIComponent(plugin)}/${entry.split('/').map(encodeURIComponent).join('/')}`,
 }

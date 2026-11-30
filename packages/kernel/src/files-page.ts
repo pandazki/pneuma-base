@@ -7,23 +7,12 @@ import { keepsRecords, openDirectories, placeIn, probeWords } from './places.js'
 import type { Shown } from './plugin-views.js'
 import { shown } from './plugin-views.js'
 import { storageOf } from './storage.js'
+import { presentedAt, presentedLink } from './presented.js'
 import { BUNDLE_MARKER, enclosingBundle, whatIsOne } from './items.js'
 import { asOneItem, elsewhereText, field, folderLink, IMAGE, itemLink, kernelAction, ignoreAction, modified, nameOf, placeActions, placeholderOf, sizeText } from './view-parts.js'
 import type { ViewerCall } from './viewer.js'
-import { isDescribed, isFailure, pageAt, pageOfList, pagingOf, type Action, type Block, type Cell, type Context, type Crumb, type Description, type Library, type LibraryPath, type Link, type Paging, type Plugin, type PresentedKind, type RowPlace, type SortKey, type TableRow } from '@pneuma-base/sdk'
+import { isDescribed, isFailure, pageAt, pageOfList, pagingOf, type Action, type Block, type Cell, type Context, type Crumb, type Description, type LibraryPath, type Link, type Paging, type PresentedKind, type RowPlace, type SortKey, type TableRow } from '@pneuma-base/sdk'
 import { tr } from './tr.js'
-
-/** The enabled plugin that presents the bundle at `path`, by the end of its name, and as what kind; null when none does. */
-export function presenterOf(library: Library, path: string): { plugin: Plugin; kind: PresentedKind } | null {
-  const name = nameOf(path)
-  for (const plugin of library.plugins) for (const kind of plugin.presents ?? []) if (name.endsWith(kind.suffix) && name.length > kind.suffix.length) return { plugin, kind }
-  return null
-}
-
-export const presentedAt = (library: Library, path: string): PresentedKind | null => presenterOf(library, path)?.kind ?? null
-
-/** Where opening a bundle a plugin presents goes: the plugin's view of it. */
-export const presentedLink = (kind: PresentedKind, path: LibraryPath): Link => ({ view: kind.view, params: { path }, target: 'main' })
 
 /**
  * An entry's name cell: a bundle with its own icon, the one of the kind a plugin presents it as, and how

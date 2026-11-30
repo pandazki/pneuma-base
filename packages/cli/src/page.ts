@@ -246,7 +246,7 @@ function blockLines(block: Block, commands: readonly OwnerCommandInfo[], depth: 
     case 'text':
       return block.text.split('\n').map((l, i) => `${indent}${i === 0 ? (TONE_LINE[block.tone]?.(l) ?? l) : l}`)
     case 'preview':
-      return [tr`${indent}预览：${block.path}`]
+      return [tr`${indent}预览：${block.file === undefined ? block.path : `${block.path} → ${block.file}`}`]
     case 'actions':
       return actions(block.actions)
     case 'empty':
