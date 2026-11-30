@@ -79,9 +79,9 @@ test('storage on the configuration page: where the library is kept, installing a
     await expect(page.getByRole('dialog')).toHaveCount(0)
     expect(existsSync(join(providers, 'alpha-folder'))).toBe(false)
 
-    // Removing one asks first, then it is gone from this machine and from the menu.
+    // Removing one asks first, in the menu, then it is gone from this machine and from the menu.
     await fromMenu(kept, '卸载 beta-folder')
-    await page.getByRole('dialog').getByRole('button', { name: '卸载 beta-folder' }).click()
+    await page.getByRole('menu').getByRole('menuitem', { name: '确认卸载 beta-folder' }).click()
     await expect.poll(() => existsSync(join(providers, 'beta-folder'))).toBe(false)
     await kept.getByRole('button', { name: '更多' }).click()
     await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['安装其他存储…'])

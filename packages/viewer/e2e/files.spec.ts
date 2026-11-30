@@ -167,7 +167,7 @@ test('the context menu: the library’s archive, move and rename in place; a tim
   await page.goto(`${url}#view=files&view.dir=inbox`)
   await row(/a-report\.pdf/).click({ button: 'right' })
   const menu = page.getByRole('menu', { name: '所选文件' })
-  await expect(menu.getByRole('menuitem')).toHaveText(['快速查看空格', '复制路径', '用选中的 1 个条目新建会话…', '归档', '移动…', '重命名'])
+  await expect(menu.getByRole('menuitem')).toHaveText(['快速查看空格', '复制路径', '用选中的 1 个条目新建会话…', '归档', '移动…', '重命名', '删除'])
   await menu.getByRole('menuitem', { name: '归档' }).click()
   await expect(row(/a-report\.pdf/)).toHaveCount(0)
   expect(pb.run(['--library', lib, 'inspect', '_archive/inbox/a-report.pdf']).stdout).toContain('a-report.pdf')
