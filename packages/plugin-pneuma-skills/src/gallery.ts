@@ -132,9 +132,19 @@ export async function gallerySources(mode: string, files: readonly string[], roo
 export async function galleryItems(ctx: PluginContext, path: LibraryPath, work: WorkManifest) {
   const libraryFile = (file: string) => `${path}/content/${file}` as LibraryPath
   const entries = await gallerySources(work.mode, work.files, work.contentRoot, async file => {
-    const result = await ctx.tools.storage.read(libraryFile(file), { length: 32 * 1024 * 1024 })
-    if (isFailure(result) || !result.data || result.data.length !== result.size) return undefined
-    try { return JSON.parse(new TextDecoder().decode(result.data)) } catch { return undefined }
+    const location = libraryFile(file)
+    const limit = 32 * 1024 * 1024
+    const first = await ctx.tools.storage.read(location, { length: limit })
+    if (isFailure(first) || !first.data?.length || first.size > limit) return undefined
+    const chunks = [first.data]
+    let offset = first.data.length
+    while (offset < first.size) {
+      const next = await ctx.tools.storage.read(location, { offset, length: first.size - offset })
+      if (isFailure(next) || next.token !== first.token || !next.data?.length) return undefined
+      chunks.push(next.data)
+      offset += next.data.length
+    }
+    try { return JSON.parse(Buffer.concat(chunks).toString('utf8')) } catch { return undefined }
   })
   return entries.map(({ path: file, title, poster }) => ({ path: libraryFile(file), title, ...(poster ? { poster: libraryFile(poster) } : {}) }))
 }
