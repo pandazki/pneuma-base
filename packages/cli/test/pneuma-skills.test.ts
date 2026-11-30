@@ -3,7 +3,7 @@ import { cpSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, write
 import { dirname, join } from 'node:path'
 import { once } from 'node:events'
 import type { Block, ListItem } from '@pneuma-base/sdk'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { storageOf } from '../../kernel/dist/storage.js'
 import { sandbox, tempDir, type Sandbox } from './helpers.js'
 
@@ -142,14 +142,20 @@ it('the open library collects a Skills work, revises the same copy, and retains 
     const metadata = JSON.parse(readFileSync(join(dirname(dirname(page)), 'work.json'), 'utf8'))
     expect(metadata).toMatchObject({ title: 'Coffee shop', mode: 'webcraft', backend: 'codex', project: 'Cafe', sessionKey: fixture.session })
     const inspect = () => sb.run(['--library', lib, 'inspect', path, '--json']).json().provenance
-    expect(inspect()).toMatchObject({ actor: { name: 'codex' }, claims: [{ ref: { namespace: 'pneuma-skills/session', id: fixture.session + '.1790000000000' }, evidence: 'detected' }] })
-    const first = inspect().creationId
+    const registeredRevision = (previous?: string) => vi.waitFor(() => {
+      const origin = inspect()
+      expect(origin?.creationId).toMatch(/\S/)
+      expect(origin.creationId).not.toBe(previous)
+      return origin
+    }, { timeout: 8_000 })
+    const firstOrigin = await registeredRevision()
+    expect(firstOrigin).toMatchObject({ actor: { name: 'codex' }, claims: [{ ref: { namespace: 'pneuma-skills/session', id: fixture.session + '.1790000000000' }, evidence: 'detected' }] })
+    const first = firstOrigin.creationId
     rmSync(brief) // The Skills agent consumes this brief after its first turn.
     writeFileSync(join(fixture.set, 'index.html'), 'second')
     await expect.poll(() => readFileSync(page, 'utf8'), { timeout: 8_000 }).toBe('second')
     expect(JSON.parse(readFileSync(join(lib, path, 'work.json'), 'utf8')).handoff.intent).toBe('Publish the menu')
-    const second = inspect().creationId
-    expect(second).not.toBe(first)
+    const second = (await registeredRevision(first)).creationId
     writeFileSync(join(fixture.set, 'index.html'), 'second')
     await new Promise((resolve) => setTimeout(resolve, 700))
     expect(inspect().creationId).toBe(second)
