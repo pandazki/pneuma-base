@@ -70,11 +70,11 @@ it('the open library collects a Skills work, revises the same copy, and retains 
     await expect.poll(() => readdirSync(works, { withFileTypes: true }).filter((entry) => entry.isDirectory()).length,
       { timeout: 12_000, message: server.log() }).toBe(1)
     const group = readdirSync(works)[0]!
-    expect(group).toMatch(/^Cafe-[a-f0-9]{16}$/)
+    expect(group).toBe('Cafe')
     const bundles = () => readdirSync(join(works, group)).filter((name) => name.endsWith('.pneuma-skills'))
     await expect.poll(bundles).toHaveLength(1)
     const path = join('Pneuma Skills', group, bundles()[0]!)
-    expect(path).toContain('/Coffee shop-')
+    expect(path).toBe('Pneuma Skills/Cafe/Coffee shop.pneuma-skills')
     const page = join(lib, path, 'content/index.html')
     await expect.poll(() => readFileSync(page, 'utf8')).toBe('first')
     const metadata = JSON.parse(readFileSync(join(dirname(dirname(page)), 'work.json'), 'utf8'))
@@ -130,33 +130,53 @@ it('groups sessions by project identity across display-name changes and keeps qu
   const left = tempDir()
   const right = tempDir()
   const quick = tempDir()
+  const blocked = tempDir()
   const first = projectSession(left, 'one', 'Lunch menu').entry
   const other = projectSession(right, 'one', 'Spring menu').entry
   website(quick, join(quick, '.pneuma'), 'A quick idea')
   const registry = join(sb.home, '.pneuma/sessions.json')
   mkdirSync(dirname(registry))
-  const sessions = [first, other]
+  const sessions = [first, other, projectSession(blocked, 'owner', 'Keepsake').entry]
   const save = (name: string) => writeFileSync(registry, JSON.stringify({
-    projects: [{ root: left, name }, { root: right, name: 'Cafe' }],
+    projects: [{ root: left, name }, { root: right, name: 'Cafe' }, { root: blocked, name: 'Existing' }],
     sessions: [...sessions, { id: quick + '::webcraft', kind: 'quick', mode: 'webcraft', workspace: quick }],
   }))
   save('Cafe')
   const parent = join(library, 'Pneuma Skills')
-  const count = () => readdirSync(parent).map(name => readdirSync(join(parent, name)).filter(file => file.endsWith('.pneuma-skills')).length).sort()
+  mkdirSync(join(parent, 'EXISTING'), { recursive: true })
+  writeFileSync(join(parent, 'EXISTING', 'mine.txt'), 'owner folder')
+  const contents = (folder: string) => readdirSync(join(parent, folder)).sort()
   let server = viewer(sb, library)
   try {
-    await expect.poll(count, { timeout: 12_000 }).toEqual([1, 1, 1])
+    await expect.poll(() => readdirSync(parent).length, { timeout: 12_000 }).toBe(5)
     const names = readdirSync(parent).sort()
-    expect(names.filter(name => /^Cafe-[a-f0-9]{16}$/.test(name))).toHaveLength(2)
-    expect(readdirSync(join(parent, 'Quick Sessions'))[0]).toMatch(/^A quick idea-/)
-    const original = names.find(name => readdirSync(join(parent, name)).some(file => file.startsWith('Lunch menu-')))!
+    expect(names).toContain('Cafe')
+    expect(names).toContain('Quick Sessions')
+    const otherProject = names.find(name => /^Cafe \([a-f0-9]{6}\)$/.test(name))!
+    const displacedProject = names.find(name => /^Existing \([a-f0-9]{6}\)$/.test(name))!
+    expect(contents('Cafe')).toEqual(['Lunch menu.pneuma-skills'])
+    expect(contents(otherProject)).toEqual(['Spring menu.pneuma-skills'])
+    expect(contents(displacedProject)).toEqual(['Keepsake.pneuma-skills'])
+    expect(contents('EXISTING')).toEqual(['mine.txt'])
+    await expect.poll(() => contents('Quick Sessions')).toEqual(['A quick idea.pneuma-skills'])
     await server.stop()
-    sessions.push(projectSession(left, 'two', 'Summer drinks').entry)
+    writeFileSync(join(parent, 'Cafe', 'Mine.pneuma-skills'), 'owner work')
+    sessions.push(projectSession(left, 'two', 'LUNCH MENU').entry, projectSession(left, 'three', 'mine').entry)
     save('Renamed cafe')
     server = viewer(sb, library)
-    await expect.poll(count, { timeout: 12_000 }).toEqual([1, 1, 2])
+    await expect.poll(() => contents('Cafe').length, { timeout: 12_000 }).toBe(4)
+    const friendly = contents('Cafe')
+    expect(friendly).toContain('Lunch menu.pneuma-skills')
+    expect(friendly).toContainEqual(expect.stringMatching(/^LUNCH MENU \([a-f0-9]{6}\)\.pneuma-skills$/))
+    expect(friendly).toContainEqual(expect.stringMatching(/^mine \([a-f0-9]{6}\)\.pneuma-skills$/))
+    expect(readFileSync(join(parent, 'Cafe', 'Mine.pneuma-skills'), 'utf8')).toBe('owner work')
     expect(readdirSync(parent).sort()).toEqual(names)
-    expect(readdirSync(join(parent, original)).some(file => file.startsWith('Summer drinks-'))).toBe(true)
+    await server.stop()
+    writeFileSync(join(left, '.pneuma/sessions/two/en/index.html'), 'revised')
+    server = viewer(sb, library)
+    const collided = friendly.find(f => f.startsWith('LUNCH MENU ('))!
+    await expect.poll(() => readFileSync(join(parent, 'Cafe', collided, 'content/index.html'), 'utf8'), { timeout: 12_000 }).toBe('revised')
+    expect(contents('Cafe')).toEqual(friendly)
   } finally { await server.stop() }
 }, 35_000)
 

@@ -12,33 +12,101 @@ export const NAME = pluginName('pneuma-skills')
 export const ORIGIN = 'pneuma-skills/session'
 const hash = (input: string) => createHash('sha256').update(input).digest('hex')
 
-function label(text: string, fallback: string): string {
-  const cleaned = text.normalize('NFC').replace(/[^\p{L}\p{M}\p{N} _-]+/gu, ' ').replace(/\s+/gu, ' ').trim()
-  return Array.from(cleaned).slice(0, 40).join('').trim() || fallback
+function portableName(text: string) {
+  return text.normalize('NFC').replace(/[\p{Cc}<>:"/\\|?*]/gu, ' ').replace(/\s+/gu, ' ').replace(/^[ .]+|[ .]+$/gu, '')
 }
 
-async function projectFolder(ctx: PluginContext, session: SkillsSession): Promise<string> {
-  if (session.kind === 'quick') return 'Quick Sessions'
-  // Skills project sessions live at <root>/.pneuma/sessions/<id>, independently of the project's display name.
-  const root = resolve(session.workspace, '../../..')
-  const key = hash(root)
-  const suffix = '-' + key.slice(0, 16)
-  const file = 'projects/' + key + '.json'
-  const saved = configFile(ctx, file, data => {
-    if (typeof data !== 'string' || !data.endsWith(suffix) || !/^[\p{L}\p{M}\p{N} _-]+$/u.test(data)) throw new Error('Invalid Skills project folder')
-    return data
-  })
-  const known = await saved.read()
-  if (known) return known
-  const name = label(session.project || basename(root), 'Project') + suffix
-  // The first collector chooses the folder. Later display names keep it, including after a restart.
-  const created = await ctx.tools.storage.own.write(file, { data: JSON.stringify(name) }, 'empty')
-  if (!isFailure(created)) return name
-  if (created.reason === 'refused') {
-    const winner = await saved.read()
-    if (winner) return winner
+function label(text: string, fallback: string) {
+  const name = portableName(Array.from(portableName(text)).slice(0, 40).join('')) || fallback
+  return /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i.test(name) ? '_' + name : name
+}
+
+const collection = 'Pneuma Skills'
+const quickGroup = 'Quick Sessions'
+const fold = (name: string) => name.normalize('NFC').toLowerCase()
+const claimFile = (path: string) => 'places/names/' + hash(fold(path)) + '.json'
+
+function storedString(data: unknown): string {
+  if (typeof data !== 'string') throw new Error('Invalid Skills name binding')
+  return data
+}
+
+// Compare-and-set retains the first collector's choice through concurrent startup and restarts.
+async function claim(ctx: PluginContext, file: string, value: string) {
+  const result = await ctx.tools.storage.own.write(file, { data: JSON.stringify(value) }, 'empty')
+  if (!isFailure(result)) return value
+  if (result.reason === 'refused') {
+    const winner = await configFile(ctx, file, storedString).read()
+    if (winner !== null) return winner
   }
-  throw new Error(file + ': ' + created.reason)
+  throw new Error(file + ': ' + result.reason)
+}
+
+// Compare the single level across providers: even a case-sensitive library can later sync to macOS.
+async function siblingNames(ctx: PluginContext, parent: string) {
+  const names = new Map<string, string>()
+  let after: string | undefined
+  for (;;) {
+    const page = await ctx.tools.storage.overview(parent, { limit: 1000, after })
+    if (isFailure(page)) {
+      if (page.reason === 'no_such_place') return names
+      throw new Error(parent + ': ' + page.reason)
+    }
+    for (const entry of page.entries) names.set(fold(basename(entry.place)), basename(entry.place))
+    if (!page.more) return names
+    after = page.more.after
+  }
+}
+
+async function availableName(ctx: PluginContext, parent: string, title: string, key: string, options: {
+  extension?: string
+  reserved?: string
+  recover?(path: LibraryPath): Promise<boolean>
+  legacyQuick?: boolean
+}) {
+  const [siblings, noise] = await Promise.all([siblingNames(ctx, parent), ctx.tools.storage.noise()])
+  for (let i = 0; ; i++) {
+    const suffix = i === 0 ? '' : ' (' + key.slice(0, 6) + (i === 1 ? '' : '-' + i) + ')'
+    const name = title + suffix + (options.extension ?? '')
+    if ((options.reserved && fold(name) === fold(options.reserved)) || noise.names.includes(name)) continue
+    const existing = siblings.get(fold(name))
+    const path = parseLibraryPath(ctx.library.root, parent + '/' + (existing ?? name))!
+    const file = claimFile(path)
+    if (existing) {
+      const owner = await configFile(ctx, file, storedString).read()
+      if (owner === key && (!options.recover || await options.recover(path))) return existing
+      // Older quick works used this fixed group without persisting its project binding.
+      if (!owner && options.legacyQuick && name === quickGroup && await hasLegacyQuickBundle(ctx, path) && await claim(ctx, file, key) === key) return existing
+      continue
+    }
+    if (await claim(ctx, file, key) === key) return name
+  }
+}
+
+async function hasLegacyQuickBundle(ctx: PluginContext, folder: LibraryPath) {
+  const [at] = await ctx.tools.what([folder])
+  if (at?.kind !== 'folder') return false
+  for (const name of (await siblingNames(ctx, folder)).values()) {
+    const key = /-([a-f0-9]{64})\.pneuma-skills$/.exec(name)?.[1]
+    if (key && await binding(ctx, key).read() === folder + '/' + name) return true
+  }
+  return false
+}
+
+async function projectFolder(ctx: PluginContext, session: SkillsSession) {
+  const quick = session.kind === 'quick'
+  const root = resolve(session.workspace, '../../..')
+  const key = hash(quick ? 'pneuma-skills/quick' : root)
+  const file = 'projects/' + key + '.json'
+  const validate = (data: unknown) => {
+    if (typeof data !== 'string' || !data || portableName(data) !== data) throw new Error('Invalid Skills project folder')
+    return data
+  }
+  const known = await configFile(ctx, file, validate).read()
+  if (known !== null) return known
+  const title = quick ? quickGroup : label(session.project || basename(root), 'Project')
+  const name = await availableName(ctx, collection, title, key, quick ? { legacyQuick: true } : { reserved: quickGroup })
+  return validate(await claim(ctx, file, name))
 }
 
 function binding(ctx: PluginContext, key: string) {
@@ -71,6 +139,15 @@ export async function followMove(ctx: PluginContext, from: LibraryPath, to: Libr
   if (!key || await binding(ctx, key).read() !== from) return
   await bind(ctx, key, to)
   await old.remove()
+  if (fold(from) !== fold(to)) {
+    const file = claimFile(from)
+    const own = ctx.tools.storage.own
+    const record = await own.read(file)
+    if (!isFailure(record) && record.data && JSON.parse(Buffer.from(record.data).toString('utf8')) === key) {
+      const removed = await own.remove(file, record.token)
+      if (isFailure(removed) && removed.reason !== 'refused') throw new Error(file + ': ' + removed.reason)
+    }
+  }
 }
 
 /** The ordinary put pipeline owns the copy, immutable provenance, replaced bytes and plugin notifications. */
@@ -83,7 +160,19 @@ export async function collectWork(library: Library, home: string, session: Skill
   }, home), NAME)
   const linked = await binding(ctx, work.key).read()
   const title = label(work.metadata.title || work.metadata.contentSet || work.metadata.mode, 'Work')
-  const path = linked ?? parseLibraryPath(library.root, 'Pneuma Skills/' + await projectFolder(ctx, session) + '/' + title + '-' + work.key + '.pneuma-skills')
+  let path = linked
+  if (!path) {
+    const parent = collection + '/' + await projectFolder(ctx, session)
+    const name = await availableName(ctx, parent, title, work.key, {
+      extension: '.pneuma-skills',
+      async recover(candidate) {
+        const [at] = await ctx.tools.what([candidate])
+        const origin = await recordedProvenanceForPath(ctx, candidate, at?.entry?.token)
+        return origin?.kind === 'agent-generated' && origin.references.some(r => r.namespace === ORIGIN && r.id === ref.id)
+      },
+    })
+    path = parseLibraryPath(library.root, parent + '/' + name)
+  }
   if (!path || ctx.tools.regionOf(path) !== 'content') return
   const [at] = await ctx.tools.what([path])
   if (!at || (at.kind === 'none' && linked)) return // The owner removed this work.
