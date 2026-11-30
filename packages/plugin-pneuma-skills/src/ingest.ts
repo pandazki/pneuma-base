@@ -154,9 +154,11 @@ export async function followMove(ctx: PluginContext, from: LibraryPath, to: Libr
 export async function collectWork(library: Library, home: string, session: SkillsSession, work: StagedWork): Promise<void> {
   const id = work.metadata.createdAt ? session.sessionKey + '.' + Date.parse(work.metadata.createdAt) : session.sessionKey
   const ref = { namespace: ORIGIN, id }
+  const references = [ref]
+  if (work.metadata.codexThreadId) references.push({ namespace: 'codex/thread', id: work.metadata.codexThreadId })
   const actor = { kind: 'agent' as const, name: work.metadata.backend || 'pneuma-skills', grant: null }
   const ctx = pluginContext(makeContext(library, actor, {
-    id, source: 'flag', cwd: session.workspace, machine: hostname(), transcript: null, references: [ref],
+    id, source: 'flag', cwd: session.workspace, machine: hostname(), transcript: null, references,
   }, home), NAME)
   const linked = await binding(ctx, work.key).read()
   const title = label(work.metadata.title || work.metadata.contentSet || work.metadata.mode, 'Work')

@@ -22,9 +22,14 @@ async function workAt(ctx: PluginContext, path: LibraryPath) {
   return f && isWorkManifest(f.data) ? { work: f.data, revision: f.token } : null
 }
 
-function openSession(path: LibraryPath): Action {
-  return { label: tr`在 Pneuma Skills 中继续`, as: 'primary', icon: 'external-link', tone: 'default', inputs: [], confirm: null,
-    call: { face: 'owner', command: 'session resume', args: { positional: [], flags: { source: [`path:${path}`], target: [CLIENT] } } } }
+function openActions(path: LibraryPath, work: WorkManifest): Action[] {
+  const open = (client: string, label: string, icon: 'layers' | 'code'): Action => ({
+    label, as: 'icon', icon, tone: 'default', inputs: [], confirm: null,
+    call: { face: 'owner', command: 'session resume', args: { positional: [], flags: { source: [`path:${path}`], target: [client] } } },
+  })
+  const actions = [open(CLIENT, tr`在 Pneuma Skills 中继续`, 'layers')]
+  if (work.codexThreadId) actions.push(open('codex-desktop', tr`在 Codex 中打开原对话`, 'code'))
+  return actions
 }
 
 function metadata(work: WorkManifest) {
@@ -110,7 +115,7 @@ async function workView(ctx: PluginContext, params: Record<string, string>, size
   const { work } = found
   const selected = params.file && work.files.includes(params.file) ? params.file : null
   const blocks: Block[] = [
-    { kind: 'actions', head: true, actions: [openSession(path)] },
+    { kind: 'actions', head: true, actions: openActions(path, work) },
     await workPreview(ctx, path, found, { kind: 'work', file: selected }),
     workInfo(work),
   ]
@@ -142,7 +147,7 @@ export const presentation = {
   async onItemView(path, ctx) {
     const found = await workAt(ctx, path)
     if (!found) return null
-    return { title: found.work.title, actions: [openSession(path)], blocks: [
+    return { title: found.work.title, actions: openActions(path, found.work), blocks: [
       await workPreview(ctx, path, found, { kind: 'panel' }),
       workInfo(found.work),
     ] }

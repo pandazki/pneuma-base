@@ -50,6 +50,31 @@ function registered(sb: Sandbox) {
   return { set, session: createHash('sha256').update(entry.id).digest('hex') }
 }
 
+it('adds a compact Codex action only after Skills records the actual thread', async () => {
+  const sb = sandbox()
+  const lib = join(tempDir(), 'library')
+  sb.run(['init', lib])
+  const fixture = registered(sb)
+  const state = join(dirname(fixture.set), 'session.json')
+  const info = JSON.parse(readFileSync(state, 'utf8'))
+  const thread = 'a1741101-cac4-47e2-af09-d2a65f79435f'
+  const item = 'Pneuma Skills/Cafe/Coffee shop.pneuma-skills'
+  const server = viewer(sb, lib)
+  try {
+    const actions = () => sb.run(['show', 'item', '--path', item, '--library', lib, '--json']).json().blocks
+      .find((block: { kind: string }) => block.kind === 'actions')?.actions ?? []
+    const action = (target: string) => expect.objectContaining({ as: 'icon', call: expect.objectContaining({
+      command: 'session resume', args: { positional: [], flags: { source: ['path:' + item], target: [target] } },
+    }) })
+    await expect.poll(actions, { timeout: 8000 }).toContainEqual(action('pneuma-skills.desktop'))
+    expect(actions()).not.toContainEqual(action('codex-desktop'))
+    writeFileSync(state, JSON.stringify({ ...info, agentSessionId: thread }))
+    await expect.poll(actions, { timeout: 8000 }).toContainEqual(action('codex-desktop'))
+    const provenance = sb.run(['inspect', item, '--library', lib, '--json']).json().provenance
+    expect(provenance.references).toContainEqual({ namespace: 'codex/thread', id: thread })
+  } finally { await server.stop() }
+})
+
 it('the open library collects a Skills work, revises the same copy, and retains it when the source is removed', async () => {
   const sb = sandbox()
   const lib = join(tempDir(), 'library')

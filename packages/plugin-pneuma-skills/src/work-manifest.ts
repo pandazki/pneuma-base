@@ -1,3 +1,5 @@
+import { validOpenId } from '@pneuma-base/kernel'
+
 /** Paths in the copied work are relative to content/. Neither metadata nor a page can name another item. */
 export const safeAssetPath = (path: string) => path.length > 0 && path.length <= 4096 && ![...path].some(c => c === '\\' || c < ' ' || c.charCodeAt(0) === 127) && path.split('/').every(part => part !== '' && part !== '.' && part !== '..' && !part.startsWith('.'))
 
@@ -7,6 +9,7 @@ export interface WorkManifest {
   title: string
   mode: string
   backend?: string
+  codexThreadId?: string
   description?: string
   project?: string
   entryFile?: string
@@ -33,6 +36,7 @@ export function isWorkManifest(value: unknown): value is WorkManifest {
     || typeof value.title !== 'string' || typeof value.mode !== 'string' || !strings(value.files) || !value.files.every(safeAssetPath)) return false
   if (![value.backend, value.description, value.project, value.contentSet, value.sessionTitle, value.createdAt, value.sourceSessionId].every(optional)
     || !dimension(value.slideWidth) || !dimension(value.slideHeight) || (value.thumbnail !== undefined && value.thumbnail !== 'thumbnail.png')) return false
+  if (value.codexThreadId !== undefined && (value.backend !== 'codex' || typeof value.codexThreadId !== 'string' || !validOpenId(value.codexThreadId, 'uuid'))) return false
   if (value.contentRoot !== undefined && (typeof value.contentRoot !== 'string' || !safeAssetPath(value.contentRoot))) return false
   if (value.entryFile !== undefined && (typeof value.entryFile !== 'string' || !value.files.includes(value.entryFile))) return false
   const archive = value.archive

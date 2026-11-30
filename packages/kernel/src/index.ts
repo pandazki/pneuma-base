@@ -1,6 +1,7 @@
 export * from '@pneuma-base/sdk'
 export { configFile } from '@pneuma-base/sdk/kit'
 export { provenanceForPath, recordedProvenanceForPath, provenanceVersion, provenanceHistoryForPath } from './provenance.js'
+export { validOpenId } from './provenance-rules.js'
 export { actWords, PLUGIN_ACTS } from './acts.js'
 export { agentFace } from './agent.js'
 export { bundleWebRoot, CONTENT_LIMIT, libraryFile, outsideFile } from './content.js'

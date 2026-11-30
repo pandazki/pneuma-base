@@ -12,6 +12,7 @@ export default {
   "资料库中的作品已被单独修改：{0}": "The library copy has been edited separately: {0}",
   // presentation.ts
   "在 Pneuma Skills 中继续": "Continue in Pneuma Skills",
+  "在 Codex 中打开原对话": "Open the original conversation in Codex",
   "模式": "Mode",
   "项目": "Project",
   "会话": "Session",

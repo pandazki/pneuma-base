@@ -8,7 +8,7 @@ import { basename, dirname, extname, isAbsolute, join, posix, relative, resolve,
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { promisify } from 'node:util'
-import { fingerprintOfManifest, ITEM_FILES } from '@pneuma-base/kernel'
+import { fingerprintOfManifest, ITEM_FILES, validOpenId } from '@pneuma-base/kernel'
 import type { Fingerprint } from '@pneuma-base/kernel'
 import type { WorkManifest } from './work-manifest.js'
 
@@ -577,6 +577,9 @@ export async function stageSkillsSession(session: SkillsSession, temporaryRoot: 
   }
   // A session cover identifies its work when exactly one actual item survived seed and brief filtering.
   const cover = thumbnail && pending.length === 1
+  const backend = field(info, 'backendType') ?? session.backend
+  const thread = field(info, 'agentSessionId')
+  const codexThreadId = backend === 'codex' && thread && validOpenId(thread, 'uuid') ? thread : undefined
   const works: StagedWork[] = []
   for (const work of pending) {
     options.signal?.throwIfAborted()
@@ -593,7 +596,7 @@ export async function stageSkillsSession(session: SkillsSession, temporaryRoot: 
     const manifest = files.includes(manifestFile) ? record(await optionalJson(join(source, 'content', manifestFile), 1024 * 1024)) : {}
     const metadata: WorkManifest = {
       version: 1, sessionKey: session.sessionKey, mode: session.mode, title: field(manifest, 'title') ?? (entryFile ? basename(entryFile, extname(entryFile)) : set || title),
-      sessionTitle: title, entryFile, contentRoot, contentSet: prefix || undefined, project: session.project, backend: field(info, 'backendType') ?? session.backend,
+      sessionTitle: title, entryFile, contentRoot, contentSet: prefix || undefined, project: session.project, backend, codexThreadId,
       description, sourceSessionId: field(info, 'sourceSessionId') ?? (handoff && field(h, 'source_session_id')),
       createdAt: birth === null ? undefined : new Date(birth).toISOString(),
       handoff, files, archive, slideWidth: dimension(cfg.slideWidth), slideHeight: dimension(cfg.slideHeight),
