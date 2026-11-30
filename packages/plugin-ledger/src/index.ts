@@ -13,6 +13,8 @@ import {
   type Plugin,
   type PluginContext,
   type PluginSection,
+  type ViewAnswer,
+  type ViewRequest,
 } from '@pneuma-base/kernel'
 import { exportAction, LEDGER_EXPORT, LEDGER_STATS } from './audit.js'
 import { COGNITION } from './cognition.js'
@@ -20,7 +22,7 @@ import { conversationOf } from './conversation.js'
 import { copiesAnswer } from './copies-page.js'
 import { deskAnswer, latestItems } from './desk-page.js'
 import { fact, factActor, LEDGER_ACTOR, sceneOf, writeFacts, type Fact, type ItemId } from './facts.js'
-import { activityAnswer, homeAnswer, noSuchScene, sceneAnswer, scenesAnswer } from './feeds.js'
+import { activityAnswer, homeAnswer, noSuchScene, sceneAnswer, scenesAnswer, titled } from './feeds.js'
 import { findHits, foundHits } from './find.js'
 import { copiesCommands, copiesPage, keep, keyOf } from './copies.js'
 import { itemSection, partOfSection, unownedSection } from './item-panel.js'
@@ -97,6 +99,61 @@ async function deepCheck(ctx: PluginContext, dir: LibraryPath | null): Promise<D
   const first = (scope: number) => (dir === null ? tr`将读取整个资料库的内容：${scope} 个已登记条目。` : tr`将读取 ${dir} 的内容：${scope} 个已登记条目。`)
   const progress = (done: number, scope: number) => ctx.pass?.report({ done, total: scope, text: done === 0 ? first(scope) : tr`已检查 ${done} / ${scope} 个` })
   return deepPass(ctx, dir, progress, () => ctx.pass?.stopped() ?? false)
+}
+
+/** The ledger's pages, each from the rows it shows. Writes no fact: a move a look sees stays for check to record. */
+async function ledgerView(req: ViewRequest, ctx: PluginContext): Promise<ViewAnswer> {
+  const { grants } = ctx.library.config
+  const recs = records(ctx)
+  switch (req.view) {
+    case HOME_VIEW: {
+      await refresh(ctx)
+      const news = await newsSince(recs, factActor(ctx.actor), sceneOf(ctx), 'last')
+      return homeAnswer(recs, await statusLists(recs, false, 1), news, await agentsOf(recs), grants, ctx.library.titles)
+    }
+    case ITEMS_VIEW:
+      await refresh(ctx)
+      return itemsAnswer(await itemsPage(ctx, req.params, rowsOf(req)), grants)
+    case STATUS_VIEW: {
+      await refresh(ctx)
+      const only = isStatusKind(req.params.kind) ? req.params.kind : null
+      const lists = only === null ? await statusLists(recs, false) : [await statusList(recs, only, false, rowsOf(req), pageAt(req.params).after)]
+      const looks = await closedLooks(ctx, lists.flatMap((l) => (l.kind === 'closed' ? l.rows.map((m) => m.path) : [])))
+      const deep = only === null || only === 'changed' ? await scopeOf(ctx, null) : null
+      return statusAnswer(lists, only, req.params, rowsOf(req), looks, deep)
+    }
+    case SCENES_VIEW:
+      await stateOf(ctx)
+      return scenesAnswer(recs, req.params, grants, ctx.now, rowsOf(req))
+    case SCENE_VIEW: {
+      await stateOf(ctx)
+      const input = req.params.scene ?? ''
+      const { scenes, more } = await scenesNamed(recs, input)
+      const scene = scenes.length === 1 && !more ? scenes[0] : undefined
+      return scene ? sceneAnswer(recs, scene, conversationOf(scene, ctx.session.machine), grants, ctx.library.titles, req.params, rowsOf(req)) : noSuchScene(input, scenes.length, more)
+    }
+    case DESK_VIEW:
+      await stateOf(ctx)
+      return deskAnswer(recs, await latestItems(recs), grants, ctx.library.titles, ctx.now, ctx.tools.presented)
+    case ACTIVITY_VIEW:
+      await stateOf(ctx)
+      return activityAnswer(recs, req.params, grants, ctx.library.titles, ctx.now, [exportAction()], rowsOf(req))
+    case STATS_VIEW: {
+      // From the hours' rows alone: no file is read, so the page costs the same however large the library is.
+      await stateOf(ctx)
+      const period = req.params.period
+      return statsAnswer(await statsFrom(recs, isPeriod(period) ? period : DEFAULT_PERIOD, ctx.now))
+    }
+    case COPIES_VIEW: {
+      await stateOf(ctx)
+      const listed = await copiesPage(ctx, rowsOf(req), pageAt(req.params).after)
+      const glanced = await ctx.tools.storage.own.glance(listed.copies.map((c) => c.place))
+      const sizes = new Map(glanced.map((g) => [g.place, 'kind' in g ? { size: g.kind === 'file' ? (g.size ?? null) : null, bundle: g.kind === 'dir' } : { size: null, bundle: false }]))
+      return copiesAnswer(listed, sizes, req.params, rowsOf(req))
+    }
+    default:
+      throw new Error(`the ledger has no view ${req.view}`)
+  }
 }
 
 /** 溯源. */
@@ -269,59 +326,9 @@ export const ledger: Plugin = {
     return { text: tr`${what}${known ? '' : tr`；此文件之前未登记，已登记为来源未知`} · 条目 ${id}`, data: { item: id } }
   },
 
-  /** The ledger's pages, each from the rows it shows. Writes no fact: a move a look sees stays for check to record. */
+  /** The ledger's pages; a row about an item a plugin presents carries its title. */
   async onView(req, ctx) {
-    const { grants } = ctx.library.config
-    const recs = records(ctx)
-    switch (req.view) {
-      case HOME_VIEW: {
-        await refresh(ctx)
-        const news = await newsSince(recs, factActor(ctx.actor), sceneOf(ctx), 'last')
-        return homeAnswer(recs, await statusLists(recs, false, 1), news, await agentsOf(recs), grants, ctx.library.titles)
-      }
-      case ITEMS_VIEW:
-        await refresh(ctx)
-        return itemsAnswer(await itemsPage(ctx, req.params, rowsOf(req)), grants)
-      case STATUS_VIEW: {
-        await refresh(ctx)
-        const only = isStatusKind(req.params.kind) ? req.params.kind : null
-        const lists = only === null ? await statusLists(recs, false) : [await statusList(recs, only, false, rowsOf(req), pageAt(req.params).after)]
-        const looks = await closedLooks(ctx, lists.flatMap((l) => (l.kind === 'closed' ? l.rows.map((m) => m.path) : [])))
-        const deep = only === null || only === 'changed' ? await scopeOf(ctx, null) : null
-        return statusAnswer(lists, only, req.params, rowsOf(req), looks, deep)
-      }
-      case SCENES_VIEW:
-        await stateOf(ctx)
-        return scenesAnswer(recs, req.params, grants, ctx.now, rowsOf(req))
-      case SCENE_VIEW: {
-        await stateOf(ctx)
-        const input = req.params.scene ?? ''
-        const { scenes, more } = await scenesNamed(recs, input)
-        const scene = scenes.length === 1 && !more ? scenes[0] : undefined
-        return scene ? sceneAnswer(recs, scene, conversationOf(scene, ctx.session.machine), grants, ctx.library.titles, req.params, rowsOf(req)) : noSuchScene(input, scenes.length, more)
-      }
-      case DESK_VIEW:
-        await stateOf(ctx)
-        return deskAnswer(recs, await latestItems(recs), grants, ctx.library.titles, ctx.now, ctx.tools.presented)
-      case ACTIVITY_VIEW:
-        await stateOf(ctx)
-        return activityAnswer(recs, req.params, grants, ctx.library.titles, ctx.now, [exportAction()], rowsOf(req))
-      case STATS_VIEW: {
-        // From the hours' rows alone: no file is read, so the page costs the same however large the library is.
-        await stateOf(ctx)
-        const period = req.params.period
-        return statsAnswer(await statsFrom(recs, isPeriod(period) ? period : DEFAULT_PERIOD, ctx.now))
-      }
-      case COPIES_VIEW: {
-        await stateOf(ctx)
-        const listed = await copiesPage(ctx, rowsOf(req), pageAt(req.params).after)
-        const glanced = await ctx.tools.storage.own.glance(listed.copies.map((c) => c.place))
-        const sizes = new Map(glanced.map((g) => [g.place, 'kind' in g ? { size: g.kind === 'file' ? (g.size ?? null) : null, bundle: g.kind === 'dir' } : { size: null, bundle: false }]))
-        return copiesAnswer(listed, sizes, req.params, rowsOf(req))
-      }
-      default:
-        throw new Error(`the ledger has no view ${req.view}`)
-    }
+    return titled(await ledgerView(req, ctx), ctx.tools.presented)
   },
 
   /** The item panel's provenance section, from the same view inspect gives; a file nobody registered says so. */
