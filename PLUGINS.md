@@ -1086,7 +1086,7 @@ export function mount(root, host) {
 - 主类的名字在 Objective-C 里是整个应用共用的，用带插件自己前缀的名字，比如 Swift 里写 `@objc(PneumaSkillsDeskPreview)`。
 - 载入了就一直在应用里，卸不掉：插件更新了，应用重新打开才用新的。
 - 它和 `index.js` 一样以所有者的身份在本机跑，而且在应用的进程里：它崩了，应用一起崩。只做画这一项的事，不调 `/api/*`。
-- 第三方插件把编译好的 bundle 放进 `ui`，至少要有 ad hoc 签名（链接器默认签）。内置插件的 bundle 由 `app/build.sh` 构建、和应用用同一个身份签名，源码在插件的 `mac/` 目录里，比如 Pneuma Skills 的 `packages/plugin-pneuma-skills/mac`。
+- 插件把编译好的 bundle 放进 `ui`，至少要有 ad hoc 签名（链接器默认签）。内置插件的 bundle 在构建 Mac 应用时一起编译，和应用用同一个身份签名。
 
 ## 5. 开发包里的库
 
