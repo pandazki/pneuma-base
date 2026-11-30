@@ -9,6 +9,9 @@ export const IN_SHELL = new URLSearchParams(window.location.search).get('shell')
 /** The menu bar panel's layout of the page, which the app loads with `?panel=tray` in its small window. */
 export const IN_TRAY = IN_SHELL && new URLSearchParams(window.location.search).get('panel') === 'tray'
 
+/** The desktop panel's layout of the page, which the app loads with `?panel=desk` in its panel on the desktop. */
+export const IN_DESK = IN_SHELL && new URLSearchParams(window.location.search).get('panel') === 'desk'
+
 /** An entry of the page's own in the system's context menu: what comes back as `{ menu: id }` when chosen. */
 
 /** The app's language: the system's, or one the owner chose. */
@@ -43,7 +46,7 @@ type ShellMessage =
   | { type: 'machine' }
   | { type: 'machine-set'; key: 'appearance'; value: SchemeChoice }
   | { type: 'machine-set'; key: 'language'; value: LanguageChoice }
-  | { type: 'machine-set'; key: 'ownerFiles' | 'login' | 'pathLink'; value: boolean }
+  | { type: 'machine-set'; key: 'ownerFiles' | 'desk' | 'login' | 'pathLink'; value: boolean }
   | { type: 'settings' }
   | { type: 'preview'; paths: string[]; at: number }
   | { type: 'launch'; paths: string[] }

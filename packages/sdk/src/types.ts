@@ -1004,11 +1004,13 @@ export type ViewFilter = { name: string; label: string; options: FilterOption[];
  * `icon` is one of `ICON_NAMES`. A view with `nav` false is reached only through links, as a detail.
  * `ownerOnly`: a page of management, refused in an agent's session as an owner-only command is.
  * `home`: the view is also a part of the home page: its blocks stand there, after what waits on the
- * owner, in configuration order. `with`: the id of the view whose entry in the navigation this one
- * shares, such as the statistics of the activity: it leaves the navigation, and the head of each view
- * of the entry switches between them; while that view is not there, it has an entry of its own.
+ * owner, in configuration order. `desk`: the view is also a part of the desktop panel, the Mac app's
+ * panel on the desktop: its blocks stand there, in configuration order. `with`: the id of the view
+ * whose entry in the navigation this one shares, such as the statistics of the activity: it leaves the
+ * navigation, and the head of each view of the entry switches between them; while that view is not
+ * there, it has an entry of its own.
  */
-export type ViewDecl = { id: string; title: string; icon: IconName; nav: boolean; filters: ViewFilter[]; ownerOnly?: boolean; home?: boolean; with?: string }
+export type ViewDecl = { id: string; title: string; icon: IconName; nav: boolean; filters: ViewFilter[]; ownerOnly?: boolean; home?: boolean; desk?: boolean; with?: string }
 /** A view as the library lists it, with who gives it. */
 export type ListedView = ViewDecl & { by: PluginName | 'kernel' }
 /** `size`: how many rows a page of a long list holds, as the face asks: `PAGE_ROWS` on the page, `TEXT_ROWS` in the text form; absent, `PAGE_ROWS`. */

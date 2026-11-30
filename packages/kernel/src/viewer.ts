@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { agentsPage } from './agents-page.js'
 import { pluginTitle } from './claims.js'
 import { archivePage, filesPage } from './files-page.js'
+import { deskPage } from './desk.js'
 import { homePage } from './home.js'
 import { itemPage } from './item-page.js'
 import { ignoreSection } from './ignore-commands.js'
@@ -161,6 +162,7 @@ const KERNEL_VIEWS: readonly { decl: ViewDecl; page: KernelPage }[] = [
   { decl: { id: 'agents', title: tr`Agent`, icon: 'users', nav: true, filters: [], ownerOnly: true }, page: agentsPage },
   { decl: { id: 'settings', title: tr`设置`, icon: 'settings', nav: true, filters: [], ownerOnly: true }, page: settingsPage },
   { decl: { id: 'item', title: tr`条目`, icon: 'file', nav: false, filters: [] }, page: itemPage },
+  { decl: { id: 'desk', title: tr`桌面面板`, icon: 'layout-grid', nav: false, filters: [] }, page: (params, call, rows) => deskPage(params, call, rows, filesPage) },
 ]
 
 export const viewerFace = {

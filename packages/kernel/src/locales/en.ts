@@ -235,6 +235,8 @@ export default {
   "{0} 中存在多个 {1}": "More than one {1} in {0}",
   "已存在 {0}": "{0} already exists",
   "{0} 为内联表，无法追加内容": "{0} is an inline table; nothing can be appended to it",
+  // desk.ts
+  "桌面面板": "Desktop panel",
   // endpoint.ts
   "读取 {0}，连接我的 Pneuma Base 资料库。": "Read {0} and connect to my Pneuma Base library.",
   // files-page.ts
@@ -565,7 +567,7 @@ export default {
   "secret 须为 { name, hint }，name 以小写字母开头，仅含小写字母、数字和连字符": "secret must be { name, hint }; name starts with a lowercase letter and contains only lowercase letters, digits, and hyphens",
   "views 的每一项须为带 id 的视图": "Each entry of views must be a view with an id",
   "视图 {0} 未以 {1}. 开头": "View {0} does not start with {1}.",
-  "视图 {0} 须有字符串 title 和 icon、布尔值 nav、列表 filters；ownerOnly 和 home 省略或为布尔值，with 省略或为字符串": "View {0} must have a string title and icon, a boolean nav, and a list filters; ownerOnly and home are omitted or booleans, and with is omitted or a string",
+  "视图 {0} 须有字符串 title 和 icon、布尔值 nav、列表 filters；ownerOnly、home 和 desk 省略或为布尔值，with 省略或为字符串": "View {0} must have a string title and icon, a boolean nav, and a list filters; ownerOnly, home and desk are omitted or booleans, and with is omitted or a string",
   // plugin-views.ts
   "继续": "Continue",
   "插件 {0} 出错，无法显示此页": "Plugin {0} failed and cannot show this page",

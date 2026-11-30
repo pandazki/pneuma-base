@@ -4,13 +4,14 @@ import SwiftUI
 
 /// This machine's settings, in the settings window (⌘,), and as rows of the configuration page in the
 /// app. The two conveniences are off until the owner turns them on: `pneuma-base` on the PATH of the
-/// owner's own terminal, and opening at login. 外观, 语言 and 直接拷入的文件记为我导入 are here too, and in the menus.
+/// owner's own terminal, and opening at login. 外观, 语言, 直接拷入的文件记为我导入 and 在桌面上显示面板 are here too, and in the menus.
 @MainActor
 final class MachineSettings: ObservableObject {
   let launcher: URL
   @Published var appearance: Appearance { didSet { if appearance != oldValue { onAppearance?(appearance) } } }
   @Published var language: Language { didSet { if language != oldValue { onLanguage?(language) } } }
   @Published var ownerFiles: Bool { didSet { if ownerFiles != oldValue { onOwnerFiles?(ownerFiles) } } }
+  @Published var desk: Bool { didSet { if desk != oldValue { onDesk?(desk) } } }
   /// The symbolic link to the launcher the app put in a folder on the owner's PATH, if it did.
   @Published private(set) var link: String?
   /// The folders on the owner's PATH that the owner can write, in PATH order; nil until looked up.
@@ -24,13 +25,15 @@ final class MachineSettings: ObservableObject {
   var onAppearance: ((Appearance) -> Void)?
   var onLanguage: ((Language) -> Void)?
   var onOwnerFiles: ((Bool) -> Void)?
+  var onDesk: ((Bool) -> Void)?
   var onLink: ((String?) -> Void)?
 
-  init(launcher: URL, appearance: Appearance, language: Language, ownerFiles: Bool, link: String?) {
+  init(launcher: URL, appearance: Appearance, language: Language, ownerFiles: Bool, desk: Bool, link: String?) {
     self.launcher = launcher
     self.appearance = appearance
     self.language = language
     self.ownerFiles = ownerFiles
+    self.desk = desk
     self.link = link.flatMap { (try? FileManager.default.destinationOfSymbolicLink(atPath: $0)) == launcher.path ? $0 : nil }
   }
 
@@ -162,6 +165,7 @@ final class MachineSettings: ObservableObject {
       L("外观：{0}", appearance.word),
       L("语言：{0}", language.word),
       L("直接拷入的文件记为我导入：{0}", ownerFiles ? L("已启用") : L("已停用")),
+      L("在桌面上显示面板：{0}", desk ? L("已启用") : L("已停用")),
       L("安装命令行工具：{0}", link.map { L("已启用，{0}", $0) } ?? L("已停用")),
       L("PATH 中可写入的文件夹：{0}", (folders ?? []).joined(separator: L("、"))),
       L("登录时启动：{0}", loginWord),
@@ -189,6 +193,10 @@ struct SettingsView: View {
       Section {
         Toggle(L("直接拷入的文件记为我导入"), isOn: $model.ownerFiles)
         note(L("启用后，在访达中拷入资料库或直接修改的文件，记为我导入或我修改（检测到）。"))
+      }
+      Section {
+        Toggle(L("在桌面上显示面板"), isOn: $model.desk)
+        note(L("桌面上显示最新条目和最近动态，位于所有窗口之下。拖到面板上的文件记为我导入；条目可拖出为副本。"))
       }
       Section {
         Toggle(L("安装命令行工具"), isOn: Binding(get: { model.link != nil }, set: { on in

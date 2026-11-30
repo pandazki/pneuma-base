@@ -1,0 +1,147 @@
+/*
+ * The desktop panel (desk.tsx): the desk page's blocks on the system's glass, which the app draws
+ * under the page with its rounded corners. The page has no ground of its own; rows are quiet until the
+ * pointer is on them, as in the menu bar panel. The head stays and moves the panel; the body under it
+ * scrolls; the line at the foot says what a drop does.
+ */
+html[data-panel='desk'],
+html[data-panel='desk'] body,
+html[data-panel='desk'] #root {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: transparent;
+}
+.desk {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+}
+.desk-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 12px 12px 4px 14px;
+}
+.desk-library {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: var(--radius-control);
+  color: var(--ink-strong);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  transition: background-color 140ms ease;
+}
+.desk-library:hover {
+  background: var(--wash);
+}
+.desk-library:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.desk-open {
+  margin-left: auto;
+}
+.desk-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 10px 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.desk-title {
+  padding: 0 10px 4px;
+  color: var(--ink-3);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 16px;
+}
+.desk-items {
+  display: flex;
+  flex-direction: column;
+}
+.desk-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 4px 10px;
+  border-radius: var(--radius-item);
+  cursor: default;
+  transition: background-color 120ms ease;
+}
+.desk-item:hover {
+  background: var(--wash);
+}
+.desk-item:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.desk-item-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--ink-3);
+}
+.desk-item-text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+.desk-item-name {
+  color: var(--ink-strong);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 18px;
+}
+.desk-item-dir {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+.desk-item-sub {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-3);
+  font-size: 11.5px;
+  line-height: 16px;
+}
+.desk-item-sub > :first-child {
+  flex: none;
+  white-space: nowrap;
+}
+.desk-item-sub > .truncate {
+  min-width: 0;
+}
+.desk-item-at {
+  flex: none;
+  color: var(--ink-3);
+  font-size: 11.5px;
+}
+.desk-empty {
+  padding: 4px 10px;
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+.desk .feed-empty {
+  padding: 4px 10px;
+  font-size: 12.5px;
+}
+.desk-foot {
+  flex: none;
+  padding: 8px 20px 12px;
+  color: var(--ink-4);
+  font-size: 11px;
+  line-height: 16px;
+}

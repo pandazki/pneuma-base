@@ -1,0 +1,52 @@
+// The ledger's part of the desktop panel: the items that changed last, and the latest rows of what
+// happened, seen or not. From the rows alone: no file is read.
+import type { Block, FeedGroup, FeedRow, Grant, Instant, TableRow, ViewAnswer } from '@pneuma-base/kernel'
+import type { ItemId } from './facts.js'
+import { activityAnswer } from './feeds.js'
+import type { ItemRow } from './model.js'
+import { getAll } from './queries.js'
+import type { Records } from './rows.js'
+import { actorCell, counted, itemLink, moment, originCell, pathCell, shownPath } from './ui.js'
+import { tr } from './tr.js'
+
+/** How many items, and how many rows of what happened, the panel shows. */
+const DESK_ROWS = 6
+
+/** The items not archived, the one changed last first. */
+export async function latestItems(recs: Records): Promise<ItemRow[]> {
+  const page = await recs.where<{ id: ItemId }>('bytime', 'live', 'y', { limit: DESK_ROWS })
+  const rows = await getAll<ItemRow>(recs, 'items', page.rows.map((r) => r.value.id))
+  return page.rows.flatMap((r) => rows.get(r.value.id) ?? [])
+}
+
+const COLUMNS = [
+  { key: 'path', label: tr`路径` },
+  { key: 'origin', label: tr`来源` },
+  { key: 'who', label: tr`执行者` },
+  { key: 'at', label: tr`时间` },
+]
+
+/** The panel's two sections: the latest items, each a place the panel can drag out, and the latest rows of the activity page. */
+export async function deskAnswer(recs: Records, latest: readonly ItemRow[], grants: readonly Grant[], titles: ReadonlyMap<string, string>, now: Instant): Promise<ViewAnswer> {
+  const rows: TableRow[] = latest.map((item) => ({
+    key: item.id,
+    cells: { path: { ...pathCell(item), text: shownPath(item) }, origin: originCell(item.origin, item.entered.how), who: actorCell(item.entered.actor, grants), at: moment(item.last.at) },
+    link: itemLink(item.path),
+    actions: [],
+    place: { path: item.path, kind: item.bundle ? 'bundle' : 'file', token: item.now?.token ?? item.token },
+  }))
+  const activity = await activityAnswer(recs, {}, grants, titles, now, [], DESK_ROWS)
+  // The first rows, one list, newest first: the days, scenes and paging stay on the activity page.
+  const found = activity.blocks.find((b): b is Extract<Block, { kind: 'feed' }> => b.kind === 'feed')
+  const rowsOf = (g: FeedGroup): FeedRow[] => [...g.rows, ...(g.groups ?? []).flatMap(rowsOf)]
+  const latestRows = (found?.groups ?? []).flatMap(rowsOf).sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))
+  const feed: Block = { kind: 'feed', groups: latestRows.length > 0 ? [{ title: '', count: null, rows: latestRows }] : [], empty: tr`暂无记录` }
+  return {
+    title: tr`桌面面板`,
+    subtitle: null,
+    blocks: [
+      counted(tr`最新条目`, null, [{ kind: 'table', columns: COLUMNS, rows, empty: tr`暂无条目` }]),
+      counted(tr`最近动态`, null, [feed]),
+    ],
+  }
+}

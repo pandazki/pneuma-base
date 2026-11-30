@@ -235,6 +235,8 @@ export default {
   "{0} 中存在多个 {1}": "{0} 内に {1} が複数あります",
   "已存在 {0}": "{0} が既に存在します",
   "{0} 为内联表，无法追加内容": "{0} はインラインテーブルのため、内容を追加できません",
+  // desk.ts
+  "桌面面板": "デスクトップパネル",
   // endpoint.ts
   "读取 {0}，连接我的 Pneuma Base 资料库。": "{0} を読んで、私の Pneuma Base ライブラリに接続してください。",
   // files-page.ts
@@ -565,7 +567,7 @@ export default {
   "secret 须为 { name, hint }，name 以小写字母开头，仅含小写字母、数字和连字符": "secret は { name, hint } である必要があり、name は小文字の英字で始まり、小文字の英字、数字、ハイフンのみを含みます",
   "views 的每一项须为带 id 的视图": "views の各項目は id を持つビューである必要があります",
   "视图 {0} 未以 {1}. 开头": "ビュー {0} が {1}. で始まっていません",
-  "视图 {0} 须有字符串 title 和 icon、布尔值 nav、列表 filters；ownerOnly 和 home 省略或为布尔值，with 省略或为字符串": "ビュー {0} には文字列の title と icon、ブール値の nav、リストの filters が必要です。ownerOnly と home は省略またはブール値、with は省略または文字列です",
+  "视图 {0} 须有字符串 title 和 icon、布尔值 nav、列表 filters；ownerOnly、home 和 desk 省略或为布尔值，with 省略或为字符串": "ビュー {0} には文字列の title と icon、ブール値の nav、リストの filters が必要です。ownerOnly、home、desk は省略またはブール値、with は省略または文字列です",
   // plugin-views.ts
   "继续": "続行",
   "插件 {0} 出错，无法显示此页": "プラグイン {0} でエラーが発生したため、このページを表示できません",

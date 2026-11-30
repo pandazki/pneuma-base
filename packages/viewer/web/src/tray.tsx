@@ -5,18 +5,16 @@
 // rows of what agents did, one line each. It draws the same blocks the home page answers and knows no
 // view of any plugin: the asks are every asks block, the rows every feed block's, newest first. The
 // panel sizes to the content up to the room the app gives it, and scrolls inside past that.
-import type { Action, Ask, Block, FeedRow, Link, ViewResult } from '@pneuma-base/kernel'
+import type { Ask, Block, FeedRow, Link, ViewResult } from '@pneuma-base/kernel'
 import { AppWindow, ChevronRight, CircleDashed, Ellipsis } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { api, type State } from './api'
 import { AsksView } from './pieces/asks'
 import { FeedView } from './pieces/feed'
-import { ActionDialog, perform } from './chrome'
-import { usePresence } from './controls'
-import { BlockEnvContext, type BlockEnv, type Done } from './env'
+import { BlockEnvContext, type BlockEnv } from './env'
+import { usePanelActions } from './panel-actions'
 import { tellShell } from './shell'
 import { POLL_MS } from './sidebar'
-import { Toaster, useToasts } from './toasts'
 import { tr } from './tr'
 
 /** How many asks the panel shows, and how many rows of what happened. */
@@ -28,21 +26,18 @@ const everyBlock = (blocks: readonly Block[]): Block[] =>
 
 const HOME: Link = { view: 'home', params: {}, target: 'main' }
 
-const nameOf = (state: State | null) => state?.library?.root.split('/').filter(Boolean).at(-1) ?? 'Pneuma Base'
+export const nameOf = (state: State | null) => state?.library?.root.split('/').filter(Boolean).at(-1) ?? 'Pneuma Base'
 
 export function Tray() {
   const [tick, setTick] = useState(0)
   const [state, setState] = useState<State | null>(null)
   const [home, setHome] = useState<ViewResult | null>(null)
   const [down, setDown] = useState(false)
-  const [pending, setPending] = useState<{ id: number; action: Action; resolve(done: Done | null): void } | null>(null)
-  const asked = useRef(0)
   const head = useRef<HTMLElement | null>(null)
   const body = useRef<HTMLDivElement | null>(null)
   const content = useRef<HTMLDivElement | null>(null)
-  const toasts = useToasts()
-  const { busy, settle, report } = toasts
   const refresh = useCallback(() => setTick((t) => t + 1), [])
+  const actions = usePanelActions(refresh)
 
   // The library changed, or the panel was shown again: ask anew. Asked only while the panel is on screen.
   useEffect(() => {
@@ -113,39 +108,19 @@ export function Tray() {
     return () => observer.disconnect()
   }, [])
 
-  const run = useCallback(
-    async (action: Action, values: Record<string, string>, confirmed: boolean): Promise<Done> => {
-      const id = busy(action.label)
-      let done: Done
-      try {
-        const reply = await perform(action, values, confirmed, (progress, pass) => report(id, progress, () => void api.stop(pass).catch(() => undefined)))
-        settle(id, reply.tone, reply.text)
-        done = { tone: reply.tone, text: reply.text }
-      } catch (error) {
-        const text = error instanceof Error ? error.message : String(error)
-        settle(id, 'bad', text)
-        done = { tone: 'bad', text }
-      }
-      refresh()
-      return done
-    },
-    [busy, settle, report, refresh],
-  )
   const env: BlockEnv = useMemo(
     () => ({
       tick,
       onLink: (link: Link) => tellShell({ type: 'open', link }),
-      onAction: (action: Action, values: Record<string, string> = {}, filled = false) =>
-        (action.inputs.length > 0 && !filled) || action.confirm !== null ? new Promise((resolve) => setPending({ id: ++asked.current, action, resolve })) : run(action, values, false),
+      onAction: actions.onAction,
       onParam: () => undefined,
       onPage: (link: Link) => tellShell({ type: 'open', link }),
       selected: () => false,
       look: 'list' as const,
       root: null,
     }),
-    [tick, run],
+    [tick, actions.onAction],
   )
-  const dialog = usePresence(pending, 200)
   const openHome = () => tellShell({ type: 'open', link: HOME })
   const name = nameOf(state)
 
@@ -212,26 +187,7 @@ export function Tray() {
           </div>
         </div>
       </div>
-      {dialog.shown ? (
-        <ActionDialog
-          key={dialog.shown.id}
-          action={dialog.shown.action}
-          leaving={dialog.leaving}
-          onCancel={() =>
-            setPending((p) => {
-              p?.resolve(null)
-              return null
-            })
-          }
-          onSubmit={(values) => {
-            if (!pending) return
-            const { action, resolve } = pending
-            setPending(null)
-            void run(action, values, action.confirm !== null).then(resolve)
-          }}
-        />
-      ) : null}
-      <Toaster toasts={toasts} />
+      {actions.view}
     </BlockEnvContext.Provider>
   )
 }

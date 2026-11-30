@@ -25,7 +25,8 @@
 # agent's; connecting the fake Claude Code folds the first step; with env -i and system tools only,
 # the exact command lines the installed skill names and the command the fake Claude Desktop's MCP
 # entry names work, and what they do is the agent's; an ask puts the dot on the icon and shows in the
-# menu bar panel; the local endpoint's address is in machine state and its sentence on the agents page,
+# menu bar panel; the desktop panel shows the latest items and rows, takes a dropped file into inbox/
+# and leaves the desktop when turned off; the local endpoint's address is in machine state and its sentence on the agents page,
 # its guide names the launcher, a foreign Host or Origin is refused, a pairing asked over HTTP shows on
 # home with its code and, allowed, lets the application put by MCP over HTTP under its own name;
 # 安装命令行工具 puts a link in a folder on PATH and takes it out; a moved copy
@@ -372,6 +373,18 @@ fit fit-2.txt >/dev/null
 panel=$(sed -n 's/^panel: //p' "$work/fit-2.txt")
 [ "${panel:-999}" -le 300 ] && grep -qx "scrolls: true" "$work/fit-2.txt" && grep -qx "last row inside: true" "$work/fit-2.txt" && ok "with 300 pt under the menu bar: the panel is $panel pt and scrolls, the last row in reach" || fail "the panel on a small display: $(tr '\n' ' ' < "$work/fit-2.txt")"
 hook "tray-room:"; sleep 0.5
+
+# 在桌面上显示面板: the desktop panel shows the latest items and rows; a file dropped on it goes to
+# inbox/ as the owner's and is its latest item; turned off, it leaves the desktop.
+mark; hook "desk:on"
+logged "desk: shown" 5 && ok "在桌面上显示面板 puts the panel on the desktop" || fail "the desktop panel shows"
+page_shows desk.txt "最新条目" 10 text-desk && grep -q "最近动态" "$work/desk.txt" && grep -q "shop" "$work/desk.txt" && ok "the desktop panel: the latest items and what happened" || fail "the desktop panel: $(head -c 300 "$work/desk.txt")"
+echo "dropped on the desk" > "$work/desk-note.md"
+mark; hook "drop-desk:$work/desk-note.md"
+# Under the windows the page is not seen and asks nothing; it asks when it is seen again. The command line reads the same page.
+logged 'drop (desktop panel): placed ["inbox/desk-note.md"]' 15 && pb --library "$lib" show desk | sed -n '5p' | grep -q "^inbox/desk-note.md " && ok "a file dropped on the desktop panel goes to inbox/ and is its latest item" || fail "a drop on the desktop panel: $(since_mark | grep 'drop' | head -2) $(pb --library "$lib" show desk | head -5)"
+mark; hook "desk:off"
+logged "desk: hidden" 5 && ok "turned off, the panel leaves the desktop" || fail "the desktop panel hides"
 
 # 外观, from the panel's 「···」 and from the configuration page: the app, the window, the panel and both
 # pages follow at once, and the choice is kept.

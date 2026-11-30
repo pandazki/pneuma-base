@@ -336,6 +336,6 @@ function paramsWrong(params: unknown): string | null {
 function viewWrong(view: unknown, plugin: string): string | null {
   if (!isObject(view) || !isText(view.id)) return tr`views 的每一项须为带 id 的视图`
   if (!view.id.startsWith(`${plugin}.`)) return tr`视图 ${view.id} 未以 ${plugin}. 开头`
-  const ok = isText(view.title) && isText(view.icon) && typeof view.nav === 'boolean' && Array.isArray(view.filters) && optional(view.ownerOnly, isBoolean) && optional(view.home, isBoolean) && optional(view.with, isText)
-  return ok ? null : tr`视图 ${view.id} 须有字符串 title 和 icon、布尔值 nav、列表 filters；ownerOnly 和 home 省略或为布尔值，with 省略或为字符串`
+  const ok = isText(view.title) && isText(view.icon) && typeof view.nav === 'boolean' && Array.isArray(view.filters) && optional(view.ownerOnly, isBoolean) && optional(view.home, isBoolean) && optional(view.desk, isBoolean) && optional(view.with, isText)
+  return ok ? null : tr`视图 ${view.id} 须有字符串 title 和 icon、布尔值 nav、列表 filters；ownerOnly、home 和 desk 省略或为布尔值，with 省略或为字符串`
 }

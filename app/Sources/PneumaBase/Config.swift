@@ -135,6 +135,8 @@ struct Prefs: Codable {
   /// 直接拷入的文件记为我导入: the watcher registers a file that appeared outside the tools as the
   /// owner's, seen rather than said, and records a direct change as seen. Unset means on.
   var ownerFiles: Bool?
+  /// 在桌面上显示面板: the desktop panel is on the desktop while a library is open. Unset means off.
+  var desk: Bool?
   /// The symbolic link to the launcher that 安装命令行工具 put on the owner's PATH; unset means off.
   var pathLink: String?
   /// 外观: unset means following the system.

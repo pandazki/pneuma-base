@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   private var statusItem: NSStatusItem?
   private let window = MainWindow()
   private let tray = TrayPanel()
+  private let desk = DeskPanel()
   private let welcome = WelcomeWindow()
   private var settings: SettingsWindow?
   private var server: Server?
@@ -28,10 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   private var revAsking = false
   private var cursorSave: Timer?
   /// What the window's page asks of the shell about files of the library.
-  private lazy var files = FileActions(window: window, config: config, hooks: Config.hooksName != nil, resolve: { [weak self] places in
-    guard let self, let library = self.current, self.hasLibrary else { return [] }
-    return LocalFile.from(await self.glance(places, facets: ["fs.path"], in: library), places: places)
-  }, library: { [weak self] in self?.current })
+  private lazy var files = FileActions(window: window, config: config, hooks: Config.hooksName != nil, resolve: { [weak self] places in await self?.localFiles(places) ?? [] }, library: { [weak self] in self?.current })
   /// Library places whose glance answers carry a `placeholder` facet (`fake-placeholder:`): a real placeholder cannot be made in a check.
   private var fakePlaceholders: Set<String> = []
   /// Any change of this machine's settings, wherever made, reaches the configuration page's rows.
@@ -65,6 +63,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
       self.pageSaid(body)
     }
     tray.onMessage = { [weak self] body in self?.pageSaid(body) }
+    desk.onMessage = { [weak self] body in self?.pageSaid(body) }
+    desk.onFiles = { [weak self] urls in self?.bring(urls, into: self?.window.currentFolder, from: "desktop panel") }
+    desk.dropTarget = { [weak self] in "\(self?.window.currentFolder ?? "inbox")/" }
+    desk.resolve = { [weak self] places in await self?.localFiles(places) ?? [] }
+    desk.hooks = Config.hooksName != nil
     welcome.onChoose = { [weak self] choice in self?.chooseFolder(in: choice) }
     welcome.onInstallOther = { [weak self] in self?.installOther() }
     welcome.onClose = { [weak self] in if self?.window.isOpen == false { NSApp.setActivationPolicy(.accessory) } }
@@ -102,7 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   }
 
   private func makeSettings() {
-    let model = MachineSettings(launcher: config.launcher, appearance: prefs.appearance ?? .system, language: prefs.language ?? .system, ownerFiles: prefs.watchesOwnerFiles, link: prefs.pathLink)
+    let model = MachineSettings(launcher: config.launcher, appearance: prefs.appearance ?? .system, language: prefs.language ?? .system, ownerFiles: prefs.watchesOwnerFiles, desk: prefs.desk ?? false, link: prefs.pathLink)
     model.onAppearance = { [weak self] choice in self?.setAppearance(choice) }
     model.onLanguage = { [weak self] choice in self?.setLanguage(choice) }
     model.onOwnerFiles = { [weak self] on in
@@ -111,6 +114,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
       self.prefs.save(self.config)
       self.watcher?.recordsOwnerFiles = on
       Log.line("app: owner files \(on ? "on" : "off")")
+    }
+    model.onDesk = { [weak self] on in
+      guard let self else { return }
+      self.prefs.desk = on ? true : nil
+      self.prefs.save(self.config)
+      self.placeDesk()
+      Log.line("app: desktop panel \(on ? "on" : "off")")
     }
     model.onLink = { [weak self] link in
       guard let self else { return }
@@ -136,6 +146,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     prefs.save(config)
     NSApp.appearance = choice.appearance
     tray.followAppearance()
+    desk.followAppearance()
     if settings?.model.appearance != choice { settings?.model.appearance = choice }
     Log.line("app: appearance \(choice.rawValue)")
   }
@@ -167,6 +178,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
       "appearance": model.appearance.rawValue,
       "language": model.language.rawValue,
       "ownerFiles": model.ownerFiles,
+      "desk": model.desk,
       "login": model.login == .enabled || model.login == .requiresApproval,
       "loginNote": model.loginNote ?? NSNull(),
       "pathLink": model.link ?? NSNull(),
@@ -184,6 +196,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     case "appearance": if let word = value as? String, let choice = Appearance(rawValue: word) { model.appearance = choice }
     case "language": if let word = value as? String, let choice = Language(rawValue: word) { model.language = choice }
     case "ownerFiles": if let on = value as? Bool { model.ownerFiles = on }
+    case "desk": if let on = value as? Bool { model.desk = on }
     case "login": if let on = value as? Bool { model.setLogin(on) }
     case "pathLink":
       // Turning it on needs a folder on the owner's PATH: with none known yet, the settings window chooses one.
@@ -309,7 +322,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     server = nil
     hasLibrary = false
     setWaiting(0)
-    guard let library, await isLibrary(library, config: config) else { return tray.forget() }
+    guard let library, await isLibrary(library, config: config) else {
+      desk.forget()
+      return tray.forget()
+    }
     // Another switch may have come while storage was asked.
     guard current?.standardizedFileURL.path == library.standardizedFileURL.path, server == nil else { return }
     hasLibrary = true
@@ -317,9 +333,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     server.onAddress = { [weak self] url in
       self?.window.serverReady(url)
       self?.tray.serverReady(url)
+      self?.desk.serverReady(url)
     }
     server.start()
     self.server = server
+    placeDesk()
     rev = nil
     Task { await watch(library) }
     countWaiting()
@@ -643,6 +661,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     menu.addItem(appearanceItem())
     menu.addItem(languageItem())
     menu.addItem(ownerFilesItem())
+    menu.addItem(deskItem())
     menu.addItem(withTitle: L("设置…"), action: #selector(openSettings), keyEquivalent: "").target = self
     menu.addItem(.separator())
     menu.addItem(withTitle: L("退出 Pneuma Base"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -723,10 +742,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
   @objc private func toggleOwnerFiles() { settings?.model.ownerFiles.toggle() }
 
+  private func deskItem() -> NSMenuItem {
+    let item = NSMenuItem(title: L("在桌面上显示面板"), action: #selector(toggleDesk), keyEquivalent: "")
+    item.target = self
+    item.toolTip = L("桌面上显示最新条目和最近动态，位于所有窗口之下。拖到面板上的文件记为我导入；条目可拖出为副本。")
+    return item
+  }
+
+  @objc private func toggleDesk() { settings?.model.desk.toggle() }
+
+  /// The desktop panel is on the desktop while the owner wants it there and a library is open.
+  private func placeDesk() {
+    if prefs.desk == true && hasLibrary { desk.show() } else { desk.hide() }
+  }
+
+  /// Library places as files of this machine, through storage.
+  private func localFiles(_ places: [String]) async -> [LocalFile] {
+    guard let library = current, hasLibrary else { return [] }
+    return LocalFile.from(await glance(places, facets: ["fs.path"], in: library), places: places)
+  }
+
   func validateMenuItem(_ item: NSMenuItem) -> Bool {
     switch item.action {
     case #selector(toggleOwnerFiles):
       item.state = prefs.watchesOwnerFiles ? .on : .off
+      return true
+    case #selector(toggleDesk):
+      item.state = prefs.desk == true ? .on : .off
       return true
     case #selector(selectionCommand(_:)): return window.isOpen && files.selection > 0
     case #selector(viewCommand(_:)): return window.isOpen
@@ -793,6 +835,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
       .separator(),
       item(L("设置…"), #selector(openSettings), ",", target: self),
       ownerFilesItem(),
+      deskItem(),
       .separator(),
       item(L("隐藏 Pneuma Base"), #selector(NSApplication.hide(_:)), "h"),
       item(L("隐藏其他"), #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
@@ -887,7 +930,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   /// `menu-pick:<title>` (with hooks the context menu is not popped up, being modal: its entries are
   /// logged and kept, and this performs the one with that title, a page entry by its label),
   /// `fake-placeholder:<library path>` (from now on the app's glance answers for that place carry a
-  /// `placeholder` facet), `owner-files:on` and `owner-files:off` (as the 直接拷入的文件记为我导入 item does).
+  /// `placeholder` facet), `owner-files:on` and `owner-files:off` (as the 直接拷入的文件记为我导入 item does),
+  /// `desk:on` and `desk:off` (as the 在桌面上显示面板 item does), `text-desk:<file>` (the desktop
+  /// panel's page text), `drop-desk:<path>` (through the same code as a file dropped on the desktop
+  /// panel), `capture-desk:<file>` (a picture of it) and `desk-at:<x>,<y>` (its bottom-left corner there).
   /// With hooks, acts that reach outside the app (opening, revealing, the pasteboard, a terminal) are
   /// only logged, as `opener: …`.
   private func listenForTestCommands() {
@@ -934,6 +980,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         case "owner-files": self.settings?.model.ownerFiles = rest == "on"
         case "capture": captureWindow(self.window.windowForTest, to: file)
         case "capture-tray": captureWindow(self.tray.windowForTest, to: file)
+        case "desk": self.settings?.model.desk = rest == "on"
+        case "text-desk": pageText(self.desk.webView, to: file)
+        case "drop-desk": self.desk.onFiles?([file])
+        case "capture-desk": captureWindow(self.desk.windowForTest, to: file)
+        case "desk-at":
+          let xy = rest.split(separator: ",").compactMap { Double($0) }
+          if xy.count == 2 { self.desk.moveForTest(to: NSPoint(x: xy[0], y: xy[1])) }
         case "resize":
           let wh = rest.split(separator: ",").compactMap { Double($0) }
           if wh.count == 2 { self.window.resizeForTest(width: wh[0], height: wh[1]) }

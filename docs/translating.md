@@ -89,6 +89,7 @@
 | 命令行 | command line | コマンドライン |
 | 页面 / 管理界面 | page / management UI | ページ / 管理画面 |
 | 面板 | panel | パネル |
+| 桌面面板 | desktop panel | デスクトップパネル |
 | 外观 | Appearance | 外観 |
 | 语言 | Language | 言語 |
 | 跟随系统 | Use system setting | システムに合わせる |
