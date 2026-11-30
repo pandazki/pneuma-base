@@ -42,6 +42,7 @@ const UNITS = [
   { dir: 'packages/sdk/src', sdk: '../i18n.js', skip: ['testkit'] },
   { dir: 'packages/plugin-deploy/src', sdk: '@pneuma-base/sdk' },
   { dir: 'packages/plugin-ledger/src', sdk: '@pneuma-base/kernel' },
+  { dir: 'packages/plugin-link/src', sdk: '@pneuma-base/kernel' },
   { dir: 'packages/plugin-search/src', sdk: '@pneuma-base/kernel' },
   { dir: 'packages/plugin-sync/src', sdk: '@pneuma-base/kernel' },
   { dir: 'packages/plugin-version/src', sdk: '@pneuma-base/kernel' },

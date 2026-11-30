@@ -255,12 +255,13 @@ export const VERBS: readonly Verb[] = [
       positional: [
         { name: 'kind', hint: tr`类型，例如 task、note`, required: true },
         { name: 'about', hint: tr`对象：库内路径或其他标识` },
-        { name: 'text', hint: tr`内容` },
+        { name: 'text', hint: tr`内容；- 表示标准输入` },
       ],
       more: { name: 'args', hint: tr`处理该类型的插件的选项，每项写成值的列表，例如 {"from": ["a.md", "b.md"]}；无值的选项写空列表`, each: 'list' },
       fromEnd: true,
     },
-    run: async ({ kind, about, text, args }, { bound: { ctx } }) => {
+    run: async ({ kind, about, text: given, args }, { bound: { ctx }, stdin }) => {
+      const text = given === '-' ? new TextDecoder().decode(await stdin()) : given
       const r = await agentFace.say({ kind, about, text, args: Object.fromEntries(Object.entries(args).map(([k, v]) => [k, [...v]])) }, ctx)
       return answer(r, sayText(r))
     },

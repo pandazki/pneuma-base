@@ -25,7 +25,7 @@ const { PNEUMA_BASE_VERSION: version } = await import(pathToFileURL(join(pkg('sd
 const { engines } = readJson(join(repo, 'package.json'))
 
 /** The workspace packages the command line carries inside its package file, by directory. */
-const BUNDLED = ['sdk', 'kernel', 'plugin-ledger', 'plugin-version', 'plugin-sync', 'plugin-deploy', 'plugin-search', 'viewer']
+const BUNDLED = ['sdk', 'kernel', 'plugin-ledger', 'plugin-version', 'plugin-sync', 'plugin-link', 'plugin-deploy', 'plugin-search', 'viewer']
 
 for (const name of [...BUNDLED, 'cli']) {
   const declared = readJson(join(pkg(name), 'package.json')).version

@@ -176,6 +176,8 @@ const MAY_TOUCH_FILES = {
   'packages/plugin-search/src/store.ts': "the search index, a sqlite file in the plugin's cache under $PNEUMA_BASE_HOME",
   'packages/plugin-sync/src/target.ts': 'the sync target, a folder outside the library (sync refuses one that overlaps it), and the copies staged in its .pneuma-sync/tmp',
   'packages/plugin-sync/src/baseline.ts': "what sync saw last on both sides, a file in the plugin's cache under $PNEUMA_BASE_HOME",
+  'packages/plugin-link/src/look.ts': "a link's target: a web page fetched once, or the first level of a folder on this machine outside the library, and a snapshot file the agent names",
+  'packages/plugin-link/src/bundle.ts': "the temporary folder a link's files are read out to, changed in, and put back from",
   'packages/plugin-deploy/src/targets.ts': 'the dir target writes the folder outside the library the owner names; the command target runs the commands the owner set',
   'packages/plugin-deploy/src/cloudflare.ts': 'the credentials file the owner names, outside the library',
   'packages/plugin-deploy/src/space.ts': "the staged site files the deploy kit read out into the plugin's cache",

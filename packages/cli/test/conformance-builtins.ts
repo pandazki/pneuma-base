@@ -1,4 +1,4 @@
-// What the conformance runs over the five built-in plugins stand on: each built-in's setup, and one
+// What the conformance runs over the six built-in plugins stand on: each built-in's setup, and one
 // call that runs every check over one of them. Each built-in has its own test file, so the runs, the
 // longest of the suite, go to different workers.
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { expect } from 'vitest'
 import { deploy } from '@pneuma-base/plugin-deploy'
 import { ledger } from '@pneuma-base/plugin-ledger'
+import { linkPlugin } from '@pneuma-base/plugin-link'
 import { search } from '@pneuma-base/plugin-search'
 import { sync } from '@pneuma-base/plugin-sync'
 import { version } from '@pneuma-base/plugin-version'
@@ -48,9 +49,15 @@ const SETUP: Record<string, ConformanceOptions['setup']> = {
     await target('deploy')(s)
   },
   search: undefined,
+  /** The folder and the files its examples name. */
+  async link({ sandbox, cwd }) {
+    write(join(sandbox.env.HOME as string, 'Pictures/整理好的照片/海边.jpg'), 'jpg')
+    write(join(cwd, 'summary.md'), '# 某篇文章\n\n要点。\n')
+    write(join(cwd, '首屏.png'), 'png')
+  },
 }
 
-const BUILTINS: Record<string, Plugin> = { ledger, version, sync, deploy, search }
+const BUILTINS: Record<string, Plugin> = { ledger, version, sync, deploy, search, link: linkPlugin }
 
 /** Runs every conformance check over a built-in plugin and expects none to fail. */
 export async function passesEveryCheck(name: keyof typeof SETUP): Promise<void> {

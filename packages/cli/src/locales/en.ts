@@ -243,7 +243,7 @@ export default {
   "记录一条信息，由声明该类型的插件保存": "Record one piece of information, kept by the plugin that declares its kind",
   "类型，例如 task、note": "Kind, for example task, note",
   "对象：库内路径或其他标识": "Subject: a library path or another identifier",
-  "内容": "Content",
+  "内容；- 表示标准输入": "Content; - reads standard input",
   "处理该类型的插件的选项，每项写成值的列表，例如 {\"from\": [\"a.md\", \"b.md\"]}；无值的选项写空列表": "Options for the plugin that handles the kind, each as a list of values, for example {\"from\": [\"a.md\", \"b.md\"]}; an option without a value takes an empty list",
   "资料库的变化与状态": "Library changes and status",
   "仅与 --deep 同时使用：深度检查的目录，默认为整个资料库": "Only with --deep: the folder to check in depth; defaults to the whole library",

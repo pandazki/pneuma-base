@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds app/dist/Pneuma Base.app from this checkout: self-contained, signed ad hoc. Inside are a Node
-# program and the command line (with the management pages, the five built-in plugins, the local folder's
+# program and the command line (with the management pages, the six built-in plugins, the local folder's
 # storage provider and the contract suite's program); the app runs only those. One command, no Xcode project.
 #   app/build.sh [--node <path>] [--dist]
 # The Node is --node, else $PNEUMA_BASE_NODE, else the `node` on PATH. It must meet the command line's
