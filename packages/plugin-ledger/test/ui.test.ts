@@ -174,7 +174,7 @@ describe('the ledger’s part of the item panel', () => {
     expect(record.collapse).toBe('closed')
     expect(fieldsText(record.blocks[0])).toEqual([expect.stringMatching(/^内容:已读取 · [0-9a-f]{12}$/), '位置:/work/shop', expect.stringMatching(/^授权:未带授权/), '场景编号:sess-a'])
     // The panel's order: the actions in its head, the plugins' parts, the file's preview and facts.
-    expect(r.blocks.map((b) => (b.kind === 'section' ? `section:${b.title}` : b.kind))).toEqual(['actions', 'section:溯源', 'section:预览', 'section:文件信息'])
+    expect(r.blocks.map((b) => (b.kind === 'section' ? `section:${b.title}` : b.kind))).toEqual(['actions', 'section:预览', 'section:溯源', 'section:文件信息'])
     expect(r.blocks[0]).toMatchObject({ kind: 'actions', head: true })
     // The kernel's two actions come first; their words are the kernel's.
     expect(actionsIn([r.blocks[0] as Block]).map((a) => a.label)).toEqual([expect.any(String), expect.any(String), '补充依据', '添加决策'])

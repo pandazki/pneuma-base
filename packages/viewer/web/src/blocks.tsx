@@ -3,7 +3,7 @@
 import type { Block, Cell, Link, ListItem, Paging, SortKey, TableRow, Tone } from '@pneuma-base/kernel'
 import { ArrowDown, ArrowUp, ChevronRight, CircleAlert, CircleCheck, CircleHelp, ExternalLink, Folder, Inbox, Info, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { api, outsideUrl } from './api'
+import { outsideUrl } from './api'
 import { ActorBadge } from './pieces/actor'
 import { AsksView } from './pieces/asks'
 import { ChartView } from './pieces/chart'
@@ -19,6 +19,7 @@ import { CustomView } from './frame'
 import { ViewIcon } from './icons'
 import { cellFont, extras, fitColumns, naturalColumns, textRoom, textWidth } from './measure'
 import { DropView, StepsView } from './steps'
+import { FilePreview } from './preview'
 import { localMoments } from './time'
 import { tr } from './tr'
 
@@ -456,67 +457,6 @@ function TextView({ block }: { block: Extract<Block, { kind: 'text' }> }) {
   )
 }
 
-const TEXT_LIMIT = 200_000
-
-type Loaded = { kind: 'image'; url: string } | { kind: 'text'; text: string; cut: boolean } | { kind: 'binary'; size: number } | { kind: 'missing' }
-
-function PreviewView({ block }: { block: Extract<Block, { kind: 'preview' }> }) {
-  const { tick } = useEnv()
-  const [loaded, setLoaded] = useState<Loaded | null>(null)
-  const shownUrl = useRef<string | null>(null)
-  // A new answer replaces the old one in place, so a refresh never empties the preview.
-  useEffect(() => {
-    let live = true
-    const show = (l: Loaded) => {
-      if (!live) return l.kind === 'image' && URL.revokeObjectURL(l.url)
-      const before = shownUrl.current
-      shownUrl.current = l.kind === 'image' ? l.url : null
-      setLoaded(l)
-      if (before) window.setTimeout(() => URL.revokeObjectURL(before), 0)
-    }
-    fetch(api.fileUrl(block.path))
-      .then(async (res) => {
-        if (!res.ok) return show({ kind: 'missing' })
-        const type = res.headers.get('content-type') ?? ''
-        if (type.startsWith('image/')) {
-          return show({ kind: 'image', url: URL.createObjectURL(await res.blob()) })
-        }
-        if (type.startsWith('text/')) {
-          const text = await res.text()
-          return show({ kind: 'text', text: text.slice(0, TEXT_LIMIT), cut: text.length > TEXT_LIMIT })
-        }
-        return show({ kind: 'binary', size: Number(res.headers.get('content-length') ?? 0) })
-      })
-      .catch(() => show({ kind: 'missing' }))
-    return () => {
-      live = false
-    }
-  }, [block.path, tick])
-  useEffect(
-    () => () => {
-      if (shownUrl.current) URL.revokeObjectURL(shownUrl.current)
-    },
-    [],
-  )
-
-  if (loaded === null) return <div className="loading skeleton h-24" aria-label={tr`预览加载中`} />
-  if (loaded.kind === 'image')
-    return (
-      <figure className="card preview-image" aria-label={tr`预览`}>
-        <img src={loaded.url} alt={block.path} />
-      </figure>
-    )
-  if (loaded.kind === 'text')
-    return (
-      <figure aria-label={tr`预览`}>
-        <pre className="preview-text">{loaded.text}</pre>
-        {loaded.cut ? <figcaption className="caption">{tr`仅显示前 ${TEXT_LIMIT.toLocaleString()} 个字符。`}</figcaption> : null}
-      </figure>
-    )
-  if (loaded.kind === 'binary') return <p className="note">{tr`该文件不是文本或图片，无法预览。`}</p>
-  return <p className="note">{tr`无法读取文件。`}</p>
-}
-
 /**
  * An outside page in a frame that runs its scripts but never shares the viewer's origin, with a way
  * to open it in a new tab. A page of another origin keeps its own, so its storage works.
@@ -590,7 +530,7 @@ export function BlockView({ block }: { block: Block }) {
     case 'text':
       return <TextView block={block} />
     case 'preview':
-      return <PreviewView block={block} />
+      return <FilePreview path={block.path} />
     case 'actions':
       // Actions for the whole page stand in its head, which draws them.
       return block.head ? null : <ActionBar actions={block.actions} small={false} />

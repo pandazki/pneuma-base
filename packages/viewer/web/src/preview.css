@@ -105,6 +105,42 @@
   gap: 8px;
 }
 
+/* A file's preview inside a page or the panel: the same drawing, in a box that scrolls. */
+.file-preview {
+  position: relative;
+  overflow: hidden;
+}
+.file-preview > .preview-body {
+  min-height: 120px;
+  max-height: min(70vh, 760px);
+}
+.file-preview .preview-media {
+  max-height: calc(min(70vh, 760px) - 28px);
+}
+.file-preview .md {
+  padding: 16px 20px 24px;
+  font-size: 13.5px;
+}
+.file-preview .preview-text-full {
+  padding: 12px 14px;
+}
+.file-preview .pdf {
+  padding: 12px;
+}
+.file-preview-expand {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: var(--surface);
+  box-shadow: 0 0 0 0.5px var(--line);
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+.file-preview:hover > .file-preview-expand,
+.file-preview-expand:focus-visible {
+  opacity: 1;
+}
+
 /* ---- Markdown ---- */
 
 .md {

@@ -158,12 +158,12 @@ async function levelSection(ctx: Context, dir: LibraryPath, params: Record<strin
 }
 
 /**
- * The item's content, then its file facts: a bundle's first level, a page at a time, or a file's
- * preview, which folds; then its facts: where it was downloaded from and its tags, which say
- * something of it, and the record, its kind, size, when it changed, its fingerprint and the bundle it
- * is part of, folded unless there is such a facet.
+ * The item's content and its file facts. The content is a bundle's first level, a page at a time, or a
+ * file's preview, open. The facts are where it was downloaded from and its tags, which say something of
+ * it, and the record: its kind, size, when it changed, its fingerprint and the bundle it is part of,
+ * folded unless there is such a facet.
  */
-async function itemSections(ctx: Context, facts: FileFacts, bundle: LibraryPath | null, params: Record<string, string>, rows: number): Promise<Block[]> {
+async function itemSections(ctx: Context, facts: FileFacts, bundle: LibraryPath | null, params: Record<string, string>, rows: number): Promise<{ content: Block[]; facts: Block[] }> {
   const [glanced] = await storageOf(ctx.library.root).glance([facts.path], ['macos'])
   const facets = glanced !== undefined && isDescribed(glanced) ? glanced.facets : undefined
   const told = facetFields(facets, facts.modifiedAt)
@@ -179,9 +179,9 @@ async function itemSections(ctx: Context, facts: FileFacts, bundle: LibraryPath 
   }
   // Folded unless storage told something worth reading, such as where it was downloaded from.
   const facts_: Block[] = [{ kind: 'section', title: tr`文件信息`, note: null, count: null, blocks: [...(told.length > 0 ? [{ kind: 'fields' as const, fields: told }] : []), record], actions: [], collapse: told.length > 0 ? 'open' : 'closed' }]
-  if (facts.kind === 'bundle') return [await levelSection(ctx, facts.path, params, rows, true), ...facts_]
+  if (facts.kind === 'bundle') return { content: [await levelSection(ctx, facts.path, params, rows, true)], facts: facts_ }
   const preview: Block[] = facets?.placeholder !== undefined ? [{ kind: 'actions', actions: [{ ...fetchAction(facts.path), as: 'primary' }] }] : [{ kind: 'preview', path: facts.path }]
-  return [{ kind: 'section', title: tr`预览`, note: null, count: null, blocks: preview, actions: [], collapse: 'open' }, ...facts_]
+  return { content: [{ kind: 'section', title: tr`预览`, note: null, count: null, blocks: preview, actions: [], collapse: 'open' }], facts: facts_ }
 }
 
 /**
@@ -216,8 +216,9 @@ async function placePanel(ctx: Context, path: LibraryPath, params: Record<string
 
 /**
  * One item of the library, in a fixed order: what can be done with it, in the panel's head: archive
- * or take back and move, then each plugin's actions; that it is archived, when it is; what each plugin
- * knows about it; a bundle's first level or a file's preview, its facets, and its record, folded. A
+ * or take back and move, then each plugin's actions; that it is archived, when it is; a file's preview
+ * or a bundle's first level, first, as what the item is; what each plugin knows about it; its facets
+ * and its record, folded. A
  * file inside a bundle names the bundle and offers no archive: the bundle changes only as a whole. A
  * directory that is no item gets its own panel.
  */
@@ -238,5 +239,6 @@ export async function itemPage(params: Record<string, string>, { ctx }: ViewerCa
   const bundle = facts.kind === 'file' ? await enclosingBundle(storageOf(root), facts.path) : null
   const own = bundle !== null ? [] : facts.archived ? [archiveAction('unarchive', facts.path)] : [archiveAction('archive', original), moveAction(original)]
   const icon = facts.kind === 'bundle' ? 'package' : IMAGE.test(original) ? 'image' : 'file'
-  return { ...shown(posix.basename(original), facts.path, [...head(own), ...departure(facts), ...known.blocks, ...(await itemSections(ctx, facts, bundle, params, rows))], known.problems), icon }
+  const sections = await itemSections(ctx, facts, bundle, params, rows)
+  return { ...shown(posix.basename(original), facts.path, [...head(own), ...departure(facts), ...sections.content, ...known.blocks, ...sections.facts], known.problems), icon }
 }

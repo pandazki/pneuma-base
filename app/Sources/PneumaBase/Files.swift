@@ -291,21 +291,22 @@ final class FileActions {
 
   private static func entry(_ title: String, _ run: @escaping @MainActor () -> Void) -> NSMenuItem {
     let action = MenuAction(run)
-    let item = NSMenuItem(title: title, action: #selector(MenuAction.perform(_:)), keyEquivalent: "")
+    let item = NSMenuItem(title: title, action: #selector(MenuAction.chosen(_:)), keyEquivalent: "")
     // The item holds its target only weakly; the represented object keeps it.
     item.target = action
     item.representedObject = action
     return item
   }
 
-  /// `menu-pick:<title>`: performs the entry of the kept menu with this title, a page entry by its label.
+  /// `menu-pick:<title>`: chooses the entry of the kept menu with this title, a page entry by its label,
+  /// as the system does when it is clicked: the menu sends the entry's action to its target.
   func pick(_ title: String) {
     let items = (keptMenu?.items ?? []).flatMap { [$0] + ($0.submenu?.items ?? []) }
-    guard let action = items.first(where: { $0.title == title })?.representedObject as? MenuAction else {
+    guard let item = items.first(where: { $0.title == title }), let menu = item.menu else {
       return Log.line("menu-pick: no entry \(title)")
     }
     keptMenu = nil
-    action.run()
+    menu.performActionForItem(at: menu.index(of: item))
   }
 
   // MARK: Thumbnails
@@ -380,7 +381,8 @@ final class FileActions {
 final class MenuAction: NSObject {
   let run: @MainActor () -> Void
   init(_ run: @escaping @MainActor () -> Void) { self.run = run }
-  @objc func perform(_ sender: Any?) { run() }
+  // Not `perform(_:)`: that name is NSObject's `performSelector:`, which `#selector` picks, and the menu item would be sent as a selector.
+  @objc func chosen(_ sender: Any?) { run() }
 }
 
 /// The source of a drag of files out of the window: Finder and other applications get a copy, and

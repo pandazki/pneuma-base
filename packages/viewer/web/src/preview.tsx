@@ -2,7 +2,7 @@
 // PDF, Markdown drawn, or text, read through the file route; anything else says it cannot be shown
 // here. Its head goes back to the page, to the file's details, and on to Finder or its default application.
 import type { Link } from '@pneuma-base/kernel'
-import { ChevronLeft, FileQuestion, FolderSearch, Info, SquareArrowOutUpRight } from 'lucide-react'
+import { ChevronLeft, FileQuestion, FolderSearch, Info, Maximize2, SquareArrowOutUpRight } from 'lucide-react'
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { api } from './api'
 import { useEnv } from './env'
@@ -69,6 +69,25 @@ export function InlinePreview({ path, onClose }: { path: string; onClose(): void
         <Content key={path} path={path} kind={kind} />
       </div>
     </section>
+  )
+}
+
+/**
+ * A file's preview inside a page, the panel or the browser's quick look: drawn as it is in place, in a
+ * box that scrolls, with a way to show it in place.
+ */
+export function FilePreview({ path }: { path: string }) {
+  const { preview } = useEnv()
+  const kind = kindOf(path)
+  return (
+    <figure className="card file-preview" aria-label={tr`预览`}>
+      <div className="preview-body" data-kind={kind}>
+        <Content key={path} path={path} kind={kind} />
+      </div>
+      <button type="button" className="icon-btn file-preview-expand" aria-label={tr`在主面板中显示`} data-tip={tr`在主面板中显示`} onClick={() => preview(path)}>
+        <Maximize2 strokeWidth={2} aria-hidden />
+      </button>
+    </figure>
   )
 }
 

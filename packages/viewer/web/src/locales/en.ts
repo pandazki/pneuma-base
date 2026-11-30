@@ -25,11 +25,6 @@ export default {
   "提交 ↵": "Submit ↵",
   // blocks.tsx
   "操作": "Actions",
-  "预览加载中": "Loading preview",
-  "预览": "Preview",
-  "仅显示前 {0} 个字符。": "Only the first {0} characters are shown.",
-  "该文件不是文本或图片，无法预览。": "This file is not text or an image and cannot be previewed.",
-  "无法读取文件。": "Cannot read the file.",
   "不是 HTTP 或 HTTPS URL，无法显示：{0}": "Cannot show {0}: not an HTTP or HTTPS URL",
   "在新标签页中打开": "Open in new tab",
   "不支持的块类型：{0}": "Unsupported block kind: {0}",
@@ -188,7 +183,12 @@ export default {
   // preview.tsx
   "显示详情": "Show details",
   "在默认应用中打开": "Open in default app",
+  "预览": "Preview",
+  "在主面板中显示": "Show in the main panel",
+  "预览加载中": "Loading preview",
+  "无法读取文件。": "Cannot read the file.",
   "无法在页面中预览此文件。": "This file cannot be previewed in the page.",
+  "仅显示前 {0} 个字符。": "Only the first {0} characters are shown.",
   // sidebar.tsx
   "自动更新 · 最近变更 {0}": "Auto-updating · last change {0}",
   "自动更新：每 {0} 秒检查资料库变更": "Auto-updating: checks the library for changes every {0} {0|second|seconds}",
