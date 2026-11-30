@@ -45,8 +45,8 @@ test('its page has the kit’s rows and its own panel, whose switches are the ro
   assert.deepEqual(page.problems, [])
   const panel = page.blocks.find((b) => b.kind === 'custom')
   assert.ok(panel?.kind === 'custom')
-  // What the panel draws, in words: pneuma-base show prints it, and screen readers read it.
-  assert.match(panel.text, / 个已发布，部署目标：/)
+  // What the panel draws, in words, in the language pneuma-base speaks: pneuma-base show prints it, and screen readers read it.
+  assert.ok(panel.text.includes(published) && panel.text.includes('sites/shop'), panel.text)
   assert.equal((await viewer.get(`/plugin-ui/${plugin.name}/${panel.entry}`)).status, 200)
   const things = page.blocks.find((b) => b.kind === 'list' && b.items.some((i) => i.toggle))
   assert.ok(things?.kind === 'list')

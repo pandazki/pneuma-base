@@ -170,6 +170,7 @@ const MAY_TOUCH_FILES = {
   'packages/sdk/src/testkit/run.ts': 'the test kit: it starts the command line on sandbox libraries',
   'packages/sdk/src/testkit/sandbox.ts': 'the test kit: it makes sandbox libraries in a temporary folder and starts the command line and the UI server on them',
   'packages/sdk/src/testkit/conformance.ts': "the test kit: it looks at a sandbox library from outside, as a person's file manager does, to see what a plugin changed",
+  'packages/sdk/src/testkit/languages.ts': "the test kit: it reads a plugin project's code and catalogs, and writes its catalogs, as scripts/i18n.mjs does the product's",
   'packages/sdk/src/kit/deploy/content.ts': "the stage folder in the plugin's cache under $PNEUMA_BASE_HOME, where a thing's files are read out to before a target takes them",
   'packages/plugin-version/src/outside.ts': 'where a version is exported to: the destination the owner names, or the temporary folder a restore puts back from, outside the library',
   'packages/plugin-search/src/store.ts': "the search index, a sqlite file in the plugin's cache under $PNEUMA_BASE_HOME",

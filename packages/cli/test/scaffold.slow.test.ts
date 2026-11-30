@@ -15,7 +15,7 @@ import { tempDir } from './helpers.js'
 
 const REPO = fileURLToPath(new URL('../../../', import.meta.url))
 
-const COMMON = ['.gitignore', 'README.md', 'package.json', 'scripts/build.mjs', 'src/cognition.md', 'src/index.ts', 'src/ui/panel.html', 'test/conformance.test.ts', 'test/plugin.test.ts', 'tsconfig.json']
+const COMMON = ['.gitignore', 'README.md', 'package.json', 'scripts/build.mjs', 'scripts/i18n.mjs', 'src/cognition.md', 'src/en/cognition.md', 'src/index.ts', 'src/ja/cognition.md', 'src/locales/en.ts', 'src/locales/ja.ts', 'src/tr.ts', 'src/ui/panel.html', 'test/conformance.test.ts', 'test/plugin.test.ts', 'tsconfig.json']
 const FILES = { blank: COMMON, deploy: [...COMMON, 'src/target.ts'].sort() }
 
 describe('a plugin project from plugin new', () => {

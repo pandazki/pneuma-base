@@ -20,7 +20,7 @@ describe('plugin new', () => {
     const manifest = JSON.parse(readFileSync(join(project, 'package.json'), 'utf8'))
     expect(manifest.devDependencies['pneuma-base']).toBe(`file:${packages}/pneuma-base-${PNEUMA_BASE_VERSION}.tgz`)
     expect(manifest.devDependencies['@pneuma-base/sdk']).toBe(`file:${packages}/pneuma-base-sdk-${PNEUMA_BASE_VERSION}.tgz`)
-    expect(Object.keys(manifest.scripts)).toEqual(['build', 'test', 'install-local'])
+    expect(Object.keys(manifest.scripts)).toEqual(['build', 'test', 'install-local', 'i18n'])
     const index = readFileSync(join(project, 'src/index.ts'), 'utf8')
     expect(index).toContain("pluginName('marks')")
     expect(index).not.toContain('{{name}}')

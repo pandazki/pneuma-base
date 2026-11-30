@@ -14,8 +14,9 @@
     for (const [name, value] of Object.entries(m.tokens ?? {})) if (name.startsWith('--')) root.style.setProperty(name, value)
     root.style.colorScheme = m.scheme
     root.dataset.scheme = m.scheme
+    root.lang = m.lang
     last = m
-    for (const callback of listeners) callback(m.data, { scheme: m.scheme, actions: m.actions })
+    for (const callback of listeners) callback(m.data, { scheme: m.scheme, lang: m.lang, actions: m.actions })
   })
 
   // The content's height, whenever it changes; the first report also tells the page the frame is ready.
@@ -32,10 +33,10 @@
   else document.addEventListener('DOMContentLoaded', () => observer.observe(document.body))
 
   window.pneuma = {
-    /** Calls `callback(data, { scheme, actions })` with the block's data now if it came, and each time the view is fetched again. */
+    /** Calls `callback(data, { scheme, lang, actions })` with the block's data now if it came, and each time the view is fetched again. */
     onData(callback) {
       listeners.push(callback)
-      if (last !== null) callback(last.data, { scheme: last.scheme, actions: last.actions })
+      if (last !== null) callback(last.data, { scheme: last.scheme, lang: last.lang, actions: last.actions })
     },
     /** Asks the page to run the block's action `name`; the page confirms it with the person as for any action. */
     run(name, values = {}) {

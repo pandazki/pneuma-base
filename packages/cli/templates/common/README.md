@@ -6,9 +6,12 @@
 
 | 文件 | 用途 |
 | --- | --- |
-| `package.json` | 依赖两个包：`pneuma-base`（命令行，测试和安装时使用）和 `@pneuma-base/sdk`（契约的类型、开发包、测试工具）；脚本 `build`、`test`、`install-local` |
+| `package.json` | 依赖两个包：`pneuma-base`（命令行，测试和安装时使用）和 `@pneuma-base/sdk`（契约的类型、开发包、测试工具）；脚本 `build`、`test`、`install-local`、`i18n` |
 | `tsconfig.json` | 仅用于类型检查。测试直接导入 `src/` 的源码：Node 22.18 起在载入时去除类型，因此相对导入写 `.ts`，且只使用可去除的语法 |
-| `scripts/build.mjs` | 用 esbuild 将插件打包为单个 `dist/index.js`，依赖全部打包在内，并在旁边放置 `cognition.md` 和 `ui/`。`dist/` 即安装到本机的插件目录 |
+| `scripts/build.mjs` | 用 esbuild 将插件打包为单个 `dist/index.js`，依赖全部打包在内，并在旁边放置 `cognition.md`、它的译文 `ja/`、`en/` 和 `ui/`。`dist/` 即安装到本机的插件目录 |
+| `scripts/i18n.mjs` | `npm run i18n`：按代码经 `tr` 说的文字重写 `src/locales/` 的两个目录，已有的译文保留，新的键留空待翻译 |
+| `src/tr.ts`、`src/locales/ja.ts`、`src/locales/en.ts` | 插件的文字说三种语言：代码用中文写在 `tr` 模板里，日文和英文在两个目录里；`npm test` 的符合性检查查漏译（`PLUGINS.md`「三种语言」） |
+| `src/ja/cognition.md`、`src/en/cognition.md` | 认知段的日文和英文译文，和 `src/cognition.md` 同步修改 |
 {{kindFiles}}
 | `test/conformance.test.ts` | 符合性检查：在构建好的 `dist/` 上运行标准中的行为规则；不通过时以中文说明问题和对应的规则 |
 | `test/plugin.test.ts` | 插件自身的测试：临时的家目录和资料库、真实的命令行、界面的服务 |

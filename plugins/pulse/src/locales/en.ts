@@ -1,0 +1,38 @@
+// English. Keys are the text in the code, in the order it says them; npm run i18n keeps them in step.
+import type { Catalog } from '@pneuma-base/sdk'
+
+export default {
+  // index.ts
+  "活动热度": "Activity heatmap",
+  "不是有效的活动记录": "Not a valid activity record",
+  "不是有效的清空记录": "Not a valid clear record",
+  "我": "Me",
+  "{0}：无活动": "{0}: no activity",
+  "{0}：{1} 次": "{0}: {1} {1|add or archive|adds and archives}",
+  "最活跃的一天：{0}，{1} 次。": "Busiest day: {0}, {1} {1|time|times}.",
+  "最近 {0} 天的添加和归档：{1} 次，活跃天数：{2}。": "Adds and archives in the last {0} days: {1}, on {2} active {2|day|days}.",
+  "暂无活动。": "No activity.",
+  "每日（按本机时区）：": "Per day (this machine's time zone):",
+  "最近 {0} 天每日的添加和归档次数": "Adds and archives per day, last {0} days",
+  "少": "Less",
+  "多": "More",
+  "最近 {0} 天的添加和归档": "Adds and archives, last {0} days",
+  "活跃天数": "Active days",
+  "暂无活动": "No activity",
+  "清空活动热度的全部记录，不可撤销": "Clear all activity heatmap records, which cannot be undone",
+  "无可清空的记录；此后的活动从现在开始计算。": "No records to clear; counting starts again from now.",
+  "已清空 {0} 条活动记录，此后的活动从现在开始计算。": "Cleared {0} activity {0|record|records}; counting starts again from now.",
+  "清空记录": "Clear records",
+  "清空活动热度的全部记录？此操作不可撤销。": "Clear all activity heatmap records? This cannot be undone.",
+  "记录每次添加和归档的执行者、时间和条目，以格子图显示最近 {0} 天的活动热度。": "Records who added or archived which item and when, and shows the last {0} days as a grid.",
+  "页面不存在": "Page not found",
+  "按执行者": "By actor",
+  "最近 {0} 天，每次添加或归档计一次": "Last {0} days; each add or archive counts once",
+  "执行者": "Actor",
+  "次数": "Count",
+  "添加": "Adds",
+  "归档": "Archives",
+  "最近一次": "Last",
+  "最近 {0} 天暂无添加或归档": "No adds or archives in the last {0} days",
+  "最近 {0} 天 {1} 次": "{1} {1|add or archive|adds and archives} in the last {0} days",
+} satisfies Catalog

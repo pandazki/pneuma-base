@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api, outsideUrl } from './api'
 import { useEnv } from './env'
 import { useScheme } from './scheme'
-import { placed, SLOT, tr } from './tr'
+import { LOCALE, placed, SLOT, tr } from './tr'
 
 type Custom = Extract<Block, { kind: 'custom' }>
 
@@ -110,7 +110,7 @@ function Frame({ block, plugin, src }: { block: Custom; plugin: string; src: str
   // Once it is ready, and again whenever the view was fetched again or the scheme changed.
   useEffect(() => {
     if (phase !== 'ready') return
-    frame.current?.contentWindow?.postMessage({ pneuma: 1, type: 'data', data: block.data ?? null, scheme, tokens: tokens(), actions: described(block.actions) }, '*')
+    frame.current?.contentWindow?.postMessage({ pneuma: 1, type: 'data', data: block.data ?? null, scheme, lang: LOCALE, tokens: tokens(), actions: described(block.actions) }, '*')
   }, [phase, block, scheme])
 
   if (phase === 'failed') {

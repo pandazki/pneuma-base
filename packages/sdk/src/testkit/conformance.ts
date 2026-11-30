@@ -1,15 +1,17 @@
 // The behavioural rules of the plugin standard, as checks run against the real command line on
 // temporary libraries. Each check reports what is wrong in Chinese, with the rule it breaks.
 import { createHash } from 'node:crypto'
+import { existsSync } from 'node:fs'
 import { chmod, lstat, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
-import { join, relative, resolve, sep } from 'node:path'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { CONTRACT, KERNEL_COMMAND_NAMES, LOCALE, LOCALES, RESERVED_PLUGIN_NAMES, type Locale } from '../index.js'
+import { CONTRACT, KERNEL_COMMAND_NAMES, LOCALE, LOCALES, RESERVED_PLUGIN_NAMES } from '../index.js'
 import type { Action, Block, Plugin } from '../types.js'
+import { OPENING, problemText, projectProblems } from './languages.js'
 import { runProcess, type Result } from './run.js'
 import { sandbox, type Sandbox, type SandboxOptions, type Viewer } from './sandbox.js'
 
-export const CHECKS = ['loads', 'names', 'cognition', 'examples', 'hooks', 'writes', 'bounded', 'cache', 'catchup', 'blocks', 'remove'] as const
+export const CHECKS = ['loads', 'names', 'cognition', 'languages', 'examples', 'hooks', 'writes', 'bounded', 'cache', 'catchup', 'blocks', 'remove'] as const
 export type CheckName = (typeof CHECKS)[number]
 
 /** What each check holds a plugin to, as the standard says it. */
@@ -17,6 +19,7 @@ export const RULES: Record<CheckName, string> = {
   loads: '插件目录的 index.js 默认导出一个插件，符合当前 pneuma-base 的插件契约（contract 为 sdk 的 CONTRACT，当前为 2），并通过加载时的校验',
   names: '所有者命令以「<插件名称> 」开头，视图 ID 以「<插件名称>.」开头，插件名称不是命令行或内核的保留词，命令名称不是内核命令',
   cognition: '认知段以「## <功能>：<用法>」开头，第一句为「此资料库已启用**<标题>**插件。」，命令示例写成 pneuma-base @{{授权的名字}} …，仅使用 {{授权的名字}} 这一个占位符，不重复内核负责的规则',
+  languages: '说不止一种语言的插件，在 src/locales/ 中为代码所用语言以外的两种语言各有一个目录：代码经 tr 说的每个键都有译文，译文的占位符与键相同，没有代码已不再说的键；src/ 中给 Agent 读的每个文本文件在 src/<语言>/ 中有同名的译文，{{…}} 标记相同',
   examples: '认知段中的每条命令示例，在新资料库上完成准备步骤后，按原样在 Agent 会话中运行，退出码为 0',
   hooks: '每个钩子在空资料库上和每个基本命令之后均不抛出错误，答复中没有该插件报告的问题；登记资料库中已有的文件（插件收到的内容哈希为 null，凭 now.token 识别）和登记目录第一层的未登记文件（插件收到一次 register-files）时同样如此',
   writes: '插件只写入资料库中自己的目录 .pneuma-base/<插件名称>/；不改写、不删除其中已有的文件（声明为配置的文件、缓存目录和破坏性所有者命令除外）；生成视图和条目面板中的分节时不写入任何内容',
@@ -82,6 +85,7 @@ export async function conformance(subject: Subject, options: ConformanceOptions 
   const plugin = loaded
   checkNames(plugin, fail)
   checkCognition(plugin, fail, reminders)
+  if (dir !== null) await checkLanguages(dir, fail, reminders)
   const install = dir === null ? { builtins: [plugin.name] } : { plugins: [dir] }
   try {
     await checkLibrary(plugin, install, options, fail, reminders)
@@ -147,13 +151,21 @@ export function examplesOf(text: string): string[] {
   return [...blocks, ...inline]
 }
 
-/** The first sentence of a cognition section in each language. A plugin writes its section in the languages it chooses, so any of them opens it. */
-const OPENING: Record<Locale, (title: string) => string> = {
-  zh: (title) => `此资料库已启用**${title}**插件。`,
-  ja: (title) => `このライブラリでは**${title}**プラグインが有効です。`,
-  en: (title) => `This library has the **${title}** plugin enabled.`,
-}
+/** The opening sentence in any language: a plugin writes its section in the languages it chooses. */
 const openings = (title: string) => LOCALES.map((l) => OPENING[l](title))
+
+/** The project of a plugin directory: the directory itself, or the one it was built into (dist/), whichever has src/. */
+const projectOf = (dir: string) => [dir, dirname(dir)].find((d) => existsSync(join(d, 'src'))) ?? null
+
+async function checkLanguages(dir: string, fail: (c: CheckName, what: string) => void, reminders: string[]): Promise<void> {
+  const project = projectOf(dir)
+  const problems = project === null ? null : await projectProblems(project)
+  if (problems === null) {
+    reminders.push('该插件只说一种语言：产品说中文、日文、英文，在另外两种语言里，插件的文字照原样显示。src/locales/ 中加上另外两种语言的目录即可说三种（PLUGINS.md「三种语言」）。')
+    return
+  }
+  for (const p of problems) fail('languages', problemText(p))
+}
 
 function checkCognition(p: Plugin, fail: (c: CheckName, what: string) => void, reminders: string[]): void {
   if (p.cognition === null) {

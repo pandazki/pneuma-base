@@ -57,3 +57,44 @@
 - **插件在 trial-lib 里写出的记录文件**（`.pneuma-base/pulse/activity/*.jsonl`），看格子，为了手写 demo 数据。
 - **管理界面服务的接口答复**（`/api/view`、`/api/state`）和截图。
 - 没读过：命令行和 sdk 的 `dist/*.js` 实现，Pneuma Base 的源码仓库，这台机器上别的同名目录。工作目录上一级的 `log.txt`、`prompt.txt`、`reply.md`，我只在第一次 `ls ..` 时看到了文件名，没有打开。
+
+## 2026-11-30：说三种语言
+
+### 结果
+
+- 照规范第 6 节「三种语言」改：`src/tr.ts`、`src/locales/ja.ts`、`src/locales/en.ts`（32 个键）、`src/ja/cognition.md`、`src/en/cognition.md`、`scripts/i18n.mjs` 和 `package.json` 的 `i18n`，`scripts/build.mjs` 把 `src/ja/`、`src/en/` 拷进 `dist/`。`src/index.ts` 里给人和 Agent 读的字都经 `tr`，一句一个模板；认知段用 `localizedText` 读。
+- 自己画的页（`src/ui/heat.html`）不再写字：星期、月份、每格的提示、图例、两个数的说明、最活跃的一天，都由插件写好放进块的 `data`（新的 `words`，每天加 `tip` 和 `month`）。日期用 `Intl.DateTimeFormat` 按 `LOCALE` 排。星期一栏的宽度跟着字走（「Mon」「周一」比原来的「一」宽），所以格子图改成两列的 grid，不再写死 `margin-left: 30px`。
+- `test/plugin.test.ts`：期望的字按语言写成一张表（中、日、英各一份字面量），沙箱带 `env: { PNEUMA_BASE_LANG: LOCALE }`，和测试进程说同一种语言。
+- `npm test` 在 `PNEUMA_BASE_LANG` 未设、`en`、`ja`、`zh` 下都是 8 项全过；符合性检查 12 项全过，`languages` 那条「只说一种语言」的提醒没有了。变异检查：把一条英文译文改错、把另一条清空，`PNEUMA_BASE_LANG=en npm test` 有 4 项失败（`languages` 报出空的键，插件自己的测试报出错的句子），恢复后全过。
+- 真跑过：临时目录里的家目录和 `lib-en`、`lib-ja` 两个资料库，所有者命令都用 `env -i HOME=… PATH=… PNEUMA_BASE_HOME=… PNEUMA_BASE_LANG=…`。英文和日文各看了：启用时的答复、说明里的认知段、`--help` 里的 `pulse clear`、`show pulse.heat`、Agent 跑 `pulse clear` 被拒（`agent-session`）、所有者没有终端时被拒（`not-confirmed`）。英文在浏览器里看了深色和浅色、悬停提示，在页上点「Clear records」并确认；日文在浏览器里看了浅色和深色，在终端里用 `expect` 输入 `yes` 清空。界面服务都已停掉。
+
+### 规范没写、没写清楚的地方
+
+1. **规范没说产品的语言怎么定。** 「三种语言」只说「一个进程一种，启动时定（`ARCHITECTURE.md`「语言」）」，可 `ARCHITECTURE.md` 不在命令行的包里（`node_modules/pneuma-base/` 只有 `PLUGINS.md`、`LICENSE`、`templates/`、`dist/`）。`PNEUMA_BASE_LANG` 这个名字整份规范里没有出现。我是从 sdk 的 `dist/locale.d.ts` 的注释知道的：先看 `PNEUMA_BASE_LANG`，再看本机的语言文件，再看 `LC_ALL`、`LC_MESSAGES`、`LANG`，都没有就是英文。语言文件在哪个目录，注释只说「this machine」「The Mac app writes it」。
+2. **第 7 节列的测试环境变量不全，也没说插件自己的测试怎样对待语言。** 第 7 节说调用的环境只从测试的环境带 `PATH`、`TMPDIR`、`TEMP`、`TMP`、`SYSTEMROOT`、`LANG`、`LC_ALL`。实测沙箱也带 `PNEUMA_BASE_LANG`：未设、`en`、`ja`、`zh` 四种下，沙箱里 `put` 的答复分别是英文、英文、日文、中文。这台机器 `LANG=en_US.UTF-8`，所以不设 `PNEUMA_BASE_LANG` 时 `npm test` 是用英文跑的；原来用中文字面量比对的测试，一加译文就会在不设语言时失败。第 7 节的示例测试也全是中文字面量。我让沙箱明确带上测试进程的 `LOCALE`，理由是测试进程读得到本机的语言文件，沙箱的家目录是新的、读不到，两边可能说不同的语言。这一条是从 `locale.d.ts` 推出来的，没有真的遇到。
+3. **`plugin new` 生成的项目和规范说的不一样。** 规范说「`pneuma-base plugin new` 生成的项目从一开始就说三种」。我在临时目录用 0.10.0 生成了一个 `probe`：有 `src/tr.ts` 和 `scripts/i18n.mjs`，没有 `src/locales/`、`src/ja/`、`src/en/`；`src/index.ts` 一个 `tr` 都没用，认知段还是 `readFileSync` 读。`npm run build` 失败：`src/tr.ts` 导入的 `./locales/en.js`、`./locales/ja.js` 不存在（TS2307）。先跑一次 `npm run i18n` 生成两个空目录才能构建。包里的 `templates/blank/src/index.ts` 也是这样。
+4. **`tr.ts` 的导入写 `.js` 还是 `.ts`，规范和项目自己的约定打架。** 规范的例子和模板的 `tr.ts` 写 `./locales/en.js`，别的文件写 `import { tr } from './tr.js'`。可是 `tsconfig.json` 的注释和第 7 节都说测试直接导入 `src/` 的源码，由 Node 去掉类型，相对导入写 `.ts`。照写 `.js`，测试导入 `../src/index.ts` 时就找不到 `tr.js`。我都写成 `.ts`。
+5. **英文、日文认知段标题的冒号没说。** 3.1 说标题是「## <功能>：<用法>」，「中间是全角冒号」，只说了中文。我日文用全角，英文用半角 `: `，`PNEUMA_BASE_LANG=en npm test` 和 `ja` 的 `cognition` 检查都通过。
+6. **第一句里的 `<title>` 是哪个。** 3.1 说「此资料库已启用**<title>**插件。」，没说是插件对象的 `title` 还是认知段的 `title`。pulse 没写插件的 `title`，认知段的 `title` 经 `tr`，三种语言都通过。没试两个 `title` 不同的情况。
+7. **用词表缺几个词。** 「文字」一节写「谁做的 → 执行者」，用词表没有「执行者」的日文和英文，也没有页面上称呼所有者的「我」，没有「清空」。我猜的：执行者 → Actor、実行者；我 → Me、自分；清空 → Clear、消去。没去看管理界面自带的页在英文、日文里怎样称呼所有者。
+8. **日期的写法和「文字」一节打架。** 4.5 说页「排日期」时用 `lang`；「文字」一节说中文和数字之间空一格。我用 `Intl.DateTimeFormat` 按语言排（服务端用 `LOCALE`），中文得到「11月30日」「11月」「周一」，原来插件写的是「11 月 30 日」「11 月」「一」。规范没说插件在服务端怎样排日期，也没说中文的日期要不要空格。这是中文所有者看得见的变化。
+9. **几项并列怎样连，规范没给。** 原来的 `text` 写「11 月 26 日 4 次，11 月 27 日 2 次」，用「，」连。规范只给了 `sentences`（几句相接）。`Intl.ListFormat` 的中文 `unit` 样式什么都不加（`abc`），不能用。我改成每天一行。
+10. **有没有句号是两个键。** 页上的状态「暂无活动」和 `text` 里的句子「暂无活动。」各一个键。我按「状态不带句号，完整的句子带」分开写，规范没说这样对不对。
+11. **命令的 `summary` 后面内核会接字，规范没说。** 帮助里 `summary` 后面接「；会丢数据、仅所有者、需当面确认」这类话（英文是 `; `）。我的英文原来是 `Clear all activity heatmap records; cannot be undone`，帮助里成了 `…records; cannot be undone; loses data, owner only, …`。看了 `--help` 才改成 `…, which cannot be undone`。
+12. **`recordStore` 的解析理由算不算要译的字，没说。** `parseActivity` 不通过时的理由进 `skipped`，pulse 从不显示。「译哪些」没列它。我也经 `tr`；测试只比它是不是字符串，不比字。
+13. **`localizedText` 去不去 HTML 注释，没说。** 3.1 说脚手架「去掉 HTML 注释后读进来」，「三种语言」说用 `localizedText` 读。我在 `localizedText` 读出来之后照旧去注释；两份译文里没写注释。
+14. 上次第 6 条（时区）：4.5 现在写了页的时区取浏览器自己的。pulse 仍在服务端按进程的时区分天，这次没改；`text` 里写明「按本机时区」。
+
+### 卡住的地方
+
+1. **`npm install` 没换掉旧包。** `dist-packages/` 里的两个 tgz 重建过，文件名没变。`npm install --no-package-lock` 答「up to date」，`node_modules/pneuma-base/PLUGINS.md` 和仓库根上的那份不一样。删掉 `node_modules/@pneuma-base` 和 `node_modules/pneuma-base` 再装才换掉。这是 npm 对 `file:` 的 tgz 的做法，规范没提。
+2. **我自己的错：装进临时资料库的是变异检查时的构建。** 变异检查之后我恢复了 `src/locales/en.ts`，但 `dist/` 还是改错的那次构建，我把它装进了临时的资料库，`show` 里出现了「4 in the last 30 days」和中文的「清空记录」。重新构建、重新安装就对了。顺便看到：译文是空字时，那句照中文原样显示，和规范说的一致。
+3. 检查和工具的字：`npm run i18n` 的输出、符合性检查的报告，在 `LANG=en_US.UTF-8`、未设 `PNEUMA_BASE_LANG` 时都是中文；`PNEUMA_BASE_LANG=en` 时 `languages` 不通过，报告是「不通过  languages」下面一行英文的「src/locales/en.ts  untranslated: "清空记录"」。
+4. 自己画的页在 `<iframe sandbox="allow-scripts">` 里，从外面的页读不到它的 `<html lang>`，所以「frame.js 把页的 lang 设成产品的语言」这一条我没有核实。页上的字都来自 `data`，不依赖它。
+
+### 为了弄明白看了哪些不是规范的文件
+
+- sdk 的类型声明（`node_modules/@pneuma-base/sdk/dist/`）：`locale.d.ts`、`i18n.d.ts`、`tr.d.ts`、`frame.d.ts`、`testkit/languages.d.ts`、`kit/records.d.ts` 全文；`index.d.ts`、`testkit/sandbox.d.ts`、`testkit/run.d.ts`、`testkit/conformance.d.ts` 只 grep 了语言和环境变量。sdk 的包里没有 README。
+- 命令行包里的模板（`node_modules/pneuma-base/templates/`）：`common/src/tr.ts`、`common/scripts/i18n.mjs`、`common/scripts/build.mjs`、`common/README.md`、`blank/_files.md`、`blank/src/index.ts`、`blank/src/ui/panel.html`、`blank/test/plugin.test.ts`。
+- 在临时目录用 `plugin new` 生成的 `probe` 项目（上面第 3 条），和命令行的 `--help`。
+- 没读：Pneuma Base 仓库里除 `PLUGINS.md` 以外的任何文件，sdk 和命令行的 `dist/*.js` 实现。会话启动时自动载入了仓库根上的 `CLAUDE.md` 和 `CONTEXT.md`，不是我去打开的；其中没有日文和英文的用词，上面第 7 条的几个词仍是猜的。

@@ -82,10 +82,11 @@ test('the owner connects a PneumaSpace with its key, publishes a site, sees it f
 
     // The key is in no file of the library, no activity row, and no page drawn while it was being used.
     pages.push(await page.content())
-    const files = readdirSync(lib, { recursive: true, withFileTypes: true }).filter((e) => e.isFile())
-    expect(files.some((e) => e.parentPath.includes(join('.pneuma-base', 'deploy', 'facts')) || e.parentPath.includes(join('.pneuma-base', 'ledger')))).toBe(true)
     const activity = pb.run(['--library', lib, 'show', 'ledger.activity', '--json']).stdout
     expect(activity).toContain('target set')
+    // A write still under way has a temporary name that is gone by the time it is read; its fact is read under its own name.
+    const files = readdirSync(lib, { recursive: true, withFileTypes: true }).filter((e) => e.isFile() && !e.name.endsWith('.tmp'))
+    expect(files.some((e) => e.parentPath.includes(join('.pneuma-base', 'deploy', 'facts')) || e.parentPath.includes(join('.pneuma-base', 'ledger')))).toBe(true)
     const texts: [string, string][] = [...files.map((e): [string, string] => [join(e.parentPath, e.name), readFileSync(join(e.parentPath, e.name), 'utf8')]), ['the activity', activity], ...pages.map((p, i): [string, string] => [`page ${i}`, p])]
     for (const [what, text] of texts) {
       expect(text.includes(fake.key), `${what}: ${text.slice(Math.max(0, text.indexOf(fake.key) - 300), text.indexOf(fake.key) + 80)}`).toBe(false)

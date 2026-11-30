@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html>
   <head>
     <meta charset="utf-8" />
     <!--
@@ -7,7 +7,9 @@
       viewer serves these two files: frame.css lays out the UI's colours, fonts and components and
       follows light and dark; frame.js gives `pneuma`: onData hands over the block's data, run asks to
       run one of the block's actions, open opens a view or an outside address. Both are typed and
-      listed, with every class and token, in @pneuma-base/sdk/frame.
+      listed, with every class and token, in @pneuma-base/sdk/frame. The page has no words of its own:
+      src/target.ts writes them into the block's data in the language pneuma-base speaks, and frame.js
+      sets <html lang> to that language.
     -->
     <link rel="stylesheet" href="/plugin-kit/frame.css" />
     <script src="/plugin-kit/frame.js"></script>
@@ -37,7 +39,7 @@
     </div>
     <script>
       pneuma.onData((data, { actions }) => {
-        document.getElementById('where').textContent = `${data.published} / ${data.things.length} 个已发布，部署目标：${data.to}`
+        document.getElementById('where').textContent = data.where
         document.getElementById('things').replaceChildren(
           ...data.things.map((thing) => {
             const row = document.createElement('div')

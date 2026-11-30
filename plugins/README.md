@@ -20,7 +20,7 @@ npm test
 
 `scripts/test-example-plugins.sh` 把两个都跑一遍，发版的 Full 工作流（`.github/workflows/full.yml`）跑它。
 
-`package-lock.json` 不进仓库：包文件每次重打，校验值都会变。
+`package-lock.json` 不进仓库：包文件每次重打，校验值都会变。包文件重打而版本没变时，`npm install` 认为已是最新，不换 `node_modules` 里的两个包：先删掉 `node_modules/pneuma-base` 和 `node_modules/@pneuma-base`，再 `npm install`。
 
 ## 只安装不改
 

@@ -13,7 +13,12 @@
 - 跟随系统时，取 macOS 首选语言里第一个产品说的；都不是时说 English。以前的版本只说中文：系统语言不是中文、日文的机器，升级后应用和命令行说 English，在设置里选「简体中文」即回到以前的样子。
 - 资料库说明 `PNEUMA-BASE.md` 在应用或 `pneuma-base view` 打开资料库时按当前语言重写。已安装给 Agent 的技能留在安装时的语言，它只指向说明。
 - 记录里的字不翻译：任务、备注、决策照原样显示；以前存下的整句答复（比如所有者命令的答复）留在中文。
-- 插件用 sdk 的 `translator` 和 `localizedText` 说三种语言，见 `PLUGINS.md`「三种语言」。
+- 插件也说三种语言，规范在 `PLUGINS.md`「三种语言」：
+  - `pneuma-base plugin new` 生成的项目从一开始就说三种：`src/tr.ts`、`src/locales/` 的两个目录、认知段的两份译文。改了文字之后运行 `npm run i18n`，目录跟着代码重写，新的键留空待翻译。
+  - 符合性检查多了一项 `languages`：说不止一种语言的插件，每个键都要有译文，占位符要和键一样，认知段要有译文。只说一种语言的插件照样通过，只多一条提醒。
+  - 代码可以用三种语言里的任一种写，缺省是中文：`translator(LOCALE, catalogs, source)`、`localizedText(dir, name, source)`。
+  - 插件自己画的页从 `onData` 收到 `lang`，页的 `<html lang>` 也设成它。
+  - 两个示例插件 `links` 和 `pulse` 也说三种语言了。
 - 符合性检查认三种语言的认知段第一句：中文「此资料库已启用**<标题>**插件。」，日文「このライブラリでは**<标题>**プラグインが有効です。」，英文「This library has the **<标题>** plugin enabled.」。认知段用哪种语言写由插件定，在说哪种语言的机器上跑插件自己的 `npm test` 都一样。
 
 ### 其他

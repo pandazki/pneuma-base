@@ -1,19 +1,20 @@
-// The product's languages and how its text is translated. The Chinese written in the code is the key:
-// a tagged template, tr`已连接 ${n} 个 Agent`, looks up 「已连接 {0} 个 Agent」 in the catalog of the
-// language and fills the placeholders. No Node here: the page uses it too.
+// The product's languages and how its text is translated. The text written in the code is the key: a
+// tagged template, tr`已连接 ${n} 个 Agent`, looks up 「已连接 {0} 个 Agent」 in the catalog of the
+// language and fills the placeholders. The product writes Chinese; a plugin may write another of the
+// three. No Node here: the page uses it too.
 
-/** The languages the product speaks. Chinese is the source: it has no catalog. */
+/** The languages the product speaks. The language the code is written in has no catalog. */
 export const LOCALES = ['zh', 'ja', 'en'] as const
 export type Locale = (typeof LOCALES)[number]
 
 /**
- * One language's translations: the Chinese key, with `{0}`, `{1}` … where the code interpolates, to
+ * One language's translations: the key as the code writes it, with `{0}`, `{1}` … where the code interpolates, to
  * the translation. A translation can order the placeholders as its language needs, and choose a word
  * by a number: `{0|file|files}` is 「file」 when the value of `{0}` is 1, else 「files」.
  */
 export type Catalog = Readonly<Record<string, string>>
 
-/** Text in the translator's language, from a template whose Chinese is the key. */
+/** Text in the translator's language, from a template whose text is the key. */
 export type Translate = (text: TemplateStringsArray, ...values: unknown[]) => string
 
 /** The catalog key of a template: its literal parts joined by the placeholders `{0}`, `{1}` …. */
@@ -32,11 +33,12 @@ export function fill(text: string, values: readonly unknown[]): string {
 }
 
 /**
- * The translator for `locale`: Chinese as written, any other language from its catalog. A key the
- * catalog lacks is said in Chinese; `node scripts/i18n.mjs check` (in `pnpm lint`) keeps every key translated.
+ * The translator for `locale`: the `source` language as written (Chinese unless said), any other from
+ * its catalog. A key the catalog lacks is said as written; `node scripts/i18n.mjs check` (in `pnpm
+ * lint`) keeps every key of the product translated, the conformance check's `languages` a plugin's.
  */
-export function translator(locale: Locale, catalogs: Partial<Record<Exclude<Locale, 'zh'>, Catalog>>): Translate {
-  const catalog = locale === 'zh' ? undefined : catalogs[locale]
+export function translator(locale: Locale, catalogs: Partial<Record<Locale, Catalog>>, source: Locale = 'zh'): Translate {
+  const catalog = locale === source ? undefined : catalogs[locale]
   return (text, ...values) => {
     const key = keyOf(text)
     const said = catalog?.[key]

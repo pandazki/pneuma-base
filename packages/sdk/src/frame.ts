@@ -3,6 +3,7 @@
 // gives the management UI's fonts, base and component classes, coloured by the UI's tokens, which
 // frame.js sets on the page's root, so the page follows light and dark with no colour of its own.
 // For completions in the page's script: /// <reference types="@pneuma-base/sdk/frame" />
+import type { Locale } from './i18n.js'
 import type { ActionInput, Link } from './types.js'
 
 /**
@@ -115,11 +116,12 @@ export type FrameToken = (typeof FRAME_TOKENS)[number]
 export type FrameAction = { label: string; tone: 'default' | 'danger'; inputs: ActionInput[] }
 
 /**
- * What `onData` gets beside the block's data: the colour scheme now, and the block's actions by name.
- * The scheme is all the page learns from the UI of the person looking; their time zone and language
- * are the browser's own, such as `Intl.DateTimeFormat().resolvedOptions().timeZone`.
+ * What `onData` gets beside the block's data: the colour scheme now, the language the product speaks
+ * (also the frame's `<html lang>`), and the block's actions by name. Words the frame shows come best
+ * in the block's data, which the plugin writes through `tr`; `lang` is for what the frame words or
+ * formats itself. The time zone is the browser's own, `Intl.DateTimeFormat().resolvedOptions().timeZone`.
  */
-export type FrameInfo = { scheme: 'light' | 'dark'; actions: Record<string, FrameAction> }
+export type FrameInfo = { scheme: 'light' | 'dark'; lang: Locale; actions: Record<string, FrameAction> }
 
 /**
  * `window.pneuma`, from /plugin-kit/frame.js. The frame's height follows its content: frame.js

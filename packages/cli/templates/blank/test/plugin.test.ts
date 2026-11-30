@@ -18,7 +18,7 @@ after(() => sb.cleanup())
 
 test('a stored line that is not a mark says why', () => {
   assert.deepEqual(parseMark({ path: 'notes/plan.md', text: '要核对' }), { path: 'notes/plan.md', text: '要核对' })
-  assert.equal(parseMark({ path: 'notes/plan.md' }), '不是有效的标记')
+  assert.equal(typeof parseMark({ path: 'notes/plan.md' }), 'string')
 })
 
 test('an agent marks a thing, and the owner lists the marks', async () => {
@@ -43,8 +43,8 @@ test('its page shows the marks in a table and in its own panel, whose button lis
   assert.equal(table?.kind === 'table' && table.rows.length, 1)
   const panel = page.blocks.find((b) => b.kind === 'custom')
   assert.ok(panel?.kind === 'custom')
-  // What the panel draws, in words: pneuma-base show prints it, and screen readers read it.
-  assert.match(panel.text, /^1 条标记，最近一条：/)
+  // What the panel draws, in words, in the language pneuma-base speaks: pneuma-base show prints it, and screen readers read it.
+  assert.ok(panel.text.includes('第三节的数字尚未核对') && panel.text.includes('notes/plan.md'), panel.text)
   assert.equal((await viewer.get(`/plugin-ui/${plugin.name}/${panel.entry}`)).status, 200)
   const pressed = await viewer.act(panel.actions.list as NonNullable<typeof panel.actions.list>)
   assert.equal(pressed.result.outcome, 'done')

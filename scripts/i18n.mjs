@@ -7,10 +7,25 @@
 //   node scripts/i18n.mjs sync [<unit>…]   write each unit's catalogs (or the named units'): keys in the order the code says them, translations kept
 //   node scripts/i18n.mjs check            fail on an untranslated key, a translation that drops or invents a placeholder,
 //                                          a stale catalog, Chinese outside tr, or a cognition text without its en/ and ja/
+// Reading keys and catalogs is the sdk test kit's (packages/sdk/src/testkit/languages.ts), which a
+// plugin's conformance check shares; what is the product's alone (its units, Swift, the codemod) is here.
 import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs'
 import { join, relative, dirname, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
+import { catalogProblems, catalogSource, codeFiles, keysOf as keysIn, readCatalog as readCatalogFile, textFileProblems } from '../packages/sdk/src/testkit/languages.ts'
+
+const quoted = (s, n) => JSON.stringify(s).slice(0, n)
+/** A problem of the shared kit, said as this script says its own. */
+const said = (p) =>
+  ({
+    untranslated: () => `${p.file}  untranslated: ${quoted(p.key, 80)}`,
+    placeholders: () => `${p.file}  placeholders differ: ${quoted(p.key, 60)} → ${quoted(p.value, 60)}`,
+    stale: () => `${p.file}  stale: ${quoted(p.key, 80)}`,
+    missing: () => `${p.file}  missing`,
+    markers: () => `${p.file}  its {{…}} markers differ from ${p.source}`,
+    opening: () => `${p.file}  does not open as a cognition section in its language`,
+  })[p.kind]()
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const LANGUAGES = ['en', 'ja']
@@ -50,19 +65,7 @@ const SWIFT = { dir: 'app/Sources/PneumaBase', catalogs: 'app/Resources/locales'
 const HAN = /[\u3000-\u303f\u3040-\u30ff\u3400-\u9fff\uff00-\uffef]/
 const unitOf = (file) => UNITS.find((u) => file.startsWith(`${u.dir}/`))
 
-function sources(unit) {
-  const out = []
-  const walk = (dir) => {
-    for (const e of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
-      const path = `${dir}/${e.name}`
-      if (e.isDirectory()) {
-        if (e.name !== 'locales' && !(unit.skip ?? []).some((s) => path === `${unit.dir}/${s}`)) walk(path)
-      } else if (/\.tsx?$/.test(e.name) && !e.name.endsWith('.d.ts') && path !== `${unit.dir}/tr.ts`) out.push(path)
-    }
-  }
-  walk(unit.dir)
-  return out.sort()
-}
+const sources = (unit) => codeFiles(join(ROOT, unit.dir), unit.skip ?? []).map((f) => relative(ROOT, f).split(sep).join('/'))
 
 const parse = (file) => ts.createSourceFile(file, readFileSync(join(ROOT, file), 'utf8'), ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
 
@@ -202,98 +205,32 @@ const swiftCatalog = (lang) => join(ROOT, SWIFT.catalogs, `${lang}.json`)
 const readSwiftCatalog = (lang) => new Map(existsSync(swiftCatalog(lang)) ? Object.entries(JSON.parse(readFileSync(swiftCatalog(lang), 'utf8'))) : [])
 const writeSwiftCatalog = (lang, keys, said) => writeFileSync(swiftCatalog(lang), `${JSON.stringify(Object.fromEntries([...keys.keys()].map((k) => [k, said.get(k) ?? ''])), null, 2)}\n`)
 
-/** The keys of a unit in the order its code says them, each with the files that say it. */
-function keysOf(unit) {
-  const keys = new Map()
-  for (const file of sources(unit)) {
-    const sf = parse(file)
-    const visit = (node) => {
-      if (isTr(node)) {
-        const key = keyOf(templateParts(node.template))
-        if (!keys.has(key)) keys.set(key, file)
-      }
-      ts.forEachChild(node, visit)
-    }
-    visit(sf)
-  }
-  return keys
-}
+/** The keys of a unit in the order its code says them, each with the first file that says it. */
+const keysOf = (unit) => keysIn(sources(unit).map((f) => join(ROOT, f)))
 
 const catalogPath = (unit, lang) => join(ROOT, unit.dir, 'locales', `${lang}.ts`)
 
-/** A catalog file's translations, by key; empty when there is no file yet. */
-function readCatalog(unit, lang) {
-  const path = catalogPath(unit, lang)
-  if (!existsSync(path)) return new Map()
-  const sf = ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true)
-  const out = new Map()
-  const visit = (node) => {
-    if (ts.isPropertyAssignment(node) && ts.isStringLiteral(node.name) && (ts.isStringLiteral(node.initializer) || ts.isNoSubstitutionTemplateLiteral(node.initializer))) {
-      out.set(node.name.text, node.initializer.text)
-    }
-    ts.forEachChild(node, visit)
-  }
-  visit(sf)
-  return out
-}
+const readCatalog = (unit, lang) => readCatalogFile(catalogPath(unit, lang))
 
 const NAMES = { en: 'English', ja: 'Japanese' }
 
-function writeCatalog(unit, lang, keys, said) {
-  const lines = [`// ${NAMES[lang]} for ${unit.dir}. Keys are the Chinese in the code, in the order it says them; node scripts/i18n.mjs sync keeps them in step.`, `import type { Catalog } from '${unit.sdk}'`, '', 'export default {']
-  let last = null
-  for (const [key, file] of keys) {
-    if (file !== last) lines.push(`  // ${relative(join(ROOT, unit.dir), join(ROOT, file))}`)
-    last = file
-    lines.push(`  ${JSON.stringify(key)}: ${JSON.stringify(said.get(key) ?? '')},`)
-  }
-  lines.push('} satisfies Catalog', '')
-  writeFileSync(catalogPath(unit, lang), lines.join('\n'))
-}
+const writeCatalog = (unit, lang, keys, said) =>
+  writeFileSync(catalogPath(unit, lang), catalogSource(`${NAMES[lang]} for ${unit.dir}. Keys are the Chinese in the code, in the order it says them; node scripts/i18n.mjs sync keeps them in step.`, unit.sdk, join(ROOT, unit.dir), keys, said))
 
-/** The texts an agent reads, each in Chinese beside its en/ and ja/ translations: `{ file, lang }` for each translation it needs. */
-const cognitionFiles = () =>
-  readdirSync(join(ROOT, 'packages')).flatMap((pkg) => {
-    const dir = `packages/${pkg}/cognition`
-    if (!existsSync(join(ROOT, dir))) return []
-    return readdirSync(join(ROOT, dir)).filter((n) => /\.(md|txt)$/.test(n)).flatMap((n) => LANGUAGES.map((lang) => ({ file: `${dir}/${n}`, lang })))
-  })
-const markers = (text) => [...text.matchAll(/\{\{[^}]+\}\}/g)].map((m) => m[0]).sort().join(' ')
+/** The folders of texts an agent reads, each in Chinese beside its en/ and ja/ translations. */
+const cognitionDirs = () => readdirSync(join(ROOT, 'packages')).map((pkg) => join(ROOT, 'packages', pkg, 'cognition')).filter((dir) => existsSync(dir))
 
-const placeholders = (s) => [...s.matchAll(/\{(\d+)(?:\|[^|}]*\|[^}]*)?\}/g)].map((m) => m[1]).sort()
-const sameSet = (a, b) => new Set(a).size === new Set(b).size && [...new Set(a)].every((x) => b.includes(x))
-
-function check() {
+async function check() {
   const problems = []
   for (const unit of UNITS) {
     for (const file of sources(unit)) for (const { node, text } of untranslated(file, parse(file))) problems.push(`${file}:${node.getSourceFile().getLineAndCharacterOfPosition(node.getStart()).line + 1}  not through tr: ${JSON.stringify(text).slice(0, 80)}`)
-    const keys = keysOf(unit)
-    for (const lang of LANGUAGES) {
-      const said = readCatalog(unit, lang)
-      for (const key of keys.keys()) {
-        const value = said.get(key)
-        if (!value) problems.push(`${unit.dir}/locales/${lang}.ts  untranslated: ${JSON.stringify(key).slice(0, 80)}`)
-        else if (!sameSet(placeholders(key), placeholders(value))) problems.push(`${unit.dir}/locales/${lang}.ts  placeholders differ: ${JSON.stringify(key).slice(0, 60)} → ${JSON.stringify(value).slice(0, 60)}`)
-      }
-      for (const key of said.keys()) if (!keys.has(key)) problems.push(`${unit.dir}/locales/${lang}.ts  stale: ${JSON.stringify(key).slice(0, 80)}`)
-    }
+    const keys = await keysOf(unit)
+    for (const lang of LANGUAGES) problems.push(...catalogProblems(`${unit.dir}/locales/${lang}.ts`, keys, await readCatalog(unit, lang)).map(said))
   }
   problems.push(...swiftUntranslated())
   const keys = swiftKeys()
-  for (const lang of LANGUAGES) {
-    const said = readSwiftCatalog(lang)
-    for (const key of keys.keys()) {
-      const value = said.get(key)
-      if (!value) problems.push(`${SWIFT.catalogs}/${lang}.json  untranslated: ${JSON.stringify(key).slice(0, 80)}`)
-      else if (!sameSet(placeholders(key), placeholders(value))) problems.push(`${SWIFT.catalogs}/${lang}.json  placeholders differ: ${JSON.stringify(key).slice(0, 60)} → ${JSON.stringify(value).slice(0, 60)}`)
-    }
-    for (const key of said.keys()) if (!keys.has(key)) problems.push(`${SWIFT.catalogs}/${lang}.json  stale: ${JSON.stringify(key).slice(0, 80)}`)
-  }
-  for (const { file, lang } of cognitionFiles()) {
-    const translated = join(dirname(file), lang, file.split('/').pop())
-    if (!existsSync(join(ROOT, translated))) problems.push(`${translated}  missing`)
-    else if (markers(readFileSync(join(ROOT, file), 'utf8')) !== markers(readFileSync(join(ROOT, translated), 'utf8'))) problems.push(`${translated}  its {{…}} markers differ from ${file}`)
-  }
+  for (const lang of LANGUAGES) problems.push(...catalogProblems(`${SWIFT.catalogs}/${lang}.json`, keys, readSwiftCatalog(lang)).map(said))
+  for (const dir of cognitionDirs()) problems.push(...textFileProblems(dir, LANGUAGES, ROOT).map(said))
   for (const p of problems) console.log(p)
   console.log(problems.length === 0 ? 'i18n: every text is translated' : `i18n: ${problems.length} problem(s); node scripts/i18n.mjs sync, then translate`)
   return problems.length === 0
@@ -311,8 +248,8 @@ if (command === 'wrap') {
 } else if (command === 'sync') {
   const named = (dir) => files.length === 0 || files.some((f) => dir.startsWith(f.replace(/\/$/, '')))
   for (const unit of UNITS.filter((u) => named(u.dir))) {
-    const keys = keysOf(unit)
-    for (const lang of LANGUAGES) writeCatalog(unit, lang, keys, readCatalog(unit, lang))
+    const keys = await keysOf(unit)
+    for (const lang of LANGUAGES) writeCatalog(unit, lang, keys, await readCatalog(unit, lang))
     console.log(`${unit.dir}: ${keys.size} key(s)`)
   }
   if (named(SWIFT.dir)) {
@@ -321,7 +258,7 @@ if (command === 'wrap') {
     console.log(`${SWIFT.dir}: ${keys.size} key(s)`)
   }
 } else if (command === 'check') {
-  process.exitCode = check() ? 0 : 1
+  process.exitCode = (await check()) ? 0 : 1
 } else {
   console.error('usage: node scripts/i18n.mjs wrap [<file>…] | sync [<unit>…] | check')
   process.exitCode = 2
