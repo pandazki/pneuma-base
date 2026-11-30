@@ -189,7 +189,8 @@ class Folding {
     const row = (await tx.get<ActorRow>('actors', key)) ?? { actor: f.actor, first: f.at, checked: null, last: { scene: f.scene, at: f.at }, other: null, scenes: 0, put: 0 }
     if (row.last.scene === f.scene) row.last.at = f.at
     else Object.assign(row, { other: row.last, last: { scene: f.scene, at: f.at } })
-    if (f.kind === 'checked') row.checked = f.at
+    // A check synced in late never moves the watermark back.
+    if (f.kind === 'checked' && (row.checked === null || f.at > row.checked)) row.checked = f.at
     if (f.kind === 'item.enter') row.put++
     const pair = `a|${key}|${f.scene}`
     if ((await tx.get('touch', pair)) === undefined) {
@@ -303,14 +304,28 @@ class Folding {
     else this.out.overflow = true
   }
 
-  /** A person opened these items: none of them is 未读 to them any more. */
+  /**
+   * A person opened these items: none of them is 未读 to them any more. Who opened an item is kept apart
+   * from it too, so an open synced in before the item it names still counts once the item comes.
+   */
   private async opened(ids: readonly ItemId[], person: ActorId): Promise<void> {
     for (const id of ids) {
+      const who = await this.openers(id)
+      if (!who.includes(person)) this.tx.set('opened', id, [...who, person])
       const item = await this.item(id)
       if (item?.fresh === undefined || item.fresh.opened.includes(person)) continue
       item.fresh.opened.push(person)
       putItem(this.tx, item)
     }
+  }
+
+  private async openers(id: ItemId): Promise<ActorId[]> {
+    return (await this.tx.get<ActorId[]>('opened', id)) ?? []
+  }
+
+  /** What an agent adds is 未读 to each person until they open it or look past it. */
+  private async freshOf(f: Extract<Fact, { kind: 'item.enter' }>): Promise<ItemRow['fresh']> {
+    return f.actor.kind === 'agent' ? { at: f.at, opened: await this.openers(f.item) } : undefined
   }
 
   private async enter(f: Extract<Fact, { kind: 'item.enter' }>, scene: SceneRow): Promise<void> {
@@ -324,6 +339,11 @@ class Folding {
         item.earlier.push(item.entered)
         await this.rebasis(item, basisOfOrigin(f.origin))
         Object.assign(item, { origin: lean(f.origin), unknownOrigin: false, entered: originLine(f) })
+        // Seen by the watcher first, then said by the agent that made it: from then on it is the agent's.
+        if (item.fresh === undefined) {
+          const fresh = await this.freshOf(f)
+          if (fresh) item.fresh = fresh
+        }
         if (f.origin.kind === 'brought') this.addText(item, f.origin.source)
         await this.recountReuse(item)
       }
@@ -337,6 +357,7 @@ class Folding {
       return
     }
     const key = historyKey(f.item, f)
+    const unseen = await this.freshOf(f)
     const fresh: ItemRow = {
       id: f.item,
       path: f.path,
@@ -368,8 +389,7 @@ class Folding {
       find: null,
       cls: null,
       time: null,
-      // What an agent adds is 未读 to each person until they open it or look past it.
-      ...(f.actor.kind === 'agent' ? { fresh: { at: f.at, opened: [] } } : {}),
+      ...(unseen ? { fresh: unseen } : {}),
     }
     tx.set('history', key, { kind: 'version', fingerprint: f.fingerprint, token: f.token ?? null, at: f.at, scene: f.scene, actor: f.actor, how: f.how, held: null, claimed: false, by: null, note: f.note ?? null, seen: null } satisfies HistoryRow)
     if (f.origin.kind === 'brought') this.addText(fresh, f.origin.source)
@@ -546,12 +566,13 @@ class Folding {
     const sources = (await Promise.all(item.basis.items.filter((r) => r.item !== item.id).map((r) => this.item(r.item)))).filter((s): s is ItemRow => s !== undefined)
     const unique = [...new Map(sources.map((s) => [s.id, s])).values()]
     const actor = whoName(item.entered.actor)
+    const self = actorKey(item.entered.actor)
     const next = {
       hour: item.reuse?.hour ?? hourOf(item.entered.at),
       actor,
       fromLibrary: unique.length > 0,
       otherSession: unique.some((s) => s.entered.scene !== item.entered.scene),
-      otherAgent: unique.some((s) => s.entered.actor.kind === 'agent' && whoName(s.entered.actor) !== actor),
+      otherAgent: unique.some((s) => s.entered.actor.kind === 'agent' && actorKey(s.entered.actor) !== self),
       uses: unique.map((s) => s.id),
     }
     await countReuse(this.tx, item, next)

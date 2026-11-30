@@ -75,7 +75,7 @@ final class DeskTray: NSObject, NSWindowDelegate {
   /// Under the icon, centred on it, kept on its screen, at the size chosen; the top edge stays put as the size changes.
   private func place(animate: Bool) {
     guard let panel, let anchor else { return }
-    let size = model.size
+    let size = model.drawn ?? model.size
     let screen = NSScreen.screens.first { $0.frame.intersects(anchor) } ?? NSScreen.main
     let visible = screen?.visibleFrame ?? anchor
     let x = min(max(anchor.midX - size.width / 2, visible.minX + 8), visible.maxX - 8 - size.width)
@@ -105,7 +105,7 @@ final class DeskTray: NSObject, NSWindowDelegate {
     glass.cornerRadius = Self.radius
     glass.contentView = host
     panel.contentView = glass
-    sizing = model.$size.dropFirst().removeDuplicates().sink { [weak self] _ in
+    sizing = model.$drawn.compactMap { $0 }.dropFirst().removeDuplicates().sink { [weak self] _ in
       DispatchQueue.main.async { MainActor.assumeIsolated { self?.place(animate: true) } }
     }
     self.host = host

@@ -110,7 +110,8 @@ async function ledgerView(req: ViewRequest, ctx: PluginContext): Promise<ViewAns
     case HOME_VIEW: {
       await refresh(ctx)
       const news = await newsSince(recs, factActor(ctx.actor), sceneOf(ctx), 'last')
-      return homeAnswer(recs, await statusLists(recs, false, 1), news, await agentsOf(recs), grants, ctx.library.titles)
+      const checked = (await lookOf(recs, ctx.actor.id)) !== null
+      return homeAnswer(recs, await statusLists(recs, false, 1), { ...news, checked }, await agentsOf(recs), grants, ctx.library.titles)
     }
     case ITEMS_VIEW:
       await refresh(ctx)

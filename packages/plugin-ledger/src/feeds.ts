@@ -205,7 +205,7 @@ export async function titled(answer: ViewAnswer, presented: PluginTools['present
  * scene of one act is that one row, naming its scene, and scenes of one act next to each other share
  * one list without a heading.
  */
-export async function homeAnswer(records: Read, lists: readonly StatusList[], news: { since: Instant | null; facts: readonly Fact[] }, agents: readonly FactActor[], grants: readonly Grant[], titles: ReadonlyMap<string, string>): Promise<ViewAnswer> {
+export async function homeAnswer(records: Read, lists: readonly StatusList[], news: { since: Instant | null; facts: readonly Fact[]; checked: boolean }, agents: readonly FactActor[], grants: readonly Grant[], titles: ReadonlyMap<string, string>): Promise<ViewAnswer> {
   const { since } = news
   // Newest first, as the activity page and the menu bar panel tell them.
   const facts = news.facts.filter(isAct).reverse()
@@ -223,7 +223,8 @@ export async function homeAnswer(records: Read, lists: readonly StatusList[], ne
       { kind: 'feed', groups, empty: tr`暂无新动态` },
       ...(looked ? [{ kind: 'list' as const, items: [{ cell: { text: tr`查看全部活动`, link: { view: ACTIVITY_VIEW, params: {}, target: 'main' as const } }, note: tr`所有 Agent 与我的操作，按日期排列`, actions: [] }] }] : []),
     ],
-    actions: done > 0 ? [SEEN_ALL] : [],
+    // Until the first 全部标为已读, what agents added earlier than the feed reaches back is still 未读.
+    actions: done > 0 || (!news.checked && agents.length > 0) ? [SEEN_ALL] : [],
   }
   // Items nobody registered are a question on the home page, the ledger's ask, not something to look at.
   const kinds = statusCounts(lists).filter((k) => k.kind !== 'unowned' && k.kind !== 'closed')

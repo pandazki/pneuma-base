@@ -535,7 +535,7 @@ interface AgentFace {
 
 ## 8. 自带的插件
 
-命令行自带六个插件：溯源（`ledger`）、版本管理（`version`）、同步（`sync`）、部署（`deploy`）、搜索（`search`）、链接（`link`），名单在 `packages/cli/src/plugins.ts`。每个都按插件契约第 2 版写，碰资料库只经 `ctx.tools`：存储的词（看一眼、一览、比令牌、内容），自己的记录处和行；`node:fs` 只用在资料库外。`pneuma-base init <地址>` 只启用溯源，`--bare` 什么都不启用，别的由所有者 `plugin enable <插件名称>` 启用。契约在 `PLUGINS.md`，机制在第 5 节「插件机制」。
+命令行自带七个插件：溯源（`ledger`）、版本管理（`version`）、同步（`sync`）、部署（`deploy`）、搜索（`search`）、链接（`link`）、Pneuma Skills（`pneuma-skills`），名单在 `packages/cli/src/plugins.ts`。每个都按插件契约第 2 版写，碰资料库只经 `ctx.tools`：存储的词（看一眼、一览、比令牌、内容），自己的记录处和行；`node:fs` 只用在资料库外。`pneuma-base init <地址>` 启用溯源；名单里标为资料库默认的（`libraryDefaults`，今天是 Pneuma Skills，它收录什么由所有者另选）在启用了插件的资料库打开时加上一次，记在 `knownDefaultPlugins` 里，停用后不再加回。`--bare` 什么都不启用，别的由所有者 `plugin enable <插件名称>` 启用。契约在 `PLUGINS.md`，机制在第 5 节「插件机制」。
 
 ### 溯源与核对
 
@@ -571,7 +571,7 @@ interface AgentFace {
 - 所有者批准的请求跑的命令，`owner.op` 带 `request`（请求编号和谁请的），被拒时另带 `refused`。`request approve` 自己、`ledger stats`、没做成的不记。`request decline` 带 `declined`，从行 `requests` 找出当初是谁请的。`archive purge` 和 `delete` 之后，被删的条目各记一条 `item.remove`，带删掉它的命令（`command`）；`delete` 删的那一条由命令自己的那一行说，不另成一行。
 - `put --generated --from` 写了被换掉的条目自己时，依据里不记它自己。`inspect` 和 `find --scene` 接受至少 6 个字符的场景编号前缀，对上几个场景时列出它们（最多 10 个）。
 
-**未读。** Agent 添加的条目，对一个人是未读，直到他打开它，或「全部标为已读」（他的 `check`）越过它（`model.ts` 的 `isUnseen`）。打开就是这个人对它的 `inspect`：主窗口的面板或原处显示一个文件、桌面面板的条目块在原处打开、在默认应用中打开，页面和应用都调它；还是未读时溯源写一条 `opened`。`fold` 在条目的行上记 `fresh`：Agent 添加的时刻和此后打开过它的人的键。溯源的页面（首页、活动、场景、桌面面板、资料库）由 `unseen.ts` 一次看完一页的行，看这一页的是一个人时，给对他未读的行的 `place` 标 `unseen`；Agent 看的页面不标。界面画一个小蓝点，不要人点掉它。
+**未读。** Agent 添加的条目，对一个人是未读，直到他打开它，或「全部标为已读」（他的 `check`）越过它（`model.ts` 的 `isUnseen`）。打开就是这个人对它的 `inspect`：主窗口的面板或原处显示一个文件、桌面面板的条目块在原处打开、在默认应用中打开，页面和应用都调它；还是未读时溯源写一条 `opened`。`fold` 在条目的行上记 `fresh`：Agent 添加的时刻和此后打开过它的人的键。事实可能经同步乱序到来，结果和顺序无关：谁打开过一个条目另记在 `opened` 表里，`opened` 先于条目到了，条目来时照样算上；一个人的「全部标为已读」取最晚的一次，晚到的旧 `checked` 不把它往回拨；监看先登记、Agent 后来说是它生成的条目，从 Agent 说的那一刻起对人未读。溯源的页面（首页、活动、场景、桌面面板、资料库）由 `unseen.ts` 一次看完一页的行，看这一页的是一个人时，给对他未读的行的 `place` 标 `unseen`；Agent 看的页面不标。界面画一个小蓝点，不要人点掉它。
 
 #### 存放和行
 
@@ -582,7 +582,7 @@ interface AgentFace {
 | `facts/` | 本体 | `<YYYY-MM-DD>/<时刻>-<写者>-<序号>.jsonl`，每次写入一个名字唯一、写完不动的文件。也读 `<场景号>/` 下的和直接放在 `facts/` 下的 |
 | `held/` | 本体 | 历史副本：`<条目>/<键>/<名字>`，等所有者清 |
 
-行在存储的缓存区 `.pneuma-base/cache/rows/ledger.sqlite`，答复都从行里查，一次一页。行从事实一步步推出：读游标之后的事实，一页 2000 条，只取这页点到的行和由它们够得着的几行，把改了的行和新游标在一次提交里存下（`rows.ts` 的 `Tx`）。两个进程同时折时后存的重读再来（`rows.put` 的 `expect`）。`meta` 里的形状（`ROWS_VERSION` 4）和代码不同，或游标对不上了，行全部丢掉从头推。
+行在存储的缓存区 `.pneuma-base/cache/rows/ledger.sqlite`，答复都从行里查，一次一页。行从事实一步步推出：读游标之后的事实，一页 2000 条，只取这页点到的行和由它们够得着的几行，把改了的行和新游标在一次提交里存下（`rows.ts` 的 `Tx`）。两个进程同时折时后存的重读再来（`rows.put` 的 `expect`）。`meta` 里的形状（`ROWS_VERSION` 7）和代码不同，或游标对不上了，行全部丢掉从头推。
 
 从头推（`state.ts` 的 `rebuild`）在没有行时发生。推的进程先存下 `meta/build` 认领，每 2 秒更新；另一个进程等它，它不在了或 60 秒没更新就丢掉半成品重推。行都在内存里，超过一百万行先存；只写不读的表（`log`、`acts`、`find`、`bytime`、`sceneOrder`、`hrev`）每 25000 行一存。事实文件有 5000 个以上时，在标准错误上先说至少几条，每秒报「已处理 n / N」，推完说几条、几秒。
 
@@ -1153,7 +1153,7 @@ Mac 应用放在桌面上的面板取的那一页（`desk.ts`）。面板最下�
 - 只听回环地址，端口见「本机的 endpoint」。
 - 启动时造一个随机令牌，打印的地址带着它（`/?token=…`）。
 - 每个请求核 Host：`127.0.0.1:<端口>`、`localhost:<端口>` 或 `[::1]:<端口>`，别的是 403，挡 DNS 重绑定。
-- 除了 `/plugin-ui/` 和 `/plugin-kit/`，都核来源：`Origin` 不是这个服务自己的（`null` 也算），或 `Sec-Fetch-Site` 是 `cross-site`、`same-site`，是 403。别的答复都不带 `Access-Control-Allow-Origin`。
+- 除了 `/plugin-ui/`、`/plugin-kit/` 和 `/work-preview/`，都核来源：`Origin` 不是这个服务自己的（`null` 也算），或 `Sec-Fetch-Site` 是 `cross-site`、`same-site`，是 403。别的答复都不带 `Access-Control-Allow-Origin`。
 - `/api/*` 另核令牌：头 `x-pneuma-token` 或查询参数 `token`，按常量时间比较，不对是 401。网页从自己的地址拿到令牌，每次请求带在头上；`/api/file` 的地址带在查询参数里。
 - 页本身、开发包和给 agent 的路由（`/guide`、`/pair`、`/mcp`）不要令牌。
 - `/api` 的请求体不超过 1 MiB，超了是 413。
