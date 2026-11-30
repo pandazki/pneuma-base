@@ -196,7 +196,8 @@ struct SettingsView: View {
       }
       Section {
         Toggle(L("在桌面上显示面板"), isOn: $model.desk)
-        note(L("桌面上显示最新条目和最近动态，位于所有窗口之下。拖到面板上的文件记为我导入；条目可拖出为副本。"))
+          .disabled(!DeskPanel.supported)
+        note(DeskPanel.supported ? L("桌面上显示最新条目和最近动态，位于所有窗口之下。拖到面板上的文件记为我导入；条目可拖出为副本。面板有大、中、小三种尺寸，在右键菜单中选择。") : L("需要 macOS 26 或更高版本。"))
       }
       Section {
         Toggle(L("安装命令行工具"), isOn: Binding(get: { model.link != nil }, set: { on in

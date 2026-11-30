@@ -1,14 +1,13 @@
 // The page inside the Mac app, which talks to the app by messages: the drop area asks the app to choose
 // files for inbox/; what the app says it did shows as a notice, and a link it hands over opens; the menu
 // bar panel lays out the library, what waits for the owner decided right there, and the latest rows one
-// line each, and asks the app for its window and its menu; the desktop panel lays out the latest items
-// and rows, and asks the app to open an item and to drag it out. HOME is the test's own, with the product
+// line each, and asks the app for its window and its menu. HOME is the test's own, with the product
 // folders the test makes, and PATH has no agent program on it.
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, tempDir, test, write } from './support.ts'
 
-test('in the app: the drop area, what the app tells the page, the menu bar panel and the desktop panel', async ({ page, pb }) => {
+test('in the app: the drop area, what the app tells the page, and the menu bar panel', async ({ page, pb }) => {
   const env = { PATH: `${tempDir('pb-e2e-bin-')}:/usr/bin:/bin` }
   mkdirSync(join(pb.home, '.claude'), { recursive: true })
   const lib = join(tempDir(), '我的库')
@@ -79,19 +78,4 @@ test('in the app: the drop area, what the app tells the page, the menu bar panel
   expect(messages).toContainEqual({ type: 'open', link: { view: 'home', params: {}, target: 'main' } })
   expect(messages.some((m) => (m as { type: string }).type === 'panel-menu')).toBe(true)
   expect(messages.some((m) => (m as { type: string }).type === 'height')).toBe(true)
-
-  // The desktop panel, on no ground of its own (the app's glass is under it): the latest items, each
-  // opening its panel and dragged out by its path, and the latest rows of what happened one line each.
-  await page.goto(`${url}&shell=mac&panel=desk`)
-  const desk = page.locator('.desk')
-  await expect(desk.getByRole('link', { name: '我的库' })).toBeVisible()
-  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
-  const items = desk.getByRole('region', { name: '最新条目' }).locator('.desk-item')
-  await expect(items).toHaveCount(6)
-  const path = await items.first().getAttribute('data-tip')
-  await items.first().click()
-  await items.first().dispatchEvent('dragstart')
-  expect(await sent()).toEqual(expect.arrayContaining([{ type: 'open', link: { view: 'item', params: { path }, target: 'panel' } }, { type: 'drag', paths: [path] }]))
-  await expect(desk.getByRole('region', { name: '最近动态' }).getByRole('listitem')).toHaveCount(6)
-  await expect(desk.locator('.desk-foot')).toHaveText('拖到此处的文件记为我导入')
 })

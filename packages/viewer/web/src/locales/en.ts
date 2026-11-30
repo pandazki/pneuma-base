@@ -47,10 +47,6 @@ export default {
   "取消": "Cancel",
   // controls.tsx
   "{0}（{1}）": "{0} ({1})",
-  // desk.tsx
-  "打开主窗口": "Open main window",
-  "无法连接服务，正在重新连接。": "Cannot connect to the service; reconnecting.",
-  "拖到此处的文件记为我导入": "Files dropped here are recorded as imported by me",
   // detail.tsx
   "详情": "Details",
   "关闭 {0}": "Close {0}",
@@ -83,7 +79,8 @@ export default {
   "直接拷入的文件记为我导入": "Record files copied in directly as imported by me",
   "启用后，在访达中拷入资料库或直接修改的文件，记为我导入或我修改（检测到）。": "When enabled, files copied into the library or modified directly in Finder are recorded as imported or modified by me (detected).",
   "在桌面上显示面板": "Show panel on desktop",
-  "桌面上显示最新条目和最近动态，位于所有窗口之下。拖到面板上的文件记为我导入；条目可拖出为副本。": "Shows the latest items and recent activity on the desktop, below all windows. Files dropped on the panel are recorded as imported by me; items can be dragged out as copies.",
+  "需要 macOS 26 或更高版本。": "Requires macOS 26 or later.",
+  "桌面上显示最新条目和最近动态，位于所有窗口之下。拖到面板上的文件记为我导入；条目可拖出为副本。面板有大、中、小三种尺寸，在右键菜单中选择。": "Shows the latest items and recent activity on the desktop, below all windows. Files dropped on the panel are recorded as imported by me; items can be dragged out as copies. The panel comes in large, medium, and small sizes, chosen in its context menu.",
   "安装命令行工具": "Install command line tool",
   "在 PATH 中的一个文件夹内创建名为 pneuma-base 的链接，指向本机命令。文件夹在设置窗口中选择。": "Creates a link named pneuma-base in a folder on PATH, pointing to the command on this machine. The folder is chosen in the Settings window.",
   "登录时启动": "Open at login",
@@ -201,7 +198,9 @@ export default {
   "停止": "Stop",
   // tray.tsx
   "暂无新动态": "No new activity",
+  "打开主窗口": "Open main window",
   "{0} 项待处理": "{0} pending",
+  "无法连接服务，正在重新连接。": "Cannot connect to the service; reconnecting.",
   "快速开始：剩余 {0} 步": "Quick start: {0} {0|step|steps} left",
   "待处理": "Pending",
   "暂无待处理事项": "Nothing pending",
