@@ -34,7 +34,7 @@ describe('a Pneuma Skills work on the desk panel', () => {
     const server = await startServer({ dir: lib, builtins: builtinPlugins, home: join(sb.home, '.pneuma-base'), env: {}, port: 0 })
     try {
       const get = (path: string) => fetch(`http://127.0.0.1:${server.port}${path}`, { headers: { 'x-pneuma-token': server.token } })
-      const answer = await (await get('/api/item-preview?path=deck.pneuma-skills')).json()
+      const answer = await (await get('/api/item-preview?path=deck.pneuma-skills')).json() as { web: string; webRoot: string }
       expect(answer).toMatchObject({
         plugin: 'pneuma-skills',
         web: '/plugin-ui/pneuma-skills/preview.js',
@@ -48,7 +48,7 @@ describe('a Pneuma Skills work on the desk panel', () => {
       expect(await (await get('/api/item-preview?path=notes.pneuma-skills')).json()).toBeNull()
 
       // The item panel draws the same deck with the same component, and says it in words.
-      const panel = await (await get('/api/view?view=item&path=deck.pneuma-skills')).json()
+      const panel = await (await get('/api/view?view=item&path=deck.pneuma-skills')).json() as { blocks: unknown }
       const blocks = JSON.stringify(panel.blocks)
       expect(blocks).toContain('"kind":"component","module":"preview.js","path":"deck.pneuma-skills"')
       expect(blocks).toContain('幻灯片，共 2 页：Cover、Results')
