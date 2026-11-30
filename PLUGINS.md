@@ -1568,3 +1568,37 @@ pneuma-base plugin uninstall marks
 | 符合性检查 | `loads` 要 `contract` 是 `CONTRACT`。新增 `bounded`，排在 `writes` 之后，和 `catchup`，排在 `cache` 之后（第 7 节） |
 
 一个条目靠不透明的状态令牌认，比较交给存储；带标记的目录的令牌只说它自己这一层（4.2「一个条目，插件能指望什么」）。
+
+## 给来源添加打开方式
+
+Claude Code 和 Codex 的打开规则随主程序提供。Orca 和 Cursor 在本机选装。一个社区插件可声明多个 `Plugin.provenance` 规则。每个规则说明它能打开哪种来源、完整 ID 的格式和传给客户端的参数。宿主按本机偏好、可用程序和这一次的选择决定打开方式。下面是一条支持任务 ID 的规则。
+
+```ts
+const rule: ProvenanceOpenRule = {
+  schema: 1,
+  namespace: 'drawing/job',
+  target: 'studio',
+  label: 'Drawing Studio',
+  operation: 'resume-exact',
+  idFormat: 'token',
+  launch: {
+    kind: 'cli',
+    program: 'drawing-studio',
+    args: ['resume', { slot: 'native-id' }],
+    start: ['new', '--', { slot: 'prompt' }],
+  },
+}
+```
+
+将规则放入插件的 `provenance: [rule]`，沿用插件自己的 `name`、`version` 和 `contract`。安装到本机就可以打开匹配的来源。资料库里的插件若持有决定、任务或历史副本，可通过 `onWorkContext(subject, ctx)` 提供所选条目、修订或场景的证据。宿主在交接前核对存留文件的内容指纹。
+
+```sh
+pneuma-base plugin install orca
+pneuma-base plugin install cursor
+pneuma-base plugin update codex-opener ./releases/codex-opener
+pneuma-base plugin pin codex-opener
+pneuma-base plugin pin codex-opener --clear
+pneuma-base plugin rollback codex-opener
+```
+
+每次客户端更新，可用一次性工作区回放精确 ID、缺失 ID、新会话提示和结果未知这几个用例，再发布新版本的规则。规则的版本与资料库中的来源格式独立。[打开规则校验](packages/kernel/src/provenance-rules.ts) · [内置规则](packages/kernel/src/launch-adapters.ts) · [兼容性测试](packages/kernel/test/session-launch.test.ts)

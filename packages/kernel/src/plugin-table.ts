@@ -184,6 +184,7 @@ const HOOKS: Record<Hook, true> = {
   revise: true,
   onFind: true,
   onFound: true,
+  onWorkContext: true,
   onInspect: true,
   onSay: true,
   onCheck: true,

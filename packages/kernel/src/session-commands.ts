@@ -6,7 +6,7 @@ import { launchOnce, withHandoff, type SessionReceipt } from './session-handoff.
 import { itemPath, workOf, workSubject, type Work } from './work-source.js'
 import { tr } from './tr.js'
 
-const access = { scope: 'library', ownerOnly: true, askable: false, destructive: false } as const
+const access = { ownerOnly: true, askable: false, destructive: false } as const
 const sourceFlag = { name: 'source', kind: 'value', hint: tr`来源记录` } as const
 const targetFlag = { name: 'target', kind: 'value', hint: tr`客户端` } as const
 const requestFlag = { name: 'request', kind: 'value', hint: tr`请求标识` } as const
@@ -51,7 +51,7 @@ async function choices(call: LibraryCall, work: Work | null) {
 
 export const SESSION_COMMANDS: KernelCommand[] = [
   command({
-    ...access, name: 'session options', readOnly: true, summary: tr`列出可打开此工作的客户端`,
+    ...access, scope: 'library', name: 'session options', readOnly: true, summary: tr`列出可打开此工作的客户端`,
     params: { flags: [sourceFlag] },
     async run({ source }, call) {
       try {
@@ -64,7 +64,7 @@ export const SESSION_COMMANDS: KernelCommand[] = [
     },
   }),
   command({
-    ...access, name: 'session resume', summary: tr`继续原工作`, params: { flags: [{ ...sourceFlag, required: true }, targetFlag, requestFlag] },
+    ...access, scope: 'library', name: 'session resume', summary: tr`继续原工作`, params: { flags: [{ ...sourceFlag, required: true }, targetFlag, requestFlag] },
     async run({ source, target, request }, call) {
       try {
         return answer(await launchOnce(call.ctx, request, { source, target }, async () => {
@@ -81,7 +81,7 @@ export const SESSION_COMMANDS: KernelCommand[] = [
     },
   }),
   command({
-    ...access, name: 'session new', summary: tr`用所选条目新建会话`,
+    ...access, scope: 'library', name: 'session new', summary: tr`用所选条目新建会话`,
     params: { flags: [sourceFlag, targetFlag, requestFlag, { name: 'paths', hint: tr`条目路径`, kind: 'list' }, { name: 'tokens', hint: tr`所选版本标识`, kind: 'list' }, { name: 'task', hint: tr`交给新会话的任务`, kind: 'value' }] },
     async run({ paths, tokens, task, source, target, request }, call) {
       try {
@@ -98,7 +98,7 @@ export const SESSION_COMMANDS: KernelCommand[] = [
     },
   }),
   command({
-    ...access, name: 'session default', summary: tr`设置本机默认的会话客户端`,
+    ...access, scope: 'library', name: 'session default', summary: tr`设置本机默认的会话客户端`,
     params: { flags: [sourceFlag, targetFlag, { name: 'reset', kind: 'boolean', hint: tr`恢复默认设置` }] },
     async run({ source, target, reset }, call) {
       try {

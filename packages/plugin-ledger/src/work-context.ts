@@ -1,16 +1,10 @@
-import type { Fingerprint, GrantId, LibraryPath, PluginContext } from '@pneuma-base/kernel'
+import type { GrantId, LibraryPath, OriginEvidence as Claim, PluginContext, Provenance as Origin, WorkContext, WorkSubject } from '@pneuma-base/kernel'
 import type { Fact } from './facts.js'
 import type { HistoryRow, ItemRow, SceneRow } from './model.js'
 import { copiesOf, getAll, itemAtPath } from './queries.js'
 import { pagesOf, wherePages } from './rows.js'
 import { stateOf } from './state.js'
 import { records } from './writing.js'
-
-type Ref = { namespace: string; id: string; scope?: string }
-type Claim = { ref: Ref; evidence: 'detected' | 'reported' | 'legacy' }
-type Subject = { kind: 'scene'; id: string } | { kind: 'item'; path: LibraryPath; at?: string }
-type Origin = { kind: 'user-uploaded' } | { kind: 'unknown' } | { kind: 'agent-generated'; creationId: string; actor: { kind: 'agent'; name: string; grant: GrantId | null }; at: Fact['at']; scene: string; machine: string; cwd: string; references: Ref[]; claims: Claim[]; note: string | null; from: LibraryPath[]; outside: string[] }
-type Context = { paths: LibraryPath[]; provenance?: Origin; evidence?: string[]; retained?: string; fingerprint?: Fingerprint }
 
 function claimsOf(f: Fact): Claim[] {
   const claims: Claim[] = [...(f.where.references ?? []).map((ref): Claim => ({ ref, evidence: 'detected' })), ...(f.where.reportedReferences ?? []).map((ref): Claim => ({ ref, evidence: 'reported' }))]
@@ -36,7 +30,7 @@ async function factsInScene(ctx: PluginContext, id: string): Promise<Fact[]> {
 }
 
 /** Facts and retained copies belong to the ledger; no transcript contents are read. */
-export async function workContext(subject: Subject, ctx: PluginContext): Promise<Context | null> {
+export async function workContext(subject: WorkSubject, ctx: PluginContext): Promise<WorkContext | null> {
   await stateOf(ctx)
   const recs = records(ctx)
   if (subject.kind === 'scene') {
@@ -52,9 +46,11 @@ export async function workContext(subject: Subject, ctx: PluginContext): Promise
   }
   const item = await itemAtPath(recs, ctx, subject.path)
   if (!item) return null
+  const at = subject.at ?? item.last.at
   const versions: Extract<HistoryRow, { kind: 'version' }>[] = []
-  for await (const page of pagesOf<HistoryRow>(recs, 'history', `${item.id}|`)) versions.push(...page.flatMap((r) => r.value.kind === 'version' ? [r.value] : []))
-  const at = subject.at ?? versions.at(-1)?.at
+  const latest = item.last.key && at === item.last.at ? (await recs.get<HistoryRow>('history', [item.last.key])).rows[0] : undefined
+  if (latest?.value.kind === 'version') versions.push(latest.value)
+  for await (const page of pagesOf<HistoryRow>(recs, 'history', `${item.id}|${at}|`)) versions.push(...page.flatMap((r) => r.key !== latest?.key && r.value.kind === 'version' ? [r.value] : []))
   const matches = versions.filter((v) => v.at === at)
   if (matches.length !== 1) return null
   const version = matches[0]
@@ -68,7 +64,7 @@ export async function workContext(subject: Subject, ctx: PluginContext): Promise
   const from = (basis?.items ?? []).flatMap((b) => sources.get(b.item)?.path ?? [])
   const ownerUpload = at === item.entered.at && item.origin.kind === 'brought' && (item.origin.by === 'owner' || item.entered.actor.kind === 'owner' && !item.origin.source)
   const origin: Origin = !f ? (ownerUpload ? { kind: 'user-uploaded' } : { kind: 'unknown' }) : f.kind === 'item.enter' && f.origin.kind === 'brought' ? (f.origin.by === 'owner' || f.actor.kind === 'owner' && !f.origin.source ? { kind: 'user-uploaded' } : { kind: 'unknown' }) : f.kind === 'item.enter' && f.origin.kind !== 'made' || f.kind === 'item.revise' && (f.by === 'owner' || f.how === 'observed') ? { kind: 'unknown' } : generated(f, from, basis?.outside ?? [])
-  const copy = version.fingerprint ? (await copiesOf(recs, item.id)).find((c) => c.fingerprint === version.fingerprint) : undefined
+  const copy = subject.at && version.fingerprint ? (await copiesOf(recs, item.id)).find((c) => c.fingerprint === version.fingerprint) : undefined
   const evidence = (scene?.said ?? []).filter((s) => s.at <= version.at && (s.about === null || s.about === item.id)).map((s) => `${s.flavor} · ${s.actor.name} · ${s.at}: ${s.text}`)
-  return { paths: [item.path], provenance: origin, evidence, ...(version.fingerprint ? { fingerprint: version.fingerprint } : {}), ...(copy ? { retained: copy.place } : {}) }
+  return { paths: [item.path], provenance: origin, evidence, ...(version.token ? { token: version.token } : {}), ...(version.fingerprint ? { fingerprint: version.fingerprint } : {}), ...(copy ? { retained: copy.place } : {}) }
 }

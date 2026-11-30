@@ -163,5 +163,5 @@ function InShell() {
 }
 
 export function MachineSettings() {
-  return <>{IN_SHELL ? <InShell /> : <InBrowser />}<Section title="Sessions"><Row icon={SquareTerminal} name="Default client"><SessionSettings /></Row></Section></>
+  return <>{IN_SHELL ? <InShell /> : <InBrowser />}<Section title={tr`会话`}><Row icon={SquareTerminal} name={tr`默认客户端`}><SessionSettings /></Row></Section></>
 }

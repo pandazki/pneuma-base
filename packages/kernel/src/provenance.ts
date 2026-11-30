@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { isFailure, isOriginRef, type AcceptedPut, type Context, type Fingerprint, type LibraryPath, type Origin, type OriginEvidence, type OriginRef, type Provenance, type ProvenanceVersion, type RecordPlace, type Row } from '@pneuma-base/sdk'
+import { eachPlugin } from './pipeline.js'
 import { isObject } from './call.js'
 import { fingerprintOf, whatIsOne, markBundle, ITEM_RULE, ITEM_FILES } from './items.js'
 import { storageOf } from './storage.js'
@@ -138,7 +139,15 @@ export async function recordedProvenanceForPath(ctx: Context, path: LibraryPath,
 }
 
 export async function provenanceForPath(ctx: Context, path: LibraryPath, token?: string): Promise<Provenance> {
-  return await recordedProvenanceForPath(ctx, path, token) ?? unknown
+  const current = await recordedProvenanceForPath(ctx, path, token)
+  if (current !== null) return current
+  const legacy = await eachPlugin(ctx, (plugin, pctx) => plugin.onWorkContext?.({ kind: 'item', path }, pctx))
+  const known = legacy.values.find(row => row.value.provenance && row.value.provenance.kind !== 'unknown')?.value
+  if (!known?.provenance) return unknown
+  if (token && known.token && token !== known.token) {
+    if (!known.fingerprint || (await fingerprintOf(storageOf(ctx.library.root), path))?.fingerprint !== known.fingerprint) return unknown
+  }
+  return known.provenance
 }
 
 export async function provenanceHistoryForPath(ctx: Context, path: LibraryPath): Promise<ProvenanceVersion[]> {

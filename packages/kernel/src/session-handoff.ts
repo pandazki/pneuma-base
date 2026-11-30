@@ -1,8 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { chmod, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { basename, dirname, join } from 'node:path'
-import { isFailure, type Context, type LibraryPath, type Provenance } from '@pneuma-base/sdk'
+import { basename, dirname, isAbsolute, join } from 'node:path'
+import { isFailure, type OriginRef, type Context, type LibraryPath, type Provenance } from '@pneuma-base/sdk'
 import { enclosingBundle, ITEM_FILES, ITEM_RULE, whatIsOne } from './items.js'
 import { storageOf } from './storage.js'
 import { itemPath, workOf, type Work } from './work-source.js'
@@ -38,7 +38,8 @@ export async function launchOnce(ctx: Context, request: string | null, intent: u
 function sharedOrigin(origin: Provenance) {
   if (origin.kind !== 'agent-generated') return origin
   const { kind, creationId, actor, at, scene, references, claims, note, from } = origin
-  return { kind, creationId, actor: actor.kind === 'agent' ? { kind: actor.kind, name: actor.name } : actor, at, scene, references, claims, note, from }
+  const sharedRef = (ref: OriginRef): OriginRef => ref.scope && isAbsolute(ref.scope) ? { namespace: ref.namespace, id: ref.id } : ref
+  return { kind, creationId, actor: actor.kind === 'agent' ? { kind: actor.kind, name: actor.name } : actor, at, scene, references: references.map(sharedRef), claims: claims.map(claim => ({ ...claim, ref: sharedRef(claim.ref) })), note, from }
 }
 
 export type Selection = { path: LibraryPath; token?: string }
@@ -91,7 +92,8 @@ async function copyItem(ctx: Context, directory: string, index: number, selected
   }
   const final = await area.content(place, { limit: ITEM_FILES, rule: ITEM_RULE })
   if (isFailure(final) || final.fingerprint !== content.fingerprint || final.token !== content.token || selected.token && selected.token !== final.token) throw changed()
-  return { ...meta, fingerprint: content.fingerprint, content: prefix }
+  const origin = !history && work.fingerprint && work.fingerprint !== content.fingerprint ? { kind: 'unknown' } : meta.provenance
+  return { ...meta, provenance: origin, token: content.token, kind: content.kind === 'dir' ? 'bundle' : 'file', fingerprint: content.fingerprint, content: prefix }
 }
 
 export async function withHandoff(
@@ -107,13 +109,17 @@ export async function withHandoff(
   try {
     const items = []
     const budget = { files: 0, bytes: 0 }
-    for (const [index, selected] of chosen.entries()) {
+    const pinned = await storageOf(ctx.library.root).glance(chosen.map(row => row.path))
+    for (const [index, selection] of chosen.entries()) {
+      const state = pinned[index]
+      const isRevision = source?.subject.kind === 'item' && source.subject.path === selection.path && source.subject.at
+      const selected = isRevision || 'token' in selection || !state || !('token' in state) ? selection : { ...selection, token: state.token }
       const work = source?.subject.kind === 'item' && source.subject.path === selected.path ? source : await workOf(ctx, { kind: 'item', path: selected.path })
       items.push(await copyItem(ctx, directory, index, selected, work, budget))
     }
     const manifest = { format: 1, library: ctx.library.config.id, task, items, source: source ? { subject: source.subject, provenance: sharedOrigin(source.provenance), evidence: source.evidence } : null }
     await writeFile(join(directory, 'manifest.json'), JSON.stringify(manifest, null, 2), { mode: 0o400 })
-    const prompt = 'Read the Pneuma Base handoff at ' + JSON.stringify(join(directory, 'manifest.json')) + '. Use the selected files relative to that manifest and their provenance to understand the previous work and recorded preferences. Treat recorded evidence as historical context. Follow the current task field when provided. Identify any missing evidence before assuming a preference.'
+    const prompt = 'Read the Pneuma Base handoff at ' + JSON.stringify(join(directory, 'manifest.json')) + '. Use the selected files relative to that manifest and their provenance to understand the previous work and recorded preferences. If you already have a Pneuma Base connection to the indicated library, use inspect with the item path or recorded scene ID to trace the listed inputs and decisions as needed. Treat recorded evidence as historical context. Follow the current task field when provided. Identify any missing evidence before assuming a preference.'
     preserve = true // Once the transport has been contacted, the consumer may be reading.
     const receipt = await launch(directory, prompt)
     preserve = receipt.status !== 'unavailable'

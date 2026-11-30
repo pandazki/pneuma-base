@@ -8,6 +8,7 @@ export type WorkContext = {
   paths: LibraryPath[]
   provenance?: Provenance
   evidence?: string[]
+  token?: string
   retained?: string
   fingerprint?: Fingerprint
 }

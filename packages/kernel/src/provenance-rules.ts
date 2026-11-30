@@ -1,6 +1,6 @@
 import type { ProvenanceArg, ProvenanceOpenRule } from '@pneuma-base/sdk'
 
-export const OPEN_NAMESPACE = /^[a-z][a-z0-9-]{0,39}\/[a-z][a-z0-9-]{0,39}$/
+export const OPEN_NAMESPACE = /^(?=.{1,128}$)[a-z][a-z0-9.-]*(?:\/[a-z][a-z0-9.-]*)+$/
 export const OPEN_TARGET = /^[a-z][a-z0-9-]{0,40}$/
 const BUNDLE = /^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+){1,12}$/
 const PROGRAM = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/

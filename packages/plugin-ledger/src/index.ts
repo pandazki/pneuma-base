@@ -123,7 +123,7 @@ export const ledger: Plugin = {
     await stateOf(ctx)
     const w = writing(ctx)
     const { note, rebase: paths } = await recordPut(w, req)
-    const reported = (req as typeof req & { references?: { namespace: string; id: string; scope?: string }[] }).references
+    const reported = req.references
     if (reported?.length) for (const fact of w.facts) fact.where.reportedReferences = reported
     await writeFacts(ctx, w.facts)
     await rebase(ctx, paths)

@@ -26,11 +26,21 @@ export function SessionPanel({ source, selection, settings = false, initialStatu
   const [task, setTask] = useState('')
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
+  const [adapters, setAdapters] = useState<string[] | null>(null)
+  const [reload, setReload] = useState(0)
   const request = useRef(requestId())
   const pending = useRef(false)
   useEffect(() => {
     let live = true
     setStatus(initialStatus || tr`正在检查客户端…`)
+    if (mode === 'settings') void call('plugin list', {}).then(reply => {
+      const result = reply.result
+      if (!live || typeof result !== 'object' || !result || !('data' in result)) return
+      const data = result.data
+      if (data && typeof data === 'object' && 'plugins' in data && Array.isArray(data.plugins)) {
+        setAdapters(data.plugins.flatMap((plugin: unknown) => plugin && typeof plugin === 'object' && 'name' in plugin && typeof plugin.name === 'string' ? [plugin.name] : []))
+      }
+    }, (error: unknown) => { if (live) setStatus(String(error)) })
     const flags: Record<string, string[] | true> = mode === 'resume' && source ? { source: [source] } : {}
     void call('session options', flags).then((reply) => {
       if (!live) return
@@ -40,12 +50,22 @@ export function SessionPanel({ source, selection, settings = false, initialStatu
       setStatus(initialStatus || (found ? found.reason : reply.text))
     }, (error: unknown) => { if (live) setStatus(String(error)) })
     return () => { live = false }
-  }, [mode, source, initialStatus])
+  }, [mode, source, initialStatus, reload])
   const perform = async (command: string, flags: Record<string, string[] | true>) => {
     if (pending.current) return
     pending.current = true
     setBusy(true)
     try { const reply = await call(command, flags); setStatus(reply.text) } catch (error) { setStatus(String(error)) } finally { pending.current = false; setBusy(false) }
+  }
+  const install = async (name: string) => {
+    if (pending.current) return
+    pending.current = true
+    setBusy(true)
+    try {
+      const reply = await api.call({ face: 'owner', command: 'plugin install', args: { positional: [name], flags: {} } }, false)
+      setStatus(reply.text)
+      if (reply.tone === 'good') setReload(n => n + 1)
+    } catch (error) { setStatus(String(error)) } finally { pending.current = false; setBusy(false) }
   }
   const sourceFlags: Record<string, string[] | true> = source ? { source: [source] } : {}
   const submit = () => {
@@ -63,6 +83,7 @@ export function SessionPanel({ source, selection, settings = false, initialStatu
       <button type="button" disabled={busy || !target} onClick={() => void perform('session default', { target: [target], ...(mode === 'resume' ? sourceFlags : {}) })}>{mode === 'resume' ? tr`设为此类来源的默认客户端` : tr`设为全局默认客户端`}</button>
       <button type="button" disabled={busy} onClick={() => void perform('session default', { reset: true, ...(mode === 'resume' ? sourceFlags : {}) })}>{mode === 'resume' ? tr`重置此类来源的默认客户端` : tr`重置全局默认客户端`}</button>
       {mode === 'resume' ? <button type="button" onClick={() => { request.current = requestId(); setMode('new') }}>{tr`带着来源材料新建会话…`}</button> : null}
+      {mode === 'settings' && adapters ? ['orca', 'cursor'].filter(id => !adapters.includes(id)).map(id => <button key={id} type="button" disabled={busy} onClick={() => void install(id)}>{tr`安装 ${id === 'orca' ? 'Orca' : 'Cursor'} 集成`}</button>) : null}
       {status ? <p role="status">{status}</p> : null}
     </div>
   </div>, document.body)
