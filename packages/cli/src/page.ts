@@ -166,6 +166,8 @@ const rowsIn = (g: FeedGroup): number => g.rows.length + (g.groups ?? []).reduce
 
 /** A feed group: its heading, when it has one, then its rows, or the groups under it one step in. */
 function groupLines(g: FeedGroup, commands: readonly OwnerCommandInfo[], indent: string): string[] {
+  // A group without a title is its rows alone, at the feed's own indent, as the pages draw it.
+  if (g.title === '' && g.count === null && g.link === undefined) return g.groups ? g.groups.flatMap((h) => groupLines(h, commands, indent)) : g.rows.flatMap((r) => feedRowLines(r, commands, indent))
   const under = `${indent}  `
   return [`${indent}${g.count === null ? g.title : tr`${g.title}（${g.count}）`}${g.link ? `  → ${linkCommand(g.link)}` : ''}`, ...(g.groups ? g.groups.flatMap((h) => groupLines(h, commands, under)) : g.rows.flatMap((r) => feedRowLines(r, commands, under)))]
 }

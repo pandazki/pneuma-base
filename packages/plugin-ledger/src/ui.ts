@@ -35,6 +35,7 @@ export const STATUS_VIEW = 'ledger.status'
 export const ACTIVITY_VIEW = 'ledger.activity'
 export const COPIES_VIEW = 'ledger.copies'
 export const STATS_VIEW = 'ledger.stats'
+export const DESK_VIEW = 'ledger.desk'
 
 /** What the library page shows: the items not archived, the imported or the generated ones of them, or the archived ones. */
 export const SHOWS: { value: string; label: string }[] = [
@@ -71,6 +72,7 @@ export const LEDGER_VIEWS: readonly ViewDecl[] = [
   { id: COPIES_VIEW, title: tr`历史副本`, icon: 'box', nav: true, filters: [], with: ITEMS_VIEW },
   { id: SCENE_VIEW, title: tr`场景`, icon: 'history', nav: false, filters: [] },
   { id: HOME_VIEW, title: tr`最近动态`, icon: 'house', nav: false, filters: [], home: true },
+  { id: DESK_VIEW, title: tr`最新条目和动态`, icon: 'layout-grid', nav: false, filters: [], desk: true },
 ]
 
 export const itemLink = (path: string): Link => ({ view: 'item', params: { path }, target: 'panel' })

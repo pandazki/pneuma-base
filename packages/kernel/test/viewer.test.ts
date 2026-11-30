@@ -49,7 +49,7 @@ const site = (f: Fixture, at = 'site') => {
 }
 
 describe('the views', () => {
-  it('of a library with no plugin are home, files, archive, agents and config in the navigation, and the item panel outside it, each the kernel’s, agents and config the owner’s; a plugin’s come first, in configuration order, and one outside the plugin’s name is a problem', async () => {
+  it('of a library with no plugin are home, files, archive, agents and config in the navigation, and the item panel and the desktop panel outside it, each the kernel’s, agents and config the owner’s; a plugin’s come first, in configuration order, and one outside the plugin’s name is a problem', async () => {
     const f = await fixture()
     expect(viewerFace.views(f.library)).toEqual({
       views: [
@@ -59,13 +59,14 @@ describe('the views', () => {
         expect.objectContaining({ id: 'agents', nav: true, by: 'kernel', ownerOnly: true }),
         expect.objectContaining({ id: 'settings', nav: true, by: 'kernel', ownerOnly: true }),
         expect.objectContaining({ id: 'item', nav: false, by: 'kernel' }),
+        expect.objectContaining({ id: 'desk', nav: false, by: 'kernel' }),
       ],
       problems: [],
     })
     const stray = plugin('stray', { views: [{ id: 'files', title: '冒名的页', icon: 'triangle-alert', nav: true, filters: [] }] })
     const g = await fixture([pager, thrower, stray])
     const { views, problems } = viewerFace.views(g.library)
-    expect(views.map((v) => v.id)).toEqual(['pager.page', 'thrower.page', 'home', 'files', 'archive', 'agents', 'settings', 'item'])
+    expect(views.map((v) => v.id)).toEqual(['pager.page', 'thrower.page', 'home', 'files', 'archive', 'agents', 'settings', 'item', 'desk'])
     expect(problems).toEqual([{ plugin: 'stray', message: 'view files does not start with stray.' }])
   })
 
@@ -605,6 +606,20 @@ describe('the home page', () => {
     const check = await agentFace.check({ since: 'last', includeArchived: false }, g.ctx)
     expect(check.asks).toMatchObject([{ key: 'k', by: 'good', text: '要上线吗？', suggested: 0 }])
     expect(check.problems.map((p) => p.plugin)).toEqual(['bad', 'worse'])
+  })
+
+  it('gives the desktop panel the blocks of each view declared desk, in configuration order, and the library’s top folder when none is', async () => {
+    const part = (name: string) =>
+      plugin(name, {
+        views: [{ id: `${name}.desk`, title: '一部分', icon: 'layout-grid', nav: false, filters: [], desk: true }],
+        onView: async () => ({ title: '一部分', subtitle: null, blocks: [{ kind: 'text', text: `${name} 的部分`, tone: 'neutral' }] }),
+      })
+    const r = shown(await show(await fixture([part('one'), part('two')]), 'desk'))
+    expect(r.problems).toEqual([])
+    expect(r.blocks).toMatchObject([{ text: 'one 的部分' }, { text: 'two 的部分' }])
+    const bare = await fixture([])
+    bare.write('a.md', 'a')
+    expect(JSON.stringify(shown(await show(bare, 'desk')).blocks)).toContain('a.md')
   })
 
   const stepper = (name: string, done: boolean, inner: unknown[] = [{ kind: 'text', text: `${name} 的一步`, tone: 'neutral' }]) =>

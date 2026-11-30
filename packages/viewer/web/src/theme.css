@@ -4,6 +4,7 @@
 @import './components.css' layer(components);
 @import './shell.css' layer(components);
 @import './tray.css' layer(components);
+@import './desk.css' layer(components);
 @import './blocks.css' layer(components);
 @import './overlays.css' layer(components);
 @import './pieces/pieces.css' layer(components);

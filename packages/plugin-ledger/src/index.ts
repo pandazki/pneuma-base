@@ -18,6 +18,7 @@ import { exportAction, LEDGER_EXPORT, LEDGER_STATS } from './audit.js'
 import { COGNITION } from './cognition.js'
 import { conversationOf } from './conversation.js'
 import { copiesAnswer } from './copies-page.js'
+import { deskAnswer, latestItems } from './desk-page.js'
 import { fact, factActor, LEDGER_ACTOR, sceneOf, writeFacts, type Fact, type ItemId } from './facts.js'
 import { activityAnswer, homeAnswer, noSuchScene, sceneAnswer, scenesAnswer } from './feeds.js'
 import { findHits, foundHits } from './find.js'
@@ -32,7 +33,7 @@ import { foldAll, stateOf } from './state.js'
 import { DEFAULT_PERIOD, isPeriod, statsFrom } from './stats.js'
 import { statsAnswer } from './stats-page.js'
 import { isStatusKind, statusAnswer } from './status-page.js'
-import { ACTIVITY_VIEW, COPIES_VIEW, HOME_VIEW, ITEMS_VIEW, LEDGER_VIEWS, SCENE_VIEW, SCENES_VIEW, STATUS_VIEW, STATS_VIEW } from './ui.js'
+import { ACTIVITY_VIEW, COPIES_VIEW, DESK_VIEW, HOME_VIEW, ITEMS_VIEW, LEDGER_VIEWS, SCENE_VIEW, SCENES_VIEW, STATUS_VIEW, STATS_VIEW } from './ui.js'
 import { closedLooks, DISMISS, REGISTER, unownedAsks } from './unowned.js'
 import { ambiguousText, itemText, sceneText, sceneView, sinceText, sinceViewOf, spokenItem, spokenScene, statusSections, when, type ItemView } from './views.js'
 import { flavorOf } from './words.js'
@@ -294,6 +295,9 @@ export const ledger: Plugin = {
         const scene = scenes.length === 1 && !more ? scenes[0] : undefined
         return scene ? sceneAnswer(recs, scene, conversationOf(scene, ctx.session.machine), grants, ctx.library.titles, req.params, rowsOf(req)) : noSuchScene(input, scenes.length, more)
       }
+      case DESK_VIEW:
+        await stateOf(ctx)
+        return deskAnswer(recs, await latestItems(recs), grants, ctx.library.titles, ctx.now)
       case ACTIVITY_VIEW:
         await stateOf(ctx)
         return activityAnswer(recs, req.params, grants, ctx.library.titles, ctx.now, [exportAction()], rowsOf(req))
