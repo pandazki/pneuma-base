@@ -62,7 +62,7 @@ export const VERSION_EXPORT = defineCommand({
     positional: [PATH],
     flags: [
       { name: 'version', hint: tr`版本号`, kind: 'value', required: true, pattern: NUMBER },
-      { name: 'to', hint: tr`外部目录或文件`, kind: 'value', required: true },
+      { name: 'to', hint: tr`外部目录或文件`, kind: 'value', required: true, pick: 'local-folder' },
     ],
   },
   destructive: false,

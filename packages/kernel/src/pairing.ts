@@ -271,7 +271,7 @@ export const PAIR_ALLOW = {
   params: {
     positional: [ID],
     flags: [
-      { name: 'area', hint: tr`子文件夹`, kind: 'value' },
+      { name: 'area', hint: tr`子文件夹`, kind: 'value', pick: 'folder' },
       { name: 'read-only', hint: tr`只读`, kind: 'boolean' },
       { name: 'name', hint: tr`授权名称，默认为产品名称`, kind: 'value', pattern: GRANT_NAME.source },
     ],

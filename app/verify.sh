@@ -18,7 +18,7 @@
 # system's entries then the page's, and a conversation is opened again by its URL, by a .command file
 # that resumes it in its directory, or by revealing its transcript; the page's own rows and tiles,
 # clicked, keyed, dragged and right-clicked, send those messages, the icons get the system's
-# thumbnails, a scene's conversation opens by its product's rule or offers nothing, a change made
+# thumbnails, a folder an input names is picked through the shell, a scene's conversation opens by its product's rule or offers nothing, a change made
 # outside shows in the list and on the tile, and a frame of the page is not heard; a
 # small plain folder written in is registered as one thing, a project folder of 80,000 files is the
 # ledger's question and nothing in it is registered; an agent's puts stay the
@@ -250,6 +250,10 @@ mark; shell_post '{ type: "launch", paths: ["inbox/dropped.txt", "docs"] }'
 logged "opener: open $lib/inbox/dropped.txt | $lib/docs" && ok "launch: each opened with its default application, a directory as itself (stubbed)" || fail "launch: $(since_mark | grep 'opener:\|files:')"
 mark; shell_post '{ type: "reveal", paths: ["report.pdf"] }'
 logged "opener: reveal $lib/report.pdf" && ok "reveal: shown in Finder (stubbed)" || fail "reveal: $(since_mark | grep 'opener:\|files:')"
+# A folder of this machine that an input names is picked, not typed: the system's open panel; with hooks, the path pick-answer: set.
+hook "pick-answer:$work/Downloads"
+mark; shell_post '{ type: "pick-local", id: 7, folders: true }'
+logged "pick: folder → $work/Downloads" && ok "a folder of this machine an input names is picked through the shell" || fail "pick-local: $(since_mark | grep pick)"
 mark; shell_post '{ type: "copy-path", paths: ["pic.png", "doc.pdf"] }'
 logged "opener: copy $lib/pic.png" && since_mark | grep -qxF "$lib/doc.pdf" && ok "copy-path: the absolute paths, one per line (stubbed)" || fail "copy-path: $(since_mark | tail -3)"
 

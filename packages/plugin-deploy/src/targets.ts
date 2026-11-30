@@ -41,7 +41,7 @@ export const folderTarget: TargetAdapter = defineTarget({
   formerly: ['dir'],
   label: tr`本地文件夹`,
   icon: 'folder',
-  params: [{ name: 'to', hint: tr`目录`, kind: 'value', required: true }],
+  params: [{ name: 'to', hint: tr`目录`, kind: 'value', required: true, pick: 'local-folder' }],
   async configure({ to }, ctx) {
     const dir = resolve(ctx.session.cwd, to)
     if (await overlaps(ctx, dir)) return { ok: false, reason: 'inside-library', text: tr`部署目标不能位于资料库中，也不能包含资料库：${dir}` }

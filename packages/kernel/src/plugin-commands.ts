@@ -103,7 +103,7 @@ export const PLUGIN_MACHINE_COMMANDS: readonly KernelCommand[] = [
     name: 'plugin install',
     act: { kind: 'installed', object: 'dir' },
     summary: tr`将插件目录安装到本机，替换同名插件`,
-    params: { positional: [{ name: 'dir', hint: tr`插件目录`, required: true }] },
+    params: { positional: [{ name: 'dir', hint: tr`插件目录`, required: true, pick: 'local-folder' }] },
     destructive: false,
     ownerOnly: true,
     setup: true,

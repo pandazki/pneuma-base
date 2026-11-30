@@ -664,3 +664,181 @@
     opacity: 0.35;
   }
 }
+
+/* An action's form with a picker: wider, so a tree has room. */
+.dialog[data-wide] {
+  width: 560px;
+}
+
+/* What an input names, picked: the library's tree in a box, a file or folder of this machine. */
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.picker-box {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.picker-tree {
+  max-height: 248px;
+  padding: 4px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.picker-tree .tree-row {
+  padding-inline-end: 6px;
+}
+.picker-note {
+  display: flex;
+  align-items: center;
+  height: 26px;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+.picker-more {
+  height: 24px;
+  margin-inline-start: -6px;
+  padding: 0 6px;
+  color: var(--primary);
+  font-size: 12px;
+}
+.picker-mark {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--primary);
+  animation: picker-pop 220ms var(--ease);
+}
+.picker-check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--line-strong);
+  color: var(--on-primary);
+  transition:
+    background-color 140ms ease,
+    box-shadow 140ms ease;
+}
+.picker-check > svg {
+  width: 10px;
+  height: 10px;
+  animation: picker-pop 220ms var(--ease);
+}
+.picker-check[data-on] {
+  background: var(--primary);
+  box-shadow: none;
+}
+@keyframes picker-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+.picker-make {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  text-align: start;
+  transition: background-color 120ms ease;
+}
+.picker-make:hover {
+  background: var(--wash);
+  color: var(--ink);
+}
+.picker-make > svg {
+  width: 15px;
+  height: 15px;
+  color: var(--ink-3);
+}
+.picker-new {
+  height: 32px;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: none;
+}
+.picker-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 24px;
+  align-items: center;
+}
+.picker-none {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+.picker-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 24px;
+  max-width: 100%;
+  padding: 0 2px 0 8px;
+  border-radius: 12px;
+  background: var(--select);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 500;
+  animation: picker-pop 200ms var(--ease);
+}
+.picker-chip > button {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  color: var(--ink-3);
+}
+.picker-chip > button:hover {
+  background: var(--wash);
+  color: var(--ink);
+}
+.picker-chip svg {
+  width: 11px;
+  height: 11px;
+}
+.picker-name {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.picker-to {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.picker-to > svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+.local-path {
+  display: flex;
+  gap: 8px;
+}
+.local-path > .field {
+  min-width: 0;
+  flex: 1;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}

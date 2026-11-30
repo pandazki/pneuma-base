@@ -32,7 +32,7 @@ const grantCreate = command({
     positional: [{ name: 'name', hint: tr`授权名称`, required: true, pattern: GRANT_NAME.source }],
     flags: [
       { name: 'agent', hint: tr`授权对象`, kind: 'value', required: true },
-      { name: 'area', hint: tr`子文件夹`, kind: 'value' },
+      { name: 'area', hint: tr`子文件夹`, kind: 'value', pick: 'folder' },
       { name: 'read-only', hint: tr`只读`, kind: 'boolean' },
     ],
   },
@@ -88,7 +88,7 @@ const skillInstall = command({
     positional: [{ name: 'grant', hint: tr`授权名称`, required: true }],
     flags: [
       { name: 'agent', hint: tr`Agent 产品`, kind: 'value' },
-      { name: 'dir', hint: tr`技能目录`, kind: 'value', required: true },
+      { name: 'dir', hint: tr`技能目录`, kind: 'value', required: true, pick: 'local-folder' },
     ],
   },
   destructive: false,

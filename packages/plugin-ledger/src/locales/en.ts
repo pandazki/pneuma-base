@@ -177,7 +177,6 @@ export default {
   "说明": "Text",
   "补充依据": "Add basis",
   "依据的条目": "Items it is based on",
-  "路径，每行一个": "Paths, one per line",
   "外部依据": "External basis",
   "每行一条，例如：对话中确认的需求": "One per line, e.g. requirements confirmed in the conversation",
   "外部修改（自动登记）": "External change (auto-registered)",

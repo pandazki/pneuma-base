@@ -134,6 +134,7 @@ export const input = (name: string, label: string, opts: Partial<Omit<ActionInpu
   value: opts.value ?? null,
   options: opts.options ?? null,
   ...(opts.multiple ? { multiple: true } : {}),
+  ...(opts.pick === undefined ? {} : { pick: opts.pick }),
 })
 
 /** Giving an item nobody registered its provenance: put register, imported or generated. Empty fields count as not given. */
@@ -154,7 +155,7 @@ export function provenanceActions(path: string): Action[] {
       tone: 'default',
       confirm: null,
       inputs: [
-        input('from', tr`依据的条目`, { placeholder: tr`路径，每行一个`, multiple: true }),
+        input('from', tr`依据的条目`, { multiple: true, pick: 'item' }),
         input('outside', tr`外部依据`, { placeholder: tr`每行一条，例如：对话中确认的需求`, multiple: true }),
       ],
       call: { face: 'agent', verb: 'put', request: { kind: 'register', path, origin: { kind: 'generated', from: ['{from}'], outside: ['{outside}'] } } },

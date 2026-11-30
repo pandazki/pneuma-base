@@ -19,7 +19,7 @@ export const TARGET_SET = defineCommand({
   params: {
     flags: [
       { name: 'kind', hint: tr`类型`, kind: 'value', required: true, options: [{ value: 'folder', label: tr`本地文件夹` }] },
-      { name: 'to', hint: tr`目录`, kind: 'value', required: true },
+      { name: 'to', hint: tr`目录`, kind: 'value', required: true, pick: 'local-folder' },
     ],
   },
   destructive: false,

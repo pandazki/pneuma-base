@@ -70,6 +70,7 @@ export function formOf(
       options: choices === undefined ? options : choices.map((o) => ({ ...o })),
       ...(many ? { multiple: true } : {}),
       ...(p.pattern === undefined ? {} : { pattern: p.pattern }),
+      ...(p.pick === undefined ? {} : { pick: p.pick }),
     })
     return `{${p.name}}`
   }

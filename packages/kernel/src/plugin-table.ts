@@ -5,7 +5,7 @@ import { cp, mkdir, readdir, realpath, rename, rm, stat, writeFile } from 'node:
 import * as nodeModule from 'node:module'
 import { join, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { CONTRACT, FEED_ACTS, KERNEL_COMMAND_NAMES, PLUGIN_NAME, RESERVED_PLUGIN_NAMES, SECRET_NAME, type Plugin, type PluginTable } from '@pneuma-base/sdk'
+import { CONTRACT, FEED_ACTS, KERNEL_COMMAND_NAMES, PLUGIN_NAME, RESERVED_PLUGIN_NAMES, SECRET_NAME, type InputPick, type Plugin, type PluginTable } from '@pneuma-base/sdk'
 import { exists, regularFile, replaceWith } from './machine-files.js'
 import { tr } from './tr.js'
 
@@ -289,6 +289,8 @@ function commandWrong(cmd: unknown, plugin: string): string | null {
 }
 
 const FLAG_NAME = /^[a-z][a-z0-9-]*$/
+/** What an argument's value may name, as `ActionInput.pick` says. */
+const PICKS: readonly InputPick[] = ['folder', 'place', 'item', 'local-folder', 'local-file', 'date']
 
 /** What is wrong with a command's `params`, in Chinese; null when nothing is. */
 function paramsWrong(params: unknown): string | null {
@@ -301,7 +303,8 @@ function paramsWrong(params: unknown): string | null {
     if (!isObject(p) || !isText(p.name) || p.name === '' || !isText(p.hint)) return tr`${what}的每一项须有字符串 name 和 hint`
     if (names.has(p.name)) return tr`${p.name} 重复声明`
     names.add(p.name)
-    return optional(p.required, isBoolean) && optional(p.pattern, isPattern) ? null : tr`${p.name} 的 required 须为布尔值，pattern 须为正则表达式`
+    if (!optional(p.required, isBoolean) || !optional(p.pattern, isPattern)) return tr`${p.name} 的 required 须为布尔值，pattern 须为正则表达式`
+    return optional(p.pick, (v) => PICKS.includes(v as InputPick)) ? null : tr`${p.name} 的 pick 只能为 folder、place、item、local-folder、local-file 或 date`
   }
   let optionalSeen = false
   for (const [i, p] of positional.entries()) {
@@ -321,7 +324,7 @@ function paramsWrong(params: unknown): string | null {
     if (!FLAG_NAME.test(id)) return tr`--${id} 不是有效名称：须以小写字母开头，仅含小写字母、数字和连字符`
     if (GLOBAL_FLAG_NAMES.includes(id)) return tr`--${id} 是全局参数，不能重复声明`
     if (flag.kind !== 'value' && flag.kind !== 'list' && flag.kind !== 'boolean') return tr`--${id} 的 kind 只能为 value、list 或 boolean`
-    if (flag.kind === 'boolean' && (flag.required !== undefined || flag.pattern !== undefined)) return tr`--${id} 为开关，不能设置 required 或 pattern`
+    if (flag.kind === 'boolean' && (flag.required !== undefined || flag.pattern !== undefined || flag.pick !== undefined)) return tr`--${id} 为开关，不能设置 required、pattern 或 pick`
     if (flag.options !== undefined) {
       const ok = flag.kind === 'value' && Array.isArray(flag.options) && flag.options.length > 0 && flag.options.every((o) => isObject(o) && isText(o.value) && isText(o.label))
       if (!ok) return tr`--${id} 的 options 仅用于 value，须为非空的 { value, label } 列表`

@@ -945,7 +945,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   /// panel, as the screen shows them), `resize:<width>,<height>`, `panel-menu` (the panel's 「···」,
   /// kept for `menu-pick:` as the context menu is), `tray-room:<points>` (the room under the menu bar,
   /// as a small display gives it), `tray-fit:<file>` (whether every row of the panel can be seen),
-  /// `sheet:<n>` (a click on the sheet's n-th button),
+  /// `sheet:<n>` (a click on the sheet's n-th button), `pick-answer:<path>` (what a pick of a file or
+  /// folder of this machine answers from now on, the open panel not shown),
   /// `settings` (the settings window), `path-link:<folder>` and `path-unlink` (as the 安装命令行工具
   /// switch does), `text-settings:<file>` (the settings in words), `eval:<js>` (runs it in the
   /// window's page and logs `eval: <the result as text>`; the checks post the page's messages with it),
@@ -1020,6 +1021,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
           let wh = rest.split(separator: ",").compactMap { Double($0) }
           if wh.count == 2 { self.window.resizeForTest(width: wh[0], height: wh[1]) }
         case "sheet": self.window.answerSheet(Int(rest) ?? 1)
+        case "pick-answer": self.window.pickAnswerForTest = rest
         case "pids": Log.line("pids: app \(getpid()) server \(self.server?.pid ?? 0) web \(self.window.webContentPid ?? 0) storage \(self.watcher?.pid ?? 0)")
         default: break
         }

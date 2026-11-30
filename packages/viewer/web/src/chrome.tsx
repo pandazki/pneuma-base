@@ -4,10 +4,8 @@ import { X } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { api, type CallReply } from './api'
 import { FilterChoice, Segmented } from './controls'
+import { baseName, isLibraryPick, isLocalPick, LibraryPicker, lines, LocalPath } from './pickers'
 import { tr } from './tr'
-
-/** A `multiple` input's values: its lines, trimmed, empty ones left out. */
-const lines = (text: string) => text.split('\n').map((l) => l.trim()).filter((l) => l !== '')
 
 /**
  * The call with every `{input}` in its strings replaced by that input's value. A list element that is
@@ -145,7 +143,9 @@ export function Layer({ leaving, onDismiss, className = '', children }: { leavin
  * The form an action opens when it has inputs or asks for confirmation. Submitting it is the
  * in-person confirmation. A question with nothing to fill in starts on 取消, the choice that changes
  * nothing. An input shows while its `when` holds, and is sent empty while it does not. The label's
- * 「…」, which says a button opens this form, is not part of its title or its button.
+ * 「…」, which says a button opens this form, is not part of its title or its button. An input that
+ * names a place is picked (`pickers.tsx`): a file of this machine picked for a form that also asks
+ * where it goes gives that place its name, when it has none yet.
  */
 export function ActionDialog({ action, preset = {}, leaving, onCancel, onSubmit }: { action: Action; preset?: Record<string, string>; leaving: boolean; onCancel(): void; onSubmit(values: Record<string, string>): void }) {
   const name = action.label.replace(/…$/, '')
@@ -158,10 +158,16 @@ export function ActionDialog({ action, preset = {}, leaving, onCancel, onSubmit 
   // A choice of many whose filter matches nothing has nothing chosen.
   const unchosen = shown.some((i) => i.options !== null && i.options.length > FEW && !i.options.some((o) => o.value === values[i.name]))
   useEffect(() => {
-    const start = action.inputs.length > 0 ? form.current?.querySelector<HTMLElement>('input, textarea, select, [role=radio][tabindex="0"]') : form.current?.querySelector<HTMLElement>('[data-cancel]')
+    const start = action.inputs.length > 0 ? form.current?.querySelector<HTMLElement>('input, textarea, select, [role=radio][tabindex="0"], [role=treeitem][tabindex="0"]') : form.current?.querySelector<HTMLElement>('[data-cancel]')
     start?.focus()
   }, [action])
-  const set = (name: string, value: string) => setValues((all) => ({ ...all, [name]: value }))
+  const set = (name: string, value: string) =>
+    setValues((all) => {
+      const next = { ...all, [name]: value }
+      if (action.inputs.find((i) => i.name === name)?.pick !== 'local-file' || value.trim() === '') return next
+      for (const place of action.inputs.filter((i) => i.pick === 'place' && /(^|\/)$/.test(next[i.name] ?? ''))) next[place.name] = `${next[place.name] ?? ''}${baseName(value.trim())}`
+      return next
+    })
   return (
     <Layer leaving={leaving} onDismiss={onCancel}>
       <form
@@ -171,6 +177,7 @@ export function ActionDialog({ action, preset = {}, leaving, onCancel, onSubmit 
         aria-label={name}
         aria-describedby={action.confirm ? 'dialog-confirm' : undefined}
         className="dialog"
+        data-wide={shown.some((i) => isLibraryPick(i.pick) && i.options === null) || undefined}
         onSubmit={(e) => {
           e.preventDefault()
           if (wrong.size === 0 && !unchosen) onSubmit({ ...values, ...Object.fromEntries([...hidden].map((name) => [name, ''])) })
@@ -208,6 +215,28 @@ export function ActionDialog({ action, preset = {}, leaving, onCancel, onSubmit 
                   {input.label ? <span className="form-label">{input.label}</span> : null}
                   <Segmented label={label} options={input.options} value={values[input.name] ?? ''} onChange={(v) => set(input.name, v)} />
                 </div>
+              ) : isLibraryPick(input.pick) ? (
+                <div key={input.name} className="form-field">
+                  <span className="form-label">{input.label}</span>
+                  <LibraryPicker id={`input-${input.name}`} label={label} pick={input.pick} multiple={input.multiple === true} value={values[input.name] ?? ''} onChange={(v) => set(input.name, v)} />
+                  {hint ? (
+                    <span id={hintId} className="form-hint" data-wrong={wrong.has(input.name) || undefined}>
+                      {hint}
+                    </span>
+                  ) : null}
+                </div>
+              ) : isLocalPick(input.pick) ? (
+                <div key={input.name} className="form-field">
+                  <label className="form-label" htmlFor={`input-${input.name}`}>
+                    {input.label}
+                  </label>
+                  <LocalPath id={`input-${input.name}`} pick={input.pick} value={values[input.name] ?? ''} placeholder={input.placeholder} invalid={wrong.has(input.name)} describedBy={hintId} onChange={(v) => set(input.name, v)} />
+                  {hint ? (
+                    <span id={hintId} className="form-hint" data-wrong={wrong.has(input.name) || undefined}>
+                      {hint}
+                    </span>
+                  ) : null}
+                </div>
               ) : (
                 <div key={input.name} className="form-field">
                   <label className="form-label" htmlFor={`input-${input.name}`}>
@@ -230,7 +259,7 @@ export function ActionDialog({ action, preset = {}, leaving, onCancel, onSubmit 
                       id={`input-${input.name}`}
                       className="field"
                       name={input.name}
-                      type={input.secret ? 'password' : 'text'}
+                      type={input.secret ? 'password' : input.pick === 'date' ? 'date' : 'text'}
                       autoComplete={input.secret ? 'off' : undefined}
                       value={values[input.name] ?? ''}
                       placeholder={input.placeholder ?? undefined}

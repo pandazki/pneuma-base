@@ -42,7 +42,7 @@ const moveAction = (path: LibraryPath): Action => ({
   label: tr`移动`,
   tone: 'default',
   confirm: null,
-  inputs: [field('to', tr`新路径`, { value: path })],
+  inputs: [field('to', tr`新路径`, { value: path, pick: 'place' })],
   call: { face: 'agent', verb: 'put', request: { kind: 'move', from: path, to: '{to}' } },
   as: 'icon',
   icon: 'folder-input',
