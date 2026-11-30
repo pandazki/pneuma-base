@@ -41,6 +41,9 @@ describe('the words of a call', () => {
     const as = (args: string[], input?: string) => sb.run(['--library', lib, '--as', 'codex', '--session', 's1', ...args], input === undefined ? {} : { input })
     const put = as(['--to', 'notes/a.md', '--generated', 'put', '-'], 'hello\n')
     expect(put.code, put.stderr).toBe(0)
+    const denied = as(['delete', 'notes/a.md', '--json'])
+    expect(denied.code).toBe(2)
+    expect(denied.json()).toMatchObject({ outcome: 'refused', reason: 'agent-session' })
     expect(as(['archive', 'notes/a.md']).code).toBe(0)
     const found = as(['--include-archived', 'find', 'a.md'])
     expect(found.code, found.stderr).toBe(0)
@@ -69,7 +72,7 @@ describe('the words of a call', () => {
       { name: 'a pairing with an empty reason', run: () => owner(['pair', 'request', 'codex', '   ']), names: [] },
       { name: 'a pairing with a reason too long', run: () => owner(['pair', 'request', 'codex', '长'.repeat(201)]), names: [] },
       { name: 'a skill with nowhere to write it', run: () => sb.run(['skill', 'install', 'agy']), names: [] },
-      ...['delete', 'rm', 'remove'].map((verb) => ({ name: `the agent face has no ${verb}`, run: () => sb.run(['--library', lib, '--as', 'claude-code', verb, 'brief.md']), names: [verb] })),
+      ...['rm', 'remove'].map((verb) => ({ name: `the agent face has no ${verb}`, run: () => sb.run(['--library', lib, '--as', 'claude-code', verb, 'brief.md']), names: [verb] })),
     ]
     for (const row of rows) {
       const r = row.run()
