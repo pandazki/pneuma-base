@@ -185,9 +185,6 @@ export default {
   "请求": "Request",
   "上传": "Upload",
   "粘贴": "Paste",
-  // pieces/media-gallery.tsx
-  "素材画廊": "Media gallery",
-  "素材": "Assets",
   // pieces/pager.tsx
   "无": "None",
   "第 {0} 项": "{0}",
@@ -196,17 +193,12 @@ export default {
   "分页": "Pages",
   "上一页": "Previous page",
   "下一页": "Next page",
-  // pieces/web-preview.tsx
-  "作品预览": "Work preview",
-  "网站页面": "Site pages",
-  "预览加载中": "Loading preview",
-  "无法打开预览": "Preview unavailable",
-  "选择页面": "Select a page",
   // preview.tsx
   "显示详情": "Show details",
   "在默认应用中打开": "Open in default app",
   "预览": "Preview",
   "在主面板中显示": "Show in the main panel",
+  "预览加载中": "Loading preview",
   "无法读取文件。": "Cannot read the file.",
   "无法在页面中预览此文件。": "This file cannot be previewed in the page.",
   "仅显示前 {0} 个字符。": "Only the first {0} characters are shown.",

@@ -8,7 +8,7 @@ import { extname, isAbsolute, join, normalize, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { dropEndpoint, libraryFile, LOCALE, openLibrary, ownerProfile, PREFERRED_PORT, recordEndpoint, stopListening, stopProbes, type Env, type Instant, type PluginTable } from '@pneuma-base/kernel'
 import { agentRoutes, type McpEndpoint } from './agent.js'
-import { call, changes, init, outside, passOf, save, state, stop, tableOf, view, type Served } from './api.js'
+import { call, changes, init, itemPreviewOf, outside, passOf, save, state, stop, tableOf, view, type Served } from './api.js'
 import { addedStamp, pluginUiFile } from './files.js'
 import { readBody, sendFile, sendJson, TooLarge } from './http.js'
 import { previewFiles, PREVIEW_PATH } from './preview.js'
@@ -67,7 +67,10 @@ const STATIC_TYPES: Record<string, string> = {
 
 /** Where a plugin's own pages are served from: `/plugin-ui/<plugin>/<path in its ui directory>`. */
 const PLUGIN_UI = '/plugin-ui/'
-/** The kit a plugin's page loads by a fixed address: `/plugin-kit/frame.js` and `/plugin-kit/frame.css`. */
+/**
+ * The kit a plugin's page loads by a fixed address, `/plugin-kit/frame.js` and `/plugin-kit/frame.css`,
+ * and the desk panel's host page for a plugin's component, `/plugin-kit/preview.html`.
+ */
 const PLUGIN_KIT = '/plugin-kit/'
 /**
  * A frame's files are loaded from an opaque origin, so they are readable by any origin (module
@@ -214,18 +217,19 @@ async function staticFile(res: ServerResponse, webRoot: string, pathname: string
     }
     return sendJson(res, { status: 404, json: { error: 'not found' } })
   }
+  const page = extname(file) === '.html'
   res.writeHead(200, {
     'content-type': STATIC_TYPES[extname(file)] ?? 'application/octet-stream',
-    'cache-control': file.endsWith('index.html') ? 'no-store' : 'max-age=3600',
+    'cache-control': page ? 'no-store' : 'max-age=3600',
     ...(pathname.startsWith(PLUGIN_KIT) ? FRAME_HEADERS : {}),
   })
-  res.end(file.endsWith('index.html') ? spoken(await readFile(file, 'utf8')) : await readFile(file))
+  res.end(page ? spoken(await readFile(file, 'utf8')) : await readFile(file))
 }
 
 const HTML_LANG = { zh: 'zh-CN', ja: 'ja', en: 'en' } as const
 
-/** The page in the server's language: it reads <html lang> to speak the same. */
-const spoken = (html: string): string => html.replace(/<html lang="[^"]*">/, `<html lang="${HTML_LANG[LOCALE]}">`)
+/** A page in the server's language: it reads <html lang> to speak the same, as the desk's host page does when its address names none. */
+const spoken = (html: string): string => html.replace(/<html lang="[^"]*"/, `<html lang="${HTML_LANG[LOCALE]}"`)
 
 /** A file of an enabled plugin's `ui` directory, for its `custom` blocks' frames. No token: a frame never holds it. */
 async function pluginUi(res: ServerResponse, served: Served, pathname: string): Promise<void> {
@@ -268,6 +272,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       const given = (req.headers['x-pneuma-token'] as string | undefined) ?? url.searchParams.get('token')
       if (!sameToken(given, token)) return sendJson(res, { status: 401, json: { error: 'missing or wrong token' } })
       if (url.pathname === '/api/web-preview' && req.method === 'GET') return previews.issue(res, url.searchParams.get('item') ?? '')
+      if (url.pathname === '/api/item-preview' && req.method === 'GET') return sendJson(res, await itemPreviewOf(served, url.searchParams.get('path') ?? '', previews.base))
       return api(req, res, url, served)
     }
     return agent(req, res, url) ?? staticFile(res, webRoot, url.pathname)

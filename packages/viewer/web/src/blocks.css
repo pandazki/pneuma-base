@@ -605,6 +605,14 @@ tr:is(:hover, :focus-within, [aria-selected='true']) .row-actions,
 .note[data-tone='bad'] > svg {
   color: var(--bad);
 }
+/* A plugin's component that could not be drawn: what it says in words, as a quiet line. */
+.component-fallback {
+  color: var(--ink-3);
+  font-size: 12.5px;
+  line-height: 18px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
 .unknown {
   display: flex;
   align-items: center;

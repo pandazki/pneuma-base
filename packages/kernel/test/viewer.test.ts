@@ -505,6 +505,24 @@ describe('what a plugin’s view answers is checked (D7)', () => {
     expect(mute.problems).toMatchObject([{ plugin: 'mute', message: expect.stringContaining('text') }])
   })
 
+  it('stamps a component block with the plugin that gave it, and refuses one from a plugin without ui, with a module that climbs out, or that does not say in words what it draws', async () => {
+    const component = (module: string, extra: object = {}): Block => ({ kind: 'component', module, text: '幻灯片，共 2 页', data: { pages: 2 }, plugin: 'someone-else' as never, ...extra })
+    const answer = page([component('preview.js', { path: 'deck.slides', height: 240 }), component('../other/preview.js'), component('/abs/preview.js')])
+    const f = await fixture([answering('drawn', answer, { ui: '/somewhere/ui' }), answering('plain', answer)])
+    const drawn = shown(await show(f, 'drawn.page'))
+    expect(drawn.blocks[0]).toEqual({ kind: 'component', module: 'preview.js', text: '幻灯片，共 2 页', data: { pages: 2 }, path: 'deck.slides', height: 240, plugin: 'drawn' })
+    expect(drawn.blocks.slice(1)).toMatchObject([{ kind: 'text', tone: 'bad', text: expect.stringContaining('module') }, { kind: 'text', tone: 'bad', text: expect.stringContaining('module') }])
+    const plain = shown(await show(f, 'plain.page'))
+    expect(plain.blocks.map((b) => b.kind)).toEqual(['text', 'text', 'text'])
+    expect(plain.problems[0]?.message).toContain('ui')
+
+    const wordless = { kind: 'component', module: 'preview.js', data: null }
+    const g = await fixture([answering('mute', page([wordless, { ...wordless, text: '一张图', height: 'tall' }]), { ui: '/somewhere/ui' })])
+    const mute = shown(await show(g, 'mute.page'))
+    expect(mute.blocks).toMatchObject([{ kind: 'text', tone: 'bad', text: expect.stringContaining('text') }, { kind: 'text', tone: 'bad', text: expect.stringContaining('height') }])
+    expect(mute.problems).toMatchObject([{ plugin: 'mute', message: expect.stringContaining('text') }, { plugin: 'mute', message: expect.stringContaining('height') }])
+  })
+
   it('refuses a block whose action calls nothing the library runs, arguments its command does not take, a 「说」 no plugin hears, an input it does not ask for, an input pattern that is not a regular expression, or an input shown by one the action does not have', async () => {
     const tag = { name: 'tagger tag', summary: '打标签', params: { positional: [{ name: 'path', hint: '库内路径', required: true }], flags: [{ name: 'color', hint: '颜色', kind: 'value' as const, options: [{ value: 'red', label: '红' }] }] }, destructive: false, ownerOnly: false, run: async () => ({ outcome: 'done' as const, text: '' }) }
     const owner = (args: { positional: string[]; flags: Record<string, string[] | true> }, inputs: string[] = []) => ({

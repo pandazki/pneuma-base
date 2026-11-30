@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en" data-shell>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <!--
+      The desk panel's host for a plugin's component, opened in the Mac app's web view as
+      /plugin-kit/preview.html?token=<token>#path=<library path>&lang=zh|ja|en&scheme=light|dark.
+      It asks /api/item-preview how the plugin presenting the item draws it, imports that module, and
+      mounts it in a shadow root with where: 'desk', on a transparent ground so the glass shows through.
+      A change of the address's hash updates it; another path draws that item. When anything fails it
+      shows the item's text in the secondary ink, or nothing. The design tokens are written in at build.
+    -->
+    <style>
+      /* tokens */
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        background: transparent;
+      }
+      body {
+        color: var(--ink);
+        font-family: var(--font-sans);
+        font-size: 13px;
+        line-height: 20px;
+        -webkit-font-smoothing: antialiased;
+      }
+      #host {
+        height: 100%;
+      }
+      #fallback {
+        margin: 0;
+        padding: 12px;
+        color: var(--ink-2);
+        overflow-wrap: anywhere;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="host"></div>
+    <p id="fallback" hidden></p>
+    <script type="module">
+      const token = new URLSearchParams(location.search).get('token') ?? ''
+      const host = document.getElementById('host')
+      const words = document.getElementById('fallback')
+      const shadow = host.attachShadow({ mode: 'open' })
+      const dark = matchMedia('(prefers-color-scheme: dark)')
+      /** What is drawn now: the address it was drawn for, the answer, and what mount answered. */
+      let shown = null
+
+      const address = () => {
+        const hash = new URLSearchParams(location.hash.slice(1))
+        const lang = ['zh', 'ja', 'en'].find((l) => l === hash.get('lang')) ?? document.documentElement.lang.slice(0, 2)
+        const scheme = ['light', 'dark'].find((s) => s === hash.get('scheme')) ?? (dark.matches ? 'dark' : 'light')
+        return { path: hash.get('path') ?? '', lang, scheme }
+      }
+
+      const look = ({ scheme, lang }) => {
+        document.documentElement.dataset.scheme = scheme
+        document.documentElement.style.colorScheme = scheme
+        document.documentElement.lang = lang
+      }
+
+      const hostOf = (preview, { path, lang, scheme }) => ({
+        data: preview.data,
+        text: preview.text,
+        path,
+        where: 'desk',
+        lang,
+        scheme,
+        webRoot: Promise.resolve(preview.webRoot),
+        fileUrl: (file) => `/api/file?${new URLSearchParams({ path: file, token })}`,
+      })
+
+      const fallback = (text) => {
+        host.hidden = true
+        words.textContent = text
+        words.hidden = false
+      }
+
+      const unmount = () => {
+        try {
+          shown?.handle.unmount?.()
+        } catch (error) {
+          console.warn(error)
+        }
+        shown = null
+        shadow.replaceChildren()
+      }
+
+      async function mount(preview, at) {
+        try {
+          const module = await import(preview.web)
+          const root = document.createElement('div')
+          root.style.height = '100%'
+          const style = document.createElement('style')
+          style.textContent = ':host { display: block; height: 100%; }'
+          shadow.replaceChildren(style, root)
+          shown = { at, preview, handle: module.mount(root, hostOf(preview, at)) ?? {} }
+        } catch (error) {
+          console.warn(error)
+          fallback(preview.text)
+        }
+      }
+
+      async function draw(at) {
+        host.hidden = false
+        words.hidden = true
+        const answer = await fetch(`/api/item-preview?${new URLSearchParams({ path: at.path })}`, { headers: { 'x-pneuma-token': token } })
+        const preview = answer.ok ? await answer.json() : null
+        if (preview !== null && address().path === at.path) await mount(preview, at)
+      }
+
+      function moved() {
+        const at = address()
+        look(at)
+        if (shown === null || at.path !== shown.at.path) {
+          unmount()
+          return void draw(at).catch((error) => console.warn(error))
+        }
+        if (at.scheme === shown.at.scheme && at.lang === shown.at.lang) return
+        const { preview, handle } = shown
+        if (!handle.update) {
+          unmount()
+          return void mount(preview, at)
+        }
+        try {
+          handle.update(hostOf(preview, at))
+          shown.at = at
+        } catch (error) {
+          console.warn(error)
+          fallback(preview.text)
+        }
+      }
+
+      addEventListener('hashchange', moved)
+      dark.addEventListener('change', moved)
+      moved()
+    </script>
+  </body>
+</html>

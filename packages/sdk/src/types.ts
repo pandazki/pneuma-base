@@ -735,7 +735,7 @@ export interface Plugin {
    * (`pagingOf` with a `name` of its own and target `panel`), and how many rows a page holds.
    */
   readonly onItemView?: (path: LibraryPath, ctx: PluginContext, panel?: { params: Record<string, string>; size: number }) => Promise<ItemSection | null>
-  /** The absolute path of the directory its `custom` blocks' pages are in, such as `ui/` beside its `index.js`. */
+  /** The absolute path of the directory its `custom` blocks' pages and `component` blocks' modules are in, such as `ui/` beside its `index.js`. */
   readonly ui?: string
 }
 
@@ -797,7 +797,10 @@ export type PresentedKind = {
   readonly suffix: string
   readonly icon: IconName
   readonly view: string
-  /** Subdirectory of this bundle containing the authored pages and assets a sandboxed web preview can read. */
+  /**
+   * The subdirectory of this bundle holding authored pages and their assets, which a component shows in
+   * a sandboxed frame from the read-only address `host.webRoot` gives (`@pneuma-base/sdk/component`).
+   */
   readonly webRoot?: string
   readonly add?: (dir: LibraryPath | null) => Action[]
   /**
@@ -814,6 +817,21 @@ export type PresentedKind = {
    * page says the item is deleted for good.
    */
   readonly deletes?: string
+  /** How the plugin's own components draw one of these where the host shows it, not a view of the plugin: the desk panel. */
+  readonly preview?: PresentedPreview
+}
+
+/**
+ * An item drawn by the plugin's own components where the host shows it (the desk panel): `web`, an ES
+ * module in the plugin's `ui` directory with the `mount` of `@pneuma-base/sdk/component`; `mac`, a
+ * compiled `.bundle` in `ui` for the Mac app's desk panel, which falls back to `web` without it.
+ * `data(path, ctx)` is what both draw from; null when this item cannot be drawn so, and the host then
+ * draws its card. It is the host's, never written to the item.
+ */
+export type PresentedPreview = {
+  readonly web: string
+  readonly mac?: string
+  readonly data: (path: LibraryPath, ctx: PluginContext) => Promise<unknown>
 }
 
 /**
@@ -1124,7 +1142,10 @@ export type Step = { key: string; title: string; done: boolean; summary: string 
  * resolves it (`PresentedKind.file`). `embed`: an outside http or https page in a sandboxed frame. `custom`: a page of the plugin's own, `entry`
  * relative to its `ui` directory, sent `data` and the names of `actions`, which it may ask to run;
  * `text` says in words what the frame shows, for the command line, screen readers and the page
- * that failed to load; `plugin` is stamped by the kernel. `feed`, `asks`: `empty` is the one grey
+ * that failed to load; `plugin` is stamped by the kernel. `component`: the plugin's own ES module drawn in the
+ * page itself, not in a frame (`@pneuma-base/sdk/component`), `module` relative to its `ui` directory,
+ * mounted with `data`; `text` as for `custom`; `path`, the item it draws, when it draws one, gives it the
+ * item's web root (`PresentedKind.webRoot`); `height`, the room it starts with before it has drawn; `plugin` is stamped by the kernel. `feed`, `asks`: `empty` is the one grey
  * sentence shown when there is nothing. `tree`: choosing a folder sets the view's parameter `param`
  * to its value and shows the view again, as a filter does; `selected` is the value it has now.
  * `steps`: the steps of getting started, each with its own blocks, checked as a section's are.
@@ -1154,13 +1175,11 @@ export type Block =
   | { kind: 'timeline'; entries: { at: Instant; title: Cell; lines: string[]; tag: Tag | null; actions?: Action[]; actor?: ActorMark | string }[]; page?: Paging }
   | { kind: 'text'; text: string; tone: Tone }
   | { kind: 'preview'; path: LibraryPath; file?: string }
-  | { kind: 'media-gallery'; items: { path: LibraryPath; title: string; poster?: LibraryPath }[] }
-  /** Ordered HTML pages inside the presenter's webRoot. A canvas displays fixed-size pages, relative to the root and styled by the optional theme. */
-  | { kind: 'web-preview'; path: LibraryPath; revision: string; pages: { file: string; title: string }[]; initial?: string; canvas?: { width: number; height: number; theme?: string; root?: string } }
   | { kind: 'actions'; actions: Action[]; head?: true }
   | { kind: 'empty'; title: string; hint: string | null }
   | { kind: 'embed'; url: string; title: string; height: number }
   | { kind: 'custom'; entry: string; height: number; text: string; data: unknown; actions: Record<string, Action>; plugin?: PluginName }
+  | { kind: 'component'; module: string; data: unknown; text: string; path?: LibraryPath; height?: number; plugin?: PluginName }
   | { kind: 'feed'; groups: FeedGroup[]; empty: string; page?: Paging }
   | { kind: 'stats'; stats: Stat[] }
   | { kind: 'view-tabs'; label: string; selected: string; tabs: { key: string; label: string; link: Link; counterpart?: Link }[] }

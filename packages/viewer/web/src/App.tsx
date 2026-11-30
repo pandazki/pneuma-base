@@ -493,10 +493,10 @@ export function App() {
   )
   const root = state.data?.library?.root ?? null
   const env: BlockEnv = useMemo(
-    () => ({ tick, onLink, onAction, onParam: onMainParam, onPage, selected, preview, previewing, look: fileLook.look, root }),
+    () => ({ tick, onLink, onAction, onParam: onMainParam, onPage, selected, preview, previewing, look: fileLook.look, where: 'page' as const, root }),
     [tick, onLink, onAction, onMainParam, onPage, selected, preview, previewing, fileLook.look, root],
   )
-  const panelEnv: BlockEnv = useMemo(() => ({ ...env, onParam: onPanelParam, look: 'list' as const }), [env, onPanelParam])
+  const panelEnv: BlockEnv = useMemo(() => ({ ...env, onParam: onPanelParam, look: 'list' as const, where: 'panel' as const }), [env, onPanelParam])
   const dialog = usePresence(pending, 200)
   const paletteShown = usePresence(palette ? true : null, 150)
 

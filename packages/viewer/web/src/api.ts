@@ -138,11 +138,12 @@ export const api = {
   save: saved,
   init: (plugins: string[]) => request<CallReply>('/api/init', { plugins }),
   rev: () => request<{ rev: string }>('/api/rev'),
-  webPreview: (item: string) => request<{ base: string }>(`/api/web-preview?${new URLSearchParams({ item })}`),
+  /** The read-only address of the web root of the item at `item` (`PresentedKind.webRoot`), ending in a slash; null when it has none. */
+  webRoot: (item: string) => request<{ base: string }>(`/api/web-preview?${new URLSearchParams({ item })}`).then((r) => r.base, () => null),
   fileUrl: (path: string) => `/api/file?${new URLSearchParams({ path, token: TOKEN })}`,
   /** A file the item at `item` points at outside the library, by its path there. */
   outsideUrl: (item: string, file: string) => `/api/outside?${new URLSearchParams({ path: item, file, token: TOKEN })}`,
-  /** A file of a plugin's ui directory. It carries no token: the frame that loads it must never hold one. */
+  /** A file of a plugin's ui directory, for a frame or a component's module. It carries no token: a frame that loads it must never hold one. */
   pluginUiUrl: (plugin: string, entry: string) => `/plugin-ui/${encodeURIComponent(plugin)}/${entry.split('/').map(encodeURIComponent).join('/')}`,
 }
 

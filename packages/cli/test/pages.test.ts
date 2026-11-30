@@ -271,7 +271,7 @@ describe('every page of a library with every built-in plugin', () => {
           if (cell.tag) expect(text, `${where}: ${cell.tag.text}`).toContain(`[${cell.tag.text}${cell.tag.tip === undefined ? '' : `（${cell.tag.tip}）`}]`)
           if (cell.href) expect(text, `${where}: ${cell.href}`).toContain(cell.href)
         }
-        if (block.kind === 'custom') expect(text, where).toContain(block.text)
+        if (block.kind === 'custom' || block.kind === 'component') expect(text, where).toContain(block.text)
         if (block.kind === 'section') expect(text, where).toContain(block.title)
         if (block.kind === 'text') expect(text, where).toContain(block.text)
         if (block.kind === 'feed') for (const row of feedRowsIn(block.groups) as FeedRow[]) expect(text, `${where}: ${row.text}`).toContain(row.text)

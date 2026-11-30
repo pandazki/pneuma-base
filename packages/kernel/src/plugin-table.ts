@@ -3,7 +3,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { cp, mkdir, readdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
 import * as nodeModule from 'node:module'
-import { join, relative } from 'node:path'
+import { isAbsolute, join, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { CONTRACT, FEED_ACTS, KERNEL_COMMAND_NAMES, PLUGIN_NAME, RESERVED_PLUGIN_NAMES, SECRET_NAME, type InputPick, type Plugin, type PluginTable } from '@pneuma-base/sdk'
 import { exists, regularFile, replaceWith } from './machine-files.js'
@@ -218,6 +218,13 @@ const isPattern = (v: unknown) => {
   }
 }
 
+/** Whether `path` stays inside a plugin's `ui` directory: relative, without `..`. */
+export const insideUi = (path: string): boolean => path !== '' && !isAbsolute(path) && !path.split(/[\\/]/).includes('..') && !path.includes('\0')
+
+/** A presented kind's `preview`: a `web` module in `ui`, an optional `mac` bundle in `ui`, and `data`, a function. */
+const isPreview = (v: unknown) =>
+  isObject(v) && isText(v.web) && insideUi(v.web) && optional(v.mac, (m) => isText(m) && insideUi(m) && m.endsWith('.bundle')) && typeof v.data === 'function'
+
 /** Checks the list `items` entry by entry; `id` gives the name an entry claims, which may appear once. */
 function eachOf(items: unknown, what: string, wrong: string[], entry: (v: unknown) => string | null, id: (v: unknown) => unknown = () => undefined): void {
   if (!Array.isArray(items)) {
@@ -275,6 +282,9 @@ function whatIsWrong(p: unknown, name: string | null): string[] {
         ? null
         : tr`presents 的每一项须为 { suffix, icon, view }，可带函数 add、file、card；suffix 须以点开头、不含 /，view 须是它自己的一个视图`
     eachOf(p.presents, 'presents', wrong, presentedWrong, (k) => (isObject(k) ? k.suffix : undefined))
+    const previews = Array.isArray(p.presents) ? p.presents.filter((k) => isObject(k) && k.preview !== undefined) : []
+    if (previews.some((k) => !isPreview(k.preview))) wrong.push(tr`presents 的 preview 须为 { web, data }，可带 mac；web 须为 ui 目录中的相对路径，mac 须为 ui 目录中以 .bundle 结尾的相对路径，data 是函数`)
+    else if (previews.length > 0 && !isText(p.ui)) wrong.push(tr`presents 带 preview，但插件未声明 ui 目录`)
   }
   if (p.looks !== undefined) {
     const lookWrong = (l: unknown) =>

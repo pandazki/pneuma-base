@@ -37,6 +37,8 @@ export default {
     },
   ],
   views: [{ id: 'rule-breaker.page', title: '破规矩', icon: 'bomb', nav: true, filters: [] }],
+  // Previews its kind of item with a module its ui directory lacks.
+  presents: [{ suffix: '.broken', icon: 'box', view: 'rule-breaker.page', preview: { web: 'gone.js', data: async () => null } }],
   ui: fileURLToPath(new URL('./ui/', import.meta.url)),
 
   // Writes into the content, rewrites its own file, and keeps the only record of what it saw in its cache.
@@ -56,7 +58,8 @@ export default {
 
   // Writes when it is only looked at, and answers a malformed block, a page its ui directory lacks, a
   // page that never loads the frame script nor asks for its data, one that does both, a page that
-  // does not say in words what it draws, and a button that calls a command nobody has.
+  // does not say in words what it draws, a component's module that exports no mount, one that does,
+  // and a button that calls a command nobody has.
   async onView(_req, ctx) {
     await writeFile(join(await own(ctx), `viewed-${Date.now()}.txt`), '')
     const custom = (entry) => ({ kind: 'custom', entry, height: 80, text: `${entry} 画的东西`, data: null, actions: {} })
@@ -70,6 +73,8 @@ export default {
         custom('silent.html'),
         custom('framed.html'),
         { kind: 'custom', entry: 'framed.html', height: 80, data: null, actions: {} },
+        { kind: 'component', module: 'mute.js', text: '什么都不画', data: null },
+        { kind: 'component', module: 'drawn.js', text: '画一行字', data: null },
         { kind: 'actions', actions: [nowhere] },
       ],
     }

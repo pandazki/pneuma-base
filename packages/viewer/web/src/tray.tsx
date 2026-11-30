@@ -153,6 +153,7 @@ export function Tray() {
       },
       previewing: null,
       look: 'list' as const,
+      where: 'panel' as const,
       root: null,
     }),
     [tick, run],

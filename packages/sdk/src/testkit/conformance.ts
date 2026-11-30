@@ -26,7 +26,7 @@ export const RULES: Record<CheckName, string> = {
   bounded: '插件只向存储查询自身记录指向的位置，每次只取一页：一个钩子或命令中，对资料库内容的一览和探查合计不超过 1000 条；未登记的目录只在目录本身做有预算的探查，不做一览、不获取内容、不读取，其下的位置一概不查询',
   cache: '删除缓存不丢失任何信息：删除插件在本机的缓存目录、声明为缓存的目录和其记录区的行，前后 find、inspect、check 的答复相同',
   catchup: '在已有登记条目的资料库中启用后，经补录即可识别这些条目：对启用前添加的条目，find、inspect、check 和条目面板中插件的答复，与启用后添加的条目相同',
-  blocks: '视图和条目面板中的分节返回的均为合法的块，钩子不抛出错误；每个操作调用一个基本命令或此资料库中存在的所有者命令，参数符合其参数表；custom 块带 text，以文字描述其绘制的内容；custom 块指向的页面位于插件的 ui 目录中，可以获取，载入 /plugin-kit/frame.js，并在脚本中调用 pneuma.onData',
+  blocks: '视图和条目面板中的分节返回的均为合法的块，钩子不抛出错误；每个操作调用一个基本命令或此资料库中存在的所有者命令，参数符合其参数表；custom 块和 component 块带 text，以文字描述其绘制的内容；custom 块指向的页面位于插件的 ui 目录中，可以获取，载入 /plugin-kit/frame.js，并在脚本中调用 pneuma.onData；component 块和 presents 的 preview 指向的模块位于插件的 ui 目录中，可以获取，并导出 mount',
   remove: '停用插件后资料库正常可用：配置和说明中不再有该插件，基本命令正常答复且无问题，界面不再列出其视图，内容无缺失',
 }
 
@@ -278,6 +278,7 @@ async function checkLibrary(p: Plugin, install: Install, options: ConformanceOpt
     ]
     await runSteps(sb.library, empty, own, p, options, fail, hooksOn, watch)
     await checkViews(p, viewer, ['conformance/nothing.md'], '空资料库上', fail, watch)
+    await checkPreviews(p, viewer, fail)
     hooksOn('空资料库上的 plugin disable（onRemove）', await removeIt(owner, p.name, fail))
     hooksOn('空资料库上再次 plugin enable（onAdd）', await expectDone(owner(['plugin', 'enable', p.name]), 'plugin enable', fail))
 
@@ -544,6 +545,11 @@ async function checkViews(p: Plugin, viewer: Viewer, paths: readonly string[], w
       continue
     }
     for (const b of allBlocks(r.blocks)) {
+      if (b.kind === 'component' && b.plugin === p.name) {
+        const wrong = await moduleFault(viewer, p.name, b.module)
+        if (wrong !== null) fail('blocks', `${page.what}中的 component 块指向 ${b.module}：${wrong}`)
+        continue
+      }
       if (b.kind !== 'custom' || b.plugin !== p.name) continue
       const entry = `/plugin-ui/${p.name}/${b.entry.split('/').map(encodeURIComponent).join('/')}`
       const reply = await viewer.get(entry)
@@ -557,6 +563,28 @@ async function checkViews(p: Plugin, viewer: Viewer, paths: readonly string[], w
 }
 
 const FRAME_SCRIPT = '/plugin-kit/frame.js'
+
+/** An export of `mount` as a module's source says it: a function, a binding, or a name in an export list. */
+const MOUNT = /\bexport\s+(?:async\s+)?function\s*\*?\s*mount\b|\bexport\s+(?:const|let|var)\s+mount\b|\bexport\s*\{[^}]*\bmount\b[^}]*\}/
+
+/**
+ * What can be told of a component's module without running it: whether the server gives it from the
+ * plugin's ui directory, and whether its source exports `mount`. What it imports is not read.
+ */
+async function moduleFault(viewer: Viewer, plugin: string, module: string): Promise<string | null> {
+  const reply = await viewer.get(`/plugin-ui/${plugin}/${module.split('/').map(encodeURIComponent).join('/')}`)
+  if (!reply.ok) return `获取时返回 ${reply.status}`
+  return MOUNT.test(await reply.text()) ? null : '模块未导出 mount，页面无法挂载它'
+}
+
+/** The module of each kind the plugin presents with a preview, as the desk panel loads it. */
+async function checkPreviews(p: Plugin, viewer: Viewer, fail: (c: CheckName, what: string) => void): Promise<void> {
+  for (const kind of p.presents ?? []) {
+    if (kind.preview === undefined) continue
+    const wrong = await moduleFault(viewer, p.name, kind.preview.web)
+    if (wrong !== null) fail('blocks', `presents 中 ${kind.suffix} 的 preview 指向 ${kind.preview.web}：${wrong}`)
+  }
+}
 
 /**
  * What can be told of a plugin's page without running it: whether it loads the frame script the

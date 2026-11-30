@@ -3,11 +3,11 @@
 // library runs is replaced by one that says whose it was and why, and is listed as a problem (K8);
 // the rest of the page stands. Optional fields are checked only when given; fields the kernel does
 // not know are left as they are.
-import { isAbsolute } from 'node:path'
 import { isObject, parseCall } from './call.js'
 import { pluginTitle } from './claims.js'
 import { ownerFace } from './owner.js'
 import { checkArgs } from './params.js'
+import { insideUi } from './plugin-table.js'
 import { CHART_SERIES_MAX, FEED_ACTS, OWNER_VIAS, type Action, type Block, type Library, type Link, type OwnerParams, type Plugin, type PluginProblem, type ViewAnswer, type ViewDecl } from '@pneuma-base/sdk'
 import { tr } from './tr.js'
 
@@ -86,11 +86,9 @@ const pattern: Check = (v, at) => {
   }
 }
 
-/** A path inside the plugin's `ui` directory: relative, without `..`. */
 const entry: Check = (v, at) => {
   if (typeof v !== 'string') return tr`${at} 应为字符串`
-  const parts = v.split(/[\\/]/)
-  return v !== '' && !isAbsolute(v) && !parts.includes('..') && !v.includes('\0') ? null : tr`${at} 应为 ui 目录中的相对路径`
+  return insideUi(v) ? null : tr`${at} 应为 ui 目录中的相对路径`
 }
 
 const tone = oneOf('neutral', 'good', 'warn', 'bad', 'info')
@@ -173,12 +171,11 @@ const KINDS: Record<Block['kind'], Check> = {
   timeline: shape({ entries: listOf(shape({ at: string, title: cell, lines: listOf(string), tag: nullable(tag), 'actions?': actions, 'actor?': who })), 'page?': paging }),
   text: shape({ text: string, tone }),
   preview: shape({ path: string, 'file?': string }),
-  'media-gallery': shape({ items: listOf(shape({ path: entry, title: string, 'poster?': entry })) }),
-  'web-preview': shape({ path: string, revision: string, 'initial?': entry, pages: listOf(shape({ file: entry, title: string })), 'canvas?': shape({ width: number, height: number, 'theme?': entry, 'root?': entry }) }),
   actions: shape({ actions, 'head?': truth }),
   empty: shape({ title: string, hint: nullable(string) }),
   embed: shape({ url: httpUrl, title: string, height: number }),
   custom: shape({ entry, height: number, text: string, 'data?': anything, actions: recordOf(action) }),
+  component: shape({ module: entry, text: string, 'data?': anything, 'path?': string, 'height?': number }),
   feed: shape({ groups: listOf(feedGroup), empty: string, 'page?': paging }),
   stats: shape({ stats: listOf(shape({ label: string, value: string, note: nullable(string) })) }),
   'view-tabs': shape({ label: string, selected: string, tabs: listOf(shape({ key: string, label: string, link, 'counterpart?': link })) }),
@@ -278,6 +275,7 @@ function wrongWith(value: unknown, where: string, plugin: Plugin, callable: Call
   const wrong = KINDS[kind](value, where)
   if (wrong !== null) return wrong
   if (kind === 'custom' && typeof plugin.ui !== 'string') return tr`${where} 是 custom 区块，但插件未声明 ui 目录`
+  if (kind === 'component' && typeof plugin.ui !== 'string') return tr`${where} 是 component 区块，但插件未声明 ui 目录`
   for (const action of ownActions(value as Block)) {
     const fault = actionFault(action, callable)
     if (fault !== null) return tr`${where} 的${fault}`
@@ -292,7 +290,7 @@ function wrongWith(value: unknown, where: string, plugin: Plugin, callable: Call
 
 type Checked = { blocks: Block[]; problems: PluginProblem[] }
 
-/** The plugin's blocks, each malformed one replaced by a block saying so; a custom block carries the plugin's name. */
+/** The plugin's blocks, each malformed one replaced by a block saying so; a custom or a component block carries the plugin's name. */
 export function checkBlocks(blocks: unknown[], plugin: Plugin, callable: Callable, at = 'blocks'): Checked {
   const problems: PluginProblem[] = []
   const checked = blocks.map((value, i): Block => {
@@ -303,7 +301,7 @@ export function checkBlocks(blocks: unknown[], plugin: Plugin, callable: Callabl
       return { kind: 'text', tone: 'bad', text: tr`插件 ${pluginTitle(plugin)} 的一个区块无法显示：${wrong}` }
     }
     const block = value as Block
-    if (block.kind === 'custom') return { ...block, plugin: plugin.name }
+    if (block.kind === 'custom' || block.kind === 'component') return { ...block, plugin: plugin.name }
     if (block.kind === 'steps') {
       const steps = block.steps.map((step, j) => {
         const inner = checkBlocks(step.blocks, plugin, callable, `${where}.steps[${j}].blocks`)
