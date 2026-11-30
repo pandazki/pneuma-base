@@ -22,7 +22,7 @@ const CODE = {
 }
 
 describe('a plugin project in three languages', () => {
-  it('lacks each key its code says that a catalog has no translation for, a translation that drops a placeholder, a key no longer said, and a text without its translation, with other markers, or not opening as a cognition section in its language', async () => {
+  it('lacks each key its code says that a catalog has no translation for, a translation that drops a placeholder, a key no longer said, a text without its translation, with other markers, or not opening as a cognition section in its language, and a page with words of its own', async () => {
     const root = project({
       ...CODE,
       'src/locales/en.ts': catalog({ '已检查 {0} 个链接': 'Checked {0} {0|link|links}', '{0} 已归档': 'Archived', 暂无标记: 'No marks', 旧的: 'Old' }),
@@ -31,6 +31,7 @@ describe('a plugin project in three languages', () => {
       'src/notes.md': '## 备注：说明\n\n此资料库已启用**备注**插件。\n',
       'src/ja/notes.md': '## 備考：説明\n\n備考プラグインが有効です。\n',
       'src/en/notes.md': '## Notes: what\n\nThis library has the **Notes** plugin enabled.\n',
+      'src/ui/panel.html': '<!-- 面板：注释里的字不算 -->\n<p id="count"></p>\n<button>列出全部</button>\n<script>\n  // 这一行也是注释\n  el.textContent = words.count\n</script>\n',
     })
     expect(projectLanguages(root)).toEqual({ source: 'zh', catalogs: ['ja', 'en'] })
     expect((await projectProblems(root))?.map(problemText)).toEqual([
@@ -40,6 +41,7 @@ describe('a plugin project in three languages', () => {
       'src/ja/cognition.md：缺少 src/cognition.md 的译文',
       'src/en/cognition.md：{{…}} 标记和 src/cognition.md 不同',
       'src/ja/notes.md：开头不是这种语言的认知段：「## <功能>：<用法>」之后第一句应为「このライブラリでは**<标题>**プラグインが有効です。」，<标题> 是插件标题在这种语言里的译文',
+      'src/ui/panel.html:3：页面里有自己的文字："<button>列出全部</button>"。页面上的字由插件经 tr 写好，放进块的 data',
     ])
   })
 

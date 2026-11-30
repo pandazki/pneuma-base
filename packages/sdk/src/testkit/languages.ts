@@ -102,6 +102,7 @@ export type LanguageProblem =
   | { kind: 'placeholders'; file: string; key: string; value: string }
   | { kind: 'missing' | 'markers' | 'opening'; file: string; source: string; lang: Locale }
   | { kind: 'catalogs'; file: string; found: Locale[] }
+  | { kind: 'page'; file: string; line: number; text: string }
 
 const placeholders = (s: string) => [...s.matchAll(/\{(\d+)(?:\|[^|}]*\|[^}]*)?\}/g)].map((m) => m[1] as string).sort()
 const sameSet = (a: readonly string[], b: readonly string[]) => new Set(a).size === new Set(b).size && [...new Set(a)].every((x) => b.includes(x))
@@ -160,6 +161,28 @@ export function textFileProblems(dir: string, languages: readonly Locale[], base
   return problems
 }
 
+/** The script each source language is written in, as far as a page can be told to hold it; English cannot. */
+const SCRIPT: Partial<Record<Locale, RegExp>> = { zh: /[\u3000-\u303f\u3400-\u9fff\uff00-\uffef]/, ja: /[\u3000-\u30ff\u3400-\u9fff\uff00-\uffef]/ }
+
+/**
+ * The lines of the pages a plugin draws itself (*.html under `dir`) that hold text in `source`'s
+ * script outside comments. A page has no words of its own: the plugin writes them through tr and
+ * sends them in the block's data. Paths relative to `base`.
+ */
+export function pageProblems(dir: string, source: Locale, base: string): LanguageProblem[] {
+  const script = SCRIPT[source]
+  if (script === undefined || !existsSync(dir)) return []
+  const problems: LanguageProblem[] = []
+  for (const name of readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((n) => n.endsWith('.html')).sort()) {
+    const text = readFileSync(join(dir, name), 'utf8').replace(/<!--[\s\S]*?-->/g, (c) => c.replace(/[^\n]/g, ' '))
+    text.split('\n').forEach((line, i) => {
+      if (/^\s*(\/\/|\/?\*)/.test(line) || !script.test(line)) return
+      problems.push({ kind: 'page', file: relative(base, join(dir, name)), line: i + 1, text: line.trim() })
+    })
+  }
+  return problems
+}
+
 /**
  * The languages a plugin project speaks, by its `src/locales/`: a catalog for each of two languages,
  * and the code written in the third. null when it has no `src/locales/` and so speaks one language;
@@ -191,6 +214,7 @@ export async function projectProblems(project: string): Promise<LanguageProblem[
   const problems: LanguageProblem[] = []
   for (const lang of languages.catalogs) problems.push(...catalogProblems(relative(project, catalogFile(project, lang)), keys, await readCatalog(catalogFile(project, lang))))
   problems.push(...textFileProblems(join(project, 'src'), languages.catalogs, project, languages.source))
+  problems.push(...pageProblems(join(project, 'src', 'ui'), languages.source, project))
   return problems
 }
 
@@ -211,6 +235,8 @@ export function problemText(p: LanguageProblem): string {
       return `${p.file}：{{…}} 标记和 ${p.source} 不同`
     case 'opening':
       return `${p.file}：开头不是这种语言的认知段：「## <功能>：<用法>」之后第一句应为「${OPENING[p.lang]('<标题>')}」，<标题> 是插件标题在这种语言里的译文`
+    case 'page':
+      return `${p.file}:${p.line}：页面里有自己的文字：${quoted(p.text, 80)}。页面上的字由插件经 tr 写好，放进块的 data`
     case 'catalogs':
       return `${p.file} 中有 ${p.found.length === 0 ? '0 个目录' : p.found.map((l) => `${l}.ts`).join('、')}：应有另外两种语言各一个，代码用第三种写（${LANGUAGES.join('、')}）`
   }
