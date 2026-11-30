@@ -1,5 +1,6 @@
 import AVKit
 import AppKit
+import ImageIO
 import PDFKit
 import Quartz
 import SwiftUI
@@ -168,7 +169,9 @@ final class DeskPanel: NSObject, NSWindowDelegate {
     host.frame = frame
     model.host = host
     panel.contentView = host
-    if panel.setFrameUsingName(Self.autosave) {
+    // With hooks the panel keeps no frame: a check run beside the owner's app shares its defaults.
+    let keeps = Config.hooksName == nil
+    if keeps, panel.setFrameUsingName(Self.autosave) {
       // A frame kept at another size keeps its top-right corner, where the panel's pieces stand.
       let kept = panel.frame
       panel.setFrame(NSRect(x: kept.maxX - Self.room.width, y: kept.maxY - Self.room.height, width: Self.room.width, height: Self.room.height), display: false)
@@ -176,7 +179,7 @@ final class DeskPanel: NSObject, NSWindowDelegate {
       let visible = screen.visibleFrame
       panel.setFrameOrigin(NSPoint(x: visible.maxX - Self.room.width - 24, y: visible.maxY - Self.room.height - 24))
     }
-    panel.setFrameAutosaveName(Self.autosave)
+    if keeps { panel.setFrameAutosaveName(Self.autosave) }
     self.panel = panel
     return panel
   }
@@ -236,7 +239,8 @@ enum DeskContent {
   case pdf(PDFDocument)
   case video(AVPlayer)
   case markdown([MarkdownBlock])
-  case text(String)
+  /// Plain text, by its lines: only those in sight are laid out.
+  case text([String])
   /// The file on this machine, for Quick Look: a site's index.html, a PDF, anything else.
   case preview(URL)
   case missing
@@ -394,17 +398,25 @@ final class DeskModel: ObservableObject {
 
   // MARK: A tile open in the panel
 
+  /// The glass grows with what the tile shows when that is read soon enough; else with its thumbnail,
+  /// and what it shows comes in once it is read.
   func show(_ tile: DeskTile) {
     close()
-    opened = tile
     let opening = openings
     Log.line("desk: open \(tile.path)")
+    Task {
+      try? await Task.sleep(for: Self.readWait)
+      if opening == openings, opened == nil { opened = tile }
+    }
     Task {
       let content = await read(tile)
       guard opening == openings else { return }
       self.content = content
+      opened = tile
     }
   }
+
+  private static let readWait: Duration = .milliseconds(120)
 
   func close() {
     openings += 1
@@ -426,10 +438,13 @@ final class DeskModel: ObservableObject {
     let type = UTType(filenameExtension: ext)
     if !tile.bundle, let type {
       let markdown = type.conforms(to: UTType("net.daringfireball.markdown") ?? .plainText) || ["md", "markdown"].contains(ext)
-      if type.conforms(to: .image), let data = await bytes(tile), let image = NSImage(data: data) { return .image(image) }
+      // Decoded and parsed off the main thread: the glass is moving while they are.
+      if type.conforms(to: .image), let data = await bytes(tile), let image = await Self.decoded(data) ?? NSImage(data: data) { return .image(image) }
       if type.conforms(to: .pdf), let data = await bytes(tile, upTo: Self.pdfLimit), let document = PDFDocument(data: data) { return .pdf(document) }
-      if markdown, let data = await bytes(tile), let text = String(data: data, encoding: .utf8) { return .markdown(MarkdownBlock.parse(text)) }
-      if type.conforms(to: .text), !type.conforms(to: .html), let data = await bytes(tile), let text = String(data: data, encoding: .utf8) { return .text(text) }
+      if markdown, let data = await bytes(tile), let text = String(data: data, encoding: .utf8) { return .markdown(await Task.detached { MarkdownBlock.parse(text) }.value) }
+      if type.conforms(to: .text), !type.conforms(to: .html), let data = await bytes(tile), let text = String(data: data, encoding: .utf8) {
+        return .text(await Task.detached { text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init) }.value)
+      }
       if type.conforms(to: .audiovisualContent), let file = await local(tile.path) { return .video(AVPlayer(url: file)) }
     }
     if tile.bundle, let index = await local("\(tile.path)/index.html") { return .preview(index) }
@@ -440,6 +455,21 @@ final class DeskModel: ObservableObject {
   private func bytes(_ tile: DeskTile, upTo limit: Int = readLimit) async -> Data? {
     guard let address, let data = await fetch(address, "/api/file", ["path": tile.path]), data.count <= limit else { return nil }
     return data
+  }
+
+  /// An image decoded at no more pixels than the panel draws it with; nil for what ImageIO cannot read.
+  private static func decoded(_ data: Data) async -> NSImage? {
+    let image = await Task.detached { () -> CGImage? in
+      guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+      let options: [CFString: Any] = [
+        kCGImageSourceCreateThumbnailFromImageAlways: true,
+        kCGImageSourceCreateThumbnailWithTransform: true,
+        kCGImageSourceShouldCacheImmediately: true,
+        kCGImageSourceThumbnailMaxPixelSize: 1600,
+      ]
+      return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+    }.value
+    return image.map { NSImage(cgImage: $0, size: NSSize(width: $0.width, height: $0.height)) }
   }
 
   private func local(_ path: String) async -> URL? {
@@ -634,6 +664,8 @@ final class DeskHost: NSHostingView<AnyView> {
 
 private let spacing: CGFloat = 12
 private let pad: CGFloat = 12
+/// How the pieces move, between sizes, into a tile opened and out of it: quick, with a little give.
+private let flow = Animation.spring(duration: 0.32, bounce: 0.22)
 
 @available(macOS 26.0, *)
 struct DeskView: View {
@@ -644,7 +676,7 @@ struct DeskView: View {
     let size = model.size
     ZStack(alignment: .topTrailing) {
       Color.clear
-      TimelineView(.periodic(from: .now, by: 60)) { _ in
+      TimelineView(.everyMinute) { _ in
         GlassEffectContainer(spacing: spacing) {
           VStack(alignment: .trailing, spacing: spacing) {
             header
@@ -668,9 +700,9 @@ struct DeskView: View {
         .contextMenu { menu }
       }
     }
-    .animation(.spring(response: 0.55, dampingFraction: 0.78), value: model.size)
-    .animation(.spring(response: 0.5, dampingFraction: 0.82), value: model.opened?.id)
-    .animation(.spring(response: 0.5, dampingFraction: 0.8), value: model.incoming?.phase)
+    .animation(flow, value: model.size)
+    .animation(flow, value: model.opened?.id)
+    .animation(flow, value: model.incoming?.phase)
   }
 
   @ViewBuilder private var menu: some View {
@@ -853,7 +885,7 @@ private struct IncomingView: View {
       .scrollIndicators(.never)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .animation(.spring(response: 0.35, dampingFraction: 0.75), value: incoming.placed.count)
+    .animation(flow, value: incoming.placed.count)
   }
 
   @ViewBuilder private func mark(_ state: DeskIncoming.State) -> some View {
@@ -907,7 +939,7 @@ private struct OpenedView: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .padding(8)
     .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-    .animation(.easeOut(duration: 0.25), value: model.content?.word)
+    .animation(.easeOut(duration: 0.16), value: model.content?.word)
   }
 
   @ViewBuilder private var shown: some View {
@@ -918,7 +950,15 @@ private struct OpenedView: View {
     case .pdf(let document): PDFPages(document: document).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     case .video(let player): PlayerView(player: player).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     case .markdown(let blocks): ScrollView { MarkdownView(blocks: blocks).padding(14) }.scrollIndicators(.automatic)
-    case .text(let text): ScrollView { Text(text).font(.system(size: 11, design: .monospaced)).frame(maxWidth: .infinity, alignment: .leading).padding(14) }
+    case .text(let lines):
+      ScrollView {
+        LazyVStack(alignment: .leading, spacing: 0) {
+          ForEach(lines.indices, id: \.self) { Text(lines[$0].isEmpty ? " " : lines[$0]) }
+        }
+        .font(.system(size: 11, design: .monospaced))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+      }
     case .preview(let url): QuickLookView(url: url).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     case .missing: Text(L("无法在面板中显示此条目")).font(.system(size: 12)).foregroundStyle(.secondary)
     }
@@ -1038,7 +1078,7 @@ private struct MarkdownView: View {
   let blocks: [MarkdownBlock]
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
+    LazyVStack(alignment: .leading, spacing: 8) {
       ForEach(blocks) { block in
         switch block.kind {
         case .heading(let level):
@@ -1078,9 +1118,10 @@ private struct TileView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: compact ? 5 : 7) {
-      picture
-        .frame(maxWidth: .infinity)
+      // The tile's width decides; a picture wider than it is cut, not let to widen the tile.
+      Color.clear
         .frame(height: thumbnail)
+        .overlay { picture }
         .clipShape(RoundedRectangle(cornerRadius: compact ? 11 : 14, style: .continuous))
         .overlay(alignment: .bottomTrailing) { Avatar(mark: tile.mark, size: compact ? 18 : 22).padding(compact ? 4 : 6) }
       Text(tile.name).font(.system(size: compact ? 11 : 12.5, weight: .semibold)).lineLimit(1)
@@ -1147,8 +1188,18 @@ private struct Avatar: View {
     picture.drawingGroup().help(mark.name)
   }
 
+  /// Each product's icon, read once: a mark is drawn again whenever the panel is.
+  @MainActor private static var icons: [String: NSImage] = [:]
+
+  private static func icon(_ product: String) -> NSImage? {
+    if let icon = icons[product] { return icon }
+    guard let url = Bundle.main.url(forResource: product, withExtension: "svg", subdirectory: "agents"), let icon = NSImage(contentsOf: url) else { return nil }
+    icons[product] = icon
+    return icon
+  }
+
   @ViewBuilder private var picture: some View {
-    if let product = mark.product, let url = Bundle.main.url(forResource: product, withExtension: "svg", subdirectory: "agents"), let icon = NSImage(contentsOf: url) {
+    if let product = mark.product, let icon = Self.icon(product) {
       Image(nsImage: icon).resizable().scaledToFit().padding(size * 0.15)
         .frame(width: size, height: size).background(Circle().fill(.white)).clipShape(Circle())
     } else {
@@ -1173,9 +1224,13 @@ private let ACT_ICONS: [String: String] = [
 
 /// How long ago, in the app's language: 「3 分钟前」, 「3 min. ago」, 「3 分前」.
 @MainActor private func ago(_ date: Date) -> String {
+  relative.locale = Locale(identifier: Speech.spoken == .zh ? "zh-Hans" : Speech.spoken.rawValue)
+  return relative.localizedString(for: date, relativeTo: .now)
+}
+
+@MainActor private let relative: RelativeDateTimeFormatter = {
   let f = RelativeDateTimeFormatter()
   f.unitsStyle = .short
   f.dateTimeStyle = .named
-  f.locale = Locale(identifier: Speech.spoken == .zh ? "zh-Hans" : Speech.spoken.rawValue)
-  return f.localizedString(for: date, relativeTo: .now)
-}
+  return f
+}()
