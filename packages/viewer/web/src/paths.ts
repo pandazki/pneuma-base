@@ -25,3 +25,23 @@ export function resolvePath(dir: string, href: string): string | null {
   }
   return parts.length === 0 ? null : parts.join('/')
 }
+
+/**
+ * Where a picture a Markdown file in `dir` names may be in the library, the likeliest first: beside the
+ * file; from the library's root, as agents often write it; an absolute path or a file URL inside the
+ * library's folder `root`. Empty for one that is in none of them.
+ */
+export function picturePaths(dir: string, src: string, root: string | null): string[] {
+  const found = [resolvePath(dir, src), resolvePath('', src)]
+  const local = src.replace(/^file:\/\//i, '')
+  if (root !== null && local.startsWith('/')) {
+    let path = local
+    try {
+      path = decodeURIComponent(local.split(/[?#]/)[0] ?? '')
+    } catch {
+      // Kept as written: a path with a stray % is still a path.
+    }
+    if (path.startsWith(`${root}/`)) found.push(resolvePath('', path.slice(root.length + 1)))
+  }
+  return [...new Set(found.filter((p): p is string => p !== null))]
+}

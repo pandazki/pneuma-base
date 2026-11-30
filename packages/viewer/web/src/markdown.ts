@@ -13,7 +13,7 @@ import { gfmHeadingId } from 'marked-gfm-heading-id'
 import { markedHighlight } from 'marked-highlight'
 import markedKatex from 'marked-katex-extension'
 import { api } from './api'
-import { resolvePath } from './paths'
+import { picturePaths, resolvePath } from './paths'
 import { tr } from './tr'
 
 const marked = new Marked(
@@ -39,6 +39,8 @@ const marked = new Marked(
 /** The folder the Markdown being sanitized is in, for its relative links and pictures, and how a file beside it is read. */
 let folder = ''
 let fileUrl: (path: string) => string = api.fileUrl
+/** The library's folder on the server's machine, for a picture named by its absolute path; null when unknown. */
+let root: string | null = null
 
 // A link out of the library opens outside the page; one into it names the library file it points at,
 // and its address reads that file through the file route, as a picture in the library is read.
@@ -57,24 +59,41 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
       }
     }
   } else if (node instanceof HTMLImageElement) {
-    const src = node.getAttribute('src') ?? ''
-    if (/^(https?|data):/i.test(src)) return
-    const path = resolvePath(folder, src)
-    if (path === null) node.removeAttribute('src')
-    else node.setAttribute('src', fileUrl(path))
+    const next = nextPlaces.get(node)
+    if (next !== undefined) node.setAttribute('data-next', next.join('\n'))
   }
 })
 
-/** The Markdown of a file in `dir` as sanitized HTML; `urlOf` reads a file it names, by its path beside the file. */
-export function render(source: string, dir: string, urlOf: (path: string) => string = api.fileUrl): string {
+/** The places after the first of each picture: the page tries the next (`data-next`) when one does not load. */
+const nextPlaces = new WeakMap<Element, string[]>()
+
+// A picture in the library is read through the file route, from the likeliest of its places. Read before
+// DOMPurify judges the address, so one named by a file URL is read from the library, not dropped.
+DOMPurify.addHook('uponSanitizeAttribute', (node, data) => {
+  if (!(node instanceof HTMLImageElement) || data.attrName !== 'src' || /^(https?|data):/i.test(data.attrValue)) return
+  const [first, ...rest] = picturePaths(folder, data.attrValue, root).map(fileUrl)
+  if (first === undefined) data.keepAttr = false
+  else {
+    data.attrValue = first
+    if (rest.length > 0) nextPlaces.set(node, rest)
+  }
+})
+
+/**
+ * The Markdown of a file in `dir` as sanitized HTML; `urlOf` reads a file it names, by its path beside the
+ * file; `library` is the library's folder, for a picture named by its absolute path.
+ */
+export function render(source: string, dir: string, urlOf: (path: string) => string = api.fileUrl, library: string | null = null): string {
   folder = dir
   fileUrl = urlOf
+  root = library
   try {
     const html = marked.parse(source, { async: false })
     return DOMPurify.sanitize(html, { USE_PROFILES: { html: true, svg: true, mathMl: true }, ADD_ATTR: ['target'] })
   } finally {
     folder = ''
     fileUrl = api.fileUrl
+    root = null
   }
 }
 
