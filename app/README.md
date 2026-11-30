@@ -19,7 +19,9 @@ open "app/dist/Pneuma Base.app"
 app/build.sh --node <…> --dist             # 另打一个 zip，给别人下载
 ```
 
-`build.sh` 一条命令做完：核对 Node，`pnpm build`（没装依赖就先 `pnpm install --frozen-lockfile`），`swift build -c release`，用 `scripts/pack-dist.mjs` 打出命令行的包文件、解开放进应用，拼成 `app/dist/Pneuma Base.app`，最后用 `codesign --sign -` 做本机签名。`--dist` 再用 `ditto -c -k --keepParent` 打成 `app/dist/Pneuma-Base-<版本>-<架构>.zip`。缺了 Node 或命令行的应用，一启动只弹一句「Pneuma Base 不完整」。
+`build.sh` 一条命令做完：核对 Node，`pnpm build`（没装依赖就先 `pnpm install --frozen-lockfile`），`swift build -c release`，用 `scripts/pack-dist.mjs` 打出命令行的包文件、解开放进应用，拼成 `app/dist/Pneuma Base.app`，最后签名。`--dist` 再用 `ditto -c -k --keepParent` 打成 `app/dist/Pneuma-Base-<版本>-<架构>.zip`。缺了 Node 或命令行的应用，一启动只弹一句「Pneuma Base 不完整」。
+
+签名用 `--sign <证书>`，没给时用 `PNEUMA_BASE_SIGN`，再没有时用钥匙串里第一张 Apple Development 证书，都没有时是本机签名（`-`，ad hoc）。本机签名只认这一次构建的内容，系统把每次重新构建的应用当成一个新应用，重新问它能不能访问各个文件夹、读剪贴板；用证书签名，系统每次认的都是同一个应用，允许过的不再问。`--dist` 打给别人的 zip 默认是本机签名，因为证书上有它主人的名字；CI 的机器上没有证书，也是本机签名。
 
 Node 要合两条，`build.sh` 都核：不低于命令行的 Node 下限（`packages/cli/src/node-floor.ts`）；只依赖 macOS 自己的库（`otool -L` 里只有 `/usr/lib/` 和 `/System/Library/`），因为它要在什么都没装的机器上跑。nodejs.org 的构建合。Homebrew 的不合：它的 `node` 只有约 130 KB，其余在 `libnode` 和几十个 Homebrew 的动态库里；`build.sh` 拒绝它，并给出同版本的 nodejs.org 下载地址。应用是构建时那个 Node 的架构（`build.sh` 印出的 `built …` 一行和 zip 的名字里都有 `lipo -archs` 的结果）；存储的程序不是 `darwin-arm64` 的，`build.sh` 拒绝打包。
 
