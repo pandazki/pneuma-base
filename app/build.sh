@@ -1,7 +1,8 @@
 #!/bin/sh
 # Builds app/dist/Pneuma Base.app from this checkout: self-contained and signed. Inside are a Node
-# program and the command line (with the management pages, the six built-in plugins, the local folder's
-# storage provider and the contract suite's program); the app runs only those. One command, no Xcode project.
+# program and the command line (with the management pages, the seven built-in plugins and their previews
+# for the desktop panel, the local folder's storage provider and the contract suite's program); the app
+# runs only those. One command, no Xcode project.
 #   app/build.sh [--node <path>] [--sign <identity>] [--dist]
 # The Node is --node, else $PNEUMA_BASE_NODE, else the `node` on PATH. It must meet the command line's
 # Node floor and depend on nothing outside macOS itself, as the builds from nodejs.org do; Homebrew's
@@ -71,6 +72,13 @@ mv .build/app-stage/package "$contents/Resources/cli"
 kbin="$contents/Resources/cli/node_modules/@pneuma-base/kernel/bin"
 for program in pneuma-base-core pneuma-base-contract; do [ -x "$kbin/$program" ] || { echo "$kbin/$program is missing" >&2; exit 1; }; done
 [ "$(cat "$kbin/platform")" = darwin-arm64 ] || { echo "storage's programs are built for $(cat "$kbin/platform"); the app is for darwin-arm64: build it on an Apple-silicon Mac" >&2; exit 1; }
+# Built-in plugins' previews for the desktop panel (PLUGINS.md「预览组件」), built on this Mac into their
+# ui directories and signed as the app is.
+for plugin in ../packages/plugin-*/mac/build.sh; do
+  [ -f "$plugin" ] || continue
+  name=$(basename "$(dirname "$(dirname "$plugin")")")
+  sh "$plugin" "$contents/Resources/cli/node_modules/@pneuma-base/$name/ui" "$sign"
+done
 cp Resources/shell.js Resources/parent-watch.mjs "$contents/Resources/"
 cp -R Resources/locales "$contents/Resources/"
 # The desktop panel draws agents by the same icons as the pages.

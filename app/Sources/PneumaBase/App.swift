@@ -1077,7 +1077,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   /// panel shows, in words), `drop-desk:<path>` (through the same code as a file dropped on the desktop
   /// panel), `capture-desk:<file>` (a picture of it), `desk-at:<x>,<y>` (its bottom-left corner there)
   /// `desk-size:<small|medium|large>` (as its context menu chooses the size), `desk-open:<path>` (a tile
-  /// opened in the panel as a click opens it), `desk-back` (as its back button), `desk-launch` (as its 在默认应用中打开) and `hover-desk:<path>|…`
+  /// opened in the panel as a click opens it), `desk-back` (as its back button), `desk-key:<left|right>` (that
+  /// arrow pressed on it), `desk-launch` (as its 在默认应用中打开) and `hover-desk:<path>|…`
   /// (files held over it; none when empty). `desk-place:<desktop|tray>` is the pin in its head, and
   /// `desk-keyed:<on|off>` stands for the desktop panel having the keyboard or not. `drop-desk` takes several paths the same way. The panel
   /// watches a clipboard of the check's own: `clip-text:<text>`, `clip-file:<path>|…` and
@@ -1139,6 +1140,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         case "desk-place": self.desk.model.onPlace?(rest == "desktop" ? .desktop : .tray)
         case "desk-open": self.desk.openForTest(rest)
         case "desk-back": self.desk.backForTest()
+        case "desk-key": self.desk.keyForTest(rest)
         case "desk-launch": self.desk.launchForTest()
         case "desk-paste": self.desk.pasteForTest()
         case "desk-save-clip": self.desk.saveClipForTest()
