@@ -415,6 +415,9 @@ final class DeskModel: ObservableObject {
   @Published var size: DeskSize = .medium {
     didSet { if size != oldValue { onSize?(size) } }
   }
+  /// The size the panel is drawn at: a step behind `size` while a row of tiles goes, so the menu bar
+  /// panel's window closes over the room only once the row has left it.
+  @Published var drawn: DeskSize?
   @Published private(set) var name = ""
   @Published private(set) var tiles: [DeskTile] = []
   @Published private(set) var lines: [DeskLine] = []
@@ -476,13 +479,16 @@ final class DeskModel: ObservableObject {
   /// The owner's picture as this machine's pages show it (设置 › 名称和头像), by its version; nil for the outline.
   @Published var ownerPicture: NSImage?
   private var ownerVersion: String?
-  /// The person at this machine, by their key, whose picture `ownerPicture` is.
+  /// The person at this machine, by their key, whose picture `ownerPicture` is, and the name they set.
   private var ownerId: String?
+  private var ownerName: String?
 
   /// The picture of a mark: the owner's, for the person at this machine (or a mark without a key).
   func picture(of mark: DeskMark) -> NSImage? {
-    mark.owner && (mark.id == nil || ownerId == nil || mark.id == ownerId) ? ownerPicture : nil
+    isMe(mark.id) ? ownerPicture : nil
   }
+
+  private func isMe(_ id: String?) -> Bool { id == nil || ownerId == nil || id == ownerId }
   private var loading = false
   private var again = false
   /// Where the pointer holds the panel while it is moved, from its bottom-left corner.
@@ -529,13 +535,21 @@ final class DeskModel: ObservableObject {
       if products.isEmpty, let marks = state["agentMarks"] as? [[String: Any]] {
         products = marks.compactMap { m in (m["product"] as? String).map { ($0, (m["names"] as? [String]) ?? []) } }
       }
-      ownerId = (state["owner"] as? [String: Any])?["id"] as? String
-      let version = (state["owner"] as? [String: Any])?["avatar"] as? String
+      let owner = state["owner"] as? [String: Any]
+      ownerId = owner?["id"] as? String
+      ownerName = owner?["name"] as? String
+      let version = owner?["avatar"] as? String
       if version != ownerVersion {
-        ownerVersion = version
-        var picture: NSImage?
-        if let version { picture = await fetch(address, "/api/owner-avatar", ["v": version]).flatMap(NSImage.init(data:)) }
-        ownerPicture = picture
+        // Kept only once its picture is read, so a failed read is tried again on the next load.
+        if let version {
+          if let picture = await fetch(address, "/api/owner-avatar", ["v": version]).flatMap(NSImage.init(data:)) {
+            ownerPicture = picture
+            ownerVersion = version
+          }
+        } else {
+          ownerPicture = nil
+          ownerVersion = nil
+        }
       }
     }
     guard let page = await get(address, "/api/view", ["view": "desk"]), page["outcome"] as? String == "shown" else { return }
@@ -1031,7 +1045,11 @@ final class DeskModel: ObservableObject {
   private func mark(_ actor: Any?, text: String?) -> DeskMark {
     guard let actor = actor as? [String: Any] else { return DeskMark(name: (actor as? String) ?? text ?? "", owner: false, agent: false, product: nil) }
     let name = actor["name"] as? String ?? text ?? ""
-    if actor["kind"] as? String == "owner" { return DeskMark(name: name, owner: true, agent: false, product: nil, id: actor["id"] as? String) }
+    if actor["kind"] as? String == "owner" {
+      let id = actor["id"] as? String
+      // The person at this machine by the name they set, as the pages name them.
+      return DeskMark(name: isMe(id) ? ownerName ?? name : name, owner: true, agent: false, product: nil, id: id)
+    }
     return DeskMark(name: text ?? name, owner: false, agent: true, product: product(of: name))
   }
 
@@ -1156,17 +1174,16 @@ struct DeskView: View {
   @State private var hovering = false
   /// How much the glass has swollen: a little, and back, each time the panel glints.
   @State private var swell: CGFloat = 1
-  /// The size the panel is drawn at, and how many of its tiles show. They follow the size chosen in two
-  /// steps, so a row of tiles never crosses the pane under it: growing, the room opens and then the row
-  /// forms in it; shrinking, the row goes and then the room closes.
-  @State private var drawn: DeskSize?
+  /// How many tiles show. With the size the panel is drawn at (`DeskModel.drawn`) it follows the size
+  /// chosen in two steps, so a row of tiles never crosses the pane under it: growing, the room opens and
+  /// then the row forms in it; shrinking, the row goes and then the room closes.
   @State private var tileCount: Int?
 
   /// The head's buttons: always in the menu bar panel; on the desktop while the pointer is on the panel or it has the keyboard.
   private var controlsShown: Bool { place == .tray || hovering || model.keyed }
 
   var body: some View {
-    let size = drawn ?? model.size
+    let size = model.drawn ?? model.size
     ZStack(alignment: .topTrailing) {
       Color.clear
       TimelineView(.everyMinute) { _ in
@@ -1206,23 +1223,25 @@ struct DeskView: View {
         .onHover { on in withAnimation(.easeOut(duration: 0.18)) { hovering = on } }
       }
     }
-    .onAppear { drawn = model.size }
+    .onAppear { model.drawn = model.size }
     .onChange(of: model.size) { old, new in
-      let grows = new.tiles > old.tiles, shrinks = new.tiles < old.tiles
+      // The tiles that show, which are fewer beside what was copied.
+      let shows = { (size: DeskSize) in model.clip == nil ? size.tiles : size.tilesBesideClip }
+      let grows = shows(new) > shows(old), shrinks = shows(new) < shows(old)
       if shrinks {
-        withAnimation(.easeOut(duration: 0.12)) { tileCount = new.tiles }
+        withAnimation(.easeOut(duration: 0.12)) { tileCount = shows(new) }
       } else {
         withAnimation(flow) {
-          drawn = new
-          if grows { tileCount = old.tiles }
+          model.drawn = new
+          if grows { tileCount = shows(old) }
         }
       }
       guard grows || shrinks else { return }
       Task {
         try? await Task.sleep(for: .seconds(shrinks ? 0.12 : 0.2))
-        guard model.size.tiles == new.tiles else { return }
+        guard shows(model.size) == shows(new) else { return }
         withAnimation(shrinks ? flow : .smooth(duration: 0.26)) {
-          drawn = model.size
+          model.drawn = model.size
           tileCount = nil
         }
       }
