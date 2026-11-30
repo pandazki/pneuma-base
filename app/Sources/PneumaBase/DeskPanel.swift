@@ -2185,7 +2185,7 @@ private func kindSymbol(_ tile: DeskTile) -> String {
 }
 
 /// The icons a plugin may give its kind (`PresentedKind.icon`), as symbols.
-private let KIND_SYMBOLS: [String: String] = ["link": "link", "globe": "globe", "folder": "folder", "package": "shippingbox", "file": "doc"]
+private let KIND_SYMBOLS: [String: String] = ["link": "link", "globe": "globe", "folder": "folder", "package": "shippingbox", "box": "shippingbox", "file": "doc"]
 
 private let ACT_ICONS: [String: String] = [
   "generated": "sparkles", "imported": "arrow.down.to.line", "changed": "pencil", "moved": "arrow.right", "archived": "archivebox",
