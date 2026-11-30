@@ -3,6 +3,7 @@ import AppKit
 import ImageIO
 import PDFKit
 import Quartz
+import QuickLookThumbnailing
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -12,7 +13,9 @@ import UniformTypeIdentifiers
 /// library's server: a table's rows as item tiles (each its Quick Look thumbnail, a site its
 /// index.html's), a feed's rows as lines. It comes in three sizes, chosen in its context menu; the
 /// pieces flow into their places, out of and into each other, as the size changes. Any part of it that
-/// is not a control or a tile moves it, and it opens where it was left. Files dropped on it go to the library;
+/// is not a control or a tile moves it, and it opens where it was left. Files dropped on it, or on the
+/// zone at its foot, go to the library; what was copied last shows faintly in that zone for a minute, and
+/// is added when it is clicked;
 /// a tile dragged out gives other applications a copy. A tile clicked opens in the panel, at its size: its
 /// glass grows over the others, which flow into it; from there it goes back, or on to the main window or
 /// its default application, and no further.
@@ -39,6 +42,17 @@ final class DeskPanel: NSObject, NSWindowDelegate {
   var chooseFiles: ((@escaping ([URL]) -> Void) -> Void)? {
     get { model.chooseFiles }
     set { model.chooseFiles = newValue }
+  }
+  /// What was copied, to add: the files as they are, or a link to a web address or a folder; the app
+  /// tells each one's place once it is added, or why it could not be.
+  var onClip: ((DeskClipSave, @escaping (Int, String?, String?) -> Void) -> Void)? {
+    get { model.onClip }
+    set { model.onClip = newValue }
+  }
+  /// The clipboard the panel watches: the system's, or with hooks one of the check's own.
+  var pasteboard: NSPasteboard {
+    get { model.pasteboard }
+    set { model.pasteboard = newValue }
   }
   /// Where files dropped now would go, as the panel says it while they are over it.
   var dropTarget: (() -> String)? {
@@ -89,11 +103,13 @@ final class DeskPanel: NSObject, NSWindowDelegate {
     panel.orderFrontRegardless()
     Log.line("desk: shown")
     model.reload()
+    model.watchClipboard()
   }
 
   func hide() {
     guard let panel, panel.isVisible else { return }
     panel.orderOut(nil)
+    model.stopWatching()
     Log.line("desk: hidden")
   }
 
@@ -136,6 +152,13 @@ final class DeskPanel: NSObject, NSWindowDelegate {
 
   func backForTest() { model.close() }
 
+  /// With hooks: ⌘V on the panel; a click on what was copied; how the system lets the app read the clipboard.
+  func pasteForTest() { model.pasted() }
+  func saveClipForTest() { model.saveClip() }
+  func accessForTest(_ word: String) {
+    model.access = DeskClipAccess(rawValue: word)
+  }
+
   /// With hooks: the open tile's 在默认应用中打开.
   func launchForTest() { if let tile = model.opened { model.launch(tile) } else { Log.line("desk: nothing open") } }
 
@@ -147,7 +170,8 @@ final class DeskPanel: NSObject, NSWindowDelegate {
   /// what is open in it.
   func textForTest(to file: URL) {
     let opened = model.opened.map { ["opened: \($0.path) · \(model.content?.word ?? "loading")"] } ?? []
-      + (model.incoming.map { ["incoming: \($0.phase) \($0.added)/\($0.files.count)"] } ?? [])
+      + (model.incoming.map { ["incoming: \($0.phase) \($0.added)/\($0.items.count)" + ($0.problem.map { " · \($0)" } ?? "")] } ?? [])
+      + (model.clip.map { ["clip: \($0.content.word) · \($0.content.said)"] } ?? [])
     let lines = [model.size.rawValue, model.name] + opened + model.tiles.map { "\($0.path) · \($0.mark.name) · \($0.origin)" } + model.lines.map { "\($0.mark.name) · \($0.act ?? "") · \($0.title)" }
     try? (lines.joined(separator: "\n") + "\n").write(to: file, atomically: true, encoding: .utf8)
     Log.line("text: wrote \(file.lastPathComponent)")
@@ -156,7 +180,7 @@ final class DeskPanel: NSObject, NSWindowDelegate {
   @available(macOS 26.0, *)
   private func makePanel() -> NSPanel {
     let frame = NSRect(origin: .zero, size: Self.room)
-    let panel = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    let panel = DeskWindow(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     panel.isOpaque = false
     panel.backgroundColor = .clear
     // The glass draws its own depth; a window shadow would not follow the pieces as they flow.
@@ -195,9 +219,9 @@ enum DeskSize: String, CaseIterable, Codable {
   var width: CGFloat { self == .large ? 560 : 360 }
   var height: CGFloat {
     switch self {
-    case .small: 268
-    case .medium: 560
-    case .large: 660
+    case .small: 300
+    case .medium: 600
+    case .large: 700
     }
   }
   var word: String {
@@ -211,10 +235,10 @@ enum DeskSize: String, CaseIterable, Codable {
   var tiles: Int { self == .small ? 3 : self == .medium ? 4 : 6 }
   var columns: Int { self == .medium ? 2 : 3 }
   /// How many lines of what happened it has.
-  var lines: Int { self == .small ? 2 : self == .medium ? 4 : 6 }
+  var lines: Int { self == .small ? 1 : self == .medium ? 4 : 5 }
   var thumbnail: CGFloat { self == .small ? 62 : self == .medium ? 92 : 116 }
-  /// The add button's diameter.
-  var well: CGFloat { self == .large ? 76 : 64 }
+  /// The height of the zone at its foot that takes files.
+  var zone: CGFloat { self == .small ? 44 : self == .medium ? 50 : 54 }
 }
 
 /// Who did something, as the panel draws them: an agent's product icon, its letters, or the owner.
@@ -251,6 +275,65 @@ struct DeskTile: Identifiable {
   }
 }
 
+/// What was copied last, as the panel shows it until it is added, set aside, or its minute has passed.
+struct DeskClip {
+  enum Content {
+    case text(String)
+    /// A web address: added as a link.
+    case web(URL)
+    /// A folder of this machine: added as a link.
+    case folder(URL)
+    /// Files of this machine: added as they are.
+    case files([URL])
+    /// A picture that is no file, such as a screenshot: added as a PNG.
+    case picture(NSImage, Data)
+    /// Not read: the system asks before the app reads the clipboard without being pasted into. What it
+    /// is, as far as the system tells without reading it: a file's type, or that it is a web address.
+    case unread(UTType?, web: Bool)
+
+    var word: String {
+      switch self {
+      case .text: "text"
+      case .web: "web"
+      case .folder: "folder"
+      case .files: "files"
+      case .picture: "picture"
+      case .unread: "unread"
+      }
+    }
+
+    /// What it is in a few words, as the panel writes it under it.
+    var said: String {
+      switch self {
+      case .text(let text): L("{0} 个字符", text.count)
+      case .web: L("网页链接")
+      case .folder: L("本机文件夹链接")
+      case .files(let urls): urls.count == 1 ? urls[0].lastPathComponent : L("{0} 项", urls.count)
+      case .picture(let image, _): "\(Int(image.size.width)) × \(Int(image.size.height))"
+      case .unread(let type, let web): web ? L("网址") : type?.localizedDescription ?? L("剪贴板内容")
+      }
+    }
+  }
+
+  /// The clipboard's change it is of.
+  let change: Int
+  let content: Content
+  /// When it is no longer shown, unless the pointer is on it.
+  var until: Date
+}
+
+/// How the system lets the app read the clipboard without a paste (`NSPasteboard.AccessBehavior`): it
+/// asks the owner each time, and lists the app in its settings once it has asked (`unasked` before);
+/// or the owner let it always, or never.
+enum DeskClipAccess: String { case unasked = "default", ask, allow, deny }
+
+/// What is added of what was copied: files as they are (`made` when the panel wrote them from the
+/// clipboard's text or picture), or a link to a web address or a folder, named.
+enum DeskClipSave {
+  case files([URL], made: Bool)
+  case link(String, name: String)
+}
+
 /// What a tile opened in the panel shows: drawn by the panel itself when it can be, else by Quick Look.
 enum DeskContent {
   case image(NSImage)
@@ -279,14 +362,30 @@ enum DeskContent {
   }
 }
 
-/// Files coming into the library through the panel: over it, then added one at a time, then added.
+/// Things coming into the library through the panel: files over it, or files or a link on their way
+/// in, added one at a time, then added.
 struct DeskIncoming {
   enum Phase { case over, adding, done }
 
+  /// One thing coming in, as the panel draws it: its name and its icon.
+  struct Item {
+    let name: String
+    let icon: NSImage
+    init(name: String, icon: NSImage) { self.name = name; self.icon = icon }
+    init(file: URL) { self.init(name: file.lastPathComponent, icon: NSWorkspace.shared.icon(forFile: file.path)) }
+  }
+
+  let items: [Item]
+  /// The files over the panel, when they are files.
   let files: [URL]
   var phase: Phase
-  /// Each file's place in the library once it is added, by its index; "" for one that could not be.
+  /// Each one's place in the library once it is added, by its index; "" for one that could not be.
   var placed: [Int: String] = [:]
+  /// Why the last that could not be added was not, when the app says.
+  var problem: String?
+
+  init(files: [URL], phase: Phase) { self.init(items: files.map(Item.init(file:)), files: files, phase: phase) }
+  init(items: [Item], files: [URL] = [], phase: Phase) { self.items = items; self.files = files; self.phase = phase }
 
   var added: Int { placed.values.filter { !$0.isEmpty }.count }
 
@@ -323,6 +422,9 @@ final class DeskModel: ObservableObject {
   @Published private(set) var images: [String: NSImage] = [:]
   /// Files over the panel or being added through it: while there are, they fill it.
   @Published private(set) var incoming: DeskIncoming?
+  /// What was copied last, while it is shown; a file's thumbnail, once it is made.
+  @Published private(set) var clip: DeskClip?
+  @Published private(set) var clipPicture: NSImage?
   /// The tile open in the panel, and what it shows once it is read.
   @Published private(set) var opened: DeskTile?
   @Published private(set) var content: DeskContent?
@@ -330,6 +432,10 @@ final class DeskModel: ObservableObject {
   var address: URL?
   var stale = false
   var onFiles: (([URL], @escaping (Int, String?) -> Void) -> Void)?
+  var onClip: ((DeskClipSave, @escaping (Int, String?, String?) -> Void) -> Void)?
+  var pasteboard = NSPasteboard.general
+  /// How the system lets the app read the clipboard; with hooks, as a check says.
+  var access: DeskClipAccess?
   var chooseFiles: ((@escaping ([URL]) -> Void) -> Void)?
   var dropTarget: (() -> String)?
   var onMessage: (([String: Any]) -> Void)?
@@ -359,6 +465,7 @@ final class DeskModel: ObservableObject {
 
   func clear() {
     close()
+    setClipAside()
     tiles = []
     lines = []
     images = [:]
@@ -522,6 +629,202 @@ final class DeskModel: ObservableObject {
     chooseFiles? { [weak self] files in self?.take(files) }
   }
 
+  // MARK: What was copied
+
+  /// The clipboard's change last seen, and the watch on it while the panel is on the desktop.
+  private var seenChange = 0
+  private var watching: Task<Void, Never>?
+  /// Whether the pointer is on what was copied: it stays while it is.
+  private var clipHeld = false
+  /// How long what was copied shows; how long it stays once the pointer leaves it after that.
+  private static let clipFor: TimeInterval = 60
+  private static let clipGrace: TimeInterval = 4
+  /// Items the apps that wrote them mark as not to be kept or shown: a password, something passing through.
+  private static let unkept: Set<NSPasteboard.PasteboardType> = [
+    NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"), NSPasteboard.PasteboardType("org.nspasteboard.TransientType"),
+    NSPasteboard.PasteboardType("org.nspasteboard.AutoGeneratedType"),
+  ]
+
+  /// Looks at the clipboard's change count, which reads nothing of it, a few times a second while the
+  /// panel is on the desktop. What was there before it was shown is not new.
+  func watchClipboard() {
+    guard watching == nil else { return }
+    seenChange = pasteboard.changeCount
+    watching = Task { [weak self] in
+      while !Task.isCancelled {
+        try? await Task.sleep(for: .milliseconds(700))
+        self?.tick()
+      }
+    }
+  }
+
+  func stopWatching() {
+    watching?.cancel()
+    watching = nil
+    setClipAside()
+  }
+
+  private func tick() {
+    let change = pasteboard.changeCount
+    if change != seenChange {
+      seenChange = change
+      // What was shown is no longer what is on the clipboard.
+      if clip != nil { setClipAside() }
+      // What this app copied, such as a path from its own page, is not news to the owner.
+      if hooks || NSWorkspace.shared.frontmostApplication != NSRunningApplication.current { Task { await copied(change, pasted: false) } }
+    }
+    if let clip, !clipHeld, Date() >= clip.until { setClipAside() }
+  }
+
+  /// ⌘V on the panel: what is on the clipboard now, shown for another minute. A paste the owner made
+  /// reads the clipboard without the system asking.
+  func pasted() {
+    seenChange = pasteboard.changeCount
+    Task { await copied(seenChange, pasted: true) }
+  }
+
+  /// Something new on the clipboard: read when the owner pasted it or lets the app read the clipboard;
+  /// else only what the system tells without reading it, and nothing when the owner refused.
+  private func copied(_ change: Int, pasted: Bool) async {
+    let content: DeskClip.Content?
+    if pasted || clipAccess == .allow {
+      content = read()
+    } else if clipAccess == .deny {
+      content = nil
+    } else {
+      content = await detected()
+    }
+    guard let content, change == pasteboard.changeCount, takesFiles else { return }
+    Log.line("desk: copied \(content.word)")
+    clipPicture = nil
+    clip = DeskClip(change: change, content: content, until: Date().addingTimeInterval(Self.clipFor))
+    if case .files(let urls) = content, let first = urls.first {
+      let picture = await Self.thumbnail(first)
+      if clip?.change == change { clipPicture = picture }
+    }
+  }
+
+  /// The clipboard's first item: files, a folder, a picture, a web address or text; nothing for an item
+  /// its app marks as private.
+  private func read() -> DeskClip.Content? {
+    let types = Set(pasteboard.types ?? [])
+    guard types.isDisjoint(with: Self.unkept) else { return nil }
+    if let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty {
+      let values = urls.count == 1 ? try? urls[0].resourceValues(forKeys: [.isDirectoryKey, .isPackageKey]) : nil
+      return values?.isDirectory == true && values?.isPackage != true ? .folder(urls[0]) : .files(urls)
+    }
+    if !types.isDisjoint(with: [.png, .tiff, NSPasteboard.PasteboardType(UTType.jpeg.identifier)]), let image = NSImage(pasteboard: pasteboard),
+      let tiff = image.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
+      return .picture(image, png)
+    }
+    guard let text = pasteboard.string(forType: .string), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+    let word = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    if !word.contains(where: \.isWhitespace), let url = URL(string: word), ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host != nil { return .web(url) }
+    return .text(text)
+  }
+
+  /// What the system tells of the clipboard without reading it, and without asking the owner.
+  private func detected() async -> DeskClip.Content? {
+    guard #available(macOS 15.4, *) else { return nil }
+    // The system's pasteboard object, asked from here alone.
+    nonisolated(unsafe) let board = pasteboard
+    let type = try? await board.detectedMetadata(for: [\.contentType]).contentType
+    guard type == nil else { return .unread(type, web: false) }
+    let patterns = try? await board.detectedPatterns(for: [\.probableWebURL])
+    return .unread(nil, web: patterns?.contains(\.probableWebURL) ?? false)
+  }
+
+  /// The pointer on what was copied, or off it: it stays while the pointer is on it, and a little after.
+  func holdClip(_ on: Bool) {
+    clipHeld = on
+    if !on, let clip, clip.until < Date().addingTimeInterval(Self.clipGrace) { self.clip?.until = Date().addingTimeInterval(Self.clipGrace) }
+  }
+
+  var clipAccess: DeskClipAccess {
+    if let access { return access }
+    guard #available(macOS 15.4, *) else { return .allow }
+    switch pasteboard.accessBehavior {
+    case .alwaysAllow: return .allow
+    case .alwaysDeny: return .deny
+    case .ask: return .ask
+    default: return .unasked
+    }
+  }
+
+  /// The system's settings, where the owner lets the app read the clipboard.
+  func allowClipboard() { onMessage?(["type": "paste-privacy"]) }
+
+  func setClipAside() {
+    clip = nil
+    clipPicture = nil
+    clipHeld = false
+  }
+
+  /// What was copied, added: files as they are, a folder or a web address as a link, text and a picture
+  /// as a file written from them. Not read yet, it is read now: the owner asked, and the system may ask them first.
+  func saveClip() {
+    guard let clip, takesFiles, clip.change == pasteboard.changeCount else { return setClipAside() }
+    var content = clip.content
+    if case .unread = content {
+      guard let read = read() else { return setClipAside() }
+      content = read
+    }
+    setClipAside()
+    close()
+    switch content {
+    case .files(let urls): bring(.files(urls, made: false), urls.map(DeskIncoming.Item.init(file:)))
+    case .folder(let url): bring(.link(url.path, name: url.lastPathComponent), [DeskIncoming.Item(name: "\(url.lastPathComponent).link", icon: NSWorkspace.shared.icon(forFile: url.path))])
+    case .web(let url):
+      let name = (url.host ?? "link").replacingOccurrences(of: "^www\\.", with: "", options: .regularExpression)
+      bring(.link(url.absoluteString, name: name), [DeskIncoming.Item(name: "\(name).link", icon: NSWorkspace.shared.icon(for: .internetLocation))])
+    case .text(let text): staged(Data(text.utf8), named: "\(Self.textName(text)).txt").map { bring(.files([$0], made: true), [DeskIncoming.Item(file: $0)]) }
+    case .picture(_, let png): staged(png, named: "\(L("粘贴的图片 {0}", Self.stamp.string(from: Date()))).png").map { bring(.files([$0], made: true), [DeskIncoming.Item(file: $0)]) }
+    case .unread: break
+    }
+  }
+
+  private func bring(_ save: DeskClipSave, _ items: [DeskIncoming.Item]) {
+    incoming = DeskIncoming(items: items, phase: .adding)
+    guard let onClip else { return finish() }
+    onClip(save) { [weak self] i, place, problem in self?.added(i, place, problem) }
+  }
+
+  /// The clipboard's text or picture as a file in a folder of its own under the system's temporary
+  /// folder, named as it will be in the library.
+  private func staged(_ data: Data, named name: String) -> URL? {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("PneumaBaseClip-\(UUID().uuidString)", isDirectory: true)
+    let file = folder.appendingPathComponent(name)
+    do {
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      try data.write(to: file)
+      return file
+    } catch {
+      Log.line("desk: clip not written: \(error.localizedDescription)")
+      return nil
+    }
+  }
+
+  /// Text's file name: its first line, short, without what a path cannot hold.
+  private static func textName(_ text: String) -> String {
+    let line = text.split(whereSeparator: \.isNewline).first.map(String.init)?.trimmingCharacters(in: .whitespaces) ?? ""
+    let cleaned = line.replacingOccurrences(of: "[/:\\\\]", with: " ", options: .regularExpression).replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+    let short = String(cleaned.prefix(30)).trimmingCharacters(in: .whitespaces.union(.punctuationCharacters))
+    return short.isEmpty ? L("粘贴的文字") : short
+  }
+
+  private static let stamp: DateFormatter = {
+    let f = DateFormatter()
+    f.locale = Locale(identifier: "en_US_POSIX")
+    f.dateFormat = "yyyy-MM-dd HH.mm.ss"
+    return f
+  }()
+
+  /// A file's picture as Quick Look makes it; nil when it has none, and its icon stands for it.
+  private static func thumbnail(_ file: URL) async -> NSImage? {
+    let request = QLThumbnailGenerator.Request(fileAt: file, size: CGSize(width: 520, height: 520), scale: 2, representationTypes: .thumbnail)
+    return try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request).nsImage
+  }
+
   // MARK: Files coming in
 
   /// Files over the panel, or none any more: while files are over it they show in it.
@@ -544,14 +847,15 @@ final class DeskModel: ObservableObject {
     close()
     incoming = DeskIncoming(files: files, phase: .adding)
     guard let onFiles else { return finish() }
-    onFiles(files) { [weak self] i, place in self?.added(i, place) }
+    onFiles(files) { [weak self] i, place in self?.added(i, place, nil) }
   }
 
-  private func added(_ i: Int, _ place: String?) {
+  private func added(_ i: Int, _ place: String?, _ problem: String?) {
     guard var incoming, incoming.phase == .adding else { return }
     incoming.placed[i] = place ?? ""
+    if place == nil, let problem { incoming.problem = problem }
     self.incoming = incoming
-    if incoming.placed.count == incoming.files.count { finish() }
+    if incoming.placed.count == incoming.items.count { finish() }
   }
 
   /// How long the panel says the files were added before it goes back.
@@ -655,8 +959,14 @@ final class DeskModel: ObservableObject {
   }
 }
 
-/// The panel's view: it takes drops, hands a tile's drag out to the system, and acts on the first click
-/// though the panel is never the key window.
+/// The panel's window: it takes the keyboard when it is clicked, so ⌘V reaches it, without making the
+/// app active.
+private final class DeskWindow: NSPanel {
+  override var canBecomeKey: Bool { true }
+}
+
+/// The panel's view: it takes drops and ⌘V, hands a tile's drag out to the system, and acts on the first
+/// click.
 final class DeskHost: NSHostingView<AnyView> {
   weak var model: DeskModel?
 
@@ -668,6 +978,16 @@ final class DeskHost: NSHostingView<AnyView> {
   @MainActor @preconcurrency required dynamic init?(coder: NSCoder) { nil }
 
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+  /// ⌘V while the panel has the keyboard, the app active or not: what is on the clipboard shows again.
+  override func performKeyEquivalent(with event: NSEvent) -> Bool {
+    guard event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command, event.charactersIgnoringModifiers == "v" else { return super.performKeyEquivalent(with: event) }
+    model?.pasted()
+    return true
+  }
+
+  /// 粘贴 in the app's menu while the panel has the keyboard.
+  @objc func paste(_ sender: Any?) { model?.pasted() }
 
   private func files(_ info: NSDraggingInfo) -> [URL] {
     info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
@@ -729,7 +1049,7 @@ struct DeskView: View {
                 .glassEffectID(opened.id, in: glass)
             } else {
               tilesPart(size)
-              bottom(size)
+              foot(size).frame(maxHeight: .infinity)
             }
           }
           .padding(pad)
@@ -744,6 +1064,7 @@ struct DeskView: View {
     .animation(flow, value: model.size)
     .animation(flow, value: model.opened?.id)
     .animation(flow, value: model.incoming?.phase)
+    .animation(flow, value: model.clip?.change)
   }
 
   @ViewBuilder private var menu: some View {
@@ -813,34 +1134,172 @@ struct DeskView: View {
     }
   }
 
-  @ViewBuilder private func bottom(_ size: DeskSize) -> some View {
-    HStack(alignment: .bottom, spacing: spacing) {
-      let shown = Array(model.lines.prefix(size.lines))
-      VStack(alignment: .leading, spacing: 9) {
-        if shown.isEmpty { Text(model.linesEmpty).font(.system(size: 12)).foregroundStyle(.secondary) }
-        ForEach(shown) { LineView(model: model, line: $0) }
+  /// The panel's foot: what happened, and under it the zone that takes files; what was copied last
+  /// takes all of it while it shows.
+  @ViewBuilder private func foot(_ size: DeskSize) -> some View {
+    if let clip = model.clip {
+      ClipView(model: model, clip: clip, target: model.dropTarget?() ?? "inbox/", compact: size == .small)
+        .frame(maxHeight: .infinity)
+        .glassEffectID("well", in: glass)
+        .transition(.opacity)
+    } else {
+      VStack(spacing: spacing) {
+        lines(size)
+        zone(size)
       }
-      .padding(14)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-      .glassEffectID("lines", in: glass)
-      well(size.well)
     }
   }
 
-  /// The add button: files dragged over the panel, or chosen with it, grow it into the box that shows them.
-  private func well(_ diameter: CGFloat) -> some View {
+  private func lines(_ size: DeskSize) -> some View {
+    let shown = Array(model.lines.prefix(size.lines))
+    return VStack(alignment: .leading, spacing: 9) {
+      if shown.isEmpty { Text(model.linesEmpty).font(.system(size: 12)).foregroundStyle(.secondary) }
+      ForEach(shown) { LineView(model: model, line: $0) }
+    }
+    .padding(14)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    .clipped()
+    .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    .glassEffectID("lines", in: glass)
+    .glassEffectTransition(.materialize)
+  }
+
+  /// The zone that takes files, across the foot: dropped on the panel, or chosen with it. Files held
+  /// over the panel, or added, grow it into the box that shows them.
+  private func zone(_ size: DeskSize) -> some View {
     Button { model.choose() } label: {
-      Image(systemName: "plus")
-        .font(.system(size: diameter * 0.34, weight: .medium))
-        .frame(width: diameter, height: diameter)
-        .contentShape(Circle())
-        .glassEffect(.clear.interactive(), in: Circle())
-        .glassEffectID("well", in: glass)
+      HStack(spacing: 8) {
+        Image(systemName: "plus").font(.system(size: 14, weight: .semibold))
+        Text(L("添加到 {0}", model.dropTarget?() ?? "inbox/")).font(.system(size: 12.5, weight: .medium)).lineLimit(1).truncationMode(.middle)
+      }
+      .foregroundStyle(.secondary)
+      .frame(maxWidth: .infinity)
+      .frame(height: size.zone)
+      .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+      .glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+      .glassEffectID("well", in: glass)
     }
     .buttonStyle(.plain)
     .help(L("添加到资料库"))
     .accessibilityLabel(L("添加到资料库"))
+  }
+}
+
+/// What was copied last, faint across the panel's foot until it is added: text as text, a web address or
+/// a folder as the link it becomes, files as their pictures or icons, a picture as itself. A click adds
+/// it; ⊕ chooses files instead, × sets it aside.
+@available(macOS 26.0, *)
+private struct ClipView: View {
+  @ObservedObject var model: DeskModel
+  let clip: DeskClip
+  let target: String
+  let compact: Bool
+  @State private var hovering = false
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      ghost
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .opacity(hovering ? 0.9 : 0.5)
+      HStack(spacing: 8) {
+        Text(clip.content.said).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+        Spacer(minLength: 6)
+        Label(L("保存"), systemImage: "square.and.arrow.down")
+          .font(.system(size: 11.5, weight: .semibold))
+          .padding(.horizontal, 10)
+          .padding(.vertical, 5)
+          .background(Color.accentColor.opacity(hovering ? 0.45 : 0.22), in: Capsule())
+      }
+    }
+    .padding(14)
+    .overlay(alignment: .topTrailing) {
+      HStack(spacing: 2) {
+        HeaderButton(symbol: "plus", help: L("添加到资料库")) { model.choose() }
+        HeaderButton(symbol: "xmark", help: L("关闭")) { model.setClipAside() }
+      }
+      .padding(10)
+    }
+    .overlay {
+      RoundedRectangle(cornerRadius: 18, style: .continuous)
+        .strokeBorder(style: StrokeStyle(lineWidth: 1.2, dash: [5, 4]))
+        .foregroundStyle(.secondary.opacity(hovering ? 0.7 : 0.4))
+        .padding(6)
+    }
+    .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+    .glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    .onHover { on in
+      withAnimation(.easeOut(duration: 0.15)) { hovering = on }
+      model.holdClip(on)
+    }
+    .onTapGesture { model.saveClip() }
+    .help(L("保存到 {0}", target))
+    .accessibilityElement(children: .contain)
+    .accessibilityAddTraits(.isButton)
+  }
+
+  @ViewBuilder private var ghost: some View {
+    switch clip.content {
+    case .text(let text):
+      Text(String(text.prefix(1600)))
+        .font(.system(size: compact ? 11.5 : 13))
+        .lineSpacing(3)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(.trailing, 56)
+        .mask(LinearGradient(stops: [.init(color: .black, location: 0.72), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+    case .web(let url):
+      linked(Image(systemName: "globe").font(.system(size: compact ? 26 : 38, weight: .light)), url.host ?? url.absoluteString, url.absoluteString)
+    case .folder(let url):
+      linked(Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().scaledToFit().frame(width: compact ? 40 : 64), url.lastPathComponent, url.path)
+    case .files(let urls) where urls.count == 1:
+      if let picture = model.clipPicture {
+        Image(nsImage: picture).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+      } else {
+        icon(NSWorkspace.shared.icon(forFile: urls[0].path))
+      }
+    case .files(let urls):
+      ZStack {
+        ForEach(Array(urls.prefix(3).enumerated().reversed()), id: \.offset) { i, file in
+          Image(nsImage: NSWorkspace.shared.icon(forFile: file.path)).resizable().frame(width: compact ? 44 : 64, height: compact ? 44 : 64)
+            .rotationEffect(.degrees(Double(i) * 9 - Double(min(urls.count, 3) - 1) * 4.5))
+            .offset(x: CGFloat(i) * 14 - CGFloat(min(urls.count, 3) - 1) * 7)
+        }
+      }
+    case .picture(let image, _):
+      Image(nsImage: image).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    case .unread(let type, let web):
+      VStack(spacing: 8) {
+        if web {
+          Image(systemName: "link").font(.system(size: compact ? 26 : 38, weight: .light))
+        } else if let type {
+          Image(nsImage: NSWorkspace.shared.icon(for: type)).resizable().scaledToFit().frame(width: compact ? 40 : 64)
+        } else {
+          Image(systemName: "doc.on.clipboard").font(.system(size: compact ? 26 : 38, weight: .light))
+        }
+        Text(L("未读取内容")).font(.system(size: 11.5)).foregroundStyle(.secondary)
+        if model.clipAccess == .ask, !compact {
+          Button(L("允许读取剪贴板")) { model.allowClipboard() }.buttonStyle(.link).font(.system(size: 11.5))
+        }
+      }
+    }
+  }
+
+  /// A web address or a folder, as the link it becomes: its picture with the link's mark, its name, where it points.
+  private func linked(_ picture: some View, _ name: String, _ target: String) -> some View {
+    HStack(spacing: 14) {
+      picture.overlay(alignment: .bottomTrailing) {
+        Image(systemName: "link.circle.fill").font(.system(size: compact ? 14 : 18)).symbolRenderingMode(.hierarchical).offset(x: 6, y: 4)
+      }
+      VStack(alignment: .leading, spacing: 4) {
+        Text(name).font(.system(size: compact ? 13 : 15, weight: .semibold)).lineLimit(1)
+        Text(target).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(compact ? 1 : 3).truncationMode(.middle)
+      }
+      Spacer(minLength: 0)
+    }
+    .padding(.trailing, 56)
+  }
+
+  private func icon(_ image: NSImage) -> some View {
+    Image(nsImage: image).resizable().scaledToFit().frame(maxWidth: compact ? 56 : 96, maxHeight: compact ? 56 : 96)
   }
 }
 
@@ -885,16 +1344,16 @@ private struct IncomingView: View {
   }
 
   private var name: String {
-    incoming.files.count == 1 ? incoming.files[0].lastPathComponent : L("{0} 项", incoming.files.count)
+    incoming.items.count == 1 ? incoming.items[0].name : L("{0} 项", incoming.items.count)
   }
 
   private var over: some View {
     VStack(spacing: 14) {
       ZStack {
-        ForEach(Array(incoming.files.prefix(3).enumerated().reversed()), id: \.offset) { i, file in
-          Image(nsImage: NSWorkspace.shared.icon(forFile: file.path)).resizable().frame(width: 58, height: 58)
-            .rotationEffect(.degrees(Double(i) * 9 - Double(min(incoming.files.count, 3) - 1) * 4.5))
-            .offset(x: CGFloat(i) * 14 - CGFloat(min(incoming.files.count, 3) - 1) * 7)
+        ForEach(Array(incoming.items.prefix(3).enumerated().reversed()), id: \.offset) { i, item in
+          Image(nsImage: item.icon).resizable().frame(width: 58, height: 58)
+            .rotationEffect(.degrees(Double(i) * 9 - Double(min(incoming.items.count, 3) - 1) * 4.5))
+            .offset(x: CGFloat(i) * 14 - CGFloat(min(incoming.items.count, 3) - 1) * 7)
             .shadow(color: .black.opacity(0.18), radius: 6, y: 3)
         }
       }
@@ -912,10 +1371,10 @@ private struct IncomingView: View {
       Text(L("正在添加到 {0}", target)).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
       ScrollView {
         VStack(alignment: .leading, spacing: 8) {
-          ForEach(Array(incoming.files.enumerated()), id: \.offset) { i, file in
+          ForEach(Array(incoming.items.enumerated()), id: \.offset) { i, item in
             HStack(spacing: 9) {
-              Image(nsImage: NSWorkspace.shared.icon(forFile: file.path)).resizable().frame(width: 22, height: 22)
-              Text(file.lastPathComponent).font(.system(size: 12, weight: .medium)).lineLimit(1).truncationMode(.middle)
+              Image(nsImage: item.icon).resizable().frame(width: 22, height: 22)
+              Text(item.name).font(.system(size: 12, weight: .medium)).lineLimit(1).truncationMode(.middle)
               Spacer(minLength: 6)
               mark(incoming.state(i))
             }
@@ -939,7 +1398,7 @@ private struct IncomingView: View {
   }
 
   private var done: some View {
-    let failed = incoming.files.count - incoming.added
+    let failed = incoming.items.count - incoming.added
     return VStack(spacing: 10) {
       DoneMark(added: incoming.added > 0)
       if incoming.added > 0 {
@@ -947,6 +1406,7 @@ private struct IncomingView: View {
           .font(.system(size: 12.5, weight: .semibold)).multilineTextAlignment(.center).lineLimit(2)
       }
       if failed > 0 { Text(L("{0} 项未能添加", failed)).font(.system(size: 11.5)).foregroundStyle(.secondary) }
+      if let problem = incoming.problem { Text(problem).font(.system(size: 11)).foregroundStyle(.secondary).multilineTextAlignment(.center).lineLimit(3) }
     }
   }
 }

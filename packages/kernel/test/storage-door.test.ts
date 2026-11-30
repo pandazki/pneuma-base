@@ -107,8 +107,9 @@ describe('the storage door', () => {
       ['Files.swift', /contentsOf: commandFile|atPath: run\.cwd|atPath: reveal|fm\.(createDirectory|contentsOfDirectory)\(at: dir|fm\.removeItem\(at: old\)|ofItemAtPath: file\.path|displayName\(atPath: \$0\.path\)|atPath: asked\.path|atPath: folder\.path/],
       // The app's catalogs in its bundle, and the machine's language file under $PNEUMA_BASE_HOME.
       ['Language.swift', /Data\(contentsOf: \$0\)|createDirectory\(at: config\.home/],
-      // The agents' icons in the app's bundle, which the desktop panel draws.
-      ['DeskPanel.swift', /Bundle\.main\.url\(forResource: product/],
+      // The agents' icons in the app's bundle, which the desktop panel draws; the folder under the
+      // system's temporary folder where it writes the clipboard's text or picture before it comes in.
+      ['DeskPanel.swift', /Bundle\.main\.url\(forResource: product|createDirectory\(at: folder, withIntermediateDirectories/],
       // The thumbnails' cache under $PNEUMA_BASE_HOME/app/cache; the library's files reach the system's thumbnail service by their fs.path.
       ['Thumbnails.swift', /at: root,|at: library,|removeItem\(at: entry\)|createDirectory\(at: dir|contentsOf: cached|ofItemAtPath: cached\.path/],
     ]
