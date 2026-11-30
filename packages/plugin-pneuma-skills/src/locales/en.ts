@@ -32,4 +32,6 @@ export default {
   "无法读取作品信息": "Work information unavailable",
   "全部原始文件（{0} 个）": "All original files ({0})",
   "作品文件": "Files in this work",
+  // site-tabs.ts
+  "站点": "Sites",
 } satisfies Catalog

@@ -1,0 +1,6 @@
+.view-tabs { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.view-tabs-label { flex: none; font-size: 12px; color: var(--ink-3); }
+.view-tabs-strip { display: flex; gap: 2px; position: relative; min-width: 0; max-width: 100%; padding: 3px; overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+.view-tabs-strip button { flex: none; max-width: 18em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 5px; padding: 4px 8px; color: var(--ink-2); font-size: 12px; }
+.view-tabs-strip button:hover { background: var(--wash); }
+.view-tabs-strip button[aria-selected=true] { background: var(--select); color: var(--ink-strong); font-weight: 600; }

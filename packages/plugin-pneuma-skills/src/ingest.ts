@@ -93,9 +93,11 @@ async function hasLegacyQuickBundle(ctx: PluginContext, folder: LibraryPath) {
   return false
 }
 
+const projectRoot = (session: SkillsSession) => resolve(session.workspace, '../../..')
+
 async function projectFolder(ctx: PluginContext, session: SkillsSession) {
   const quick = session.kind === 'quick'
-  const root = resolve(session.workspace, '../../..')
+  const root = projectRoot(session)
   const key = hash(quick ? 'pneuma-skills/quick' : root)
   const file = 'projects/' + key + '.json'
   const validate = (data: unknown) => {
@@ -109,7 +111,7 @@ async function projectFolder(ctx: PluginContext, session: SkillsSession) {
   return validate(await claim(ctx, file, name))
 }
 
-function binding(ctx: PluginContext, key: string) {
+export function binding(ctx: PluginContext, key: string) {
   return configFile(ctx, 'bindings/' + key + '.json', (data) => {
     if (typeof data !== 'string') throw new Error('Invalid Skills work binding')
     const path = parseLibraryPath(ctx.library.root, data)
@@ -119,7 +121,7 @@ function binding(ctx: PluginContext, key: string) {
 }
 
 // A small reverse lookup lets a renamed or archived bundle keep its original identity.
-function identity(ctx: PluginContext, path: LibraryPath) {
+export function identity(ctx: PluginContext, path: LibraryPath) {
   return configFile(ctx, 'places/' + hash(path) + '.json', (data) => {
     if (typeof data !== 'string' || !/^[0-9a-f]{64}$/.test(data)) throw new Error('Invalid Skills work identity')
     return data
@@ -148,6 +150,15 @@ export async function followMove(ctx: PluginContext, from: LibraryPath, to: Libr
       if (isFailure(removed) && removed.reason !== 'refused') throw new Error(file + ': ' + removed.reason)
     }
   }
+}
+
+// Site memberships use work identities so the usual binding continues to own moves and archives.
+async function rememberSite(ctx: PluginContext, session: SkillsSession, work: StagedWork) {
+  if (work.metadata.mode !== 'webcraft' || !work.metadata.files.some(file => /\.html?$/i.test(file))) return
+  const group = session.kind === 'project' ? 'project/' + hash(projectRoot(session)) : 'session/' + session.sessionKey
+  const records = ctx.tools.storage.records
+  const { rows } = await records.get('sites', [work.key])
+  if (rows[0]?.fields?.group !== group) await records.put({ sites: [{ key: work.key, fields: { group }, value: true }] })
 }
 
 /** The ordinary put pipeline owns the copy, immutable provenance, replaced bytes and plugin notifications. */
@@ -185,6 +196,7 @@ export async function collectWork(library: Library, home: string, session: Skill
     }
     if ((await provenanceVersion(ctx, origin.creationId))?.fingerprint === work.fingerprint) {
       if (!linked) await bind(ctx, work.key, path)
+      await rememberSite(ctx, session, work)
       return
     }
   }
@@ -195,5 +207,6 @@ export async function collectWork(library: Library, home: string, session: Skill
   })
   if (result.outcome !== 'accepted') throw new Error(path + ': ' + result.reason + ' (' + result.subject + ')')
   await bind(ctx, work.key, path)
+  await rememberSite(ctx, session, work)
   if (result.problems.length) throw new Error(result.problems.map((p) => p.plugin + ': ' + p.message).join(', '))
 }

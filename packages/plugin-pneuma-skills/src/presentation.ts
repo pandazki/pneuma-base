@@ -1,6 +1,7 @@
 import { isFailure, pageOfList, pagingOf, type Action, type Block, type LibraryPath, type Link, type Plugin, type PluginContext, type ViewAnswer } from '@pneuma-base/kernel'
 import { tr } from './tr.js'
 import { galleryItems } from './gallery.js'
+import { siteTabs } from './site-tabs.js'
 import { isWorkManifest, record, type WorkManifest } from './work-manifest.js'
 
 const SUFFIX = '.pneuma-skills'
@@ -136,6 +137,7 @@ async function workView(ctx: PluginContext, params: Record<string, string>, size
   const selected = params.file && work.files.includes(params.file) ? params.file : null
   const blocks: Block[] = [
     { kind: 'actions', head: true, actions: openActions(path, work) },
+    ...await siteTabs(ctx, path, work, 'main', peer => workAt(ctx, peer)),
     await workPreview(ctx, path, found, { kind: 'work', file: selected }),
     workInfo(work),
   ]
@@ -168,6 +170,7 @@ export const presentation = {
     const found = await workAt(ctx, path)
     if (!found) return null
     return { title: found.work.title, actions: openActions(path, found.work), blocks: [
+      ...await siteTabs(ctx, path, found.work, 'panel', peer => workAt(ctx, peer)),
       await workPreview(ctx, path, found, { kind: 'panel' }),
       workInfo(found.work),
     ] }

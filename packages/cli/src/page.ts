@@ -264,6 +264,8 @@ function blockLines(block: Block, commands: readonly OwnerCommandInfo[], depth: 
       return [...block.groups.flatMap((g) => groupLines(g, commands, indent)), ...pageLines(block.page, indent)]
     case 'stats':
       return block.stats.map((s) => (s.note === null ? tr`${indent}${s.label}：${s.value}` : tr`${indent}${s.label}：${s.value}（${s.note}）`))
+    case 'view-tabs':
+      return [indent + block.label, ...block.tabs.map(tab => `${more}${tab.key === block.selected ? '● ' : ''}${tab.label} → ${linkCommand(tab.link)}`)]
     case 'tree':
       return [tr`${indent}文件夹（--${block.param}）：`, ...treeLines(block.nodes, block, req, more)]
     case 'asks':

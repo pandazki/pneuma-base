@@ -20,6 +20,7 @@ import { ViewIcon } from './icons'
 import { cellFont, extras, fitColumns, naturalColumns, textRoom, textWidth } from './measure'
 import { DropView, StepsView } from './steps'
 import { MediaGallery } from './pieces/media-gallery'
+import { ViewTabs } from './pieces/view-tabs'
 import { WebPreview } from './pieces/web-preview'
 import { FilePreview } from './preview'
 import { localMoments } from './time'
@@ -544,6 +545,8 @@ export function BlockView({ block }: { block: Block }) {
       return <FeedView block={block} />
     case 'stats':
       return <StatsView block={block} />
+    case 'view-tabs':
+      return <ViewTabs block={block} />
     case 'tree':
       return <TreeView block={block} />
     case 'asks':

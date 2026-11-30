@@ -1132,6 +1132,7 @@ export type Block =
   | { kind: 'custom'; entry: string; height: number; text: string; data: unknown; actions: Record<string, Action>; plugin?: PluginName }
   | { kind: 'feed'; groups: FeedGroup[]; empty: string; page?: Paging }
   | { kind: 'stats'; stats: Stat[] }
+  | { kind: 'view-tabs'; label: string; selected: string; tabs: { key: string; label: string; link: Link }[] }
   | { kind: 'tree'; param: string; selected: string; nodes: TreeNode[] }
   | { kind: 'asks'; asks: Ask[]; empty: string }
   | { kind: 'steps'; steps: Step[] }
