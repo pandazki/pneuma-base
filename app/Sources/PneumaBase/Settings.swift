@@ -178,6 +178,8 @@ private func tilde(_ path: String) -> String { (path as NSString).abbreviatingWi
 
 struct SettingsView: View {
   @ObservedObject var model: MachineSettings
+  @ObservedObject var clipboard: ClipboardAccess
+  let guide: () -> Void
 
   var body: some View {
     Form {
@@ -198,6 +200,15 @@ struct SettingsView: View {
         Toggle(L("在桌面上显示面板"), isOn: $model.desk)
           .disabled(!DeskPanel.supported)
         note(DeskPanel.supported ? L("桌面上显示最新条目和最近动态，位于所有窗口之下。拖到面板上的文件记为我导入；条目可拖出为副本。面板有大、中、小三种尺寸，在右键菜单中选择。") : L("需要 macOS 26 或更高版本。"))
+        if model.desk && DeskPanel.supported {
+          LabeledContent(L("读取剪贴板")) {
+            HStack(spacing: 10) {
+              Text(clipboard.word).foregroundStyle(.secondary)
+              if clipboard.effective != .allow { Button(L("允许…"), action: guide) }
+            }
+          }
+          note(L("允许后，其他应用复制的内容自动显示在桌面面板底部。"))
+        }
       }
       Section {
         Toggle(L("安装命令行工具"), isOn: Binding(get: { model.link != nil }, set: { on in
@@ -250,16 +261,21 @@ struct SettingsView: View {
 final class SettingsWindow: NSObject, NSWindowDelegate {
   private var window: NSWindow?
   let model: MachineSettings
+  let clipboard: ClipboardAccess
   var onClose: (() -> Void)?
+  /// 允许…: the guide to reading the clipboard.
+  var onGuide: (() -> Void)?
 
-  init(model: MachineSettings) {
+  init(model: MachineSettings, clipboard: ClipboardAccess) {
     self.model = model
+    self.clipboard = clipboard
   }
 
   var isOpen: Bool { window?.isVisible ?? false }
 
   func show() {
     model.refresh()
+    clipboard.refresh()
     let window = self.window ?? make()
     NSApp.setActivationPolicy(.regular)
     if !window.isVisible { window.center() }
@@ -274,7 +290,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
   func retitle() { window?.title = L("设置") }
 
   private func make() -> NSWindow {
-    let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
+    let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model, clipboard: clipboard, guide: { [weak self] in self?.onGuide?() })))
     window.styleMask = [.titled, .closable]
     window.title = L("设置")
     window.isReleasedWhenClosed = false

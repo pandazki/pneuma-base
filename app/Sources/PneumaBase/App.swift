@@ -16,6 +16,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   private lazy var desk = DeskPanel(config: config)
   private let welcome = WelcomeWindow()
   private var settings: SettingsWindow?
+  /// Whether the app may read the system's clipboard, and the window that leads the owner to let it.
+  private let clipboard = ClipboardAccess()
+  private lazy var guide = ClipboardGuide(access: clipboard)
   private var server: Server?
   private var watcher: Watcher?
   /// How many things wait for the owner in the current library: the dot on the icon.
@@ -90,6 +93,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
       Log.line("desk: size \(size.rawValue)")
     }
     desk.hooks = Config.hooksName != nil
+    // A check's own clipboard is always readable; the system's as the owner lets the app read it.
+    if Config.hooksName == nil { desk.readable = { [clipboard] in clipboard.effective } }
+    guide.onAsk = { [weak self] in self?.askClipboard() }
+    guide.onSettings = { [weak self] in _ = self?.files.handle(["type": "paste-privacy"]) }
+    guide.onReopen = { [weak self] in self?.reopenApp() }
+    guide.onLater = { [weak self] in
+      guard let self else { return }
+      self.prefs.clipboardGuideLater = true
+      self.prefs.save(self.config)
+      Log.line("clipboard guide: later")
+    }
+    guide.onClose = { [weak self] in
+      guard let self, !self.window.isOpen, !self.welcome.isOpen, self.settings?.isOpen != true else { return }
+      NSApp.setActivationPolicy(.accessory)
+    }
     welcome.onChoose = { [weak self] choice in self?.chooseFolder(in: choice) }
     welcome.onInstallOther = { [weak self] in self?.installOther() }
     welcome.onClose = { [weak self] in if self?.window.isOpen == false { NSApp.setActivationPolicy(.accessory) } }
@@ -102,6 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     Task {
       await switchTo(current)
       if !hasLibrary { await showWelcome() } else if CommandLine.arguments.contains("--open") { openWindow() }
+      if hasLibrary, prefs.clipboardGuideLater != true { guideClipboard() }
     }
   }
 
@@ -143,15 +162,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
       self.prefs.save(self.config)
       self.placeDesk()
       Log.line("app: desktop panel \(on ? "on" : "off")")
+      if on { self.guideClipboard() }
     }
     model.onLink = { [weak self] link in
       guard let self else { return }
       self.prefs.pathLink = link
       self.prefs.save(self.config)
     }
-    let window = SettingsWindow(model: model)
+    let window = SettingsWindow(model: model, clipboard: clipboard)
+    window.onGuide = { [weak self] in self?.guide.show() }
     window.onClose = { [weak self] in
-      guard let self, !self.window.isOpen, !self.welcome.isOpen else { return }
+      guard let self, !self.window.isOpen, !self.welcome.isOpen, !self.guide.isOpen else { return }
       NSApp.setActivationPolicy(.accessory)
     }
     settings = window
@@ -669,6 +690,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
       openWindow()
       if let link = body["link"] as? [String: Any] { window.follow(link: link) }
     case "waiting": if let count = body["count"] as? Int { setWaiting(count) }
+    case "clipboard-guide": guide.show()
     case "panel-menu": showPanelMenu(at: CGPoint(x: (body["x"] as? NSNumber)?.doubleValue ?? 0, y: (body["y"] as? NSNumber)?.doubleValue ?? 0))
     case "machine":
       settings?.model.refresh()
@@ -810,6 +832,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   }
 
   @objc private func toggleDesk() { settings?.model.desk.toggle() }
+
+  /// The guide to reading the clipboard, while the desktop panel, which reads it, is on and the system
+  /// does not let the app read it yet (or only once the app opens again).
+  private func guideClipboard() {
+    clipboard.refresh()
+    guard prefs.desk == true, DeskPanel.supported, clipboard.effective != .allow, !guide.isOpen else { return }
+    guide.show()
+  }
+
+  /// Reads the system's clipboard once, so the system asks the owner and lists the app in its settings.
+  private func askClipboard() {
+    if Config.hooksName != nil { return Log.line("clipboard guide: asked (with hooks only logged)") }
+    let read = NSPasteboard.general.pasteboardItems?.first.flatMap { item in item.types.first.flatMap { item.data(forType: $0) } }
+    Log.line("clipboard guide: asked, \(read == nil ? "nothing read" : "read")")
+  }
+
+  /// Quits, and opens the app again once it is gone: a change in System Settings takes effect then.
+  private func reopenApp() {
+    if Config.hooksName != nil { return Log.line("app: reopen (with hooks only logged)") }
+    let reopen = Process()
+    reopen.executableURL = URL(fileURLWithPath: "/bin/sh")
+    reopen.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; /usr/bin/open \"$0\"", Bundle.main.bundlePath, String(getpid())]
+    try? reopen.run()
+    Log.line("app: reopening")
+    NSApp.terminate(nil)
+  }
 
   /// The desktop panel is on the desktop while the owner wants it there and a library is open.
   private func placeDesk() {
@@ -1001,7 +1049,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   /// watches a clipboard of the check's own: `clip-text:<text>`, `clip-file:<path>|…` and
   /// `clip-picture:<image file>` copy onto it, `clip-access:<default|ask|allow|deny>` stands for how
   /// the system lets the app read it, `desk-paste` is ⌘V on the panel and `desk-save-clip` a click on
-  /// what was copied.
+  /// what was copied. For the guide to reading the clipboard, `clip-access:<now>[,<at launch>]` also
+  /// stands for what the system says now and said when the app opened; `clipboard-guide` shows the
+  /// guide, `text-guide:<file>` (its steps in words) and `capture-guide:<file>` read it, and
+  /// `guide-ask` and `guide-later` press its buttons.
   /// With hooks, acts that reach outside the app (opening, revealing, the pasteboard, a terminal) are
   /// only logged, as `opener: …`.
   private func listenForTestCommands() {
@@ -1056,7 +1107,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         case "desk-launch": self.desk.launchForTest()
         case "desk-paste": self.desk.pasteForTest()
         case "desk-save-clip": self.desk.saveClipForTest()
-        case "clip-access": self.desk.accessForTest(rest)
+        case "clip-access":
+          let words = rest.split(separator: ",").map(String.init)
+          self.desk.accessForTest(words.first ?? "")
+          self.clipboard.pretendForTest(now: words.first.flatMap(DeskClipAccess.init(rawValue:)), atLaunch: words.dropFirst().first.flatMap(DeskClipAccess.init(rawValue:)))
+        case "clipboard-guide": self.guide.show()
+        case "text-guide": try? self.guide.textForTest.write(to: file, atomically: true, encoding: .utf8)
+        case "capture-guide": captureWindow(self.guide.windowForTest, to: file)
+        case "guide-ask": self.guide.ask()
+        case "guide-later": self.guide.later()
         case "clip-text":
           self.desk.pasteboard.clearContents()
           self.desk.pasteboard.setString(rest, forType: .string)
