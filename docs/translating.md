@@ -11,6 +11,8 @@
 
 不是文字的中文（别的文件要替换的标记 `{{授权的名字}}` 这类）列在 `scripts/i18n.mjs` 的 `DATA` 里。
 
+读键、读写目录、查漏译的是 sdk 测试工具里的 `packages/sdk/src/testkit/languages.ts`；`scripts/i18n.mjs` 只多管产品自己的事（各个单元、Mac 应用的 Swift、包 `tr` 的改写和 `tr` 外的中文）。第三方插件用同一份代码：`npm run i18n` 和符合性检查的 `languages`，见 `PLUGINS.md`「三种语言」。
+
 ## 占位符和数
 
 - `{0}`、`{1}` …… 是代码插进来的值。译文要有源文的每一个，不能多；顺序按译文的语言排。

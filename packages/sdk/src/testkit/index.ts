@@ -4,4 +4,5 @@
 // the command line `$PNEUMA_BASE_CLI` names.
 export { sandbox, type Handler, type Sandbox, type SandboxOptions, type Viewer } from './sandbox.js'
 export { findCli, type CallOptions, type Result } from './run.js'
+export { projectLanguages, projectProblems, syncProject } from './languages.js'
 export { conformance, examplesOf, CHECKS, RULES, type CheckName, type CheckResult, type ConformanceOptions, type Report, type SetupContext, type Subject } from './conformance.js'

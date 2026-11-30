@@ -5,16 +5,43 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import type { Action, Block, ViewResult } from '@pneuma-base/sdk'
+import { LOCALE, type Action, type Block, type ViewResult } from '@pneuma-base/sdk'
 import { sandbox, type Sandbox } from '@pneuma-base/sdk/testkit'
-import plugin, { byActor, counted, DAYS, days, parseActivity, parseClear } from '../src/index.ts'
+import plugin, { byActor, counted, dayLabel, DAYS, days, parseActivity, parseClear } from '../src/index.ts'
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url))
 const PAGE = `${plugin.name}.heat`
 let sb: Sandbox
 
+// What pulse says in the language this test runs in (PNEUMA_BASE_LANG, else the machine's). The sandbox
+// is told the same language, so its calls and its viewer speak it too.
+const lang = { PNEUMA_BASE_LANG: LOCALE }
+const says = {
+  zh: {
+    me: '我',
+    subtitle: (n: number) => `最近 30 天 ${n} 次`,
+    tip: (day: string, n: number) => `${day}：${n} 次`,
+    text: (day: string, n: number) => `最近 30 天的添加和归档：${n} 次，活跃天数：1。最活跃的一天：${day}，${n} 次。\n每日（按本机时区）：`,
+    cleared: (n: number) => `已清空 ${n} 条活动记录，此后的活动从现在开始计算。`,
+  },
+  ja: {
+    me: '自分',
+    subtitle: (n: number) => `直近 30 日間で ${n} 回`,
+    tip: (day: string, n: number) => `${day}：${n} 回`,
+    text: (day: string, n: number) => `直近 30 日間の追加とアーカイブ：${n} 回、活動のあった日数：1。最も多い日：${day}、${n} 回。\n日別（このマシンのタイムゾーン）：`,
+    cleared: (n: number) => `${n} 件の活動記録を消去しました。以降の活動は今から数えます。`,
+  },
+  en: {
+    me: 'Me',
+    subtitle: (n: number) => `${n} ${n === 1 ? 'add or archive' : 'adds and archives'} in the last 30 days`,
+    tip: (day: string, n: number) => `${day}: ${n} ${n === 1 ? 'add or archive' : 'adds and archives'}`,
+    text: (day: string, n: number) => `Adds and archives in the last 30 days: ${n}, on 1 active day. Busiest day: ${day}, ${n} times.\nPer day (this machine's time zone):`,
+    cleared: (n: number) => `Cleared ${n} activity records; counting starts again from now.`,
+  },
+}[LOCALE]
+
 before(async () => {
-  sb = await sandbox({ plugins: [dist] })
+  sb = await sandbox({ plugins: [dist], env: lang })
 })
 after(() => sb.cleanup())
 
@@ -22,9 +49,9 @@ const env = (at: string, name = 'a', kind: 'agent' | 'owner' = 'agent') => ({ id
 
 test('stored lines that are not records say why', () => {
   assert.deepEqual(parseActivity({ what: 'put', path: 'a.md' }), { what: 'put', path: 'a.md' })
-  assert.equal(parseActivity({ what: 'move', path: 'a.md' }), '不是有效的活动记录')
+  assert.equal(typeof parseActivity({ what: 'move', path: 'a.md' }), 'string')
   assert.deepEqual(parseClear({ cleared: true }), { cleared: true })
-  assert.equal(parseClear({}), '不是有效的清空记录')
+  assert.equal(typeof parseClear({}), 'string')
 })
 
 test('a clear hides everything at or before it, also records synced in later', () => {
@@ -43,7 +70,7 @@ test('the grid has 30 local days ending today, and counts per day', () => {
   assert.equal(grid.reduce((n, d) => n + d.count, 0), 2)
 })
 
-test('actors are counted apart, the owner shown as 我, most active first', () => {
+test('actors are counted apart, the owner shown as me, most active first', () => {
   const rows = byActor([
     { ...env('2026-11-01T00:00:00.000Z', 'codex'), what: 'put', path: 'a' },
     { ...env('2026-11-02T00:00:00.000Z', 'claude-code'), what: 'put', path: 'b' },
@@ -52,7 +79,7 @@ test('actors are counted apart, the owner shown as 我, most active first', () =
   ])
   assert.deepEqual(
     rows.map((r) => [r.name, r.total, r.put, r.archive]),
-    [['claude-code', 2, 1, 1], ['codex', 1, 1, 0], ['我', 1, 1, 0]],
+    [['claude-code', 2, 1, 1], ['codex', 1, 1, 0], [says.me, 1, 1, 0]],
   )
 })
 
@@ -89,16 +116,16 @@ test('puts and archives are counted per actor; moves and taking back are not', a
   await ok(sb.agent('claude-code', 's1', ['put', 'notes/b.md', '--to', 'notes/b2.md']))
 
   const shown = await page()
-  assert.equal(shown.subtitle, `最近 ${DAYS} 天 4 次`)
+  assert.equal(shown.subtitle, says.subtitle(4))
   const heat = find(shown.blocks, 'custom')
   assert.ok(heat)
-  const data = heat.data as { days: { count: number }[]; total: number }
+  const data = heat.data as { days: { day: string; count: number; tip: string }[]; total: number }
   assert.equal(data.days.length, DAYS)
   assert.equal(data.days.at(-1)!.count, 4)
   // The same days in words, for the command line and screen readers: the total, the active days, the busiest, each day's count.
-  const today = (data.days.at(-1) as unknown as { day: string }).day
-  const label = `${Number(today.slice(5, 7))} 月 ${Number(today.slice(8))} 日`
-  assert.equal(heat.text, `最近 ${DAYS} 天的添加和归档：4 次，活跃天数：1。最活跃的一天：${label}，4 次。\n每日（按本机时区）：${label} 4 次`)
+  const today = dayLabel(data.days.at(-1)!.day)
+  assert.equal(data.days.at(-1)!.tip, says.tip(today, 4))
+  assert.equal(heat.text, `${says.text(today, 4)}\n${says.tip(today, 4)}`)
   const table = find(shown.blocks, 'table')
   assert.deepEqual(
     table?.rows.map((r) => [r.cells.who!.text, r.cells.total!.text, r.cells.put!.text, r.cells.archive!.text]),
@@ -119,7 +146,7 @@ test('clearing is destructive: refused for an agent and without confirmation, do
   const unconfirmed = await sb.owner([plugin.name, 'clear', '--json'])
   assert.equal(unconfirmed.code, 2)
   assert.equal(unconfirmed.json.reason, 'not-confirmed')
-  assert.equal((await page()).subtitle, `最近 ${DAYS} 天 4 次`)
+  assert.equal((await page()).subtitle, says.subtitle(4))
 
   const actions = find((await page()).blocks, 'actions')
   const clear = actions?.actions.find((a) => a.call.face === 'owner' && a.call.command === `${plugin.name} clear`) as Action
@@ -129,19 +156,19 @@ test('clearing is destructive: refused for an agent and without confirmation, do
   const pressed = await viewer.act(clear)
   await viewer.stop()
   assert.equal(pressed.result.outcome, 'done', pressed.text)
-  assert.equal(pressed.result.text, '已清空 4 条活动记录，此后的活动从现在开始计算。')
+  assert.equal(pressed.result.text, says.cleared(4))
 
   const after = await page()
-  assert.equal(after.subtitle, `最近 ${DAYS} 天 0 次`)
+  assert.equal(after.subtitle, says.subtitle(0))
   assert.equal(find(after.blocks, 'table')?.rows.length, 0)
 
   const put = await sb.agent('codex', 's3', ['put', '-', '--to', 'notes/d.md', '--generated'], { input: '# d\n' })
   assert.equal(put.code, 0, put.stderr)
-  assert.equal((await page()).subtitle, `最近 ${DAYS} 天 1 次`)
+  assert.equal((await page()).subtitle, says.subtitle(1))
 })
 
 test('records an earlier version wrote in activity/ still count, beside the ones in the record place', async () => {
-  const own = await sandbox({ plugins: [dist] })
+  const own = await sandbox({ plugins: [dist], env: lang })
   try {
     const dir = join(own.library, '.pneuma-base', plugin.name, 'activity')
     mkdirSync(dir, { recursive: true })
@@ -152,7 +179,7 @@ test('records an earlier version wrote in activity/ still count, beside the ones
     const viewer = await own.viewer()
     const shown = (await viewer.view(PAGE)) as Shown
     await viewer.stop()
-    assert.equal(shown.subtitle, `最近 ${DAYS} 天 2 次`)
+    assert.equal(shown.subtitle, says.subtitle(2))
     assert.deepEqual(find(shown.blocks, 'table')?.rows.map((r) => r.cells.who!.text).sort(), ['claude-code', 'codex'])
   } finally {
     await own.cleanup()

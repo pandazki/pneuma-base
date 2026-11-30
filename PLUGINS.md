@@ -104,8 +104,8 @@ pneuma-base @{{授权的名字}} say marks notes/plan.md "第三节的数字尚�
 标记只是一条说明，不修改条目本身。`pneuma-base @{{授权的名字}} marks list --path notes/plan.md` 列出该条目的标记；删除或处理标记需告知所有者。
 ````
 
-- 认知段必须以 `## <功能>：<用法>` 开头，中间是全角冒号（检查：`cognition`）。agent 扫标题就知道启用了什么。
-- 标题后的第一句必须是「此资料库已启用**<title>**插件。」（检查：`cognition`）；日文的认知段是「このライブラリでは**<title>**プラグインが有効です。」，英文的是「This library has the **<title>** plugin enabled.」。认知段用哪种语言写由插件定，检查三种都认。停用插件时，检查靠这一句确认它已经不在说明里。
+- 认知段必须以 `## <功能>：<用法>` 开头，中间是全角冒号，英文的认知段用半角的 `:`（检查：`cognition`）。agent 扫标题就知道启用了什么。
+- 标题后的第一句必须是「此资料库已启用**<title>**插件。」（检查：`cognition`）；日文的认知段是「このライブラリでは**<title>**プラグインが有効です。」，英文的是「This library has the **<title>** plugin enabled.」。`<title>` 是 `cognition.title` 在那种语言里的样子，经 `tr` 译过的就是译文。认知段用哪种语言写由插件定，检查三种都认。停用插件时，检查靠这一句确认它已经不在说明里。
 - 命令示例必须写成 `pneuma-base @{{授权的名字}} …`，只用 `{{授权的名字}}` 这一个占位（检查：`cognition`）。拼说明时它换成 `<授权名称>`，agent 的技能文件告诉它自己的授权名；一个授权名同时定下是哪个资料库、是谁。别的 `{{…}}` 原样留下。
 - 每条命令示例在新资料库上做完测试准备之后，必须照原样能跑，退出码是 0（检查：`examples`）。示例是 `sh` 代码块的每一行，和正文里不带别的 `<…>` 占位的 `` `pneuma-base @…` ``。
 - 认知段不得重复内核管的规矩，不得写 `--include-archived`、「在外部写好」和「在库外写好」（检查：`cognition`）。内核的那几段已经说了，说两遍会说岔。
@@ -985,7 +985,7 @@ export default definePlugin({ contract: CONTRACT, name: pluginName('copy'), cogn
 
 | 页得到的 | 是什么 |
 | --- | --- |
-| `pneuma.onData(回调)` | 回调收到 `(data, { scheme, actions })`：块的 `data`；配色 `light` 或 `dark`；块的动作，按名字，每个只有 `label`、`tone`、`inputs`，没有 `call`。现在调一次，之后每次重取视图、换配色再调。`onData<T>` 给 `data` 定类型。关于看页的人，页从界面只知道配色；时区和语言取浏览器自己的，比如 `Intl.DateTimeFormat().resolvedOptions().timeZone` |
+| `pneuma.onData(回调)` | 回调收到 `(data, { scheme, lang, actions })`：块的 `data`；配色 `light` 或 `dark`；产品说的语言 `zh`、`ja` 或 `en`（页的 `<html lang>` 也设成它）；块的动作，按名字，每个只有 `label`、`tone`、`inputs`，没有 `call`。现在调一次，之后每次重取视图、换配色再调。`onData<T>` 给 `data` 定类型。时区取浏览器自己的，比如 `Intl.DateTimeFormat().resolvedOptions().timeZone` |
 | `pneuma.run(名字, 值)` | 要界面做块里叫这个名字的动作，`值` 按输入名填它的表单（只取动作声明了的输入） |
 | `pneuma.open(链接)` | 打开一个 `Link`，或在新标签页打开一个 http 或 https 地址的字符串 |
 | 高度 | `frame.js` 在内容高度变了时报给界面，页不用设置自己的高度 |
@@ -1209,7 +1209,7 @@ ls ../site/src
 | agent 面上做的事，所有者必须撤得回 | 底线是 agent 造不成破坏性的改动。比如部署插件对目标只取消发布、不清除，再发布就回来 | 查不了 |
 | 对外的动作和替所有者做的决定只给所有者：这样的命令声明 `ownerOnly` | 对外发布、设置目标这类事所有者决定；内核的门在 agent 的会话里拒绝 | 查不了 |
 | 给 agent 的失败要说清是谁的问题、要不要重做、该告诉谁 | agent 照字面做：「添加已成功，无需重试；请告知所有者」 | 查不了 |
-| 给人和 agent 看的文字用中文，不设定所有者的性别 | 说明、答复、界面都是中文；所有者可以是任何人 | 查不了 |
+| 给人和 agent 看的文字照下面「文字」一节写，并译成另外两种语言；不设定所有者的性别 | 说明、答复、界面跟着产品说中文、日文或英文；所有者可以是任何人 | 译文齐不齐（检查：`languages`）；措辞查不了 |
 | 拒绝理由用英文短词，小写、连字符 | 程序和测试比对理由，人读 `text` | 查不了 |
 | 记录只追加事实，不改写已有的；配置整份替换；只有破坏性的所有者命令删记录 | 几个写入者和同步不丢东西；所有者总能丢掉数据 | （检查：`writes`） |
 | 密钥不进资料库 | 资料库会被同步、给别的 agent 看 | 查不了 |
@@ -1244,22 +1244,88 @@ ls ../site/src
 
 ### 三种语言
 
-产品说简体中文、日本語、English，一个进程一种，启动时定（`ARCHITECTURE.md`「语言」）。插件跟着说：中文照上面写，写成 sdk 的 `translator` 给的标签模板，日文和英文放进两个目录。
+产品说简体中文、日本語、English，一个进程一种，启动时定：环境变量 `PNEUMA_BASE_LANG`（`zh`、`ja`、`en`），否则这台机器的 `$PNEUMA_BASE_HOME/language`（Mac 应用写它），否则环境的 locale（`LC_ALL`、`LC_MESSAGES`、`LANG`），都不是时说英文；sdk 的 `LOCALE` 就是它。插件的文字跟着产品说同一种：说三种语言的插件，在产品说日文时说日文。只写一种语言的插件照样能用，在另外两种语言里它的文字照原样显示；符合性检查对它只给一条提醒。`pneuma-base plugin new` 生成的项目从一开始就说三种。
+
+这份规范里别的例子为了短，直接写中文的字面量；真正的插件经 `tr` 写，像 `plugin new` 生成的项目那样。
+
+**译哪些。** 人和 Agent 读的字都译：插件的 `title`、`summary`，命令的 `summary` 和参数的 `hint`，答复的 `text` 和拒绝的 `note`，读记录时说一行为什么不合格的话，块和条目面板里的字，首页上的内容和问所有者的话，认知段。不译：记录里存下的内容（照写下时的样子显示）、命令名、参数名、拒绝理由这些标识，资料库里的路径。
+
+**放在哪。**
+
+| 文件 | 是什么 |
+| --- | --- |
+| `src/tr.ts` | `export const tr = translator(LOCALE, { en, ja })`：插件的文字都经这个标签模板 |
+| `src/locales/en.ts`、`src/locales/ja.ts` | 两个目录，`export default { … } satisfies Catalog`：键是代码里写的文字，值是译文 |
+| `src/cognition.md`，`src/ja/cognition.md`、`src/en/cognition.md` | 认知段和它的两份译文，用 `localizedText(new URL('./', import.meta.url), 'cognition.md')` 读，读进来的是整个文件，作者注释（`<!-- … -->`）由插件自己去掉；构建时一起放进 `dist/` |
+| `scripts/i18n.mjs` | `npm run i18n`：按代码重写两个目录 |
 
 ```ts
 import { LOCALE, translator, type Catalog } from '@pneuma-base/sdk'
 
-const en: Catalog = { '已检查 {0} 个链接': 'Checked {0} {0|link|links}' }
-const ja: Catalog = { '已检查 {0} 个链接': '{0} 件のリンクを確認しました' }
+// src/locales/en.ts、ja.ts 各是 export default { … } satisfies Catalog，这里写在一起
+const en = { '已检查 {0} 个链接': 'Checked {0} {0|link|links}' } satisfies Catalog
+const ja = { '已检查 {0} 个链接': '{0} 件のリンクを確認しました' } satisfies Catalog
+
+// src/tr.ts
 export const tr = translator(LOCALE, { en, ja })
 
-// 中文是键，插值是 {0}、{1}……；目录里没有的键说中文。
+// 别的文件导入 tr（plugin new 生成的项目里相对导入写 .ts：import { tr } from './tr.ts'），再这样写
 export const checked = (n: number): string => tr`已检查 ${n} 个链接`
 ```
 
-- 一句话写成一个模板，不拆成几段拼：语序在各种语言里不一样。英文的单复数写 `{0|link|links}`。
-- 认知段是文件时，中文放 `cognition/<名>`，译文放 `cognition/ja/<名>`、`cognition/en/<名>`，用 `localizedText(new URL('../cognition/', import.meta.url), '<名>')` 读。
-- 内置的插件和内核也这样写，`node scripts/i18n.mjs` 管它们的目录；用词表在 `docs/translating.md`。
+**怎么写。**
+
+- 键是代码里写的那句，插值写成 `{0}`、`{1}`……。目录里没有的键，照代码里写的说。
+- 一句话写成一个模板，不拆成几段拼：语序在各种语言里不一样。会变的部分各写一整句：动词（移动、归档）、「至少」、有没有原因，每种情况一个模板。值只放数据：路径、名称、数字、命令。
+- 几句并排用 `sentences(a, b, …)`：中文、日文直接相接，英文中间空一格。
+- 英文的单复数写 `{0|link|links}`：`{0}` 的值是 1 时取前一个。
+- 列表的分隔符也是文字：``items.join(tr`、`)``，英文译成 `, `，日文是 `、`。日期和数字用 `Intl` 按 `LOCALE` 排。
+- 模块顶层的 `tr` 可以用：一个进程的语言在启动时就定了。
+- 代码用哪种语言写由插件定，缺省是中文。用英文写时：`translator(LOCALE, { zh, ja }, 'en')`，目录是 `zh.ts` 和 `ja.ts`，认知段的译文放 `src/zh/`、`src/ja/`，`localizedText(dir, name, 'en')`。
+- 认知段的译文里 `{{授权的名字}}` 照抄；标题后的第一句是各语言的固定句（第 3.1 节）：「このライブラリでは**<title>**プラグインが有効です。」「This library has the **<title>** plugin enabled.」。
+- 自己画的页（第 4.5 节）：页上的字最好放进块的 `data`，由插件用 `tr` 写好；页自己要写字或排日期时，用 `onData` 收到的 `lang`（页的 `<html lang>` 也是它）。
+- 中文照上面「文字」一节写；日文和英文用和产品一样的词：
+
+| 中文 | English | 日本語 |
+| --- | --- | --- |
+| 资料库 | library | ライブラリ |
+| 条目 | item | アイテム |
+| 导入 / 生成 | imported / generated | インポート / 生成 |
+| 来源 / 依据 | origin / basis | 出所 / 根拠 |
+| 场景 / 会话 / 任务 | scene / session / task | シーン / セッション / タスク |
+| 所有者 | owner | 所有者 |
+| 我（页面上指所有者） | me | 自分 |
+| 执行者 | actor | 実行者 |
+| Agent | agent | エージェント |
+| 授权 | grant | アクセス権 |
+| 归档 / 取消归档 | archive / unarchive | アーカイブ / アーカイブ解除 |
+| 登记 / 未登记 | register / unregistered | 登録 / 未登録 |
+| 待处理 | pending | 対応待ち |
+| 说明（`PNEUMA-BASE.md`） | description | 説明 |
+| 插件 / 启用 / 停用 | plugin / enable / disable | プラグイン / 有効にする / 無効にする |
+| 认知段 | cognition section | 認知セクション |
+| 补录 | backfill | 補完 |
+| 清空 | clear | 消去 |
+| 发布 / 取消发布 | publish / unpublish | 公開 / 公開停止 |
+| 目录（文件系统的） | folder | フォルダ |
+
+**怎么查。** 改了文字之后运行 `npm run i18n`：两个目录按代码里说的顺序重写，已有的译文留着，新的键留空，代码不再说的键删掉。把空的填上。`npm test` 里的符合性检查 `languages` 查：每个键都有译文，译文的占位符和键一样，目录里没有代码已不再说的键，`src/` 下给 Agent 读的每个文本文件在 `src/<语言>/` 里有译文、`{{…}}` 标记一样。这两步读的都是 `src/` 的代码，认的是直接写成 ``tr`…` `` 的标签模板，所以标签就叫 `tr`。
+
+不是 `plugin new` 生成的项目，构建时把 `src/ja/`、`src/en/` 拷进 `dist/`（`index.js` 按自己的位置读它们），再加上 `scripts/i18n.mjs` 和 `package.json` 里的 `"i18n": "node scripts/i18n.mjs"`，项目的工具里要有 `typescript`：
+
+```js
+// scripts/i18n.mjs：npm run i18n [-- --source zh|ja|en]
+import { syncProject } from '@pneuma-base/sdk/testkit'
+
+const at = process.argv.indexOf('--source')
+for (const line of await syncProject(process.cwd(), at === -1 ? undefined : process.argv[at + 1])) console.log(line)
+```
+
+插件自己的测试比对文字时，测试和它起的命令行要说同一种语言：要么固定一种（`PNEUMA_BASE_LANG=zh npm test`），要么按 `LOCALE` 写期望，沙箱的 `env` 里给 `PNEUMA_BASE_LANG: LOCALE`。
+
+`cognition` 查的是这次运行所说语言的那份认知段：标题、第一句里的标题译文都对得上。另外两份由 `languages` 查形式：标题是 `## <功能>：<用法>`，第一句是那种语言的固定句；第一句里的标题对不对，在那种语言下跑一次才查得到，比如 `PNEUMA_BASE_LANG=ja npm test`。
+
+内置的插件和内核也这样写，由仓库里的 `node scripts/i18n.mjs` 管；它和 `npm run i18n`、`languages` 用的是同一份代码（`@pneuma-base/sdk/testkit` 的 `syncProject`、`projectProblems`）。
 
 ## 7. 测试
 
@@ -1283,7 +1349,7 @@ export const checked = (n: number): string => tr`已检查 ${n} 个链接`
 | `serve(handler)` | 在本机起一个资料库外 HTTP 服务的替身，比如部署目标，答它的地址 `http://127.0.0.1:<端口>`。每个请求作为 `Request` 交给 `handler`，它答的 `Response` 发回去；`handler` 抛错时答 500 |
 | `cleanup()` | 停掉它起的界面服务和替身，删掉临时目录 |
 
-调用的环境从空的建起：从测试的环境只带 `PATH`、`TMPDIR`、`TEMP`、`TMP`、`SYSTEMROOT`、`LANG`、`LC_ALL`，再设置沙箱的 `HOME` 和 `USERPROFILE`（沙箱里的 `home/`）、`PNEUMA_BASE_HOME`（`home/.pneuma-base`）和 `PNEUMA_BASE_TOOL_LOG`，所以没有任何 agent 产品的会话变量：`owner` 就是所有者。没给 `input` 时，调用的标准输入是关着的。每次调用都有时限。
+调用的环境从空的建起：从测试的环境只带 `PATH`、`TMPDIR`、`TEMP`、`TMP`、`SYSTEMROOT`、`LANG`、`LC_ALL`、`PNEUMA_BASE_LANG`，再设置沙箱的 `HOME` 和 `USERPROFILE`（沙箱里的 `home/`）、`PNEUMA_BASE_HOME`（`home/.pneuma-base`）和 `PNEUMA_BASE_TOOL_LOG`，所以没有任何 agent 产品的会话变量：`owner` 就是所有者。没给 `input` 时，调用的标准输入是关着的。每次调用都有时限。
 
 调用在测试自己的进程里跑，不起新进程：命令行装在测试进程的一个单独的线程上，调用一个接一个，各带自己的参数、环境、工作目录和标准输入，和一个独立的进程看到的一样。两处不同：命令行答出结果，调用就结束，插件在答复之后才做完的事落在后面；插件用 `console.log` 打出的字不算调用的 `stdout`。`viewer()` 起的界面服务仍是一个独立的进程。比这个测试工具旧的 `pneuma-base` 包照旧按进程跑，插件的测试不用改。
 
@@ -1296,6 +1362,7 @@ export const checked = (n: number): string => tr`已检查 ${n} 个链接`
 | `loads` | 插件目录的 index.js 默认导出一个插件，符合当前 pneuma-base 的插件契约（contract 为 sdk 的 CONTRACT，当前为 2），并通过加载时的校验 | `plugin install` 插件目录，`plugin list` 里有它、没失败、契约是 `CONTRACT` 并和它自己写的对得上，`init --bare` 的新资料库上 `plugin enable` 做成 |
 | `names` | 所有者命令以「<插件名称> 」开头，视图 ID 以「<插件名称>.」开头，插件名称不是命令行或内核的保留词，命令名称不是内核命令 | 读插件对象，另查「说」的种类不空、不带空白 |
 | `cognition` | 认知段以「## <功能>：<用法>」开头，第一句为「此资料库已启用**<标题>**插件。」，命令示例写成 pneuma-base @{{授权的名字}} …，仅使用 {{授权的名字}} 这一个占位符，不重复内核负责的规则 | 读认知段；许诺、不该做的事这些查不了的，列成提醒 |
+| `languages` | 说不止一种语言的插件，在 src/locales/ 中为代码所用语言以外的两种语言各有一个目录：代码经 tr 说的每个键都有译文，译文的占位符与键相同，没有代码已不再说的键；src/ 中给 Agent 读的每个文本文件在 src/<语言>/ 中有同名的译文，{{…}} 标记相同 | 读插件项目（插件目录或它的上一层）的 `src/`；没有 `src/locales/` 时只给一条提醒 |
 | `examples` | 认知段中的每条命令示例，在新资料库上完成准备步骤后，按原样在 Agent 会话中运行，退出码为 0 | 另一个新资料库：启用插件，新建授权 `conformance` 给 `conformance-agent`，跑 `setup`，再在 `cwd` 里用 `/bin/sh` 一条一条跑示例，`{{授权的名字}}` 换成 `conformance`，环境里有 `PNEUMA_BASE_SESSION`。每条示例各开一个 shell，按次序跑 |
 | `hooks` | 每个钩子在空资料库上和每个基本命令之后均不抛出错误，答复中没有该插件报告的问题；登记资料库中已有的文件（插件收到的内容哈希为 null，凭 now.token 识别）和登记目录第一层的未登记文件（插件收到一次 register-files）时同样如此 | 空资料库（`init --bare`）上：`plugin enable`、找、查、看一个不在的路径、每种「说」不带和带路径、`plugin disable` 再启用。`setup` 之后启用检查自己的插件 `conformance-opener`，它只有 `openDirs`，答 `conformance/open`；再一遍脚本：放一个文件、放一个目录、登记一个直接写进资料库里的文件、在 `conformance/open` 里直接写两个散文件再登记这个目录、找、看、每种「说」、查、同一路径放不同的内容、移动、归档、取消归档、归档一个目录、清空归档、每条参数都可省的 `readOnly` 所有者命令。agent 是 `conformance-agent`，用 `--as`，不带授权；所有者命令以所有者身份跑 |
 | `writes` | 插件只写入资料库中自己的目录 .pneuma-base/<插件名称>/；不改写、不删除其中已有的文件（声明为配置的文件、缓存目录和破坏性所有者命令除外）；生成视图和条目面板中的分节时不写入任何内容 | 空资料库上和脚本里的每一步前后比资料库的快照：每个路径，文件的哈希、inode、修改时间，存储自己用的 `.pneuma-base/` 下的 `tmp`、`cache`、`holds`、`trash` 除外。脚本最后以所有者身份跑每条参数都可省的破坏性所有者命令，像人在界面里点了确认那样，它只许改自己的目录；要参数的列成提醒。脚本跑完之后开每个视图和条目面板，前后再比，这时什么都不能变 |
@@ -1397,6 +1464,7 @@ test('an agent leaves a mark, and the owner lists it', async () => {
 dist/
   index.js        ES 模块，缺省导出插件，依赖都打在里面
   cognition.md    index.js 按自己的位置读它
+  ja/、en/        认知段的译文，说三种语言时有（6「三种语言」）
   ui/             自己画的页，可选
 ```
 

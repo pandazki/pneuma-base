@@ -5,7 +5,7 @@
 // plugins-doc.slow.test.ts); the icon, frame class and frame token lists are the sdk's; and the
 // conformance test it shows is the one plugin new writes.
 import { spawnSync } from 'node:child_process'
-import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
@@ -49,9 +49,9 @@ function vendorSdk(dir: string): void {
   cpSync(join(SDK, 'dist'), join(to, 'dist'), { recursive: true })
 }
 
-/** TypeScript to the ES module Node runs: types erased, imports as written, as the scaffold's esbuild leaves them. */
+/** TypeScript to the ES module Node runs: types erased, package imports as written, a relative `./x.ts` to the `./x.js` built beside it. */
 const transpile = (source: string) =>
-  ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, verbatimModuleSyntax: true } }).outputText
+  ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, verbatimModuleSyntax: true, rewriteRelativeImportExtensions: true } }).outputText
 
 describe('PLUGINS.md', () => {
   /** The backticked names in the table row whose first cell is `cell`. */
@@ -126,7 +126,7 @@ describe('PLUGINS.md', () => {
 
   describe('every shell block, run as written in marks/ after the five minutes', () => {
     // The state section 1 leaves, without the registry: `plugin new marks` beside the package files,
-    // built by erasing the types and vendoring the sdk (what esbuild bundles in), installed, and a
+    // built by erasing the types of each file and vendoring the sdk (what esbuild bundles in), installed, and a
     // library ../lib with the ledger and marks, notes/plan.md and one mark in it.
     let base: string
 
@@ -141,9 +141,10 @@ describe('PLUGINS.md', () => {
       }
       sh(packages, 'pneuma-base plugin new marks --packages .')
       const marks = join(packages, 'marks')
-      write(join(marks, 'dist/index.js'), transpile(readFileSync(join(marks, 'src/index.ts'), 'utf8')))
-      cpSync(join(marks, 'src/cognition.md'), join(marks, 'dist/cognition.md'))
-      cpSync(join(marks, 'src/ui'), join(marks, 'dist/ui'), { recursive: true })
+      for (const file of readdirSync(join(marks, 'src'), { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts'))) {
+        write(join(marks, 'dist', file.replace(/\.ts$/, '.js')), transpile(readFileSync(join(marks, 'src', file), 'utf8')))
+      }
+      for (const copied of ['cognition.md', 'ja', 'en', 'ui']) cpSync(join(marks, 'src', copied), join(marks, 'dist', copied), { recursive: true })
       vendorSdk(join(marks, 'dist'))
       sh(marks, 'pneuma-base plugin install dist')
       sh(marks, 'pneuma-base init ../lib')

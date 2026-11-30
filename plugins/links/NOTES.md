@@ -80,3 +80,52 @@ npm test
 ```
 
 最后一条打印本次管理服务的本机地址。打开后点击「坏链接」，再点任意一行即可看对应源文件。
+
+## 三种语言（2026-11-30）
+
+按 0.10.0 规范第 6 节「三种语言」，插件现在说中文、日文和英文。代码仍用中文写，中文是键。依据只有 `node_modules/pneuma-base/PLUGINS.md`、开发包的声明文件，和命令行在三种语言下的真实答复。
+
+- `src/tr.ts`：`translator(LOCALE, { en, ja })`。
+- `src/index.ts`、`src/scan.js`：给人和 Agent 读的字都改成 ``tr`…` ``，共 11 句：视图和节的标题、空表的「暂无失效链接」、四个列名、所有者命令和插件的 `summary`、认知段的 `title`、视图的副标题、记录的解析理由。副标题是一整句，英文写 `{0} {0|link|links} in the whole library, archived files included`。认知段改用 `localizedText(new URL('./', import.meta.url), 'cognition.md')` 读。
+- `src/locales/en.ts`、`src/locales/ja.ts`：`npm run i18n` 生成，11 个键都已填。
+- `src/en/cognition.md`、`src/ja/cognition.md`：认知段的两份译文。
+- `scripts/i18n.mjs`（规范给的那几行）和 `package.json` 的 `"i18n"`。
+- `scripts/build.mjs`：把两份译文复制到 `dist/en/`、`dist/ja/`。
+- `check` 和 `links list` 的每一行是 `来源:行:列  链接 → 目标`，只有数据，不译。
+
+### 规范没写或没写清的地方
+
+| 规范位置 | 我遇到的问题 | 如何确定，以及对插件的影响 |
+| --- | --- | --- |
+| §6「三种语言」第一段，进程的语言怎样定 | 只写「启动时定（`ARCHITECTURE.md`「语言」）」。这份文件不在两个包里。 | 开发包 `locale.d.ts` 里 `processLocale` 的注释给了次序：`PNEUMA_BASE_LANG`，本机的语言文件，`LC_ALL`、`LC_MESSAGES`、`LANG`，最后英文。本机 `LANG=en_US.UTF-8`，所以不设 `PNEUMA_BASE_LANG` 时 `npm test` 和命令行都说英文，不是中文。在 `$PNEUMA_BASE_HOME/language` 写 `ja` 后，内核和插件都说日文；打进 `dist/index.js` 的那份开发包认的是同一个文件。 |
+| §7，沙箱调用的环境 | 带入的变量列了 `PATH`、`TMPDIR`、`TEMP`、`TMP`、`SYSTEMROOT`、`LANG`、`LC_ALL`，没有 `PNEUMA_BASE_LANG`。照这句读，`PNEUMA_BASE_LANG=ja npm test` 里的沙箱不说日文。 | 探针打印 `sb.env`：设了 `PNEUMA_BASE_LANG=ja` 时其中有它，`check` 的节标题是「リンク切れ（links）」。四种设置下的 `npm test` 各在自己的语言里跑。 |
+| §3.1、§7，`cognition` 检查和译文 | 「认知段用哪种语言写由插件定，检查三种都认」。我先读成三份认知段都查。 | `cognition` 只查这次进程语言的那一份。把 `src/ja/` 和 `dist/ja/` 认知段第一句里的标题改掉，不设 `PNEUMA_BASE_LANG` 跑符合性检查，12 项全过；`PNEUMA_BASE_LANG=ja` 时 `cognition` 不通过，报「标题后的第一句不是「このライブラリでは**リンクチェック**プラグインが有効です。」」。`languages` 只比 `{{…}}` 标记，不看标题和第一句。三份认知段要 `npm test` 在 en、ja、zh 下各跑一遍才都查到，规范没说要这样跑。 |
+| §3.1，译文的标题行 | 规则写「中间是全角冒号」，没说英文的标题怎么写。 | 内核自己的英文说明写 `## Provenance: each item's origin, basis, and actors`，半角冒号加空格。我照它写 `## Link check: find broken links with check`，英文下 `cognition` 通过；去掉冒号时报「不是「## <功能>：<用法>」形式的标题」。日文照内核用全角冒号。 |
+| §3.1，第一句里的 `<title>` | 没说是插件的 `title` 还是认知段的 `title`，也没说译文里取哪个值。本插件没有 `title` 字段。 | 日文下检查期待「リンクチェック」，即认知段 `title`（``tr`链接检查` ``）的日文。目录里这一键的译文必须和 `src/<语言>/cognition.md` 第一句的粗体字相同；没有东西把两处连起来，只有在那种语言下跑的 `cognition` 发现得了。 |
+| §8，`dist/` 的样子 | 目录树只有 `index.js`、`cognition.md`、`ui/`。§6 只说译文「构建时一起放进 `dist/`」；不是 `plugin new` 生成的项目要加什么，只给了 `scripts/i18n.mjs`，没给构建的改法。 | `localizedText` 的注释说译文在 `<dir><locale>/<name>`。`scripts/build.mjs` 把 `src/<语言>/cognition.md` 复制到 `dist/<语言>/cognition.md`。 |
+| §6「译哪些」，记录的解析理由 | `recordStore` 的 `parse` 答一句为什么一条事实不是本插件的记录，它进 `skipped[].reason`。「译」和「不译」两份清单都没提它。插件读记录时丢弃 `skipped`，人和 Agent 都看不到这句。 | 改成 `tr`，多两条译文。照拒绝理由写成英文短词也说得通。 |
+| §6 用词表 | 没有「补录」。 | 取命令行 `plugin --help` 的说法：英文 backfill，日文「補完」。「失效链接」译作 Broken links、「リンク切れ」，「来源文件」译作 Source file、「リンク元ファイル」，这些是我定的。 |
+
+### 卡住的地方
+
+1. 包文件重新构建后版本号仍是 0.10.0。`npm install` 答「up to date」，`node_modules/pneuma-base/PLUGINS.md` 还是旧的一份，比仓库根目录的那份少五十多行：没有「放在哪」「怎么写」「怎么查」，检查表里没有 `languages`。删掉 `node_modules/pneuma-base`、`node_modules/@pneuma-base` 和 `package-lock.json` 再 `npm install`，两份才相同。这是 npm 按版本号判断的结果，不归规范管；但只读旧规范的作者不知道有新的一节。
+2. 工具说的语言不一致。`npm run i18n` 不论 `PNEUMA_BASE_LANG`、`LANG` 怎么设，都用中文答「src/locales/en.ts: 11 个键，0 个待翻译」。符合性报告是中文（§1 写明了），其中 `languages` 的问题行却是英文：「src/locales/en.ts  untranslated: "缺失的目标"」「src/ja/cognition.md  its {{…}} markers differ from src/cognition.md」。
+
+### 验收与复查
+
+在 Node 25.1.0、npm 11.6.2 上，`npm test` 在 `PNEUMA_BASE_LANG` 未设置、`en`、`ja`、`zh` 下各跑一次，每次 13 项通过、0 项失败；符合性检查 12 项都通过，含 `languages`。为确认检查查得出问题，我分别做了四处改坏：英文目录清空一条译文，`languages` 报 untranslated；日文认知段的 `{{授权的名字}}` 换掉，`languages` 报标记不同；英文标题去掉冒号，英文下 `cognition` 不通过；日文第一句换标题，日文下 `cognition` 不通过。都已改回并重新构建。
+
+手工试装在项目外的临时目录：`plugin install dist`，每种语言 `init` 一个库，启用前放一份含坏链接的文档，`plugin enable links`，再放两份，以 Agent 运行 `check`、`show links.broken`、`show item --path pages/start.html`，以所有者运行 `links list`，另在一个空库上运行 `links list`。三处坏链接两种语言都报出，启用前那一份经补录也报出。
+
+| 在哪 | English | 日本語 |
+| --- | --- | --- |
+| `plugin enable` | `Enabled plugin "Link check"; the library description was regenerated.` | `プラグイン「リンクチェック」を有効にしました。ライブラリの説明を再生成しました。` |
+| `plugin list` | `Checks relative links within the library in Markdown and HTML files` | `Markdown と HTML ファイル内の、ライブラリ内を指す相対リンクを確認します` |
+| 说明里的认知段 | `## Link check: find broken links with check`，`This library has the **Link check** plugin enabled.` | `## リンクチェック：check でリンク切れを見つける`，`このライブラリでは**リンクチェック**プラグインが有効です。` |
+| `check` 的节 | `## Broken links (links)` | `## リンク切れ（links）` |
+| `links list` 的帮助 | `Lists the broken links in the whole library, archived files included (links)` | `ライブラリ全体のリンク切れを一覧表示します（アーカイブ済みのファイルを含む）（links）` |
+| `show links.broken` | `# Broken links`，`3 links in the whole library, archived files included`，列 `Source file  Line:column  Link  Missing target` | `# リンク切れ`，`ライブラリ全体で 3 件（アーカイブ済みのファイルを含む）`，列 `リンク元ファイル  行:列  リンク  存在しないリンク先` |
+| 条目面板 | `## Broken links`，列 `Line:column  Link  Missing target` | `## リンク切れ`，列 `行:列  リンク  存在しないリンク先` |
+| 空库的 `links list` | `No broken links` | `リンク切れはありません` |
+
+`check` 和 `links list` 的数据行在两种语言里相同，例如 `pages/start.html:1:4  faq.html?lang=en#q → pages/faq.html`。

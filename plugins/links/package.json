@@ -11,6 +11,7 @@
   "scripts": {
     "build": "tsc && node scripts/build.mjs",
     "test": "npm run build && node scripts/test.mjs",
+    "i18n": "node scripts/i18n.mjs",
     "install-local": "npm run build && pneuma-base plugin install dist"
   },
   "devDependencies": {

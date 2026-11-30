@@ -21,10 +21,17 @@ Pneuma Base 插件。每次有条目被添加到资料库（登记、添加、�
 
 按天分组用的是跑视图的进程（`pneuma-base view`）所在机器的本地时区。
 
+## 三种语言
+
+插件跟着产品说简体中文、日文或英文。代码里的字用中文写在 `tr` 模板里（`src/tr.ts`），日文和英文在 `src/locales/ja.ts`、`src/locales/en.ts`；认知段的译文是 `src/ja/cognition.md`、`src/en/cognition.md`。日期（格子的月份、星期、某一天）由 `Intl` 按产品的语言排。自己画的页不写字：页上的每个字都由插件写好放在块的 `data` 里。
+
+改了字之后运行 `npm run i18n`，把新的空键填上。`npm test` 按当时的语言跑：`PNEUMA_BASE_LANG=ja npm test` 用日文跑插件自己的测试。
+
 ## 命令
 
 ```sh
 npm install
+npm run i18n             # 按代码重写两个语言目录，新的键留空
 npm test                 # 构建，跑符合性检查和 test/plugin.test.ts
 npm run install-local    # 安装到 $PNEUMA_BASE_HOME/plugins/pulse/（只有所有者能做）
 pneuma-base plugin enable pulse --library <资料库目录>

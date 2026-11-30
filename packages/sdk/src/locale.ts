@@ -31,7 +31,8 @@ export const LOCALE: Locale = processLocale(process.env)
 export const sentences = (...parts: string[]): string => sentencesIn(LOCALE, parts)
 
 /**
- * A text file of a package in the language of the process: Chinese at `<dir><name>`, a translation at
- * `<dir><locale>/<name>`. `dir` is a folder of the package, from `import.meta.url`.
+ * A text file of a package in the language of the process: the `source` language's (Chinese unless
+ * said) at `<dir><name>`, a translation at `<dir><locale>/<name>`. `dir` is a folder of the package,
+ * from `import.meta.url`.
  */
-export const localizedText = (dir: URL, name: string): string => readFileSync(new URL(LOCALE === 'zh' ? name : `${LOCALE}/${name}`, dir), 'utf8')
+export const localizedText = (dir: URL, name: string, source: Locale = 'zh'): string => readFileSync(new URL(LOCALE === source ? name : `${LOCALE}/${name}`, dir), 'utf8')

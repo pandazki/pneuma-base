@@ -69,6 +69,7 @@ export function scaffold(opts: { dir: string; kind: Kind; name: string | null; p
       build: 'tsc && node scripts/build.mjs',
       test: 'npm run build && node --test --test-reporter=spec "test/*.test.ts"',
       'install-local': 'npm run build && pneuma-base plugin install dist',
+      i18n: 'node scripts/i18n.mjs',
     },
     devDependencies: { '@pneuma-base/sdk': dependency('@pneuma-base/sdk'), 'pneuma-base': dependency('pneuma-base'), ...TOOLS },
   }
