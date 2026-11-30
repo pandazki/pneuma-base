@@ -979,7 +979,7 @@ export default definePlugin({ contract: CONTRACT, name: pluginName('copy'), cogn
 | `FilterOption` | `{ value, label, count? }`：筛选的一个选项，`count` 是选它时有几条。视图答复可以带 `filters: { name, options }[]`，给它声明了的筛选这一次的选项和数目（比如出现过的 agent），界面和 `show` 用它代替声明里的选项；只有一个选项的筛选界面不画 |
 | `Link` | `{ view, params, target }`：打开一个视图，`target` 是 `main`（主区）或 `panel`（右侧面板）。条目面板是视图 `item`，参数 `path` |
 | `Crumb` | `{ label, link }`：路径栏的一层，名字和打开它的 `Link` |
-| `RowPlace` | `{ path, kind, token, elsewhere? }`：表格的一行代表的地方。`kind` 是 `file`（文件）、`bundle`（带标记的目录）、`open`（有登记过的条目的文件夹）、`closed`（未登记的文件夹）；`token` 是存储的状态令牌，界面只拿它作缩略图这类东西的键；`elsewhere: true`：这台机器上只有占位，界面不读它的内容 |
+| `RowPlace` | `{ path, kind, token, elsewhere? }`：表格的一行代表的地方。`kind` 是 `file`（文件）、`bundle`（带标记的目录）、`open`（有登记过的条目的文件夹）、`closed`（未登记的文件夹）；`token` 是存储的状态令牌，界面只拿它作缩略图这类东西的键；`elsewhere: true`：这台机器上只有占位，界面不读它的内容；`unseen: true`：未读，Agent 添加的、看这一页的人还没打开过的条目，界面在缩略图的左上角画一个小蓝点（列表里在名字前），溯源插件在它的页面上标 |
 | `SortKey` | `name`、`modified`、`kind`、`size`：带 `place` 的表能按什么排 |
 | `Reopen` | `{ url, run, reveal }`：Mac 应用怎么再打开一个场景的对话，按次序用第一种做得成的：`url` 是这台机器上的程序收的链接，`run` 是 `{ command, cwd }`，在默认的终端里、在 `cwd` 里跑，`reveal` 是对话文件，在访达中显示。路径都是绝对的 |
 | `Paging` | `{ first, shown, total, atLeast?, prev, next }`：这些行是一个长列表的一页，从第 `first` 行起，共 `shown` 行；整个列表 `total` 行，`atLeast` 时是至少这么多；`prev`、`next` 是前一页和后一页的 `Link`，到头是 `null`。页的位置在视图的参数里（`after` 和 `back`），所以在地址里。sdk 的 `pagingOf` 从参数生成它，`pageAt` 读出这一页从哪个游标往后，`rowsOf(请求)` 是一页几行：界面 50，`show` 20；一页里几个列表各用一个 `name` 前缀。界面在列表下画「51–100，共 523 项」和前后两个按钮，`show` 印这一句和翻页的命令 |

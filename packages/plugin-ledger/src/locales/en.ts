@@ -444,6 +444,7 @@ export default {
   "请求所有者执行 {0}：{1}": "Asked the owner to run {0}: {1}",
   "撤回请求 {0}：{1}": "Withdrew request {0}: {1}",
   "已查看资料库变化": "Checked library changes",
+  "打开了 {0}": "Opened {0}",
   "忽略 {0} 个未登记的文件，不再提示": "Ignored {0} unregistered {0|file|files}; no more prompts",
   "首次访问，以下为最近的记录：": "First visit. The latest records:",
   "{0} 以来：": "Since {0}:",

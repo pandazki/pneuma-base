@@ -129,7 +129,7 @@ const both =
   (v, at) =>
     a(v, at) ?? b(v, at)
 
-const rowPlace = shape({ path: string, kind: oneOf('file', 'bundle', 'open', 'closed'), token: nullable(string), 'elsewhere?': truth })
+const rowPlace = shape({ path: string, kind: oneOf('file', 'bundle', 'open', 'closed'), token: nullable(string), 'elsewhere?': truth, 'unseen?': truth })
 const feedRow = both(
   shape({ key: string, at: string, actor: who, text: string, meta: listOf(cell), 'whose?': oneOf('agent', 'owner', 'approved', 'observed'), 'action?': action, 'settled?': string, link: nullable(link), 'act?': oneOf(...FEED_ACTS), 'path?': string, 'name?': string, 'note?': string, 'place?': rowPlace, 'icon?': string, 'via?': oneOf(...OWNER_VIAS) }),
   (v, at) => ((v as Raw).action !== undefined && (v as Raw).settled !== undefined ? tr`${at} 不能同时有 action 和 settled` : null),

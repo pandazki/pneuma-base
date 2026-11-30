@@ -5,7 +5,7 @@ import type { Block, FeedGroup, FeedRow, Grant, Instant, PluginTools, TableRow, 
 import type { ItemId } from './facts.js'
 import { activityAnswer } from './feeds.js'
 import { originColumnCell } from './items-page.js'
-import type { ItemRow } from './model.js'
+import { itemPlace, type ItemRow } from './model.js'
 import { getAll } from './queries.js'
 import type { Records } from './rows.js'
 import { actorCell, counted, folderLink, moment, pathCell, previewLink, shownPath } from './ui.js'
@@ -43,7 +43,7 @@ export async function deskAnswer(recs: Records, latest: readonly ItemRow[], gran
         // In the main window a file is shown on the library page at its folder, and a directory item opens to its first level or its plugin's view.
         link: shown?.link ?? (item.bundle ? folderLink(item.path) : previewLink(item.path)),
         actions: [],
-        place: { path: item.path, kind: item.bundle ? 'bundle' : 'file', token: item.now?.token ?? item.token, ...(shown?.card ? { card: shown.card } : {}) },
+        place: { ...itemPlace(item), ...(shown?.card ? { card: shown.card } : {}) },
       }
     }),
   )

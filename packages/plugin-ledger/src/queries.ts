@@ -1,7 +1,7 @@
 // What the views and commands ask of the rows, each a few asks bounded by what it shows: an item by
 // its id or path, the items and scenes a page names, one kind of what needs looking at, the news since
 // an actor was last here. Nothing here folds or looks; the caller brought the rows up first.
-import { TEXT_ROWS, type Instant, type LibraryPath, type PluginContext, type Row } from '@pneuma-base/kernel'
+import { TEXT_ROWS, type ActorId, type Instant, type LibraryPath, type PluginContext, type Row } from '@pneuma-base/kernel'
 import { actorKey, inOrder, type Fact, type FactActor, type ItemId, type SceneId } from './facts.js'
 import { archived, stateOfRow, type ActorRow, type CopyRow, type HistoryRow, type ItemRow, type MarkRow, type SceneRow, type SeenRow } from './model.js'
 import { pagesOf, wherePages, type Records } from './rows.js'
@@ -27,6 +27,11 @@ export async function lookupOf(records: Pick<Records, 'get'>, facts: readonly Fa
   const items = await getAll<ItemRow>(records, 'items', [...facts.flatMap(itemsOf), ...(more.items ?? [])])
   const scenes = await getAll<SceneRow>(records, 'scenes', [...facts.map((f) => f.scene), ...(more.scenes ?? [])])
   return { items: items as Map<ItemId, ItemRow>, scenes: scenes as Map<SceneId, SceneRow>, ...(more.titles ? { titles: more.titles } : {}) }
+}
+
+/** When someone last looked at everything (their check, or the owner's 全部标为已读); null before the first time. */
+export async function lookOf(records: Pick<Records, 'get'>, who: ActorId): Promise<Instant | null> {
+  return (await records.get<ActorRow>('actors', [who])).rows[0]?.value.checked ?? null
 }
 
 /** The item a path names now: the one recorded there, else, for a content path, the one archived from it. */

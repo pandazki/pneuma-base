@@ -869,10 +869,12 @@ export type Reopen = { url: string | null; run: { command: string; cwd: string }
  * it, preview, open and drag it, draw it as a tile. `kind`: a file, a directory item, a folder with
  * something registered in it (`open`), a folder with nothing registered in it (`closed`). `token`:
  * storage's state token, which the page keeps only as the key of what it made of the file, such as
- * a thumbnail. `elsewhere`: only a placeholder is on this machine.
+ * a thumbnail. `elsewhere`: only a placeholder is on this machine. `opens`: where opening the row's
+ * item goes, when a plugin presents its kind; `card`: that plugin's card of it, where the item is drawn
+ * alone (the desk panel). `unseen`: 未读, an agent added the item and the owner has not opened it since;
+ * opening it is the owner's `inspect` of it, which reads it.
  */
-/** `opens`: where opening the row's item goes, when a plugin presents its kind; `card`: that plugin's card of it, where the item is drawn alone (the desk panel). */
-export type RowPlace = { path: LibraryPath; kind: 'file' | 'bundle' | 'open' | 'closed'; token: string | null; elsewhere?: true; opens?: Link; card?: ItemCard }
+export type RowPlace = { path: LibraryPath; kind: 'file' | 'bundle' | 'open' | 'closed'; token: string | null; elsewhere?: true; opens?: Link; card?: ItemCard; unseen?: true }
 
 /** What a table that lists places can be sorted by. */
 export type SortKey = 'name' | 'modified' | 'kind' | 'size'

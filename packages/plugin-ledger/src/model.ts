@@ -2,12 +2,12 @@
 // the look and the views share. Rows are a cache derived from the facts and from what storage said;
 // deleting them costs a fold and one full look. ARCHITECTURE.md「存放和行」.
 import { createHash } from 'node:crypto'
-import { regionOf, type Fingerprint, type Instant, type LibraryPath, type Place, type Transcript } from '@pneuma-base/kernel'
+import { regionOf, type ActorId, type Fingerprint, type Instant, type LibraryPath, type Place, type RowPlace, type Transcript } from '@pneuma-base/kernel'
 import type { Basis, Envelope, FactActor, How, ItemId, LedgerOrigin, SceneId } from './facts.js'
 import type { Tx } from './rows.js'
 
 /** The shape of the rows; rows of another shape are derived again from the facts. */
-export const ROWS_VERSION = 5
+export const ROWS_VERSION = 6
 
 /** An origin as a row keeps it: a generated one's sources are the item's `basis`. */
 export type OriginLike = Exclude<LedgerOrigin, { kind: 'made' }> | { kind: 'made' }
@@ -65,6 +65,7 @@ export type ItemRow = {
   marked: boolean
   open: OpenFlags | null // as last counted; null for an item removed or absorbed
   reuse: Reuse | null
+  fresh?: { at: Instant; opened: ActorId[] } // an agent added it then; the people who have opened it since (isUnseen)
   find: string | null // its key in `find`
   cls: ItemClass | null // what the library page counts it as, as last counted
   time: string | null // its key in `bytime`
@@ -217,6 +218,16 @@ export function expectations(item: ItemRow): [Place, string | null][] {
 // ---- writing the tables, each with the fields it is asked by ----
 
 /** An item's row, and what the look expects at its places: a row of `tokens` each, the place its key and the item its value. A row no item expects any more goes when storage answers it. */
+/**
+ * 未读 to a person: an item an agent added that they have not opened since, nor looked past with
+ * 全部标为已读. `look`: their last look at everything (lookOf), null before the first.
+ */
+export const isUnseen = (item: ItemRow, person: ActorId, look: Instant | null) =>
+  item.fresh !== undefined && !item.removed && !item.fresh.opened.includes(person) && (look === null || item.fresh.at > look)
+
+/** Where an item is now, for a row's thumbnail. */
+export const itemPlace = (item: ItemRow): RowPlace => ({ path: item.path, kind: item.bundle ? 'bundle' : 'file', token: item.now?.token ?? item.token })
+
 export function putItem(tx: Tx, item: ItemRow): void {
   tx.set('items', item.id, item)
   for (const [place, token] of expectations(item)) tx.set('tokens', place, item.id, token === null ? undefined : { token })

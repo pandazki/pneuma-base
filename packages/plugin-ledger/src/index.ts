@@ -28,8 +28,9 @@ import { copiesCommands, copiesPage, keep, keyOf } from './copies.js'
 import { itemSection, partOfSection, unownedSection } from './item-panel.js'
 import { itemsAnswer, itemsPage } from './items-page.js'
 import { deepPass, movedItems, rebase, refresh, scopeOf, type Deep, type Listed } from './look.js'
-import type { ActorRow, ItemRow, SceneRow } from './model.js'
-import { agentsOf, getAll, itemAtPath, itemNamed, itemViewOf, lookupOf, newsSince, scenesNamed, statusList, statusLists, partialDirs } from './queries.js'
+import { isUnseen, type ActorRow, type ItemRow, type SceneRow } from './model.js'
+import { markUnseen } from './unseen.js'
+import { agentsOf, getAll, itemAtPath, itemNamed, itemViewOf, lookOf, lookupOf, newsSince, scenesNamed, statusList, statusLists, partialDirs } from './queries.js'
 import { pagesOf } from './rows.js'
 import { foldAll, stateOf } from './state.js'
 import { DEFAULT_PERIOD, isPeriod, statsFrom } from './stats.js'
@@ -239,6 +240,9 @@ export const ledger: Plugin = {
     if (scene) return card(scene)
     const item = await itemNamed(ctx, req.target)
     if (item) {
+      // A person looking at an item reads it: what an agent added is no longer 未读 to them.
+      const { actor } = ctx
+      if (actor.kind === 'owner' && isUnseen(item, actor.id, await lookOf(recs, actor.id))) await writeFacts(ctx, [fact(ctx, 'tool', { kind: 'opened', items: [item.id] })])
       const view = await itemViewOf(recs, item)
       return [{ title: tr`溯源`, body: itemText(view), data: spokenItem(view) }]
     }
@@ -326,9 +330,10 @@ export const ledger: Plugin = {
     return { text: tr`${what}${known ? '' : tr`；此文件之前未登记，已登记为来源未知`} · 条目 ${id}`, data: { item: id } }
   },
 
-  /** The ledger's pages; a row about an item a plugin presents carries its title. */
+  /** The ledger's pages; a row about an item a plugin presents carries its title, and one 未读 to the person viewing says so. */
   async onView(req, ctx) {
-    return titled(await ledgerView(req, ctx), ctx.tools.presented)
+    const viewer = ctx.actor.kind === 'owner' ? ctx.actor.id : null
+    return titled(await markUnseen(await ledgerView(req, ctx), records(ctx), viewer), ctx.tools.presented)
   },
 
   /** The item panel's provenance section, from the same view inspect gives; a file nobody registered says so. */

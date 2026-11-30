@@ -26,7 +26,11 @@ export const kindOf = (path: string): Kind => KINDS.find(([re]) => re.test(path)
 /** How much of a text the page draws. */
 const TEXT_LIMIT = 200_000
 
-const launch = (path: string) => (IN_SHELL ? tellShell({ type: 'launch', paths: [path] }) : window.open(api.fileUrl(path), '_blank', 'noopener,noreferrer'))
+const launch = (path: string) => {
+  api.look(path)
+  if (IN_SHELL) tellShell({ type: 'launch', paths: [path] })
+  else window.open(api.fileUrl(path), '_blank', 'noopener,noreferrer')
+}
 
 /**
  * Where a preview reads a file: one of the library at `path`; or, with `item`, the file at `path` inside

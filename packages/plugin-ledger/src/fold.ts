@@ -1,8 +1,8 @@
 // The fold: facts into rows, a batch at a time, each fact taken after the ones before it (by time, then
 // id). It reads only the rows the batch names (prefetched in a few asks) and the few that a fact reaches
 // through them: a bundle's absorbed items, a source's dependents. ARCHITECTURE.md「存放和行」.
-import { originalPath, type LibraryPath, type Place } from '@pneuma-base/kernel'
-import { actorKey, inOrder, isAct, isTold, mayBeNews, newsKey, requestOf, turned, type Basis, type Fact, type FactActor, type ItemId, type LedgerOrigin } from './facts.js'
+import { originalPath, type ActorId, type LibraryPath, type Place } from '@pneuma-base/kernel'
+import { actorKey, inOrder, isAct, isLook, isTold, mayBeNews, newsKey, requestOf, turned, type Basis, type Fact, type FactActor, type ItemId, type LedgerOrigin } from './facts.js'
 import { commandNow } from './words.js'
 import {
   ancestors,
@@ -76,6 +76,8 @@ async function resolved(tx: Tx, f: Fact): Promise<Fact> {
       return { ...f, item: await r(f.item), ...(f.basis ? { basis: await basis(f.basis) } : {}) }
     case 'item.basis':
       return { ...f, item: await r(f.item), basis: await basis(f.basis) }
+    case 'opened':
+      return { ...f, items: await Promise.all(f.items.map(r)) }
     default:
       return { ...f, item: await r(f.item) }
   }
@@ -88,6 +90,7 @@ function namedBy(facts: readonly Fact[]) {
   const add = (b: Basis | undefined) => b?.items.forEach((row) => ids.add(row.item))
   for (const f of facts) {
     if ('item' in f) ids.add(f.item)
+    if (f.kind === 'opened') f.items.forEach((id) => ids.add(id))
     if (f.kind === 'said' && f.about !== null) ids.add(f.about)
     if (f.kind === 'item.enter') {
       paths.add(f.path)
@@ -153,7 +156,8 @@ class Folding {
     await tx.bump('facts', 1)
     const first = await tx.get<string>('meta', 'first')
     if (first === undefined || raw.at < first) tx.set('meta', 'first', raw.at)
-    await this.actor(raw)
+    // Opening an item is no visit: what the owner has not seen since the last look stays news.
+    if (raw.kind !== 'opened') await this.actor(raw)
     if (raw.kind === 'items.enter') {
       const { items, origin, ...envelope } = raw
       this.bulk = true
@@ -208,6 +212,7 @@ class Folding {
   }
 
   private async apply(f: Fact): Promise<void> {
+    if (f.kind === 'opened') return this.opened(f.items, actorKey(f.actor))
     if (f.kind === 'checked') return
     const scene = await this.scene(f)
     switch (f.kind) {
@@ -298,6 +303,16 @@ class Folding {
     else this.out.overflow = true
   }
 
+  /** A person opened these items: none of them is 未读 to them any more. */
+  private async opened(ids: readonly ItemId[], person: ActorId): Promise<void> {
+    for (const id of ids) {
+      const item = await this.item(id)
+      if (item?.fresh === undefined || item.fresh.opened.includes(person)) continue
+      item.fresh.opened.push(person)
+      putItem(this.tx, item)
+    }
+  }
+
   private async enter(f: Extract<Fact, { kind: 'item.enter' }>, scene: SceneRow): Promise<void> {
     const { tx } = this
     const item = await this.item(f.item)
@@ -353,6 +368,8 @@ class Folding {
       find: null,
       cls: null,
       time: null,
+      // What an agent adds is 未读 to each person until they open it or look past it.
+      ...(f.actor.kind === 'agent' ? { fresh: { at: f.at, opened: [] } } : {}),
     }
     tx.set('history', key, { kind: 'version', fingerprint: f.fingerprint, token: f.token ?? null, at: f.at, scene: f.scene, actor: f.actor, how: f.how, held: null, claimed: false, by: null, note: f.note ?? null, seen: null } satisfies HistoryRow)
     if (f.origin.kind === 'brought') this.addText(fresh, f.origin.source)
@@ -617,7 +634,7 @@ class Folding {
 
   private async count(f: Fact): Promise<void> {
     const { tx } = this
-    const scene = f.kind === 'checked' ? undefined : await tx.get<SceneRow>('scenes', f.scene)
+    const scene = isLook(f) ? undefined : await tx.get<SceneRow>('scenes', f.scene)
     const row = await hourRow(tx, f.at)
     // A session counts on the hour an agent first acted in it, under that agent; a look alone is no act.
     if (scene && !scene.started && f.actor.kind === 'agent') {

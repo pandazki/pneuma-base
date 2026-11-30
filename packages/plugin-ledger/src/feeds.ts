@@ -4,7 +4,7 @@
 import { actWords, FIRST_WORDS, pageAt, pagingOf, PAGE_ROWS, PLUGIN_ACTS, shortDir, type Action, type Block, type Cell, type FeedGroup, type FeedRow, type Grant, type Instant, type LibraryPath, type PluginTools, type Stat, type ViewAnswer } from '@pneuma-base/kernel'
 import type { Conversation } from './conversation.js'
 import { isAct, type Fact, type FactActor, type SceneId } from './facts.js'
-import { archived, type SceneRow } from './model.js'
+import { archived, itemPlace, type SceneRow } from './model.js'
 import { counters, lookupOf } from './queries.js'
 import type { Records } from './rows.js'
 import { statusCounts } from './status-page.js'
@@ -92,7 +92,7 @@ function placeOf(lookup: Lookup, f: Fact): Pick<FeedRow, 'place'> {
   const [id] = itemsOf(f)
   const item = id === undefined ? undefined : lookup.items.get(id)
   if (item === undefined || item.removed) return {}
-  return { place: { path: item.path, kind: item.bundle ? 'bundle' : 'file', token: item.now?.token ?? item.token } }
+  return { place: itemPlace(item) }
 }
 
 /**

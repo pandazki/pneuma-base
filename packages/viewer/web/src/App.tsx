@@ -298,6 +298,11 @@ export function App() {
   const shown = useLoad(keyOf(request), tick, () => api.view(request as ViewRequest), refreshOf)
   const top = shownOf(route)
   const detail = useLoad(keyOf(top), tick, () => api.view(top as ViewRequest), refreshOf)
+  // The item opened in the panel or shown in place of the page is one the person has looked at.
+  const opened = top?.view === 'item' ? (top.params.path ?? null) : previewing
+  useEffect(() => {
+    if (opened !== null) api.look(opened)
+  }, [opened])
   const hasTabs = route.tabs.length > 0
 
   useEffect(() => {

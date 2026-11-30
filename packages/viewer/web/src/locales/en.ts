@@ -49,6 +49,7 @@ export default {
   "关闭详情 Esc": "Close details Esc",
   "返回": "Back",
   // files.tsx
+  "未读": "Unread",
   "新名称": "New name",
   "用选中的 {0} 个条目新建会话…": "Start new session with {0} items…",
   "快速查看": "Quick Look",
@@ -212,9 +213,9 @@ export default {
   // profile.tsx
   "头像": "Avatar",
   "PNG、JPEG、GIF 或 WebP，最大 5 MB": "PNG, JPEG, GIF or WebP, up to 5 MB",
+  "我": "Me",
   "更换": "Replace",
   "页面上代替「我」显示": "Shown in place of Me on the pages",
-  "我": "Me",
   // session.tsx
   "正在检查客户端…": "Checking available clients…",
   "新建会话": "Start new session",

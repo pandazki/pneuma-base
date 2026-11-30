@@ -305,6 +305,8 @@ struct DeskTile: Identifiable {
   /// The icon of its kind, when a plugin presents it.
   let icon: String?
   let card: DeskCard?
+  /// 未读: an agent added it and the person at this machine has not opened it (`RowPlace.unseen`).
+  var unseen = false
   var name: String { card?.title ?? (path as NSString).lastPathComponent }
   /// The picture a card shows, its thumbnail: its own picture, else what it shows when that is an image.
   var picture: String? {
@@ -404,6 +406,8 @@ struct DeskLine: Identifiable {
   let sentence: String
   let at: Date?
   let link: [String: Any]?
+  /// 未读: the item is one an agent added that the person at this machine has not opened.
+  var unseen = false
 }
 
 @MainActor
@@ -608,6 +612,7 @@ final class DeskModel: ObservableObject {
     close()
     let opening = openings
     Log.line("desk: open \(tile.path)")
+    look(tile)
     Task {
       try? await Task.sleep(for: Self.readWait)
       if opening == openings, opened == nil { opened = tile }
@@ -640,6 +645,7 @@ final class DeskModel: ObservableObject {
 
   /// The tile's file in its default application, as the window's 打开 opens it; a card's, the place it points at.
   func launch(_ tile: DeskTile) {
+    look(tile)
     if let opens = tile.card?.opens {
       onMessage?(["type": "open-target", "target": opens])
     } else {
@@ -1007,7 +1013,8 @@ final class DeskModel: ObservableObject {
     return DeskTile(
       id: row["key"] as? String ?? path, path: path, bundle: place["kind"] as? String == "bundle", token: place["token"] as? String,
       mark: mark(cells["who"]?["actor"], text: cells["who"]?["text"] as? String), origin: cells["origin"]?["text"] as? String ?? "",
-      at: Self.date(cells["at"]?["at"]), link: row["link"] as? [String: Any], icon: cells["path"]?["icon"] as? String, card: card)
+      at: Self.date(cells["at"]?["at"]), link: row["link"] as? [String: Any], icon: cells["path"]?["icon"] as? String, card: card,
+      unseen: place["unseen"] as? Bool == true)
   }
 
   private func line(_ row: [String: Any]) -> DeskLine? {
@@ -1017,7 +1024,7 @@ final class DeskModel: ObservableObject {
     return DeskLine(
       id: key, mark: mark(row["actor"], text: nil), act: row["act"] as? String, via: row["via"] as? String, kind: row["icon"] as? String, title: title,
       path: row["path"] as? String, sentence: sentence, at: Self.date(row["at"]),
-      link: row["link"] as? [String: Any])
+      link: row["link"] as? [String: Any], unseen: (row["place"] as? [String: Any])?["unseen"] as? Bool == true)
   }
 
   /// An actor as the page marks it: the owner, an agent by its product when its name names one, or a plugin by its name.
@@ -1033,6 +1040,24 @@ final class DeskModel: ObservableObject {
     let lower = name.lowercased()
     let first = lower.split(whereSeparator: { !($0.isLetter || $0.isNumber) }).first.map(String.init) ?? ""
     return products.first { $0.names.contains(lower) }?.product ?? products.first { $0.names.contains(first) }?.product
+  }
+
+  /// Opening an item is the person's look at it, their `inspect` of it: what an agent added is no longer
+  /// 未读 to them. Only an item that is asks; the panel loads again to show it read.
+  private func look(_ tile: DeskTile) {
+    guard tile.unseen, let address, var parts = URLComponents(url: address, resolvingAgainstBaseURL: false) else { return }
+    let token = parts.queryItems?.first { $0.name == "token" }
+    parts.path = "/api/call"
+    parts.queryItems = token.map { [$0] }
+    guard let url = parts.url, let body = try? JSONSerialization.data(withJSONObject: ["call": ["face": "agent", "verb": "inspect", "request": ["target": tile.path]], "confirmed": false]) else { return }
+    var request = URLRequest(url: url)
+    request.httpMethod = "POST"
+    request.setValue("application/json", forHTTPHeaderField: "content-type")
+    request.httpBody = body
+    Task {
+      _ = try? await URLSession.shared.data(for: request)
+      await load()
+    }
   }
 
   private func get(_ address: URL, _ path: String, _ query: [String: String] = [:]) async -> [String: Any]? {
@@ -1908,6 +1933,7 @@ private struct TileView: View {
         .clipShape(RoundedRectangle(cornerRadius: compact ? 11 : 14, style: .continuous))
         // Whose it is where an agent's or a plugin's: the owner's own need no mark.
         .overlay(alignment: .bottomTrailing) { if !tile.mark.owner { Avatar(mark: tile.mark, size: compact ? 18 : 22, grounded: true).padding(compact ? 4 : 6) } }
+        .overlay(alignment: .topLeading) { if tile.unseen { UnseenDot(size: compact ? 7 : 8).padding(compact ? 5 : 7) } }
       Text(tile.name).font(.system(size: compact ? 11 : 12.5, weight: .semibold)).lineLimit(1)
       if !compact {
         Text([tile.origin, tile.at.map(ago)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
@@ -1958,12 +1984,25 @@ private struct LineView: View {
       Image(systemName: line.mark.owner ? ownerSymbol(line) : ACT_ICONS[line.act ?? ""] ?? "circle.fill").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
       if let icon = model.icon(of: line) { SiteIcon(icon: icon, side: 15) }
       Text(line.title).font(.system(size: 12, weight: .medium)).lineLimit(1)
+      if line.unseen { UnseenDot(size: 6) }
       Spacer(minLength: 4)
       if let at = line.at { Text(ago(at)).font(.system(size: 10.5)).foregroundStyle(.secondary).lineLimit(1).fixedSize() }
     }
     .contentShape(Rectangle())
     .help(line.sentence)
     .onTapGesture { if let link = line.link { model.open(link) } }
+  }
+}
+
+/// 未读, as the pages draw it: a small blue dot, set off by a light ring, that asks nothing of the person.
+private struct UnseenDot: View {
+  let size: CGFloat
+
+  var body: some View {
+    Circle().fill(Color(nsColor: .systemBlue)).frame(width: size, height: size)
+      .overlay(Circle().strokeBorder(.white.opacity(0.85), lineWidth: 1.5).padding(-1.5))
+      .help(L("未读"))
+      .accessibilityLabel(L("未读"))
   }
 }
 

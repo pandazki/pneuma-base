@@ -441,3 +441,39 @@ html[data-window='inactive'] .tile[aria-selected='true'] .tile-name {
 .tile-icon-kind {
   stroke-width: 1.25;
 }
+
+/* 未读: what an agent added that the person has not opened, a small dot at the thumbnail's top-left
+ * corner, set off by a ring of the page; in a list, in the gutter before the name. Nothing to dismiss. */
+.tile-art {
+  position: relative;
+}
+.unseen {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--info);
+  box-shadow: 0 0 0 2px var(--surface);
+  pointer-events: auto;
+}
+/* A feed's thumbnail is clipped to its rounded square: the dot sits just inside its corner. */
+.feed-thumb .unseen {
+  top: 4px;
+  left: 4px;
+  width: 7px;
+  height: 7px;
+  box-shadow: 0 0 0 1.5px var(--surface);
+}
+td:has(> .unseen) {
+  position: relative;
+}
+td > .unseen {
+  top: 50%;
+  left: 3px;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  box-shadow: none;
+}

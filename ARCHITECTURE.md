@@ -558,6 +558,7 @@ interface AgentFace {
 | `owner.op` | 一次做成了的、不只是看的所有者面操作（`observe` 记）：命令、一行答复 `summary`（绝对路径只留最后的名字）、`destructive`、`setup`，可选 `line`（照给的写出的命令，不带 `pneuma-base`）、`act` 和 `object`（命令声明的动作，和这次针对的对象）、`request`、`refused`、`declined`。带 `readOnly` 的（只读的命令）不上页、不进 `show`，不算数，只在导出里 |
 | `request` | agent 请所有者做（`asked`）或撤回（`withdrawn`） |
 | `checked`、`unowned.left` | 这个行动者看过了；所有者留着不登记的路径 |
+| `opened` | 一个人打开了 Agent 添加的、对他还是未读的条目（`items`）：他的 `inspect`。只在还是未读时写 |
 
 规则：
 
@@ -569,6 +570,8 @@ interface AgentFace {
 - `say revised` 加 `--by owner` 时事实体带 `by: 'owner'`，信封的 `actor` 仍是这个 agent。信封的 `actor` 是资料库从授权和会话认出来的，调用方说什么都不改它。
 - 所有者批准的请求跑的命令，`owner.op` 带 `request`（请求编号和谁请的），被拒时另带 `refused`。`request approve` 自己、`ledger stats`、没做成的不记。`request decline` 带 `declined`，从行 `requests` 找出当初是谁请的。`archive purge` 和 `delete` 之后，被删的条目各记一条 `item.remove`，带删掉它的命令（`command`）；`delete` 删的那一条由命令自己的那一行说，不另成一行。
 - `put --generated --from` 写了被换掉的条目自己时，依据里不记它自己。`inspect` 和 `find --scene` 接受至少 6 个字符的场景编号前缀，对上几个场景时列出它们（最多 10 个）。
+
+**未读。** Agent 添加的条目，对一个人是未读，直到他打开它，或「全部标为已读」（他的 `check`）越过它（`model.ts` 的 `isUnseen`）。打开就是这个人对它的 `inspect`：主窗口的面板或原处显示一个文件、桌面面板的条目块在原处打开、在默认应用中打开，页面和应用都调它；还是未读时溯源写一条 `opened`。`fold` 在条目的行上记 `fresh`：Agent 添加的时刻和此后打开过它的人的键。溯源的页面（首页、活动、场景、桌面面板、资料库）由 `unseen.ts` 一次看完一页的行，看这一页的是一个人时，给对他未读的行的 `place` 标 `unseen`；Agent 看的页面不标。界面画一个小蓝点，不要人点掉它。
 
 #### 存放和行
 
