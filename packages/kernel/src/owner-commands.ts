@@ -9,6 +9,7 @@ import { storageOf } from './storage.js'
 import { itemsUnder } from './items.js'
 import { GRANT_NAME, readGrantFile, removeGrantFile, writeGrantFile } from './grants.js'
 import { command, done, refused, type KernelCommand } from './kernel-command.js'
+import { deleteCommand } from './delete-command.js'
 import { saveConfig } from './library.js'
 import { ARCHIVE_DIR, parseLibraryPath, regionOf } from './paths.js'
 import { eachPlugin } from './pipeline.js'
@@ -142,6 +143,7 @@ export const KERNEL_COMMANDS: readonly KernelCommand[] = [
       }
     },
   }),
+  deleteCommand,
   ...PLUGIN_MACHINE_COMMANDS,
   ...SESSION_COMMANDS,
   ...SECRET_COMMANDS,

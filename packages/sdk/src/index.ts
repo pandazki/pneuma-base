@@ -46,6 +46,7 @@ export const KERNEL_COMMAND_NAMES = [
   'plugin backfill',
   'skill install',
   'archive purge',
+  'delete',
   'plugin install',
   'plugin update',
   'plugin pin',

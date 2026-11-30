@@ -670,7 +670,7 @@ export interface Plugin {
   readonly onDescribe?: (ctx: PluginContext) => Promise<string | null>
   readonly onArchive?:(req: AcceptedArchive, ctx: PluginContext) => Promise<PluginNoteAnswer | null>
   readonly observe?: (event: Event, ctx: PluginContext) => Promise<void>
-  /** After `archive purge` deleted items, with their library paths as they were in the archive. */
+  /** After the owner deleted items (`archive purge`, `delete`), with their library paths as they were, in the archive or not. */
   readonly onPurged?: (paths: readonly LibraryPath[], ctx: PluginContext) => Promise<void>
   /** Once, after `plugin enable` enabled it in a library. A problem it answers, or a throw, is shown in the answer of `plugin enable`, which still succeeds. */
   readonly onAdd?: (ctx: PluginContext) => Promise<void | { problems: string[] }>
@@ -787,6 +787,12 @@ export type PresentedKind = {
   readonly file?: (path: LibraryPath, file: string, ctx: PluginContext) => Promise<string | null>
   /** The item drawn alone and small, as the desk panel draws it; null when it has nothing to say. */
   readonly card?: (path: LibraryPath, ctx: PluginContext) => Promise<ItemCard | null>
+  /**
+   * One sentence on what deleting one of these deletes, when what it stands for stays where it is, such
+   * as a link's web page or folder. The page says it before the owner confirms `delete`; without it, the
+   * page says the item is deleted for good.
+   */
+  readonly deletes?: string
 }
 
 /**

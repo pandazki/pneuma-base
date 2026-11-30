@@ -142,8 +142,8 @@ export function Tray() {
     () => ({
       tick,
       onLink: (link: Link) => tellShell({ type: 'open', link }),
-      onAction: (action: Action, values: Record<string, string> = {}, filled = false) =>
-        (action.inputs.length > 0 && !filled) || action.confirm !== null ? new Promise((resolve) => setPending({ id: ++asked.current, action, resolve })) : run(action, values, false),
+      onAction: (action: Action, values: Record<string, string> = {}, filled = false, confirmed = false) =>
+        confirmed ? run(action, values, true) : (action.inputs.length > 0 && !filled) || action.confirm !== null ? new Promise((resolve) => setPending({ id: ++asked.current, action, resolve })) : run(action, values, false),
       onParam: () => undefined,
       onPage: (link: Link) => tellShell({ type: 'open', link }),
       selected: () => false,

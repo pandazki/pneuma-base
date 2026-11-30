@@ -16,7 +16,7 @@ import { pageActions, Palette } from './palette'
 import { PANEL, SIDE, useFileLook, usePrefs } from './prefs'
 import { InlinePreview } from './preview'
 import { MachineSettings } from './machine'
-import { activate, back, closeAll, closeTab, follow, retop, shownOf, useRoute } from './route'
+import { activate, back, closeAll, closeTab, follow, retop, shownOf, topOf, useRoute } from './route'
 import { confirmInShell, IN_SHELL, type ShellCommand } from './shell'
 import { entryOf, firstPage, navOrder, POLL_MS, Sidebar } from './sidebar'
 import { localMoments } from './time'
@@ -383,6 +383,12 @@ export function App() {
         const reply = await perform(action, values, confirmed, (progress, pass) => report(id, progress, () => void api.stop(pass).catch(() => undefined)))
         settle(id, reply.tone, reply.text, offerOf(reply.result))
         done = { tone: reply.tone, text: reply.text }
+        // A deleted item's tabs in the panel have nothing left to show: they close.
+        const { call } = action
+        if (call.face === 'owner' && call.command === 'delete' && (reply.result as { outcome?: string } | null)?.outcome === 'done') {
+          const gone = call.args.positional[0]
+          go((r) => r.tabs.reduceRight((at, tab, i) => (topOf(tab).params.path === gone ? closeTab(at, i) : at), r))
+        }
       } catch (error) {
         const text = error instanceof Error ? error.message : String(error)
         settle(id, 'bad', text)
@@ -391,7 +397,7 @@ export function App() {
       refresh()
       return done
     },
-    [refresh, busy, settle, report],
+    [refresh, busy, settle, report, go],
   )
 
   const onLink = useCallback(
@@ -405,7 +411,8 @@ export function App() {
   onLinkRef.current = onLink
   // In the app, a question with nothing to fill in is the system's sheet.
   const onAction = useCallback(
-    (action: Action, values: Record<string, string> = {}, filled = false): Promise<Done | null> => {
+    (action: Action, values: Record<string, string> = {}, filled = false, confirmed = false): Promise<Done | null> => {
+      if (confirmed) return run(action, values, true)
       if (IN_SHELL && action.confirm !== null && action.inputs.length === 0) return confirmInShell(action.confirm, action.label, action.tone === 'danger').then((ok) => (ok ? run(action, values, true) : null))
       return (action.inputs.length > 0 && !filled) || action.confirm !== null ? new Promise((resolve) => setPending({ id: ++asked.current, action, values, resolve })) : run(action, values, false)
     },

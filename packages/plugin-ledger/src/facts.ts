@@ -34,7 +34,7 @@ export type FactBody =
   | (Seen & { kind: 'item.revise'; item: ItemId; base: Fingerprint | null; fingerprint: Fingerprint | null; size: number; basis?: Basis; held: string | null; claimed: boolean; by?: 'owner'; note?: string }) // by: the owner made the edit the actor recorded
   | (Seen & { kind: 'item.move'; item: ItemId; from: LibraryPath; to: LibraryPath; archive: 'in' | 'out' | null })
   | { kind: 'item.basis'; item: ItemId; fingerprint: Fingerprint | null; basis: Basis }
-  | { kind: 'item.remove'; item: ItemId }
+  | { kind: 'item.remove'; item: ItemId; command?: string } // command: the owner command that deleted it (absent in facts an older ledger wrote: archive purge, then the only one)
   | { kind: 'owner.op'; command: string; summary: string; destructive: boolean; readOnly?: true; setup?: true; request?: { id: string; by: FactActor }; refused?: string; declined?: { id: string; by: FactActor | null }; line?: string; act?: FeedAct | 'brought'; object?: string } // request: the owner approved it at an agent's request; refused: the command's reason when it then refused; declined: the request a `request decline` turned down, and who had asked; line: the command as given, its name and arguments, under the name it had then (words.ts reads it as now); act and object: what it did and to what, as the command declares (`brought`: what `ledger register` declared before it was `imported`) (readOnly: only in facts an older ledger wrote; looking is not recorded)
   | { kind: 'request'; act: 'asked' | 'withdrawn'; request: string; line: string; why?: string; does?: FeedAct; object?: string } // an agent asked the owner to run a command, or took the request back; does and object: what the asked command does and to what, as it declares (absent in facts an older ledger wrote)
   | { kind: 'checked' } // the actor looked at what changed: its check, or the owner's 全部标为已读 on the home page
@@ -112,7 +112,7 @@ const byTime = (a: Fact, b: Fact) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.id 
 export const inOrder = (input: readonly Fact[]): Fact[] => [...input].sort(byTime)
 
 /** What an owner command records besides the row of the command itself, which tells it: no news of its own. */
-const toldByItsCommand = (f: Fact) => f.kind === 'items.enter' || f.kind === 'unowned.left'
+const toldByItsCommand = (f: Fact) => f.kind === 'items.enter' || f.kind === 'unowned.left' || (f.kind === 'item.remove' && f.command === 'delete')
 
 /** Owner commands that change neither the content nor the capabilities: recorded as facts, but no news to an agent. */
 const QUIET_OWNER_COMMANDS: ReadonlySet<string> = new Set(['init', 'grant create', 'grant revoke', 'skill install'])

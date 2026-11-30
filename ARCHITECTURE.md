@@ -252,6 +252,8 @@ interface AgentFace {
 
 找和查默认跳过归档区，`--include-archived` 打开才带上。看一个已归档的条目照常给出，并标明它已归档。资料库的目录树本身也把归档的条目隔开了，agent 用自己的工具翻目录时看不到它们混在里面。清空归档区是所有者的破坏性命令 `archive purge`。
 
+**删除。** 所有者可以永久删除一个条目，一个文件或一个带标记的目录，在资料库里或在归档区里：破坏性的所有者命令 `delete <路径>`（`delete-command.ts`）。带标记的目录里的文件不单独删，只能删整个目录。删除是存储的一次带预期的 `remove`；删的是归档区里的条目时，空出来的文件夹像取消归档那样逐层去掉。然后内核把删掉的路径交给各插件的 `onPurged`，和清空归档一样。破坏性的命令 agent 不能执行，也不能请求。页面上「删除」在条目的「···」里（面板的头、文件页和已归档页的行），先问再删；问的那句话按条目的种类说：认领这种目录的插件说了删除一个只删什么（`PresentedKind.deletes`，链接是它指向的网页或文件夹不动），就说「从资料库中删除」和那句话；别的说「永久删除」，删了无法恢复。
+
 ### 所有者和 agent 的门
 
 内核有两个入口：**agent 面**（`agentFace`）是上面的七个动词，**所有者面**（`ownerFace`）是所有者命令。另有只读的一面 `viewerFace`，给出管理界面的页（第 9 节「页面和块」）。
@@ -372,9 +374,9 @@ interface AgentFace {
 
 **内核自己的三十一条**在 `owner-commands.ts`、`plugin-commands.ts`、`secret-commands.ts`、`agent-commands.ts`、`launcher.ts`、`request-commands.ts`、`pair-commands.ts`、`ignore-commands.ts` 和 `storage-commands.ts`：
 
-- 十七条要一个资料库：`grant create`、`grant revoke`、`plugin enable`、`plugin disable`、`plugin backfill`、`skill install`、`archive purge`、`agent connect`、`request list`、`request approve`、`request decline`、`pair list`、`pair allow`、`pair decline`、`ignore list`、`ignore add`、`ignore remove`。`skill install` 的资料库由它的授权名经本机的授权副本定出。
+- 十八条要一个资料库：`grant create`、`grant revoke`、`plugin enable`、`plugin disable`、`plugin backfill`、`skill install`、`archive purge`、`delete`、`agent connect`、`request list`、`request approve`、`request decline`、`pair list`、`pair allow`、`pair decline`、`ignore list`、`ignore add`、`ignore remove`。`skill install` 的资料库由它的授权名经本机的授权副本定出。
 - 十四条只动这台机器，有没有资料库都能跑：`plugin install`、`plugin uninstall`、`plugin list`、`secret set`、`secret list`、`secret remove`、`agent detect`、`agent list`、`agent disconnect`、`launcher install`、`storage list`、`storage install`、`storage remove`、`storage update`。没有资料库时上下文的 `library` 是 null，没有插件可告诉，不发事件；带着资料库（比如从界面）时照常发事件。
-- `archive purge` 是破坏性的；`skill install`、`plugin backfill`、`plugin list`、`ignore list` 谁都能跑；其余只给所有者。
+- `archive purge`、`delete` 是破坏性的；`skill install`、`plugin backfill`、`plugin list`、`ignore list` 谁都能跑；其余只给所有者。
 - `init <地址> [--bare] [--provider <存储提供者>]` 不在命令表里：它在资料库存在之前跑，由命令行直接调内核（第 11 节）。
 
 **分派。** `ownerFace.commands(插件表)` 列出可用的命令：先内核的，后各插件的，按配置次序；名字已被占的不再列，插件盖不住内核的命令。`ownerFace.dispatch(所有者调用, 命令名, 参数)` 是唯一的入口，命令行和界面的服务都走它：命令经同一道门（K7），在单一出口发事件（K5）。
@@ -565,7 +567,7 @@ interface AgentFace {
 - 换下的旧内容进**历史副本**，是给所有者的保险，只有所有者能恢复。溯源的说明、答复和界面说历史副本，不说版本：版本归版本管理插件。
 - 检测到的来源和改动（`put --observed`、`say revised --observed`，只给所有者，后者不和 `--by` 一起写）显示时带「（自动登记）」。之后有人说了来源，换掉检测到的那条，答「已更正来源」，被换掉的留在 `inspect` 的「之前：…」里；有人 `say revised` 同一份内容，换掉那条改动的归属。说的永远不被检测到的换掉，事实次序反过来也一样。
 - `say revised` 加 `--by owner` 时事实体带 `by: 'owner'`，信封的 `actor` 仍是这个 agent。信封的 `actor` 是资料库从授权和会话认出来的，调用方说什么都不改它。
-- 所有者批准的请求跑的命令，`owner.op` 带 `request`（请求编号和谁请的），被拒时另带 `refused`。`request approve` 自己、`ledger stats`、没做成的不记。`request decline` 带 `declined`，从行 `requests` 找出当初是谁请的。`archive purge` 之后，被删的条目各记一条 `item.remove`。
+- 所有者批准的请求跑的命令，`owner.op` 带 `request`（请求编号和谁请的），被拒时另带 `refused`。`request approve` 自己、`ledger stats`、没做成的不记。`request decline` 带 `declined`，从行 `requests` 找出当初是谁请的。`archive purge` 和 `delete` 之后，被删的条目各记一条 `item.remove`，带删掉它的命令（`command`）；`delete` 删的那一条由命令自己的那一行说，不另成一行。
 - `put --generated --from` 写了被换掉的条目自己时，依据里不记它自己。`inspect` 和 `find --scene` 接受至少 6 个字符的场景编号前缀，对上几个场景时列出它们（最多 10 个）。
 
 #### 存放和行
@@ -715,7 +717,7 @@ interface AgentFace {
 | `revise` | 只对声明过的答 `held`，先把工具外的改动记成一版；没声明的答 `declined` |
 | `onCheck` | 一节「受版本管理的条目」：工具外改过、已记成第几版的；不在了的 |
 | `onInspect` | 时间线，最新的在前，最多 10 版 |
-| `onPurged` | `archive purge` 删掉的条目记 `gone`，各版内容照样留着 |
+| `onPurged` | `archive purge`、`delete` 删掉的条目记 `gone`，各版内容照样留着 |
 | `onView`、`onItemView` | 页 `version.items`；面板里的时间线和动作，没声明的给「启用版本管理」 |
 
 版本号数全部的版，清掉的也算，号码永远不变；和更早一版相同的标「与版本 N 相同」。页 `version.items` 一张表一页一页地列出：路径、版本、最新版本说明、执行者、时间、状态，只为这一页上令牌不同的读状态；筛选「已归档」缺省不显示。
@@ -776,7 +778,7 @@ interface AgentFace {
 - `plan` 再补一遍：会从两边都消失的内容，冲突时目标那份拉成 `<名字>.conflict-<机器>-<时刻><扩展名>`（重名加 `-<n>`），本地那份同次推上去；内容区以外被删的放回原处；其余复制进 `_archive/<路径>`，重名加指纹前 8 位。
 - 执行先保留、再复制、最后删除；每步核对是计划看到的那份，不是就跳过留到下次。资料库这边经存储带预期写（`write`，目录再 `markBundle`；记录处的内容经 `carry(<名>)` 复制进去），删带令牌；不经 put。目标出错停下，以 `target-failed` 拒绝，做完的记进基线。
 
-**所有者有意的删除。** `archive purge`、`ledger copies drop`、`version prune` 删掉的内容不再被放回。`observe` 在破坏性命令做完后，把基线里有、行说资料库里已没有的键连同指纹记成 `deleted`。一条删除只在指纹等于这个键的基线时算数；没有基线时宁可留下。了结的删除记进基线，不再算数。上次同步后、破坏性命令前手动删掉的条目也会算进去。
+**所有者有意的删除。** `archive purge`、`delete`、`ledger copies drop`、`version prune` 删掉的内容不再被放回。`observe` 在破坏性命令做完后，把基线里有、行说资料库里已没有的键连同指纹记成 `deleted`。一条删除只在指纹等于这个键的基线时算数；没有基线时宁可留下。了结的删除记进基线，不再算数。上次同步后、破坏性命令前手动删掉的条目也会算进去。
 
 **目标。** 只有一种：本机的一个目录（命令写 `--kind folder`，事实里记 `dir`）。按机器记：用这台机器最后设置的，未设置过用任何机器最后设置的。拒绝：建不了目录 `target-unreachable`，和资料库互相包含 `target-overlaps`，未设置 `no-target`，目录在这台机器上不存在 `target-missing`（不替它建，没挂上的盘会被当成空目标）。
 
@@ -1032,7 +1034,7 @@ Mac 应用放在桌面上的面板取的那一页（`desk.ts`）。面板最下�
 
 #### 已归档（`archive`）
 
-`_archive/` 的一个文件夹的一层，同样一页 50 项、分页，同样带 `place`、`sort` 和 `trail`（从「已归档」起），没有 `each`。每个条目写它原来的路径（在归档区的位置就是 `_archive/` 加它，不另写），「取消归档」是行的图标，悬停或聚焦时出现；带标记的目录是一行；文件夹链到下一层。要看的文件夹已经没了（最后一个被取消归档）时给归档区的根。整区一个「清空归档」（`archive purge`），在页头的「···」里，先问。
+`_archive/` 的一个文件夹的一层，同样一页 50 项、分页，同样带 `place`、`sort` 和 `trail`（从「已归档」起），没有 `each`。每个条目写它原来的路径（在归档区的位置就是 `_archive/` 加它，不另写），「取消归档」是行的图标，悬停或聚焦时出现，「删除」在行的「···」和右键菜单里；带标记的目录是一行；文件夹链到下一层。要看的文件夹已经没了（最后一个被取消归档）时给归档区的根。整区一个「清空归档」（`archive purge`），在页头的「···」里，先问。
 
 #### Agent 页（`agents`）
 
@@ -1057,7 +1059,7 @@ Mac 应用放在桌面上的面板取的那一页（`desk.ts`）。面板最下�
 
 一个条目，参数 `path`，开在右侧面板，不在导航里（`item-page.ts`）。次序固定：
 
-1. 面板的头：名字，下面一行是它在的文件夹（副标题以名字结尾时只写文件夹）；右边是动作（`head: true` 的 `actions` 块）：没归档的「归档」（键 E）「移动」（键 M）两个图标，已归档的「取消归档」图标，带标记的目录里面的文件都没有；然后是各插件节的 `actions`，标了 `as: 'icon'` 的是图标，别的进「···」，标了 `primary` 的是唯一的主按钮。它是文件还是带标记的目录，头上的图标说。已归档的接着一行「已归档：取消归档后才能修改。」
+1. 面板的头：名字，下面一行是它在的文件夹（副标题以名字结尾时只写文件夹）；右边是动作（`head: true` 的 `actions` 块）：没归档的「归档」（键 E）「移动」（键 M）两个图标，已归档的「取消归档」图标，带标记的目录里面的文件都没有；然后是各插件节的 `actions`，标了 `as: 'icon'` 的是图标，别的进「···」，标了 `primary` 的是唯一的主按钮；最后是「删除」，在「···」里，带标记的目录里面的文件也没有。它是文件还是带标记的目录，头上的图标说。已归档的接着一行「已归档：取消归档后才能修改。」
 2. 它是什么，排在最前：文件是开着的「预览」，和主面板原处显示的画法一样（Markdown 画出来、PDF 一页页、视频能播），在面板里滚，右上角一个按钮在主面板里原处显示；带标记的目录是「内容」，在面板里分页，文件链到自己的面板，文件夹链到文件页，每一行也带 `place`。只有占位的不给预览（读它会把内容拉回来），那里是主按钮「下载内容」：调 `inspect` 带内容和 `fetch`，存储下载后，面板重取时预览就在了。
 3. 每个插件 `onItemView` 给的一节，按配置次序。认领这个目录后缀的插件的那一节排到第 2 步的位置，代替目录的第一层。节名由插件给，节上盖着插件名（`plugin`），插件之间互不认识；节带的 `actions` 并进面板的头。`onItemView` 的第三个参数是面板的参数和 `size`。插件抛错时那一节说它出错了（K8）。
 4. 「文件」：存储说的它的面：创建时间（和修改时间不在同一分钟时）、下载来源（每个地址一行，http 和 https 的可点）、下载应用、标签、「本机」（只有占位时，说内容在哪、多大）；不认识的面每个字段照原样一行；再是位置（它在哪个条目里面）、类型、大小、修改时间，知道指纹时是内容哈希（前 16 位）。有面时这一节开着，没有时折着。
@@ -1184,7 +1186,7 @@ Mac 应用放在桌面上的面板取的那一页（`desk.ts`）。面板最下�
 - 地址带 `shell=mac` 时：`<html>` 标上 `data-shell`，字体用系统的，边栏顶部给窗口的三个按钮留出位置，外框的字不能选中，只对浏览器有意义的提示换掉。边栏收起时，三个按钮盖住它顶上一行，收起的按钮移动到它们下面空出来的那一行。壳在窗口成为或不再是前台窗口时发 `pneuma-shell` 事件，网页标上 `data-window`，窗口在后面时把外框调淡。`data-drag` 标出能拖动窗口的区域，壳据此拖窗口；浏览器里这个标记什么都不做。
 - 再带 `panel=tray` 时，网页是菜单栏面板的排法（只在 macOS 26 以前：从 macOS 26 起菜单栏面板就是桌面面板，壳不载入这一页），画自己的底；再带 `glass=1` 时不画底，底是壳给的系统液态玻璃。头一次拿到答复（或知道服务不通）时告诉壳 `ready`，壳这时才打开等着的面板。它取首页的同一份答复，不认识任何插件的视图：头上是资料库名（点了在窗口里打开首页），有事等着时跟一个数，右边是打开窗口的图标和「···」（壳弹应用自己的菜单）；头不动，下面的部分比面板高时在里面滚。还有没做的步骤时一行「快速开始：剩余 N 步」；「待处理」是首页所有 `asks` 块里的前三件，紧凑地画，不带卡片：每件是头和下面一行（为什么，没有时是灰字的现状），各不折行，然后是回答；回答会做什么和整句话在提示里（一件都没有时不画，有过之后留着，回答的回执看得见），在这里就能回答，多的写一行「另有 N 项，在主窗口中查看」；回答跑起有名字的全量动作时，提示里和窗口里一样有进度和「停止」；「最近动态」是首页所有 `feed` 块里最新的八行，每行一行不折：记号、动作的图标、名字、有地方时灰的文件夹、右边的时刻（和首页一样的说法，见下）；备注和决策的原话在文件夹的位置；没有时用第一个不空的 `empty`，再没有是「暂无新动态」。没有文字按钮，回答的按钮除外。只在面板显示着时每两秒问一次摘要。
 - 网页对壳说的话经 `window.webkit.messageHandlers.shell.postMessage` 发出。壳注入的 `shell.js` 发 `ready`、`painted`、`regions`。网页发 `{ type: 'choose', to }`（`drop` 块的「选择…」）、`{ type: 'open', link? }`（打开窗口，给了链接就在窗口里打开它）；面板另发 `{ type: 'height', height }`（壳照它定面板的高）、`{ type: 'waiting', count }`（图标上的点）和 `{ type: 'panel-menu', x, y }`（在这一点弹应用的菜单：外观、资料库、设置…、退出）。设置页的「本机」发 `{ type: 'machine' }`（壳答 `{ machine }`，之后哪里改了这台机器的设置都再答一次）、`{ type: 'machine-set', key, value }`（`appearance` 是 `system`、`light` 或 `dark`；`language` 是 `system`、`zh`、`ja` 或 `en`；`ownerFiles`、`desk`、`login`、`pathLink` 是开或关；`pathFolder` 是安装命令行工具的文件夹，PATH 上能写的之一）和 `{ type: 'clipboard-guide' }`（打开读取剪贴板的引导）。壳答的 `machine` 另带 PATH 上能写的文件夹、要加进 shell 配置文件的那一行、命令路径和读取剪贴板的状态。
-- 为文件，窗口的网页另发：`{ type: 'preview', paths, at }`（快速查看这一组，从第 `at` 个看起；`paths` 空着就是关掉）、`launch`、`reveal`、`copy-path`（各带 `paths`）、`{ type: 'menu', paths, x, y, items }`（在这一点弹出系统的右键菜单，`items` 是网页自己的那几项）、`{ type: 'thumbnails', items, px }`（`items` 是路径和令牌，一次最多 50）、`{ type: 'drag', paths }`、`{ type: 'selection', count }`（选了几个，壳的菜单据此可用不可用）、`{ type: 'reopen', url, run, reveal }`、`{ type: 'reveal-local', path }`（在访达中显示一个格写的这台机器上的路径，`Cell.local`，比如资料库的文件夹、文件夹链接的目标；这一个是绝对路径，不经存储，不在的路径不理；访达只选中它，不打开）。桌面面板另发 `{ type: 'open-target', target }`：插件认领的条目指着的资料库外的地方，http 或 https 的地址在浏览器里打开，这台机器上的文件夹在访达里打开；包（比如一个应用）和别的都不理，所以不会运行什么；还有 `{ type: 'clipboard-guide' }`：打开引导所有者允许应用读取剪贴板的窗口。壳自己的引导用 `{ type: 'paste-privacy' }` 打开系统设置里的那一页。窗口里一个要确认、没有要填的动作（`confirm` 不空，没有输入），网页不画自己的对话框，发 `{ type: 'confirm', id, text, act, danger }`，壳在窗口上弹系统的表单（危险的那个按钮是红的，回车不按它），答 `{ confirmed: { id, ok } }`；面板里仍是网页的对话框。表单里一项要这台机器上的文件夹或文件（`pick` 是 `local-folder`、`local-file`），网页发 `{ type: 'pick-local', id, folders }`，壳在窗口上弹系统的打开面板，答 `{ picked: { id, path } }`，没选时 `path` 是空字。`paths` 都是库内路径，壳经存储换成这台机器上的文件。面板不发这些，发了壳也不理。
+- 为文件，窗口的网页另发：`{ type: 'preview', paths, at }`（快速查看这一组，从第 `at` 个看起；`paths` 空着就是关掉）、`launch`、`reveal`、`copy-path`（各带 `paths`）、`{ type: 'menu', paths, x, y, items }`（在这一点弹出系统的右键菜单，`items` 是网页自己的那几项）、`{ type: 'thumbnails', items, px }`（`items` 是路径和令牌，一次最多 50）、`{ type: 'drag', paths }`、`{ type: 'selection', count }`（选了几个，壳的菜单据此可用不可用）、`{ type: 'reopen', url, run, reveal }`、`{ type: 'reveal-local', path }`（在访达中显示一个格写的这台机器上的路径，`Cell.local`，比如资料库的文件夹、文件夹链接的目标；这一个是绝对路径，不经存储，不在的路径不理；访达只选中它，不打开）。桌面面板另发 `{ type: 'open-target', target }`：插件认领的条目指着的资料库外的地方，http 或 https 的地址在浏览器里打开，这台机器上的文件夹在访达里打开；包（比如一个应用）和别的都不理，所以不会运行什么；还有 `{ type: 'clipboard-guide' }`：打开引导所有者允许应用读取剪贴板的窗口。壳自己的引导用 `{ type: 'paste-privacy' }` 打开系统设置里的那一页。「···」和网页自己的右键菜单里，危险的、要确认、没有要填的动作在菜单里原处问：第一次选它，它换成「确认…」，问的那句话在它下面展开，菜单变宽到读得下；再选才执行，Esc 收回这一问（`controls.tsx` 的 `MenuEntry.confirm`）。别处窗口里一个要确认、没有要填的动作（`confirm` 不空，没有输入），网页不画自己的对话框，发 `{ type: 'confirm', id, text, act, danger }`，壳在窗口上弹系统的表单（危险的那个按钮是红的，回车不按它），答 `{ confirmed: { id, ok } }`；面板里仍是网页的对话框。表单里一项要这台机器上的文件夹或文件（`pick` 是 `local-folder`、`local-file`），网页发 `{ type: 'pick-local', id, folders }`，壳在窗口上弹系统的打开面板，答 `{ picked: { id, path } }`，没选时 `path` 是空字。`paths` 都是库内路径，壳经存储换成这台机器上的文件。面板不发这些，发了壳也不理。
 - 壳对网页说的都是 `pneuma-shell` 事件：`{ window }`、`{ confirmed }`、`{ machine }`（见上）；`{ link }`，窗口照点了这个链接那样打开它；`{ notice: { tone, text } }`，窗口显示成一条提示并重取，说的是拖放和监看做了什么；`{ panel: 'shown' }`，面板又显示出来，重取。为文件另有：`{ previewing }`，快速查看开着没有；`{ key, shift }`，快速查看交还的上下键；`{ command }`，菜单里的打开、快速查看、在访达中显示、复制路径、重命名、列表、图标、上一级，对最近用过的那张表；`{ menu: id }`，右键菜单里网页自己的一项被点了；`{ thumbnail: { path, token, src } }`，一块的图。
 - 壳只听网页自己说的：插件页的框架也在这个网页里，它发来的消息壳不理，所以框架打不开文件、开不了终端。
 

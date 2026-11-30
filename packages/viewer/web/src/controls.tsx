@@ -2,7 +2,7 @@
 // more options, key caps, a menu whose highlight glides between items, the one tooltip of the page,
 // and keeping something that leaves on screen while it animates out.
 import { ChevronDown } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { tr } from './tr'
 
 type Option = { value: string; label: string; count?: number }
@@ -172,13 +172,19 @@ export function usePresence<T>(value: T | null, ms: number): { shown: T | null; 
   return value !== null ? { shown: value, leaving: false } : { shown: held, leaving: held !== null }
 }
 
-export type MenuEntry = { label: string; icon?: ReactNode; keys?: string; danger?: boolean; onSelect(): void } | 'separator'
+/** `confirm`: the question the entry asks where it is: the first choice arms it and shows the question, the second runs it. */
+export type MenuEntry = { label: string; icon?: ReactNode; keys?: string; danger?: boolean; confirm?: string; onSelect(): void } | 'separator'
+
+/** How wide a menu grows while it asks an entry's question, so the question reads in a few lines. */
+const ASKING_WIDTH = 264
 
 /**
  * A menu under its trigger, or at a point of the page (`at`, as a context menu, open from the start;
  * `onClose` says when it went). Nothing is lit until the pointer or a key says so; a soft highlight
  * glides to the lit item. Arrow keys, Home and End move, Enter or Space chooses, Escape and Tab close
- * and give the focus back. It enters with a short scale from its corner and leaves at once.
+ * and give the focus back. It enters with a short scale from its corner and leaves at once. An entry
+ * with a question asks it in place: its label turns into the confirmation and the question unfolds
+ * under it; choosing it again runs it, and Escape takes the question back.
  */
 export function Menu({
   label,
@@ -195,6 +201,7 @@ export function Menu({
 }) {
   const [open, setOpen] = useState(point !== undefined)
   const [lit, setLit] = useState(-1)
+  const [armed, setArmed] = useState(-1)
   const anchor = useRef<HTMLElement | null>(null)
   const panel = useRef<HTMLDivElement | null>(null)
   const glow = useRef<HTMLSpanElement | null>(null)
@@ -205,6 +212,7 @@ export function Menu({
     (refocus: boolean) => {
       setOpen(false)
       setLit(-1)
+      setArmed(-1)
       if (refocus) anchor.current?.focus()
       onClose?.()
     },
@@ -238,11 +246,25 @@ export function Menu({
     g.style.opacity = '1'
     g.style.transform = `translateY(${el.offsetTop}px)`
     g.style.height = `${el.offsetHeight}px`
-  }, [lit, open])
+  }, [lit, open, armed])
+
+  // Grown to ask a question, it keeps inside the window: its right edge moves in, its left with it.
+  useLayoutEffect(() => {
+    const el = panel.current
+    if (!el || armed < 0) return
+    const right = el.getBoundingClientRect().left + Math.max(el.offsetWidth, ASKING_WIDTH)
+    const over = right - (window.innerWidth - 8)
+    if (over > 0) setAt((a) => ({ ...a, left: Math.max(8, a.left - over) }))
+  }, [armed])
 
   const choose = (i: number) => {
     const item = items[i]
     if (!item) return
+    if (item.confirm !== undefined && armed !== i) {
+      setArmed(i)
+      setLit(i)
+      return
+    }
     close(true)
     item.onSelect()
   }
@@ -255,7 +277,8 @@ export function Menu({
     else if (e.key === 'Enter' || e.key === ' ') choose(lit)
     else if (e.key === 'Escape') {
       e.stopPropagation()
-      close(true)
+      if (armed >= 0) setArmed(-1)
+      else close(true)
     } else if (e.key === 'Tab') close(false)
     else return
     e.preventDefault()
@@ -275,13 +298,14 @@ export function Menu({
     <>
       {trigger?.({ ref: (el) => (anchor.current = el), open, toggle: () => (open ? close(false) : show(-1)), onKeyDown: onTriggerKey })}
       {open ? (
-        <div ref={panel} role="menu" aria-label={label} tabIndex={-1} className="menu" style={at} onKeyDown={onPanelKey} data-chrome>
+        <div ref={panel} role="menu" aria-label={label} tabIndex={-1} className="menu" style={at} onKeyDown={onPanelKey} data-chrome data-asking={armed >= 0 || undefined}>
           <div className="menu-list" onPointerLeave={() => setLit(-1)}>
             <span ref={glow} className="menu-glow" aria-hidden />
             {entries.map((entry, k) => {
               if (entry === 'separator') return <div key={`sep-${k}`} className="menu-sep" role="separator" />
               const i = ++index
-              return (
+              const asking = i === armed
+              const item = (
                 <button
                   key={entry.label}
                   type="button"
@@ -290,13 +314,26 @@ export function Menu({
                   className="menu-item"
                   data-lit={i === lit || undefined}
                   data-danger={entry.danger || undefined}
+                  data-armed={asking || undefined}
+                  aria-describedby={asking ? `menu-ask-${i}` : undefined}
                   onPointerMove={() => setLit(i)}
                   onClick={() => choose(i)}
                 >
                   {entry.icon}
-                  {entry.label}
+                  <span className="menu-label" key={asking ? 'asking' : 'idle'}>
+                    {asking ? tr`确认${entry.label}` : entry.label}
+                  </span>
                   {entry.keys ? <span className="keys">{entry.keys}</span> : null}
                 </button>
+              )
+              if (entry.confirm === undefined) return item
+              return (
+                <Fragment key={entry.label}>
+                  {item}
+                  <div className="menu-ask" id={`menu-ask-${i}`} data-open={asking || undefined} aria-hidden={!asking}>
+                    <p>{entry.confirm}</p>
+                  </div>
+                </Fragment>
               )
             })}
           </div>

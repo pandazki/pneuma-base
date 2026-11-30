@@ -413,6 +413,65 @@
   margin: 4px 6px;
   background: var(--line);
 }
+/* An entry asking its question in place: it turns red and says the confirmation, the label blurring
+   in as it changes, and the question unfolds under it while the menu widens to read it. */
+.menu {
+  transition: min-width 280ms var(--ease);
+}
+.menu[data-asking] {
+  min-width: 264px;
+}
+.menu-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.menu-item[data-armed] {
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
+  font-weight: 600;
+}
+.menu-item[data-armed] > .menu-label {
+  animation: menu-label-in 420ms cubic-bezier(0.25, 1, 0.5, 1) both;
+}
+@keyframes menu-label-in {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+    transform: translateY(25%);
+  }
+}
+.menu-ask {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  contain: inline-size;
+  transition:
+    grid-template-rows 280ms var(--ease),
+    opacity 200ms ease;
+}
+.menu-ask[data-open] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.menu-ask > p {
+  min-height: 0;
+  overflow: hidden;
+  margin: 0;
+  padding: 2px 10px 6px;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 17px;
+  white-space: normal;
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu,
+  .menu-ask {
+    transition: none;
+  }
+  .menu-item[data-armed] > .menu-label {
+    animation: none;
+  }
+}
 .menu-glow {
   position: absolute;
   top: 0;

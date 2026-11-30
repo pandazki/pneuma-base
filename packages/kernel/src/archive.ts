@@ -82,11 +82,11 @@ export async function archive(req: ArchiveRequest, ctx: Context): Promise<Archiv
 }
 
 /**
- * Taking back leaves no empty folder in `_archive/`: each parent the move emptied goes, up to
+ * Taking back or deleting leaves no empty folder in `_archive/`: each parent it emptied goes, up to
  * `_archive/` itself, once the move's hold is released. Glanced before it is listed, so the removal
  * expects the state seen empty.
  */
-async function dropEmptyParents(store: Storage, path: LibraryPath): Promise<void> {
+export async function dropEmptyParents(store: Storage, path: LibraryPath): Promise<void> {
   for (let dir = posix.dirname(path); dir !== ARCHIVE_DIR && dir !== '.'; dir = posix.dirname(dir)) {
     const [seen] = await store.glance([dir])
     if (seen === undefined || 'outcome' in seen || seen.kind !== 'dir' || seen.token === undefined) return

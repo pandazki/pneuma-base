@@ -10,7 +10,7 @@ import { storageOf } from './storage.js'
 import { pluginContext } from './pipeline.js'
 import { presentedAt, presentedLink, presenterOf } from './presented.js'
 import { BUNDLE_MARKER, enclosingBundle, whatIsOne } from './items.js'
-import { asOneItem, elsewhereText, field, folderLink, IMAGE, itemLink, kernelAction, ignoreAction, modified, nameOf, placeActions, placeholderOf, sizeText } from './view-parts.js'
+import { asOneItem, deleteAction, elsewhereText, field, folderLink, IMAGE, itemLink, kernelAction, ignoreAction, modified, nameOf, placeActions, placeholderOf, sizeText } from './view-parts.js'
 import type { ViewerCall } from './viewer.js'
 import { isDescribed, isFailure, pageAt, pageOfList, pagingOf, type Action, type Block, type Cell, type Context, type Crumb, type Description, type ItemCard, type LibraryPath, type Link, type Paging, type PresentedKind, type RowPlace, type SortKey, type TableRow } from '@pneuma-base/sdk'
 import { tr } from './tr.js'
@@ -225,7 +225,7 @@ export async function filesPage(params: Record<string, string>, { ctx }: ViewerC
       const cells = placeholder === null
         ? { name: named, size: { text: kind === 'file' ? sizeText(entry.size ?? 0) : '', muted: true }, modified: modified(entry.modified) }
         : { name: { ...named, tag: { text: tr`未下载`, tone: 'warn' as const } }, size: { text: elsewhereText(placeholder), muted: true }, modified: modified(entry.modified) }
-      tableRows.push({ key: path, cells, link: itemLink(path), actions: [], ...at })
+      tableRows.push({ key: path, cells, link: itemLink(path), actions: [deleteAction(path, kind, presented)], ...at })
     }
   }
   const table: Block = { kind: 'table', columns: FILE_COLUMNS, rows: tableRows, empty: tr`文件夹为空。可将文件拷入此文件夹，或由 Agent 通过 put 添加。`, page: level.paging, sorted: sorting, each: placeActions() }
@@ -268,7 +268,7 @@ export async function archivePage(params: Record<string, string>, { ctx }: Viewe
         modified: modified(entry.modified),
       },
       link: itemLink(path),
-      actions: [{ label: tr`取消归档`, tone: 'default', confirm: null, inputs: [], call: { face: 'agent', verb: 'archive', request: { kind: 'unarchive', path } }, as: 'icon', icon: 'archive-restore' }],
+      actions: [{ label: tr`取消归档`, tone: 'default', confirm: null, inputs: [], call: { face: 'agent', verb: 'archive', request: { kind: 'unarchive', path } }, as: 'icon', icon: 'archive-restore' }, deleteAction(path, kind, presented)],
       ...(place === null ? {} : { place }),
     })
   }
