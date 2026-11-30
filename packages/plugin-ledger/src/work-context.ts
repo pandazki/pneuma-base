@@ -20,13 +20,13 @@ function claimsOf(f: Fact): Claim[] {
   const claude = new RegExp(`(?:^|/)projects/[^/]+/(${uuid})\\.jsonl$`, 'i').exec(path)
   const codex = new RegExp(`(?:^|/)sessions/\\d{4}/\\d{2}/\\d{2}/rollout-.+-(${uuid})\\.jsonl$`, 'i').exec(path)
   const found = claude?.[1] ? { namespace: 'claude-code/session', id: claude[1] } : codex?.[1] ? { namespace: 'codex/thread', id: codex[1] } : null
-  return found ? [{ ref: { ...found, scope: f.where.machine }, evidence: 'legacy' }] : []
+  return found ? [{ ref: found, evidence: 'legacy' }] : []
 }
 
 function generated(f: Fact, from: LibraryPath[], outside: string[]): Origin {
   if (f.actor.kind !== 'agent') return { kind: 'unknown' }
   const claims = claimsOf(f)
-  return { kind: 'agent-generated', creationId: f.id, actor: { kind: 'agent', name: f.actor.name, grant: f.actor.grant as GrantId | null }, at: f.at, scene: f.scene, machine: f.where.machine, cwd: f.where.cwd, references: claims.map((c) => c.ref), claims, note: 'note' in f && typeof f.note === 'string' ? f.note : null, from, outside }
+  return { kind: 'agent-generated', creationId: f.id, actor: { kind: 'agent', name: f.actor.name, grant: f.actor.grant as GrantId | null }, at: f.at, scene: f.scene, machine: f.where.machine, cwd: f.where.cwd, references: claims.map((c) => c.ref).filter((ref, i, all) => all.findIndex(r => r.namespace === ref.namespace && r.id === ref.id && r.scope === ref.scope) === i), claims, note: 'note' in f && typeof f.note === 'string' ? f.note : null, from, outside }
 }
 
 async function factsInScene(ctx: PluginContext, id: string): Promise<Fact[]> {
@@ -54,7 +54,7 @@ export async function workContext(subject: Subject, ctx: PluginContext): Promise
   if (!item) return null
   const versions: Extract<HistoryRow, { kind: 'version' }>[] = []
   for await (const page of pagesOf<HistoryRow>(recs, 'history', `${item.id}|`)) versions.push(...page.flatMap((r) => r.value.kind === 'version' ? [r.value] : []))
-  const at = subject.at ?? item.entered.at
+  const at = subject.at ?? versions.at(-1)?.at
   const matches = versions.filter((v) => v.at === at)
   if (matches.length !== 1) return null
   const version = matches[0]
