@@ -258,6 +258,7 @@ async function place(req: Extract<PutRequest, { kind: 'place' }>, ctx: Context, 
   if ('refused' in incoming) return incoming
   const at = await whatIsOne(store, target.path)
   if (at.failed === 'noise') return refuse('ignored', req.to)
+  if (req.expect !== undefined && (at.entry?.token ?? 'empty') !== req.expect) return refuse('busy', req.to)
   const source = req.from.kind === 'stdin' ? { kind: 'stdin' as const } : { kind: req.from.kind, path: req.from.path }
   const note = given(req.note ?? null)
 
@@ -283,8 +284,8 @@ async function place(req: Extract<PutRequest, { kind: 'place' }>, ctx: Context, 
   if (action === 'accept') {
     const hold = await holdFor(store, holds, [target.path], HOLD_FILE_MS)
     if (typeof hold !== 'string') return hold
-    const current = await whatIsOne(store, target.path)
-    if (current.entry?.token !== at.entry?.token) return refuse('busy', req.to)
+    const observed = await whatIsOne(store, target.path)
+    if (observed.entry?.token !== at.entry?.token) return refuse('busy', req.to)
     const fingerprint = (await incoming.fingerprint()) as Fingerprint
     return accepted(fingerprint, nowOf(at.entry as NonNullable<At['entry']>, at.kind), false, null)
   }
@@ -322,6 +323,7 @@ async function place(req: Extract<PutRequest, { kind: 'place' }>, ctx: Context, 
       digest = staged.fingerprint
     }
     if (!digest) return refuse('busy', req.to)
+    if (req.from.kind === 'directory' && req.from.expectedFingerprint !== undefined && digest !== req.from.expectedFingerprint) return refuse('content-mismatch', req.to)
     const prepared = await preparePlacedProvenance(ctx, {
       kind: 'place', path: target.path, fingerprint: digest, origin, note, source, copied: true, previous,
       now: { token: '', kind: incoming.kind, size: incoming.size, files: null, modifiedAt: ctx.now },

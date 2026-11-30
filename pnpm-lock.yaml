@@ -44,6 +44,9 @@ importers:
       '@pneuma-base/plugin-link':
         specifier: workspace:*
         version: link:../plugin-link
+      '@pneuma-base/plugin-pneuma-skills':
+        specifier: workspace:*
+        version: link:../plugin-pneuma-skills
       '@pneuma-base/plugin-search':
         specifier: workspace:*
         version: link:../plugin-search
@@ -87,6 +90,12 @@ importers:
         version: link:../kernel
 
   packages/plugin-link:
+    dependencies:
+      '@pneuma-base/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+
+  packages/plugin-pneuma-skills:
     dependencies:
       '@pneuma-base/kernel':
         specifier: workspace:*

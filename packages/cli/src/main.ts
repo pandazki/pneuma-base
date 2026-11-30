@@ -270,7 +270,7 @@ const SPECS: Spec[] = [
     run: async ({ args, parsed, io, table, home }) => {
       const actor = identifyActor({ grant: null, as: flagValue(parsed, 'as'), env: io.env })
       const session = identifySession({ flag: flagValue(parsed, 'session'), env: io.env, cwd: io.cwd, machine: hostname() })
-      const plugins = hasFlag(parsed, 'bare') ? [] : ['ledger']
+      const plugins = hasFlag(parsed, 'bare') ? [] : ['ledger', ...(table.libraryDefaults ?? [])]
       const provider = flagValue(parsed, 'provider')
       return owner(await initLibrary(typedAddress(args[0] as string, io.cwd), { plugins, table, actor, session, home, env: io.env, provider }))
     },

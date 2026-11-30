@@ -101,7 +101,7 @@ const actorMark = shape({ kind: oneOf('agent', 'owner'), name: string, 'grant?':
 const who: Check = (v, at) => (typeof v === 'string' ? null : actorMark(v, at))
 const truth: Check = (v, at) => (v === true ? null : tr`${at} 只能为 true`)
 const reopen = shape({ url: nullable(string), run: nullable(shape({ command: string, cwd: string })), reveal: string })
-const cell = shape({ text: string, 'mono?': boolean, 'muted?': boolean, 'tag?': tag, 'link?': link, 'at?': string, 'icon?': string, 'href?': string, 'copy?': boolean, 'actor?': actorMark, 'normal?': truth, 'reopen?': reopen, 'sessionSource?': string, 'local?': truth })
+const cell = shape({ text: string, 'mono?': boolean, 'muted?': boolean, 'tag?': tag, 'link?': link, 'at?': string, 'icon?': string, 'href?': string, 'copy?': boolean, 'actor?': actorMark, 'normal?': truth, 'reopen?': reopen, 'sessionSource?': string, 'download?': string, 'local?': truth })
 const paging = shape({ first: number, shown: number, total: number, 'atLeast?': boolean, prev: nullable(link), next: nullable(link) })
 
 const call: Check = (v, at) => {
@@ -173,6 +173,7 @@ const KINDS: Record<Block['kind'], Check> = {
   timeline: shape({ entries: listOf(shape({ at: string, title: cell, lines: listOf(string), tag: nullable(tag), 'actions?': actions, 'actor?': who })), 'page?': paging }),
   text: shape({ text: string, tone }),
   preview: shape({ path: string, 'file?': string }),
+  'web-preview': shape({ path: string, revision: string, pages: listOf(shape({ file: entry, title: string })), 'canvas?': shape({ width: number, height: number, 'theme?': entry, 'root?': entry }) }),
   actions: shape({ actions, 'head?': truth }),
   empty: shape({ title: string, hint: nullable(string) }),
   embed: shape({ url: httpUrl, title: string, height: number }),

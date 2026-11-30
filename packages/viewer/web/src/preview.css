@@ -381,3 +381,13 @@
 .md .hljs-strong {
   font-weight: 600;
 }
+
+.work-web-preview { margin: 0; overflow: hidden; }
+.work-web-stage { position: relative; overflow: hidden; background: white; }
+.work-web-stage:not([style]) { height: clamp(280px, 60vh, 760px); }
+.work-web-stage iframe { display: block; width: 100%; height: 100%; border: 0; }
+.work-web-stage[style] iframe { position: absolute; inset: 0 auto auto 0; }
+.work-web-stage p { padding: 16px; color: #525252; }
+.work-web-preview figcaption { display: flex; gap: 8px; align-items: center; padding: 4px 10px; border-top: 1px solid var(--line); }
+.work-web-preview figcaption span { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.work-web-preview select { flex: 1; min-width: 0; color: var(--ink); }

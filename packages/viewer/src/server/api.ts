@@ -36,7 +36,7 @@ import { archiveSummary, askSummary, inspectSummary, ownerSummary, passSummary, 
  * `passes`: the named whole passes running for the page, by the id the page gave each, and whether
  * the person asked it to stop; the only state the server keeps between requests, and only while one runs.
  */
-export type Served = { dir: string; builtins: PluginTable; home: string; env: Env; listened: Set<string>; passes: Map<string, { stop: boolean }> }
+export type Served = { dir: string; builtins: PluginTable; home: string; env: Env; localRevision?: () => number; listened: Set<string>; passes: Map<string, { stop: boolean }> }
 
 /** Every plugin this machine has, as their files are now: a plugin changed since the last request is loaded afresh. */
 export const tableOf = (served: Served): Promise<PluginTable> => loadPlugins(served.home, served.builtins)
@@ -55,7 +55,7 @@ function ownerContext(library: Library, served: Served, pass?: Pass): Context {
   return pass === undefined ? ctx : { ...ctx, pass }
 }
 
-const available = (table: PluginTable) => [...table.values()].filter((plugin) => !isLaunchOnlyPlugin(plugin)).map((p) => ({ name: p.name, title: p.cognition?.title ?? null }))
+const available = (table: PluginTable) => [...table.values()].filter((plugin) => !isLaunchOnlyPlugin(plugin)).map((p) => ({ name: p.name, title: p.cognition?.title ?? null, ...(table.libraryDefaults?.includes(p.name) ? { selectedByDefault: true } : {}) }))
 
 export async function state(served: Served): Promise<Reply> {
   const table = await tableOf(served)

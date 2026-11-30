@@ -10,7 +10,8 @@ import { dropEndpoint, libraryFile, LOCALE, openLibrary, PREFERRED_PORT, recordE
 import { agentRoutes, type McpEndpoint } from './agent.js'
 import { call, changes, init, outside, passOf, save, state, stop, tableOf, view, type Served } from './api.js'
 import { addedStamp, pluginUiFile } from './files.js'
-import { readBody, sendJson, TooLarge } from './http.js'
+import { readBody, sendFile, sendJson, TooLarge } from './http.js'
+import { previewFiles, PREVIEW_PATH } from './preview.js'
 import { listenLoopback } from './listen.js'
 import { tr } from '../tr.js'
 
@@ -26,6 +27,8 @@ export type ServerOptions = {
   /** This machine's `$PNEUMA_BASE_HOME`: grant copies, plugins, caches and secrets, as for the command line. */
   home: string
   env: Env
+  /** Changes to owner-visible host state outside the library, such as a background collector. */
+  localRevision?: () => number
   /**
    * Absent: the preferred port, else the next free one of the 19 after it, else any free port, so the
    * sentence the owner says to an agent stays the same. 0: any free port. A number: exactly that port.
@@ -101,7 +104,7 @@ function ownOf(port: number): Own {
  */
 function refusal(req: IncomingMessage, pathname: string, own: Own): string | null {
   if (!own.hosts.has((req.headers.host ?? '').toLowerCase())) return 'wrong host'
-  if (pathname.startsWith(PLUGIN_UI) || pathname.startsWith(PLUGIN_KIT)) return null
+  if (pathname.startsWith(PREVIEW_PATH) || pathname.startsWith(PLUGIN_UI) || pathname.startsWith(PLUGIN_KIT)) return null
   const origin = req.headers.origin
   if (origin !== undefined && !own.origins.has(origin)) return 'cross-origin request'
   const site = req.headers['sec-fetch-site']
@@ -111,17 +114,6 @@ function refusal(req: IncomingMessage, pathname: string, own: Own): string | nul
 
 
 const sameToken = (given: string | null, token: string) => given !== null && given.length === token.length && timingSafeEqual(Buffer.from(given), Buffer.from(token))
-
-/** How many bytes the file route asks storage for at a time. */
-const CHUNK = 1 << 20
-
-/** The one range of a `Range: bytes=…` header, within a file of `size` bytes; null for none or one the route does not take. */
-function rangeOf(header: string | undefined, size: number): { start: number; end: number } | 'unsatisfiable' | null {
-  const m = header === undefined ? null : /^bytes=(\d*)-(\d*)$/.exec(header.trim())
-  if (m === null || (m[1] === '' && m[2] === '')) return null
-  const [start, end] = m[1] === '' ? [Math.max(0, size - Number(m[2])), size - 1] : [Number(m[1]), m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1)]
-  return start > end || start >= size ? 'unsatisfiable' : { start, end }
-}
 
 /**
  * A library file as it is, through storage, typed so the browser never runs it: no HTML, no scripts,
@@ -142,33 +134,6 @@ async function sendOutsideFile(req: IncomingMessage, res: ServerResponse, served
   const file = await outside(served, query)
   if (!file || file.kind !== 'file') return sendJson(res, { status: 404, json: { error: 'the item points at no such file' } })
   return sendFile(req, res, file)
-}
-
-/** A file's bytes, a range of them when asked, read a chunk at a time and cut short when the file changes meanwhile. */
-async function sendFile(req: IncomingMessage, res: ServerResponse, file: { size: number; type: string; token: string; read(offset: number, length: number): Promise<{ data: Uint8Array; token: string } | null> }): Promise<void> {
-  const range = rangeOf(req.headers.range, file.size)
-  if (range === 'unsatisfiable') {
-    res.writeHead(416, { 'content-range': `bytes */${file.size}` })
-    return void res.end()
-  }
-  const { start, end } = range ?? { start: 0, end: file.size - 1 }
-  res.writeHead(range === null ? 200 : 206, {
-    'content-type': file.type,
-    'content-length': Math.max(0, end - start + 1),
-    'accept-ranges': 'bytes',
-    ...(range === null ? {} : { 'content-range': `bytes ${start}-${end}/${file.size}` }),
-    'cache-control': 'no-store',
-    'x-content-type-options': 'nosniff',
-    'content-security-policy': "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'",
-  })
-  for (let at = start; at <= end; ) {
-    const chunk = await file.read(at, Math.min(CHUNK, end - at + 1))
-    // Gone or changed since the first read: the bytes sent so far are of another version, so the response is cut short.
-    if (chunk === null || chunk.token !== file.token || chunk.data.length === 0) return void res.destroy()
-    if (!res.write(chunk.data)) await new Promise((resolve) => res.once('drain', resolve))
-    at += chunk.data.length
-  }
-  res.end()
 }
 
 /**
@@ -216,7 +181,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL, served: 
       return sendOutsideFile(req, res, served, url.searchParams)
     case 'GET /api/rev':
       // Pairings are machine state, not the library's: the home page hears of one, and of the owner's decision, through the same stamp.
-      return sendJson(res, { status: 200, json: { rev: `${await changes(served)}-${await addedStamp(join(served.home, 'pairings'))}` } })
+      return sendJson(res, { status: 200, json: { rev: `${await changes(served)}-${await addedStamp(join(served.home, 'pairings'))}-${served.localRevision?.() ?? 0}` } })
     case 'POST /api/init':
       return sendJson(res, await init(served, await readJson(req)))
     default:
@@ -275,8 +240,9 @@ async function pluginUi(res: ServerResponse, served: Served, pathname: string): 
  */
 export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   const token = randomBytes(16).toString('hex')
-  const served: Served = { dir: opts.dir, builtins: opts.builtins, home: opts.home, env: opts.env, listened: new Set(), passes: new Map() }
+  const served: Served = { dir: opts.dir, builtins: opts.builtins, home: opts.home, env: opts.env, localRevision: opts.localRevision, listened: new Set(), passes: new Map() }
   const webRoot = opts.webRoot ?? WEB_ROOT
+  const previews = previewFiles(served)
   let own: Own = { hosts: new Set(), origins: new Set() }
   let agent: ReturnType<typeof agentRoutes> = () => null
 
@@ -284,10 +250,12 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1')
     const refused = refusal(req, url.pathname, own)
     if (refused !== null) return sendJson(res, { status: 403, json: { error: refused } })
+    if (url.pathname.startsWith(PREVIEW_PATH)) return previews.serve(req, res, url)
     if (url.pathname.startsWith(PLUGIN_UI)) return pluginUi(res, served, url.pathname)
     if (url.pathname.startsWith('/api/')) {
       const given = (req.headers['x-pneuma-token'] as string | undefined) ?? url.searchParams.get('token')
       if (!sameToken(given, token)) return sendJson(res, { status: 401, json: { error: 'missing or wrong token' } })
+      if (url.pathname === '/api/web-preview' && req.method === 'GET') return previews.issue(res, url.searchParams.get('item') ?? '')
       return api(req, res, url, served)
     }
     return agent(req, res, url) ?? staticFile(res, webRoot, url.pathname)

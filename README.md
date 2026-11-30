@@ -50,6 +50,12 @@ There is no release yet. Build the app from this repository ([Build from source]
      <img src="docs/assets/en/deploy-light.png" width="900" alt="The Deploy page: published websites, each with its address and a switch.">
    </picture>
 
+## Continue work from Pneuma Skills
+
+Open a library in the Mac app or with `pneuma-base view`. The built-in **Pneuma Skills** plugin collects work from local Skills sessions into **Files → Pneuma Skills**. It reads the Skills session registry, project session records, and the files named by those records or their checkpoints. Each project gets a folder, and quick sessions share **Quick Sessions**. Internal sessions such as Evolve and sessions without work are skipped. Changes are collected while the library is open. You can turn collection off in **Settings**.
+
+Open a work to browse its saved files, flip through a slide deck, or preview a site or media export. The library keeps its own copy with the session, mode, project, and available handoff details. On the original Mac, choose **Continue in Pneuma Skills** to return to that session in a compatible Skills desktop app.
+
 ## Use the command line
 
 Everything in the app has a command. To use the app's own command line, turn on **Install command line tool** in its settings.

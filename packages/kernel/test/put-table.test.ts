@@ -1,5 +1,5 @@
 // K1: the put totalization table (ARCHITECTURE.md 第 6 节「放」), one row per cell.
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { agentFace, ownerFace, type AcceptedPut, type GrantId, type Origin, type PlaceOverExisting, type Plugin, type PutResult, type ReviseOutcome } from '../src/index.js'
 import { fixture, outsideFile, plugin, type Fixture } from './support.js'
@@ -192,4 +192,15 @@ describe('move', () => {
     await asGrantee(f, 'work')
     expect(refused(await move('x/b.md', 'work/a.md')), 'outside the grant').toBe('outside-grant')
   })
+})
+
+it('a collector publishes only its verified directory and only where the destination still matches', async () => {
+  const f = await fixture()
+  const source = { kind: 'directory' as const, path: dirname(outsideFile('captured')) }
+  const request = { kind: 'place' as const, to: 'work', origin: imported, expect: 'empty' }
+  expect(refused(await agentFace.put({ ...request, from: { ...source, expectedFingerprint: sha.a } }, f.ctx))).toBe('content-mismatch')
+  expect(() => f.read('work/file.txt')).toThrow()
+  expect((await agentFace.put({ ...request, from: source }, f.ctx)).outcome).toBe('accepted')
+  expect(refused(await agentFace.put({ ...request, from: source }, f.ctx))).toBe('busy')
+  expect(f.read('work/file.txt')).toBe('captured')
 })

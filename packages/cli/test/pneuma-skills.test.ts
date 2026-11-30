@@ -1,0 +1,200 @@
+import { createHash } from 'node:crypto'
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { once } from 'node:events'
+import { expect, it } from 'vitest'
+import { sandbox, tempDir, type Sandbox } from './helpers.js'
+
+function viewer(sb: Sandbox, library: string) {
+  const child = sb.start(['view', library, '--port', '0', '--no-open'])
+  let log = ''
+  child.stdout.on('data', (chunk) => { log += chunk })
+  child.stderr.on('data', (chunk) => { log += chunk })
+  return {
+    log: () => log,
+    async stop() {
+      if (child.exitCode === null && child.signalCode === null) {
+        const exited = once(child, 'exit')
+        child.kill('SIGINT')
+        await exited
+      }
+    },
+  }
+}
+
+function website(workspace: string, stateDir: string, title: string) {
+  const set = join(workspace, 'en')
+  mkdirSync(set, { recursive: true })
+  mkdirSync(stateDir, { recursive: true })
+  writeFileSync(join(stateDir, 'session.json'), JSON.stringify({ mode: 'webcraft', sessionName: 'First website', backendType: 'codex', createdAt: 1_790_000_000_000 }))
+  writeFileSync(join(stateDir, 'viewer-state.json'), JSON.stringify({ contentSet: 'en', file: 'index.html' }))
+  writeFileSync(join(set, 'manifest.json'), JSON.stringify({ title, pages: ['index.html'] }))
+  writeFileSync(join(set, 'index.html'), 'first')
+  return set
+}
+
+function projectSession(projectRoot: string, sessionId: string, title: string) {
+  const workspace = join(projectRoot, '.pneuma/sessions', sessionId)
+  const set = website(workspace, workspace, title)
+  return { set, entry: { id: projectRoot + '::' + sessionId, kind: 'project', projectRoot, sessionId, mode: 'webcraft', backendType: 'codex' } }
+}
+
+function registered(sb: Sandbox) {
+  const project = tempDir()
+  const { set, entry } = projectSession(project, 'one', 'Coffee shop')
+  mkdirSync(join(sb.home, '.pneuma'))
+  writeFileSync(join(sb.home, '.pneuma/sessions.json'), JSON.stringify({
+    projects: [{ root: project, name: 'Cafe' }], sessions: [entry],
+  }))
+  return { set, session: createHash('sha256').update(entry.id).digest('hex') }
+}
+
+it('the open library collects a Skills work, revises the same copy, and retains it when the source is removed', async () => {
+  const sb = sandbox()
+  const lib = join(tempDir(), 'library')
+  expect(sb.run(['init', lib]).code).toBe(0)
+  const config = join(lib, '.pneuma-base/config.json')
+  // An already-existing standard library, from before the integration shipped.
+  const old = JSON.parse(readFileSync(config, 'utf8'))
+  old.plugins = ['ledger']
+  delete old.knownDefaultPlugins
+  writeFileSync(config, JSON.stringify(old))
+  const fixture = registered(sb)
+  const brief = join(dirname(fixture.set), '.pneuma/inbound-handoff.json')
+  mkdirSync(dirname(brief), { recursive: true })
+  writeFileSync(brief, JSON.stringify({ target_mode: 'webcraft', intent: 'Publish the menu' }))
+  const server = viewer(sb, lib)
+  const works = join(lib, 'Pneuma Skills')
+  try {
+    await expect.poll(() => readdirSync(works, { withFileTypes: true }).filter((entry) => entry.isDirectory()).length,
+      { timeout: 12_000, message: server.log() }).toBe(1)
+    const group = readdirSync(works)[0]!
+    expect(group).toMatch(/^Cafe-[a-f0-9]{16}$/)
+    const bundles = () => readdirSync(join(works, group)).filter((name) => name.endsWith('.pneuma-skills'))
+    await expect.poll(bundles).toHaveLength(1)
+    const path = join('Pneuma Skills', group, bundles()[0]!)
+    expect(path).toContain('/Coffee shop-')
+    const page = join(lib, path, 'content/index.html')
+    await expect.poll(() => readFileSync(page, 'utf8')).toBe('first')
+    const metadata = JSON.parse(readFileSync(join(dirname(dirname(page)), 'work.json'), 'utf8'))
+    expect(metadata).toMatchObject({ title: 'Coffee shop', mode: 'webcraft', backend: 'codex', project: 'Cafe', sessionKey: fixture.session })
+    const inspect = () => sb.run(['--library', lib, 'inspect', path, '--json']).json().provenance
+    expect(inspect()).toMatchObject({ actor: { name: 'codex' }, claims: [{ ref: { namespace: 'pneuma-skills/session', id: fixture.session + '.1790000000000' }, evidence: 'detected' }] })
+    const first = inspect().creationId
+    rmSync(brief) // The Skills agent consumes this brief after its first turn.
+    writeFileSync(join(fixture.set, 'index.html'), 'second')
+    await expect.poll(() => readFileSync(page, 'utf8'), { timeout: 8_000 }).toBe('second')
+    expect(JSON.parse(readFileSync(join(lib, path, 'work.json'), 'utf8')).handoff.intent).toBe('Publish the menu')
+    const second = inspect().creationId
+    expect(second).not.toBe(first)
+    writeFileSync(join(fixture.set, 'index.html'), 'second')
+    await new Promise((resolve) => setTimeout(resolve, 700))
+    expect(inspect().creationId).toBe(second)
+    // Editing the collected copy directly preserves the owner's bytes and surfaces the conflict on Home.
+    const notice = 'skills-collection-' + fixture.session
+    const home = () => JSON.stringify(sb.run(['--library', lib, 'show', 'home', '--json']).json())
+    writeFileSync(page, 'owner edit')
+    writeFileSync(join(fixture.set, 'index.html'), 'incoming version')
+    await expect.poll(home, { timeout: 8_000 }).toContain(notice)
+    expect(readFileSync(page, 'utf8')).toBe('owner edit')
+    writeFileSync(page, 'second')
+    writeFileSync(join(fixture.set, 'index.html'), 'second')
+    await expect.poll(home, { timeout: 8_000 }).not.toContain(notice)
+    expect(inspect().creationId).toBe(second)
+    const moved = 'Shelf/Cafe.pneuma-skills'
+    expect(sb.run(['--library', lib, 'put', path, '--to', moved]).code).toBe(0)
+    writeFileSync(join(fixture.set, 'index.html'), 'third')
+    const movedPage = join(lib, moved, 'content/index.html')
+    await expect.poll(() => readFileSync(movedPage, 'utf8'), { timeout: 8_000 }).toBe('third')
+    expect(sb.run(['--library', lib, 'archive', moved]).code).toBe(0)
+    writeFileSync(join(fixture.set, 'index.html'), 'fourth')
+    await new Promise((resolve) => setTimeout(resolve, 700))
+    expect(readFileSync(join(lib, '_archive', moved, 'content/index.html'), 'utf8')).toBe('third')
+    expect(bundles()).toEqual([])
+    rmSync(fixture.set, { recursive: true })
+    expect(readFileSync(join(lib, '_archive', moved, 'content/index.html'), 'utf8')).toBe('third')
+  } finally {
+    await server.stop()
+  }
+}, 40_000)
+
+it('groups sessions by project identity across display-name changes and keeps quick works separately', async () => {
+  const sb = sandbox()
+  const library = join(tempDir(), 'library')
+  expect(sb.run(['init', library]).code).toBe(0)
+  const left = tempDir()
+  const right = tempDir()
+  const quick = tempDir()
+  const first = projectSession(left, 'one', 'Lunch menu').entry
+  const other = projectSession(right, 'one', 'Spring menu').entry
+  website(quick, join(quick, '.pneuma'), 'A quick idea')
+  const registry = join(sb.home, '.pneuma/sessions.json')
+  mkdirSync(dirname(registry))
+  const sessions = [first, other]
+  const save = (name: string) => writeFileSync(registry, JSON.stringify({
+    projects: [{ root: left, name }, { root: right, name: 'Cafe' }],
+    sessions: [...sessions, { id: quick + '::webcraft', kind: 'quick', mode: 'webcraft', workspace: quick }],
+  }))
+  save('Cafe')
+  const parent = join(library, 'Pneuma Skills')
+  const count = () => readdirSync(parent).map(name => readdirSync(join(parent, name)).filter(file => file.endsWith('.pneuma-skills')).length).sort()
+  let server = viewer(sb, library)
+  try {
+    await expect.poll(count, { timeout: 12_000 }).toEqual([1, 1, 1])
+    const names = readdirSync(parent).sort()
+    expect(names.filter(name => /^Cafe-[a-f0-9]{16}$/.test(name))).toHaveLength(2)
+    expect(readdirSync(join(parent, 'Quick Sessions'))[0]).toMatch(/^A quick idea-/)
+    const original = names.find(name => readdirSync(join(parent, name)).some(file => file.startsWith('Lunch menu-')))!
+    await server.stop()
+    sessions.push(projectSession(left, 'two', 'Summer drinks').entry)
+    save('Renamed cafe')
+    server = viewer(sb, library)
+    await expect.poll(count, { timeout: 12_000 }).toEqual([1, 1, 2])
+    expect(readdirSync(parent).sort()).toEqual(names)
+    expect(readdirSync(join(parent, original)).some(file => file.startsWith('Summer drinks-'))).toBe(true)
+  } finally { await server.stop() }
+}, 35_000)
+
+it('an explicit disable and a bare library stay opted out after reopening', async () => {
+  const sb = sandbox()
+  registered(sb)
+  const lib = join(tempDir(), 'library')
+  expect(sb.run(['init', lib]).code).toBe(0)
+  expect(sb.run(['--library', lib, 'plugin', 'disable', 'pneuma-skills']).code).toBe(0)
+  const bare = join(tempDir(), 'bare')
+  expect(sb.run(['init', bare, '--bare']).code).toBe(0)
+  for (const root of [lib, bare]) {
+    const server = viewer(sb, root)
+    try {
+      await expect.poll(server.log, { timeout: 8_000 }).toContain('127.0.0.1')
+      await new Promise((resolve) => setTimeout(resolve, 700))
+      expect(readdirSync(root)).not.toContain('Pneuma Skills')
+      expect(sb.run(['--library', root, 'plugin', 'list', '--json']).json().data.plugins.find((p: { name: string }) => p.name === 'pneuma-skills').enabled).toBe(false)
+    } finally { await server.stop() }
+  }
+}, 20_000)
+
+it('collects a newly referenced quick-session site after Skills records its output', async () => {
+  const sb = sandbox()
+  const root = tempDir()
+  const library = join(tempDir(), 'library')
+  const draft = join(root, 'autumn')
+  mkdirSync(draft)
+  mkdirSync(join(root, '.pneuma'))
+  writeFileSync(join(root, '.pneuma/session.json'), JSON.stringify({ mode: 'webcraft' }))
+  mkdirSync(join(sb.home, '.pneuma'))
+  writeFileSync(join(sb.home, '.pneuma/sessions.json'), JSON.stringify([{ id: root + '::webcraft', workspace: root, mode: 'webcraft' }]))
+  expect(sb.run(['init', library]).code).toBe(0)
+  const server = viewer(sb, library)
+  try {
+    await expect.poll(server.log).toContain('127.0.0.1')
+    await new Promise((resolve) => setTimeout(resolve, 800))
+    writeFileSync(join(draft, 'article.html'), '<h1>Autumn</h1>')
+    expect(readdirSync(library)).not.toContain('Pneuma Skills')
+    writeFileSync(join(root, '.pneuma/history.json'), JSON.stringify([{ type: 'assistant', message: { content: [
+      { type: 'tool_use', name: 'Write', fileRef: { kind: 'write', path: join(draft, 'article.html') } },
+    ] } }]))
+    const copies = join(library, 'Pneuma Skills', 'Quick Sessions')
+    await expect.poll(() => readdirSync(copies).some(name => readFileSync(join(copies, name, 'content/article.html'), 'utf8').includes('Autumn')), { timeout: 8_000 }).toBe(true)
+  } finally { await server.stop() }
+})

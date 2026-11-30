@@ -47,6 +47,8 @@ export type LibraryConfig = {
   id: string
   plugins: PluginName[]
   grants: Grant[]
+  /** First-party defaults offered when this library last chose its plugins, including any it declined. */
+  knownDefaultPlugins?: PluginName[]
 }
 
 export type Library = {
@@ -209,17 +211,18 @@ export type Origin<P = LibraryPath> =
   | { kind: 'generated'; from: P[]; outside: string[] }
 
 /** `directory`: a directory outside the library, placed as one item (a bundle). */
-export type PlaceSource = { kind: 'file'; path: string } | { kind: 'directory'; path: string } | { kind: 'stdin'; content: Uint8Array }
+export type PlaceSource = { kind: 'file'; path: string } | { kind: 'directory'; path: string; expectedFingerprint?: string } | { kind: 'stdin'; content: Uint8Array }
 
 /**
  * Paths are as the caller wrote them: library-relative or absolute. The kernel parses them.
  * `note`: one sentence on what this put changed. `observed`: the origin was seen, not said, as when
  * the app registers a file the owner copied in; only the owner may put so, and a later origin
- * somebody says replaces it.
+ * somebody says replaces it. On placement, optional `expect` guards the observed destination
+ * token (or 'empty'); a directory source's `expectedFingerprint` guards its staged bytes after storage exclusions.
  */
 export type PutRequest =
   | { kind: 'register'; path: string; origin: Origin<string>; references?: OriginRef[]; note?: string | null; observed?: true }
-  | { kind: 'place'; from: PlaceSource; to: string; origin: Origin<string>; references?: OriginRef[]; note?: string | null }
+  | { kind: 'place'; from: PlaceSource; to: string; expect?: string; origin: Origin<string>; references?: OriginRef[]; note?: string | null }
   | { kind: 'move'; from: string; to: string }
 
 /**
@@ -228,9 +231,10 @@ export type PutRequest =
  * plugin with `revise` declined. `agent-session`: an agent put with `observed`, which is the owner's.
  * `ignored`: the library's ignore rules name the path. `busy`: another write holds the place, or it changed
  * while this one went; nothing changed. `too-many`: a directory with more files than one item takes
- * (5000); `subject` says how many at least.
+ * (5000); `subject` says how many at least. `content-mismatch`: the incoming bytes differ from
+ * the supplied fingerprint and the item was not published.
  */
-export type PutRefusal = 'outside-library' | 'outside-grant' | 'no-such-file' | 'would-overwrite' | 'inside-bundle' | 'agent-session' | 'ignored' | 'busy' | 'too-many'
+export type PutRefusal = 'content-mismatch' | 'outside-library' | 'outside-grant' | 'no-such-file' | 'would-overwrite' | 'inside-bundle' | 'agent-session' | 'ignored' | 'busy' | 'too-many'
 
 export type PutResult =
   | { outcome: 'accepted'; path: LibraryPath; fingerprint: Fingerprint | null; copied: boolean; notes: Note[]; problems: PluginProblem[] }
@@ -714,7 +718,7 @@ export interface Plugin {
   readonly ui?: string
 }
 
-export type PluginTable = ReadonlyMap<string, Plugin>
+export type PluginTable = ReadonlyMap<string, Plugin> & { readonly libraryDefaults?: readonly PluginName[] }
 
 /**
  * A kind of item a plugin presents: a bundle whose name ends with `suffix`, such as `.link`. Listings
@@ -772,6 +776,8 @@ export type PresentedKind = {
   readonly suffix: string
   readonly icon: IconName
   readonly view: string
+  /** Subdirectory of this bundle containing the authored pages and assets a sandboxed web preview can read. */
+  readonly webRoot?: string
   readonly add?: (dir: LibraryPath | null) => Action[]
   /**
    * The absolute path of a file on this machine, outside the library, that the item at `path` points at
@@ -820,7 +826,7 @@ export type ActorMark = { kind: 'agent' | 'owner'; name: string; grant?: string 
  * the library is kept; the page shows its last part, the whole in its tooltip, a way to copy it, and
  * in the Mac app a way to show it in Finder. The text form prints the whole path.
  */
-export type Cell = { text: string; mono?: boolean; muted?: boolean; tag?: Tag; link?: Link; at?: Instant; icon?: IconName; href?: string; copy?: true; actor?: ActorMark; normal?: true; reopen?: Reopen; sessionSource?: string; local?: true }
+export type Cell = { text: string; mono?: boolean; muted?: boolean; tag?: Tag; link?: Link; at?: Instant; icon?: IconName; href?: string; copy?: true; actor?: ActorMark; normal?: true; reopen?: Reopen; sessionSource?: string; download?: LibraryPath; local?: true }
 
 /**
  * How the Mac app opens a scene's conversation again on this machine, the first way it can: `url`,
@@ -1111,6 +1117,8 @@ export type Block =
   | { kind: 'timeline'; entries: { at: Instant; title: Cell; lines: string[]; tag: Tag | null; actions?: Action[]; actor?: ActorMark | string }[]; page?: Paging }
   | { kind: 'text'; text: string; tone: Tone }
   | { kind: 'preview'; path: LibraryPath; file?: string }
+  /** Ordered HTML pages inside the presenter's webRoot. A canvas displays fixed-size pages, relative to the root and styled by the optional theme. */
+  | { kind: 'web-preview'; path: LibraryPath; revision: string; pages: { file: string; title: string }[]; canvas?: { width: number; height: number; theme?: string; root?: string } }
   | { kind: 'actions'; actions: Action[]; head?: true }
   | { kind: 'empty'; title: string; hint: string | null }
   | { kind: 'embed'; url: string; title: string; height: number }

@@ -65,7 +65,7 @@ describe('a plugin on this machine', () => {
     const added = sb.run(['plugin', 'enable', 'loose', '--library', lib, '--json'])
     expect(added.json()).toMatchObject({ outcome: 'refused', reason: 'plugin-failed-to-load' })
     expect(added.json().text).toMatch(/「loose go」.*params/)
-    expect(JSON.parse(readFileSync(join(lib, '.pneuma-base', 'config.json'), 'utf8')).plugins).toEqual(['ledger'])
+    expect(JSON.parse(readFileSync(join(lib, '.pneuma-base', 'config.json'), 'utf8')).plugins).toEqual(['ledger', 'pneuma-skills'])
 
     // Listed, on this machine and for a library.
     const machine = sb.run(['plugin', 'list'])

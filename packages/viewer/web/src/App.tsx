@@ -179,7 +179,7 @@ function Denied() {
 }
 
 function InitScreen({ state, onInit }: { state: State; onInit(plugins: string[]): Promise<void> }) {
-  const [chosen, setChosen] = useState<Set<string>>(() => new Set(state.available.some((p) => p.name === 'ledger') ? ['ledger'] : []))
+  const [chosen, setChosen] = useState<Set<string>>(() => new Set(state.available.filter((p) => p.name === 'ledger' || p.selectedByDefault).map((p) => p.name)))
   const [busy, setBusy] = useState(false)
   return (
     <div className="screen">
