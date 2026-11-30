@@ -209,6 +209,12 @@ export default {
   "无法读取文件。": "Cannot read the file.",
   "无法在页面中预览此文件。": "This file cannot be previewed in the page.",
   "仅显示前 {0} 个字符。": "Only the first {0} characters are shown.",
+  // profile.tsx
+  "头像": "Avatar",
+  "PNG、JPEG、GIF 或 WebP，最大 5 MB": "PNG, JPEG, GIF or WebP, up to 5 MB",
+  "更换": "Replace",
+  "页面上代替「我」显示": "Shown in place of Me on the pages",
+  "我": "Me",
   // session.tsx
   "正在检查客户端…": "Checking available clients…",
   "新建会话": "Start new session",

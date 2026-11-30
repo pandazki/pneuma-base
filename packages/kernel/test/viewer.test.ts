@@ -198,8 +198,10 @@ describe('the kernel’s pages', () => {
     expect(kinds(r.blocks)).toEqual(['section', 'section', 'section', 'section', 'section'])
     expect(flat(r.blocks).filter((b) => b.kind === 'table')).toEqual([])
     const itemsOf = (b: Block | undefined) => (b?.kind === 'section' && b.blocks[0]?.kind === 'list' ? b.blocks[0].items : [])
-    // First, the owner as this machine's pages show them: 我 and the line avatar until a name and a picture are set.
-    expect(itemsOf(r.blocks[0]).map((i) => [i.cell.text, i.cell.actor?.kind])).toEqual([['我', 'owner']])
+    // First, the owner as this machine's pages show them, changed in place: 我 and the line avatar until a name and a picture are set.
+    const profile = r.blocks[0]?.kind === 'section' ? r.blocks[0].blocks[0] : undefined
+    expect(profile).toMatchObject({ kind: 'profile', name: null, picture: false })
+    expect(profile?.kind === 'profile' && Object.values(profile.actions).map((a) => a !== null && a.call.face === 'owner' && a.call.command)).toEqual(['profile set', false, 'profile set', false])
 
     // In a stable order, whether enabled or not: the display name, opening its page; a short line; the long
     // text with the identifier; a switch that turns it the other way. A built-in plugin has no version.

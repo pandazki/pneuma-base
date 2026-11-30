@@ -22,6 +22,7 @@ import { DropView, StepsView } from './steps'
 import { MediaGallery } from './pieces/media-gallery'
 import { ViewTabs } from './pieces/view-tabs'
 import { WebPreview } from './pieces/web-preview'
+import { ProfileView } from './profile'
 import { FilePreview } from './preview'
 import { localMoments } from './time'
 import { tr } from './tr'
@@ -555,6 +556,8 @@ export function BlockView({ block }: { block: Block }) {
       return <StepsView block={block} />
     case 'drop':
       return <DropView block={block} />
+    case 'profile':
+      return <ProfileView block={block} />
     case 'chart':
       return <ChartView block={block} />
     case 'empty':

@@ -521,6 +521,8 @@ function actionsOf(b: Block) {
       return b.entries.flatMap((e) => e.actions ?? [])
     case 'custom':
       return Object.values(b.actions)
+    case 'profile':
+      return Object.values(b.actions).filter((a) => a !== null)
     default:
       return []
   }

@@ -54,30 +54,26 @@ export const PROFILE_COMMANDS: KernelCommand[] = [
   }),
 ]
 
-/** The settings page's first section: how the pages of this machine show the owner, and the ways to change it. */
+/** The settings page's first section: how the pages of this machine show the owner, changed in place. */
 export async function profileSection(home: string): Promise<Block> {
   const { name, avatar } = await ownerProfile(home)
   return {
     kind: 'section',
     title: tr`名称和头像`,
     note: null,
-    about: tr`页面上代替「我」显示，只在本机。`,
+    about: tr`页面上代替「我」显示，只在本机，不随资料库走。`,
     count: null,
     blocks: [
       {
-        kind: 'list',
-        items: [
-          {
-            cell: { text: name ?? tr`我`, actor: { kind: 'owner', name: name ?? tr`我` } },
-            note: name === null ? tr`默认名称` : null,
-            actions: [
-              { ...kernelAction('profile set', tr`设置名称`, { fixed: { avatar: false }, values: name === null ? {} : { name } }), as: 'menu' },
-              { ...kernelAction('profile set', avatar === null ? tr`选择头像…` : tr`更换头像…`, { fixed: { name: false } }), as: 'menu' },
-              ...(name === null ? [] : [{ ...kernelAction('profile reset', tr`恢复默认名称`, { fixed: { name: true, avatar: false } }), as: 'menu' as const }]),
-              ...(avatar === null ? [] : [{ ...kernelAction('profile reset', tr`移除头像`, { fixed: { avatar: true, name: false } }), as: 'menu' as const }]),
-            ],
-          },
-        ],
+        kind: 'profile',
+        name,
+        picture: avatar !== null,
+        actions: {
+          setName: kernelAction('profile set', tr`设置名称`, { fixed: { avatar: false } }),
+          resetName: name === null ? null : kernelAction('profile reset', tr`恢复默认名称`, { fixed: { name: true, avatar: false } }),
+          setPicture: kernelAction('profile set', tr`上传头像`, { fixed: { name: false } }),
+          removePicture: avatar === null ? null : kernelAction('profile reset', tr`移除头像`, { fixed: { avatar: true, name: false } }),
+        },
       },
     ],
     actions: [],

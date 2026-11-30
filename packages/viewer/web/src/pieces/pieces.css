@@ -38,10 +38,9 @@
   width: 60%;
   height: 60%;
 }
-/* In a list's row, such as 设置 › 名称和头像, the owner's avatar is a size a picture reads at. */
-.list-cell .actor[data-kind='person'] {
-  width: 24px;
-  height: 24px;
+.actor[data-size='40'] {
+  width: 40px;
+  height: 40px;
 }
 .actor[data-kind='person'] > img {
   position: absolute;
