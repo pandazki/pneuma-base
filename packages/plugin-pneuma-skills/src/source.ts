@@ -155,6 +155,7 @@ function publicPart(name: string) {
 }
 const commonAssets = new Set('assets media images fonts exports export renders output outputs'.split(' '))
 const document = new Map([['doc', /\.md$/i], ['draw', /\.excalidraw$/i], ['diagram', /\.drawio$/i]])
+const siteBriefNames = new Set(['PRODUCT.md', 'DESIGN.md'])
 const rootAsset = /\.(?:html?|css|[cm]?js|jsx|tsx?|md|txt|json|svg|png|jpe?g|gif|webp|avif|webm|mp4|mov|mp3|wav|ogg|pdf|woff2?|ttf|otf|glb|gltf|webmanifest)$/i
 
 async function presentFile(path: string): Promise<boolean> {
@@ -271,8 +272,10 @@ export async function sessionHistorySignature(session: SkillsSession) {
 export type StageOptions = { excludeRoot?: string; handoffCache?: string; watchDirectories?: { add(path: string, name: string): unknown }; historyRead?(signature: string): void; signal?: AbortSignal }
 async function collect(session: SkillsSession, workspace: string, state: string, history: unknown, options: StageOptions) {
   const works = new Map<string, Set<string>>()
+  const siteBriefs = new Set<string>()
+  let hasOtherRootOutput = false
   const excluded = options.excludeRoot && await canonical(options.excludeRoot)
-  if (await plainDir(join(workspace, '.pneuma-base'))) return { works, tracked: new Map<string, string>(), authored: new Set<string>() }
+  if (await plainDir(join(workspace, '.pneuma-base'))) return { works, siteBriefs, hasOtherRootOutput, tracked: new Map<string, string>(), authored: new Set<string>() }
   const watchFile = (file: string) => options.watchDirectories?.add(dirname(file), basename(file))
   const reported = outputReferences(history, session.workspace, workspace)
   const viewer = record(await optionalJson(join(state, 'viewer-state.json'), 256 * 1024))
@@ -311,7 +314,7 @@ async function collect(session: SkillsSession, workspace: string, state: string,
   }
   for (const path of paths) {
     const first = path.split('/')[0]!
-    if (outputs.has(path) || sets.has(first) || loose?.test(path) || (isSite && !path.includes('/') && /\.html?$/i.test(path)) ||
+    if (outputs.has(path) || sets.has(first) || loose?.test(path) || (isSite && !path.includes('/') && (/\.html?$/i.test(path) || siteBriefNames.has(path))) ||
         (hasRootMarker && (path === mark || (path.includes('/') ? rootModeDirs.has(first) || commonAssets.has(first) : rootAsset.test(path))))) enqueue(path)
   }
   for (const prefix of ['', ...sets]) {
@@ -326,6 +329,7 @@ async function collect(session: SkillsSession, workspace: string, state: string,
       continue
     }
     watchFile(absolute)
+    if (isSite && paths.has(path) && siteBriefNames.has(path)) siteBriefs.add(path)
     const name = set ? posix.relative(set, path) : path
     if (set && name.startsWith('../')) shared.add(path)
     const files = works.get(set) ?? new Set<string>()
@@ -361,7 +365,10 @@ async function collect(session: SkillsSession, workspace: string, state: string,
       if (file === 'theme.css' || file === mark && file.endsWith('.json')) continue
       const name = posix.join(set, file)
       if (needsPages && !/\.(?:html?|png|jpe?g|webp|gif|avif|svg|pdf)$/i.test(file) && !outputs.has(name)) continue
-      if ((await lstat(join(workspace, name))).size > 0) { content = true; break }
+      if ((await lstat(join(workspace, name))).size === 0) continue
+      content = true
+      if (set) break
+      if (!siteBriefs.has(file)) { hasOtherRootOutput = true; break }
     }
     if (content) continue
     if (!needsPages && mark && files.has(mark)) {
@@ -372,7 +379,7 @@ async function collect(session: SkillsSession, workspace: string, state: string,
     }
     works.delete(set)
   }
-  return { works, tracked, authored: new Set(changed) }
+  return { works, siteBriefs, hasOtherRootOutput, tracked, authored: new Set(changed) }
 }
 
 async function copyAndHash(input: string, output: string, signal?: AbortSignal, initialBlob?: string) {
@@ -473,7 +480,7 @@ export async function stageSkillsSession(session: SkillsSession, temporaryRoot: 
   } : undefined
   const history = await optionalJson(join(state, 'history.json'), 32 * 1024 * 1024)
   options.historyRead?.(historySignature(history, session, workspace))
-  const { works: groups, tracked, authored } = await collect(session, workspace, state, history, options)
+  const { works: groups, siteBriefs, hasOtherRootOutput, tracked, authored } = await collect(session, workspace, state, history, options)
   if (!groups.size) return []
   const description = field(info, 'description') ?? session.description ?? firstPrompt(history)
   const title = field(info, 'sessionName') ?? session.sessionName ?? field(info, 'displayName') ?? session.displayName ?? session.mode
@@ -524,29 +531,45 @@ export async function stageSkillsSession(session: SkillsSession, temporaryRoot: 
   }
   const thumbnail = await presentFile(join(state, 'thumbnail.png'))
   const works: StagedWork[] = []
-  for (const set of sorted(groups.keys())) {
+  const sets = sorted(groups.keys())
+  if (siteBriefs.size && sets[0] === '') { sets.shift(); sets.push('') }
+  let briefAttached = false
+  for (const set of sets) {
     options.signal?.throwIfAborted()
+    const originals = groups.get(set)!
+    const hasPages = siteBriefs.size > 0 && [...originals].some(path => !path.startsWith('../') && /\.html?$/i.test(path))
+    // Process the root last. A project brief stands alone until a real site has been collected.
+    if (!set && briefAttached && !hasPages) {
+      if (!hasOtherRootOutput) continue
+      for (const brief of siteBriefs) originals.delete(brief)
+    }
+    const attachBriefs = !!set && hasPages
+    if (attachBriefs) for (const brief of siteBriefs) originals.add(posix.relative(set, brief))
     const entryFile = independent.has(set) ? set : undefined
     const prefix = entryFile ? '' : set
     // Cross-set dependencies keep their original relative URLs, including ../_shared/.
-    const fullLayout = !!prefix && [...groups.get(set)!].some(file => file.startsWith('../'))
+    const fullLayout = !!prefix && [...originals].some(file => file.startsWith('../'))
     const contentRoot = fullLayout ? prefix : undefined
     const sourcePrefix = fullLayout ? '' : prefix
     const key = sha256(JSON.stringify([session.sessionKey, birth, set]))
     const source = join(temporaryRoot, key)
-    let files = sorted([...groups.get(set)!].map(file => fullLayout ? posix.join(prefix, file) : file))
+    let files = sorted([...originals].map(file => fullLayout ? posix.join(prefix, file) : file))
     let hashes: { path: string; fingerprint: Fingerprint }[] = []
     // An untouched seed is the initial checkpoint. A human may edit a known file before
     // the next agent turn, so compare its bytes to the recorded blob as they are copied.
-    let hasWork = !tracked.size || files.some(path => authored.has(posix.join(sourcePrefix, path)))
+    // A changed brief can accompany an authored site, but cannot turn an untouched site seed into one.
+    const companionBriefs = attachBriefs || (!set && briefAttached)
+    const countsAsWork = (path: string) => !companionBriefs || !siteBriefs.has(path)
+    let hasWork = !tracked.size || files.some(path => countsAsWork(path) && authored.has(posix.join(sourcePrefix, path)))
     for (const path of files) {
       const target = 'content/' + path
       const name = posix.join(sourcePrefix, path)
       const copied = await copyAndHash(join(workspace, name), join(source, target), options.signal, hasWork ? undefined : tracked.get(name))
-      hasWork ||= copied.changed
+      hasWork ||= countsAsWork(path) && copied.changed
       hashes.push({ path: target, fingerprint: copied.fingerprint })
     }
     if (!hasWork) continue
+    briefAttached ||= attachBriefs
     let archive: WorkManifest['archive']
     if (files.length + 1 + Number(thumbnail && groups.size === 1) > ITEM_FILES) {
       const packed = await archiveLargeWork(source, files, hashes, entryFile, options.signal)

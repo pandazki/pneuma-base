@@ -293,3 +293,54 @@ it('retains cross-set URLs for a Kami page and its shared stylesheet without imp
   expect(await readFile(join(work.source, 'content/spring/index.html'), 'utf8')).toBe(html)
   expect(await readFile(join(work.source, 'content/spring', '../_shared/styles.css'), 'utf8')).toBe('h1 { color: green }')
 })
+
+it.each(['webcraft', 'kami'])('attaches recorded product and design briefs to authored %s sites', async mode => {
+  const { home, workspace, stage } = await fixture()
+  await json(join(home, '.pneuma/sessions.json'), [{ id: workspace + '::' + mode, workspace, mode }])
+  await json(join(workspace, '.pneuma/session.json'), { mode })
+  await mkdir(join(workspace, 'sample'))
+  await writeFile(join(workspace, 'sample/index.html'), '<h1>Untouched seed</h1>')
+  const git = shadowGit(workspace)
+  await json(join(workspace, 'manifest.json'), { title: 'Workspace', pages: [] })
+  git('add', 'sample/index.html', 'manifest.json')
+  git('commit', '-qm', 'initial')
+
+  await writeFile(join(workspace, 'PRODUCT.md'), 'A gallery for graduates')
+  await writeFile(join(workspace, 'DESIGN.md'), 'Unrecorded notes')
+  git('add', 'PRODUCT.md')
+  git('commit', '-qm', 'brief')
+  const [session] = await listSkillsSessions(home)
+  const capture = async () => stageSkillsSession(session!, await stage())
+  const before = await capture()
+  expect(before.map(work => work.metadata.files)).toEqual([['PRODUCT.md', 'manifest.json']])
+
+  const sites = ['catalog', 'exhibition-site']
+  for (const site of sites) {
+    await mkdir(join(workspace, site))
+    await json(join(workspace, site, 'manifest.json'), { title: site, pages: [{ file: 'gallery.html' }] })
+    await writeFile(join(workspace, site, 'gallery.html'), '<h1>' + site + '</h1>')
+  }
+  git('add', ...sites)
+  git('commit', '-qm', 'pages')
+  const works = await capture()
+  expect(works.map(work => work.metadata.contentSet)).toEqual(sites)
+  for (const work of works) {
+    const site = work.metadata.contentSet!
+    expect(work.metadata).toMatchObject({ title: site, contentRoot: site, files: ['PRODUCT.md', site + '/gallery.html', site + '/manifest.json'] })
+    expect(await readFile(join(work.source, 'content/PRODUCT.md'), 'utf8')).toBe('A gallery for graduates')
+    expect(await readFile(join(work.source, 'content', site, 'gallery.html'), 'utf8')).toBe('<h1>' + site + '</h1>')
+  }
+
+  await writeFile(join(workspace, 'DESIGN.md'), 'Use an editorial grid')
+  await writeFile(join(workspace, 'press-release.pdf'), 'Independent deliverable')
+  await json(join(workspace, '.pneuma/history.json'), [assistant(tool('write', 'DESIGN.md'), tool('write', 'press-release.pdf'))])
+  const revised = await capture()
+  const named = revised.filter(work => work.metadata.contentSet)
+  expect(named.map(work => work.key)).toEqual(works.map(work => work.key))
+  for (const work of named) {
+    expect(work.metadata.files).toContain('PRODUCT.md')
+    expect(await readFile(join(work.source, 'content/DESIGN.md'), 'utf8')).toBe('Use an editorial grid')
+  }
+  const independent = revised.filter(work => !work.metadata.contentSet)
+  expect(independent.map(work => work.metadata.files)).toEqual([['manifest.json', 'press-release.pdf']])
+})
