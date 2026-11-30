@@ -177,6 +177,7 @@ export default {
   "所有者执行": "By owner",
   "所有者批准": "Approved by owner",
   "检测到": "Detected",
+  "未读": "Unread",
   "库内路径": "Library path",
   "{0}其中每个条目：": "{0}For each item:",
   "{0}第 {1}–{2} 项，至少 {3} 项": "{0}{1}–{2} of at least {3}",

@@ -154,10 +154,13 @@ const WHOSE: Record<NonNullable<FeedRow['whose']>, string> = { agent: tr`Agent �
 
 const whoText = (who: ActorMark | string) => (typeof who === 'string' ? who : who.name)
 
+/** An item an agent added that the person asking has not opened, as the pages mark it with a dot. */
+const UNSEEN = `[${tr`未读`}]`
+
 /** One feed row on one line: when, who, what, whose act, its meta, and where it opens; its action below, as its command. */
 function feedRowLines(row: FeedRow, commands: readonly OwnerCommandInfo[], indent: string): string[] {
   const meta = row.meta.map((c) => cellText(c, row.link)).filter((t) => t !== '')
-  const line = [minute(row.at), whoText(row.actor), row.text, ...(row.whose === undefined ? [] : [`[${WHOSE[row.whose]}]`]), ...(meta.length > 0 ? [meta.join(' · ')] : []), ...(row.settled === undefined ? [] : [`[${row.settled}]`]), ...(row.link ? [`→ ${linkCommand(row.link)}`] : [])]
+  const line = [minute(row.at), whoText(row.actor), row.text, ...(row.place?.unseen ? [UNSEEN] : []), ...(row.whose === undefined ? [] : [`[${WHOSE[row.whose]}]`]), ...(meta.length > 0 ? [meta.join(' · ')] : []), ...(row.settled === undefined ? [] : [`[${row.settled}]`]), ...(row.link ? [`→ ${linkCommand(row.link)}`] : [])]
   return [`${indent}- ${line.join('  ')}`, ...(row.action ? [actionLine(row.action, commands, `${indent}    `)] : [])]
 }
 
@@ -215,7 +218,11 @@ function blockLines(block: Block, commands: readonly OwnerCommandInfo[], depth: 
       const rows = groups.flatMap((g) => block.rows.filter((r) => (r.group ?? '') === g))
       const linked = rows.some((r) => r.link !== null)
       const header = [...block.columns.map((c) => c.label), ...(linked ? [tr`打开`] : [])]
-      const cells = rows.map((r) => [...block.columns.map((c) => (r.cells[c.key] ? cellText(r.cells[c.key] as Cell, r.link) : '')), ...(linked ? [r.link === null ? '' : `→ ${linkCommand(r.link)}`] : [])])
+      const cell = (r: (typeof rows)[number], key: string, i: number) => {
+        const text = r.cells[key] ? cellText(r.cells[key] as Cell, r.link) : ''
+        return i === 0 && r.place?.unseen ? `${text} ${UNSEEN}` : text
+      }
+      const cells = rows.map((r) => [...block.columns.map((c, i) => cell(r, c.key, i)), ...(linked ? [r.link === null ? '' : `→ ${linkCommand(r.link)}`] : [])])
       const lines = aligned([header, ...cells], indent)
       const heading = (r: (typeof rows)[number], i: number) => (r.group !== undefined && r.group !== '' && r.group !== rows[i - 1]?.group ? [`${indent}${r.group}/`] : [])
       return [lines[0] as string, ...rows.flatMap((r, i) => [...heading(r, i), lines[i + 1] as string, ...actions(r.actions, more)]), ...eachLines(block.each, commands, indent), ...pageLines(block.page, indent)]

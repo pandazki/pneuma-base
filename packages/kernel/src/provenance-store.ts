@@ -1,6 +1,9 @@
 import { createHash } from 'node:crypto'
 import {
+  agentActor,
   isOriginRef,
+  OWNER_ACTOR,
+  pluginActor,
   type Actor,
   type Context,
   type Fingerprint,
@@ -36,6 +39,10 @@ function isActor(a: unknown): a is Actor {
   if (a.kind === 'plugin') return typeof a.name === 'string'
   return a.kind === 'agent' && typeof a.name === 'string' && (a.grant === null || typeof a.grant === 'string')
 }
+
+/** An actor recorded before every actor had its key, given the key it has now. */
+const keyed = (a: Actor): Actor =>
+  a.id !== undefined ? a : a.kind === 'owner' ? OWNER_ACTOR : a.kind === 'plugin' ? pluginActor(a.name) : agentActor(a.name, a.grant)
 
 const isReport = (v: unknown): v is Report =>
   isObject(v) && v.kind === 'version-reference' && typeof v.version === 'string' && isOriginRef(v.ref) && isActor(v.by) && typeof v.at === 'string'
@@ -135,12 +142,13 @@ export async function versionById(records: RecordPlace, id: string): Promise<Ver
   }
   const p = version.provenance
   if (p.kind !== 'agent-generated') return version
+  p.actor = keyed(p.actor)
   for (let after: string | undefined; ; ) {
     const page = await records.under<Report>('reports', id + '/', { limit: 64, ...(after ? { after } : {}) })
     for (const { value: r } of page.rows) {
       if (!p.references.some((ref) => sameRef(ref, r.ref))) p.references.push(r.ref)
       if (!p.claims.some((c) => c.evidence === 'reported' && sameRef(c.ref, r.ref))) {
-        p.claims.push({ ref: r.ref, evidence: 'reported', reportedAt: r.at, reportedBy: r.by })
+        p.claims.push({ ref: r.ref, evidence: 'reported', reportedAt: r.at, reportedBy: keyed(r.by) })
       }
     }
     if (!page.more) return version

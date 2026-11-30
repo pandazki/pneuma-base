@@ -5,11 +5,12 @@
 // changes or replaces a fact once written.
 import { randomBytes } from 'node:crypto'
 import { isFailure, type Place, type PlaceStore } from '../storage.js'
-import type { Instant, PluginContext } from '../types.js'
+import type { ActorId, Instant, PluginContext } from '../types.js'
 import { tr } from '../tr.js'
 
 /** Who wrote a record, from the context's actor. */
-export type RecordActor = { kind: 'agent' | 'owner' | 'plugin'; name: string }
+/** Who wrote a record: its kind, its name, and its key (records written before keys have none). */
+export type RecordActor = { kind: 'agent' | 'owner' | 'plugin'; name: string; id?: ActorId }
 
 /** What every record carries besides its body. Ids sort by time, then by writer, then by order within the writer. */
 export type Envelope = { id: string; at: Instant; actor: RecordActor; session: string }
@@ -59,7 +60,7 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const byId = (a: Envelope, b: Envelope) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 
 function stampOf<B extends object>(ctx: PluginContext, body: B): Envelope & B {
-  const actor: RecordActor = ctx.actor.kind === 'owner' ? { kind: 'owner', name: 'owner' } : { kind: ctx.actor.kind, name: ctx.actor.name }
+  const actor: RecordActor = { kind: ctx.actor.kind, name: ctx.actor.kind === 'owner' ? 'owner' : ctx.actor.name, id: ctx.actor.id }
   return { id: `f_${compact(ctx.now)}_${writer}_${(sequence++).toString(36).padStart(4, '0')}`, at: ctx.now, actor, session: ctx.session.id, ...body }
 }
 
