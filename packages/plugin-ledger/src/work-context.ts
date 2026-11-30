@@ -7,14 +7,14 @@ import { stateOf } from './state.js'
 import { records } from './writing.js'
 
 type Ref = { namespace: string; id: string; scope?: string }
-type Claim = { ref: Ref; evidence: 'detected' | 'legacy' }
+type Claim = { ref: Ref; evidence: 'detected' | 'reported' | 'legacy' }
 type Subject = { kind: 'scene'; id: string } | { kind: 'item'; path: LibraryPath; at?: string }
 type Origin = { kind: 'user-uploaded' } | { kind: 'unknown' } | { kind: 'agent-generated'; creationId: string; actor: { kind: 'agent'; name: string; grant: GrantId | null }; at: Fact['at']; scene: string; machine: string; cwd: string; references: Ref[]; claims: Claim[]; note: string | null; from: LibraryPath[]; outside: string[] }
 type Context = { paths: LibraryPath[]; provenance?: Origin; evidence?: string[]; retained?: string; fingerprint?: Fingerprint }
 
 function claimsOf(f: Fact): Claim[] {
-  const refs = f.where.references ?? []
-  if (refs.length) return refs.map((ref) => ({ ref, evidence: 'detected' }))
+  const claims: Claim[] = [...(f.where.references ?? []).map((ref): Claim => ({ ref, evidence: 'detected' })), ...(f.where.reportedReferences ?? []).map((ref): Claim => ({ ref, evidence: 'reported' }))]
+  if (claims.length) return claims
   const path = f.where.transcript?.path ?? ''
   const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
   const claude = new RegExp(`(?:^|/)projects/[^/]+/(${uuid})\\.jsonl$`, 'i').exec(path)
@@ -45,7 +45,9 @@ export async function workContext(subject: Subject, ctx: PluginContext): Promise
     const items = await getAll<ItemRow>(recs, 'items', scene.items)
     const paths = scene.items.flatMap((id) => { const item = items.get(id); return item && !item.removed ? [item.path] : [] })
     const facts = await factsInScene(ctx, scene.id)
-    const representative = facts.find((f) => f.actor.kind === 'agent' && claimsOf(f).length > 0)
+    const candidates = facts.filter((f) => f.actor.kind === 'agent' && claimsOf(f).length > 0)
+    const identities = new Set(candidates.flatMap((f) => claimsOf(f).map((c) => JSON.stringify([c.ref.namespace, c.ref.id, c.ref.scope ?? f.where.machine]))))
+    const representative = identities.size === 1 ? candidates[0] : undefined
     return { paths, ...(representative ? { provenance: generated(representative, [], []) } : {}), evidence: scene.said.map((s) => `${s.flavor} · ${s.actor.name} · ${s.at}: ${s.text}`) }
   }
   const item = await itemAtPath(recs, ctx, subject.path)

@@ -37,3 +37,20 @@ it('does not attribute an adopted item or imported external file to the agent', 
   expect((await workContext({ kind: 'item', path: p('a') }, ctx))?.provenance).toEqual({ kind: 'unknown' })
   expect((await workContext({ kind: 'item', path: p('b') }, ctx))?.provenance).toEqual({ kind: 'unknown' })
 })
+
+it('refuses to pick between distinct native references in one scene', async () => {
+  const records = memoryRecords()
+  const ctx = recordsContext(records)
+  ctx.tools.regionOf = () => 'content'
+  ctx.tools.archivedPath = (path) => p(`_archive/${path}`)
+  const first = f(1, enter('i_a', 'a', 'a', { kind: 'made', basis: basis([]) }))
+  const second = f(2, enter('i_b', 'b', 'b', { kind: 'made', basis: basis([]) }))
+  first.where.references = [{ namespace: 'codex/thread', id: 'one' }]
+  second.where.reportedReferences = [{ namespace: 'codex/thread', id: 'two' }]
+  await records.append([first, second])
+  await foldAll(ctx)
+  const scene = await workContext({ kind: 'scene', id: 's1' }, ctx)
+  expect(scene?.paths).toEqual(['a', 'b'])
+  expect(scene?.provenance).toBeUndefined()
+  expect((await workContext({ kind: 'item', path: p('b'), at: at(2) }, ctx))?.provenance).toMatchObject({ claims: [{ evidence: 'reported', ref: { id: 'two' } }] })
+})
