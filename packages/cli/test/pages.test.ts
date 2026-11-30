@@ -187,6 +187,8 @@ beforeAll(async () => {
   owner(['deploy', 'target', 'set', '--kind', 'folder', '--to', join(tempDir('pb-www-'), 'www')])
   owner(['sync', 'target', 'set', '--kind', 'folder', '--to', tempDir('pb-sync-')])
   owner(['search', 'embedding', 'set', '--kind', 'hash'])
+  // A name set, so the settings page offers 恢复默认名称.
+  owner(['profile', 'set', '--name', '熊猫'])
   await write(join(work, 'shop/index.html'), '<h1>小店</h1>\n')
   await write(join(work, 'blog/index.html'), '<h1>博客</h1>\n')
   agent(['say', 'task', '整理小店的资料'])

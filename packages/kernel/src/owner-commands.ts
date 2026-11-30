@@ -18,6 +18,7 @@ import { IGNORE_COMMANDS } from './ignore-commands.js'
 import { PAIR_COMMANDS } from './pair-commands.js'
 import { PLUGIN_LIBRARY_COMMANDS, PLUGIN_MACHINE_COMMANDS } from './plugin-commands.js'
 import { REQUEST_COMMANDS } from './request-commands.js'
+import { PROFILE_COMMANDS } from './profile-commands.js'
 import { SESSION_COMMANDS } from './session-commands.js'
 import { SECRET_COMMANDS } from './secret-commands.js'
 import { STORAGE_COMMANDS } from './storage-commands.js'
@@ -146,6 +147,7 @@ export const KERNEL_COMMANDS: readonly KernelCommand[] = [
   deleteCommand,
   ...PLUGIN_MACHINE_COMMANDS,
   ...SESSION_COMMANDS,
+  ...PROFILE_COMMANDS,
   ...SECRET_COMMANDS,
   ...agentCommands({ grantCreate, grantRevoke, skillInstall }),
   launcherInstall,

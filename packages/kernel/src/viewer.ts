@@ -36,6 +36,7 @@ import {
   type ViewRequest,
   type ViewResult,
 } from '@pneuma-base/sdk'
+import { profileSection } from './profile-commands.js'
 import { tr } from './tr.js'
 
 /**
@@ -175,7 +176,7 @@ async function settingsPage(_params: Record<string, string>, { ctx, table }: Vie
     ],
   }
   const secrets = await secretsSection(ctx)
-  return shown(tr`设置`, null, [pluginsSection(ctx, table), ...(secrets ? [secrets] : []), await storageSection(ctx, [await ignoreSection(root)]), record, await launchAdaptersSection(ctx.home, table)])
+  return shown(tr`设置`, null, [await profileSection(ctx.home), pluginsSection(ctx, table), ...(secrets ? [secrets] : []), await storageSection(ctx, [await ignoreSection(root)]), record, await launchAdaptersSection(ctx.home, table)])
 }
 
 // ---- the face ----
