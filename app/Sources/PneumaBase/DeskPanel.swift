@@ -145,6 +145,7 @@ final class DeskPanel: NSObject, NSWindowDelegate {
   func windowDidResignKey(_ notification: Notification) {
     model.keyed = false
     // Called up over the windows, it goes back down to the desktop once the owner is elsewhere.
+    model.raised = false
     if let panel, panel.level != Self.level { panel.level = Self.level }
   }
 
@@ -153,6 +154,7 @@ final class DeskPanel: NSObject, NSWindowDelegate {
   func summon() {
     guard let panel, panel.isVisible else { return }
     panel.level = .floating
+    model.raised = true
     panel.orderFrontRegardless()
     NSApp.activate()
     panel.makeKey()
@@ -438,6 +440,8 @@ final class DeskModel: ObservableObject {
   var onPlace: ((DeskPlace) -> Void)?
   /// Counts the times the panel asked to be looked at: each one ripples across it.
   @Published var ripple = 0
+  /// Called up over the windows: its glass is frosted there, as text behind clear glass would show through.
+  @Published var raised = false
 
   private let thumbnails: Thumbnails
   private let dragSource = FileDragSource()
@@ -1083,6 +1087,8 @@ struct DeskView: View {
           .frame(width: size.width, height: size.height, alignment: .top)
           .environment(\.wave, Wave(count: model.ripple, middle: CGPoint(x: size.width / 2, y: size.height / 2), reach: hypot(size.width, size.height) * 0.55))
           .coordinateSpace(.named(Wave.space))
+          .environment(\.raised, place == .desktop && model.raised)
+          .animation(.easeInOut(duration: 0.3), value: model.raised)
         }
         // Asked to be looked at: the glass swells a little and settles, as a ring of light spreads across it.
         .keyframeAnimator(initialValue: 1.0, trigger: model.ripple) { content, scale in
@@ -1126,8 +1132,7 @@ struct DeskView: View {
     }
     .padding(.horizontal, 18)
     .frame(height: 46)
-    .rippling(in: Capsule())
-    .glassEffect(.clear, in: Capsule())
+    .pane(in: Capsule())
     .glassEffectID("header", in: glass)
   }
 
@@ -1195,8 +1200,7 @@ struct DeskView: View {
     } else if shown.isEmpty {
       Text(model.tilesEmpty).font(.system(size: 12)).foregroundStyle(.secondary)
         .frame(maxWidth: .infinity, minHeight: 80)
-        .rippling(in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .pane(in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .glassEffectID("empty", in: glass)
     } else {
       LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: spacing), count: size.columns), spacing: spacing) {
@@ -1233,8 +1237,7 @@ struct DeskView: View {
     .padding(14)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .clipped()
-    .rippling(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-    .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    .pane(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     .glassEffectID("lines", in: glass)
     .glassEffectTransition(.materialize)
   }
@@ -1251,8 +1254,7 @@ struct DeskView: View {
       .frame(maxWidth: .infinity)
       .frame(height: size.zone)
       .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-      .rippling(in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-      .glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+      .pane(in: RoundedRectangle(cornerRadius: 22, style: .continuous), interactive: true)
       .glassEffectID("well", in: glass)
     }
     .buttonStyle(.plain)
@@ -1383,12 +1385,33 @@ struct Wave: Equatable {
 
 extension EnvironmentValues {
   @Entry var wave = Wave()
+  /// The panel is over the windows (`DeskModel.raised`).
+  @Entry var raised = false
 }
 
 extension View {
   /// The panel's ripple, on a piece of glass of this shape.
   func rippling<S: Shape>(in shape: S) -> some View {
     overlay { WaveLight().clipShape(shape).allowsHitTesting(false) }
+  }
+
+  /// One of the panel's pieces of glass, rippling with it: clear on the desktop, where the wallpaper is behind
+  /// it; the system's regular, frosted glass over the windows, so their text does not show through its own.
+  @available(macOS 26.0, *)
+  func pane<S: Shape>(in shape: S, interactive: Bool = false) -> some View {
+    modifier(Pane(shape: shape, interactive: interactive))
+  }
+}
+
+@available(macOS 26.0, *)
+private struct Pane<S: Shape>: ViewModifier {
+  let shape: S
+  let interactive: Bool
+  @Environment(\.raised) private var raised
+
+  func body(content: Content) -> some View {
+    let glass: Glass = raised ? .regular : .clear
+    content.rippling(in: shape).glassEffect(interactive ? glass.interactive() : glass, in: shape)
   }
 }
 
@@ -1725,8 +1748,7 @@ private struct TileView: View {
       }
     }
     .padding(compact ? 7 : 9)
-    .rippling(in: RoundedRectangle(cornerRadius: compact ? 18 : 22, style: .continuous))
-    .glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: compact ? 18 : 22, style: .continuous))
+    .pane(in: RoundedRectangle(cornerRadius: compact ? 18 : 22, style: .continuous), interactive: true)
     .contentShape(RoundedRectangle(cornerRadius: 22))
     .help(tile.path)
     .accessibilityElement(children: .combine)
