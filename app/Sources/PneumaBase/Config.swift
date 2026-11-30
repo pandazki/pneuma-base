@@ -137,6 +137,8 @@ struct Prefs: Codable {
   var ownerFiles: Bool?
   /// 在桌面上显示面板: the desktop panel is on the desktop while a library is open. Unset means off.
   var desk: Bool?
+  /// The desktop panel's size, as its context menu chose it: unset means large.
+  var deskSize: DeskSize?
   /// The symbolic link to the launcher that 安装命令行工具 put on the owner's PATH; unset means off.
   var pathLink: String?
   /// 外观: unset means following the system.

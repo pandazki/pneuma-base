@@ -13,7 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   private var statusItem: NSStatusItem?
   private let window = MainWindow()
   private let tray = TrayPanel()
-  private let desk = DeskPanel()
+  private lazy var desk = DeskPanel(config: config)
   private let welcome = WelcomeWindow()
   private var settings: SettingsWindow?
   private var server: Server?
@@ -67,6 +67,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     desk.onFiles = { [weak self] urls in self?.bring(urls, into: self?.window.currentFolder, from: "desktop panel") }
     desk.dropTarget = { [weak self] in "\(self?.window.currentFolder ?? "inbox")/" }
     desk.resolve = { [weak self] places in await self?.localFiles(places) ?? [] }
+    desk.library = { [weak self] in self?.current }
+    desk.size = prefs.deskSize ?? .large
+    desk.onSize = { [weak self] size in
+      guard let self else { return }
+      self.prefs.deskSize = size == .large ? nil : size
+      self.prefs.save(self.config)
+      Log.line("desk: size \(size.rawValue)")
+    }
     desk.hooks = Config.hooksName != nil
     welcome.onChoose = { [weak self] choice in self?.chooseFolder(in: choice) }
     welcome.onInstallOther = { [weak self] in self?.installOther() }
@@ -179,6 +187,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
       "language": model.language.rawValue,
       "ownerFiles": model.ownerFiles,
       "desk": model.desk,
+      "deskSupported": DeskPanel.supported,
       "login": model.login == .enabled || model.login == .requiresApproval,
       "loginNote": model.loginNote ?? NSNull(),
       "pathLink": model.link ?? NSNull(),
@@ -392,7 +401,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
           guard let seen, seen != self.rev else { return }
           let first = self.rev == nil
           self.rev = seen
-          if !first { self.countWaiting() }
+          if !first {
+            self.countWaiting()
+            self.desk.changed()
+          }
         }
       }
     }.resume()
@@ -745,7 +757,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   private func deskItem() -> NSMenuItem {
     let item = NSMenuItem(title: L("在桌面上显示面板"), action: #selector(toggleDesk), keyEquivalent: "")
     item.target = self
-    item.toolTip = L("桌面上显示最新条目和最近动态，位于所有窗口之下。拖到面板上的文件记为我导入；条目可拖出为副本。")
+    item.toolTip = L("桌面上显示最新条目和最近动态，位于所有窗口之下。拖到面板上的文件记为我导入；条目可拖出为副本。面板有大、中、小三种尺寸，在右键菜单中选择。")
     return item
   }
 
@@ -753,7 +765,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
   /// The desktop panel is on the desktop while the owner wants it there and a library is open.
   private func placeDesk() {
-    if prefs.desk == true && hasLibrary { desk.show() } else { desk.hide() }
+    if prefs.desk == true && hasLibrary && DeskPanel.supported { desk.show() } else { desk.hide() }
   }
 
   /// Library places as files of this machine, through storage.
@@ -769,7 +781,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
       return true
     case #selector(toggleDesk):
       item.state = prefs.desk == true ? .on : .off
-      return true
+      return DeskPanel.supported
     case #selector(selectionCommand(_:)): return window.isOpen && files.selection > 0
     case #selector(viewCommand(_:)): return window.isOpen
     default: return true
@@ -931,9 +943,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   /// logged and kept, and this performs the one with that title, a page entry by its label),
   /// `fake-placeholder:<library path>` (from now on the app's glance answers for that place carry a
   /// `placeholder` facet), `owner-files:on` and `owner-files:off` (as the 直接拷入的文件记为我导入 item does),
-  /// `desk:on` and `desk:off` (as the 在桌面上显示面板 item does), `text-desk:<file>` (the desktop
-  /// panel's page text), `drop-desk:<path>` (through the same code as a file dropped on the desktop
-  /// panel), `capture-desk:<file>` (a picture of it) and `desk-at:<x>,<y>` (its bottom-left corner there).
+  /// `desk:on` and `desk:off` (as the 在桌面上显示面板 item does), `text-desk:<file>` (what the desktop
+  /// panel shows, in words), `drop-desk:<path>` (through the same code as a file dropped on the desktop
+  /// panel), `capture-desk:<file>` (a picture of it), `desk-at:<x>,<y>` (its bottom-left corner there)
+  /// and `desk-size:<small|medium|large>` (as its context menu chooses the size).
   /// With hooks, acts that reach outside the app (opening, revealing, the pasteboard, a terminal) are
   /// only logged, as `opener: …`.
   private func listenForTestCommands() {
@@ -981,7 +994,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         case "capture": captureWindow(self.window.windowForTest, to: file)
         case "capture-tray": captureWindow(self.tray.windowForTest, to: file)
         case "desk": self.settings?.model.desk = rest == "on"
-        case "text-desk": pageText(self.desk.webView, to: file)
+        case "text-desk": self.desk.textForTest(to: file)
+        case "desk-size": self.desk.sizeForTest(rest)
         case "drop-desk": self.desk.onFiles?([file])
         case "capture-desk": captureWindow(self.desk.windowForTest, to: file)
         case "desk-at":

@@ -3,18 +3,20 @@
 import type { Block, FeedGroup, FeedRow, Grant, Instant, TableRow, ViewAnswer } from '@pneuma-base/kernel'
 import type { ItemId } from './facts.js'
 import { activityAnswer } from './feeds.js'
+import { originColumnCell } from './items-page.js'
 import type { ItemRow } from './model.js'
 import { getAll } from './queries.js'
 import type { Records } from './rows.js'
-import { actorCell, counted, itemLink, moment, originCell, pathCell, shownPath } from './ui.js'
+import { actorCell, counted, itemLink, moment, pathCell, shownPath } from './ui.js'
 import { tr } from './tr.js'
 
-/** How many items, and how many rows of what happened, the panel shows. */
-const DESK_ROWS = 6
+/** How many items, and how many rows of what happened, the panel is given: its large size shows them all, the smaller ones the first. */
+const DESK_ITEMS = 4
+const DESK_ROWS = 4
 
 /** The items not archived, the one changed last first. */
 export async function latestItems(recs: Records): Promise<ItemRow[]> {
-  const page = await recs.where<{ id: ItemId }>('bytime', 'live', 'y', { limit: DESK_ROWS })
+  const page = await recs.where<{ id: ItemId }>('bytime', 'live', 'y', { limit: DESK_ITEMS })
   const rows = await getAll<ItemRow>(recs, 'items', page.rows.map((r) => r.value.id))
   return page.rows.flatMap((r) => rows.get(r.value.id) ?? [])
 }
@@ -30,7 +32,7 @@ const COLUMNS = [
 export async function deskAnswer(recs: Records, latest: readonly ItemRow[], grants: readonly Grant[], titles: ReadonlyMap<string, string>, now: Instant): Promise<ViewAnswer> {
   const rows: TableRow[] = latest.map((item) => ({
     key: item.id,
-    cells: { path: { ...pathCell(item), text: shownPath(item) }, origin: originCell(item.origin, item.entered.how), who: actorCell(item.entered.actor, grants), at: moment(item.last.at) },
+    cells: { path: { ...pathCell(item), text: shownPath(item) }, origin: originColumnCell(item.origin, item.entered.how), who: actorCell(item.entered.actor, grants), at: moment(item.last.at) },
     link: itemLink(item.path),
     actions: [],
     place: { path: item.path, kind: item.bundle ? 'bundle' : 'file', token: item.now?.token ?? item.token },

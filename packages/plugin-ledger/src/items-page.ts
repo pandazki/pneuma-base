@@ -13,7 +13,7 @@ import { records } from './writing.js'
 import { tr } from './tr.js'
 
 // In the library's table, generated is what most items are and goes unsaid; imported is said, and who imported it is in the next column.
-const originColumnCell = (origin: OriginLike, how: How): Cell =>
+export const originColumnCell = (origin: OriginLike, how: How): Cell =>
   origin.kind === 'made' && how !== 'observed' ? { text: originLabel(origin, how), muted: true, normal: true } : origin.kind === 'brought' && how !== 'observed' ? { text: tr`导入`, muted: true } : originCell(origin, how)
 const stateText = (state: ItemView['state']) => (state.kind === 'moved' ? tr`已移动到 ${state.to}` : STATE_LABEL[state.kind])
 const stateTag = (state: ItemView['state']): Tag => ({ text: stateText(state), tone: STATE_TONE[state.kind] })

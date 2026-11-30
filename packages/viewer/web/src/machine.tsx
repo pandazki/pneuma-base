@@ -15,6 +15,7 @@ type Machine = {
   language: LanguageChoice
   ownerFiles: boolean
   desk: boolean
+  deskSupported: boolean
   login: boolean
   loginNote: string | null
   pathLink: string | null
@@ -44,7 +45,7 @@ function parse(v: unknown): Machine | null {
   const m = v as Record<string, unknown>
   if (!isChoice(m.appearance)) return null
   const text = (x: unknown) => (typeof x === 'string' ? x : null)
-  return { appearance: m.appearance, language: isLanguage(m.language) ? m.language : 'system', ownerFiles: m.ownerFiles === true, desk: m.desk === true, login: m.login === true, loginNote: text(m.loginNote), pathLink: text(m.pathLink), pathFolder: text(m.pathFolder), launcherOnPath: m.launcherOnPath === true }
+  return { appearance: m.appearance, language: isLanguage(m.language) ? m.language : 'system', ownerFiles: m.ownerFiles === true, desk: m.desk === true, deskSupported: m.deskSupported !== false, login: m.login === true, loginNote: text(m.loginNote), pathLink: text(m.pathLink), pathFolder: text(m.pathFolder), launcherOnPath: m.launcherOnPath === true }
 }
 
 /** The app's word on this machine's settings, asked once and kept up to date. */
@@ -142,8 +143,13 @@ function InShell() {
       <Row icon={FolderInput} name={tr`直接拷入的文件记为我导入`} about={tr`启用后，在访达中拷入资料库或直接修改的文件，记为我导入或我修改（检测到）。`}>
         <Switch name={tr`直接拷入的文件记为我导入`} on={machine.ownerFiles} onChange={(on) => set('ownerFiles', on)} />
       </Row>
-      <Row icon={PanelsTopLeft} name={tr`在桌面上显示面板`} about={tr`桌面上显示最新条目和最近动态，位于所有窗口之下。拖到面板上的文件记为我导入；条目可拖出为副本。`}>
-        <Switch name={tr`在桌面上显示面板`} on={machine.desk} onChange={(on) => set('desk', on)} />
+      <Row
+        icon={PanelsTopLeft}
+        name={tr`在桌面上显示面板`}
+        note={machine.deskSupported ? null : tr`需要 macOS 26 或更高版本。`}
+        about={tr`桌面上显示最新条目和最近动态，位于所有窗口之下。拖到面板上的文件记为我导入；条目可拖出为副本。面板有大、中、小三种尺寸，在右键菜单中选择。`}
+      >
+        <Switch name={tr`在桌面上显示面板`} on={machine.desk} disabled={!machine.deskSupported} onChange={(on) => set('desk', on)} />
       </Row>
       <Row icon={SquareTerminal} name={tr`安装命令行工具`} note={path} about={tr`在 PATH 中的一个文件夹内创建名为 pneuma-base 的链接，指向本机命令。文件夹在设置窗口中选择。`}>
         <Switch name={tr`安装命令行工具`} on={machine.pathLink !== null} disabled={machine.launcherOnPath} onChange={(on) => set('pathLink', on)} />

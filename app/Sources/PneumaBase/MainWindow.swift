@@ -162,7 +162,9 @@ final class MainWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDe
     let config = WKWebViewConfiguration()
     config.websiteDataStore = pageStore
     let content = config.userContentController
-    if let shellScript { content.addUserScript(shellScript) }
+    if let url = Bundle.main.url(forResource: "shell", withExtension: "js"), let source = try? String(contentsOf: url, encoding: .utf8) {
+      content.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    }
     content.add(WeakHandler(self), name: "shell")
     let web = ShellWebView(frame: window?.contentView?.bounds ?? .zero, configuration: config)
     web.underPageBackgroundColor = pageColor
@@ -256,6 +258,9 @@ final class MainWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDe
     Log.line("sheet: answered \(n)")
   }
 
+  private func rects(_ value: Any?) -> [CGRect] {
+    (value as? [[Double]] ?? []).compactMap { r in r.count == 4 ? CGRect(x: r[0], y: r[1], width: r[2], height: r[3]) : nil }
+  }
 
   /// A file the page hands over is a download; the page's own address and the frames inside it stay;
   /// any other link opens in the browser.
@@ -400,10 +405,6 @@ final class ShellWebView: WKWebView {
   /// Where files dropped now would go, as the overlay says it.
   var dropTarget: (() -> String)?
   var quickLook: QuickLook?
-  /// A click acts at once though the window is not the key one, as on the desktop panel, which never is.
-  var clicksThrough = false
-  /// The corners of what the view shows while files are dragged over it, as the window around it rounds its own.
-  var dropRadius: CGFloat = 12
   /// The latest mouse-down or mouse-dragged event: a drag of files out starts from it.
   private var lastMouse: NSEvent?
 
@@ -421,8 +422,6 @@ final class ShellWebView: WKWebView {
   func drags(at p: CGPoint) -> Bool {
     drag.contains { $0.contains(p) } && !noDrag.contains { $0.contains(p) }
   }
-
-  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { clicksThrough || super.acceptsFirstMouse(for: event) }
 
   override func mouseDown(with event: NSEvent) {
     lastMouse = event
@@ -521,7 +520,7 @@ final class ShellWebView: WKWebView {
 
   private func showOverlay(_ on: Bool) {
     if on, overlay == nil {
-      let view = DropOverlay(frame: bounds, target: dropTarget?() ?? "inbox/", radius: dropRadius)
+      let view = DropOverlay(frame: bounds, target: dropTarget?() ?? "inbox/")
       view.autoresizingMask = [.width, .height]
       addSubview(view)
       overlay = view
@@ -532,22 +531,9 @@ final class ShellWebView: WKWebView {
   }
 }
 
-/// The script the app injects into its own pages (Resources/shell.js): the drag areas, the context menu, and when the page is ready.
-@MainActor let shellScript: WKUserScript? = Bundle.main.url(forResource: "shell", withExtension: "js").flatMap { try? String(contentsOf: $0, encoding: .utf8) }.map {
-  WKUserScript(source: $0, injectionTime: .atDocumentStart, forMainFrameOnly: true)
-}
-
-/// The areas the page's `regions` message names, in CSS pixels from the top left.
-func rects(_ value: Any?) -> [CGRect] {
-  (value as? [[Double]] ?? []).compactMap { r in r.count == 4 ? CGRect(x: r[0], y: r[1], width: r[2], height: r[3]) : nil }
-}
-
 /// What the window shows while files are dragged over it.
 private final class DropOverlay: NSView {
-  private let radius: CGFloat
-
-  init(frame: NSRect, target: String, radius: CGFloat) {
-    self.radius = radius
+  init(frame: NSRect, target: String) {
     super.init(frame: frame)
     wantsLayer = true
     let label = NSTextField(labelWithString: L("松开以添加到 {0}，标记为我导入", target))
@@ -564,8 +550,7 @@ private final class DropOverlay: NSView {
     layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(0.08).cgColor
     layer?.borderColor = NSColor.controlAccentColor.withAlphaComponent(0.7).cgColor
     layer?.borderWidth = 2
-    layer?.cornerRadius = radius
-    layer?.cornerCurve = .continuous
+    layer?.cornerRadius = 12
   }
 
   override var wantsUpdateLayer: Bool { true }

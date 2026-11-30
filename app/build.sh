@@ -62,6 +62,9 @@ for program in pneuma-base-core pneuma-base-contract; do [ -x "$kbin/$program" ]
 [ "$(cat "$kbin/platform")" = darwin-arm64 ] || { echo "storage's programs are built for $(cat "$kbin/platform"); the app is for darwin-arm64: build it on an Apple-silicon Mac" >&2; exit 1; }
 cp Resources/shell.js Resources/parent-watch.mjs "$contents/Resources/"
 cp -R Resources/locales "$contents/Resources/"
+# The desktop panel draws agents by the same icons as the pages.
+mkdir -p "$contents/Resources/agents"
+cp ../packages/viewer/web/src/agents/*.svg ../packages/viewer/web/src/agents/NOTICE.md "$contents/Resources/agents/"
 sed -e "s|@VERSION@|$version|" Resources/Info.plist > "$contents/Info.plist"
 sh Icon/compile.sh "$contents/Resources"
 # A node signed by its maker keeps that signature; one that is not gets an ad hoc one, as the app does.
