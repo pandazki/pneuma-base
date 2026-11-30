@@ -141,7 +141,7 @@ async function inspect(req: InspectRequest, ctx: Context): Promise<InspectResult
   const version = named.file === null && named.place === undefined ? await provenanceVersion(ctx, req.target) : null
   const heard = await eachPlugin(ctx, (plugin, pctx) => plugin.onInspect?.(req, pctx))
   const request = named.file === null && named.place === undefined ? await requestNamed(ctx.library.root, req.target) : null
-  const result: InspectResult = { file: named.file, ...(pending ? {provenancePending: true} : {}), ...(version ? {version, provenance: version.provenance} : {}), ...(named.file ? { provenance: await provenanceForPath(ctx, named.file.path, named.file.token) } : {}), ...(named.place ? { place: named.place } : {}), sections: stamp(heard), problems: [...(named.problems ?? []), ...heard.problems], ...(request === null ? {} : { request }) }
+  const result: InspectResult = { file: named.file, ...(pending ? {provenancePending: true} : {}), ...(version ? {version, provenance: version.provenance} : {}), ...(named.file ? { provenance: await provenanceForPath(ctx, named.file.path, named.file.token, named.file.fingerprint) } : {}), ...(named.place ? { place: named.place } : {}), sections: stamp(heard), problems: [...(named.problems ?? []), ...heard.problems], ...(request === null ? {} : { request }) }
   if (req.content === undefined) return result
   return { ...result, content: named.file === null ? { kind: 'unavailable', path: null, reason: 'no-such-file' } : await contentOf(ctx, store, named.file, req.content.file, req.content.fetch === true) }
 }

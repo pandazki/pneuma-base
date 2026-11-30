@@ -68,6 +68,8 @@ describe('two libraries, one target', () => {
     ok(a.agent(['put', '-', '--to', 'sources/s.md', '--imported', '--source', 'https://example.com/s'], 'source text'))
     ok(a.agent(['put', '-', '--to', 'notes/summary.md', '--generated', '--from', 'sources/s.md'], 'summary of s'))
     ok(a.agent(['put', '-', '--to', 'notes/n.md', '--generated'], 'note'))
+    write(a.dir, 'notes/registered.md', 'generated before registration')
+    ok(a.agent(['put', 'notes/registered.md', '--generated']))
     ok(a.agent(['put', site, '--to', 'sites/one', '--generated']))
     ok(a.agent(['say', 'versioned', 'sites/one', '第一版']))
     ok(a.agent(['put', '-', '--to', 'notes/moving.md', '--generated'], 'moving'))
@@ -104,7 +106,7 @@ describe('two libraries, one target', () => {
 
     const inspect = (lib: Library, path: string) => ok(lib.agent(['inspect', path, '--json'])).json().sections
     expect(inspect(b, 'notes/summary.md')).toEqual(inspect(a, 'notes/summary.md'))
-    for (const path of ['notes/summary.md', 'sites/one', 'notes/moved.md', '_archive/notes/old.md', 'doc.md']) {
+    for (const path of ['notes/summary.md', 'notes/registered.md', 'sites/one', 'notes/moved.md', '_archive/notes/old.md', 'doc.md']) {
       const provenance = (lib: Library) => ok(lib.agent(['inspect', path, '--json'])).json().provenance
       expect(provenance(a)).toMatchObject({kind: 'agent-generated'})
       expect(provenance(b)).toEqual(provenance(a))

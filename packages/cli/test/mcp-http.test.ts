@@ -115,7 +115,11 @@ describe('MCP over HTTP on the management UI’s server', () => {
   it('makes a connection one scene of the grant’s agent: a legacy one for all its calls; a 2026-07-28 one the scene `?session=` names, or with none each call the agent’s scene of the day', async () => {
     const { client } = await connectHttp(server, 'g', 'legacy')
     expect(textOf(await call(client, 'start', { sentence: '整理下单流程' }))).toContain('【已记录】')
-    expect(await call(client, 'put', { text: '# 流程\n', to: 'docs/flow.md', generated: true })).toMatchObject({ isError: false })
+    const ref = {namespace: 'drawing/job', id: 'J42', scope: 'studio'}
+    expect(await call(client, 'put', { text: '# 流程\n', to: 'docs/flow.md', generated: true, 'origin-ref': [JSON.stringify(ref)] })).toMatchObject({ isError: false })
+    expect(await call(client, 'inspect', {target: 'docs/flow.md'})).toMatchObject({
+      structuredContent: {provenance: {kind: 'agent-generated', references:[ref], claims:[{evidence:'reported',ref}]}},
+    })
     expect(await call(client, 'say', { kind: 'note', about: 'docs/flow.md', text: '初稿' })).toMatchObject({ isError: false })
     await client.close()
     const legacy = sceneRows(sb, lib).filter((row) => row.actor.name === 'claude')

@@ -1,7 +1,7 @@
 import type { Actor, Fingerprint, Instant, LibraryPath } from './types.js'
 
 export type OriginRef = { namespace: string; id: string; scope?: string }
-export type OriginEvidence = { ref: OriginRef; evidence: 'detected' | 'reported' | 'legacy' }
+export type OriginEvidence = { ref: OriginRef; evidence: 'detected' | 'reported' | 'legacy'; reportedBy?: Actor; reportedAt?: Instant }
 
 export type Provenance =
   | { kind: 'user-uploaded' }
@@ -25,7 +25,13 @@ export type ProvenanceVersion = { id: string; at: Instant; token: string; finger
 
 export function isOriginRef(value: unknown): value is OriginRef {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
-  const text = (s: unknown) => typeof s === 'string' && s.trim().length > 0 && s.length <= 512 && !Array.from(s).some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)
-  return 'namespace' in value && typeof value.namespace === 'string' && /^[a-z][a-z0-9.-]*(?:\/[a-z][a-z0-9.-]*)*$/.test(value.namespace) && value.namespace.length <= 128 &&
-    'id' in value && text(value.id) && (!('scope' in value) || text(value.scope)) && Object.keys(value).every((key) => ['namespace', 'id', 'scope'].includes(key))
+  const text = (s: unknown, max = 512): s is string => typeof s === 'string' && s.trim().length > 0 && s.length <= max && !Array.from(s).some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)
+  return (
+    'namespace' in value &&
+    text(value.namespace, 128) &&
+    'id' in value &&
+    text(value.id) &&
+    (!('scope' in value) || text(value.scope)) &&
+    Object.keys(value).every((key) => ['namespace', 'id', 'scope'].includes(key))
+  )
 }
