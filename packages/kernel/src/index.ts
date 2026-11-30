@@ -1,7 +1,7 @@
 export * from '@pneuma-base/sdk'
 export { actWords, PLUGIN_ACTS } from './acts.js'
 export { agentFace } from './agent.js'
-export { CONTENT_LIMIT, libraryFile } from './content.js'
+export { CONTENT_LIMIT, libraryFile, outsideFile } from './content.js'
 export { rankHits, searchTerms, SENTENCE_HITS } from './terms.js'
 export { ownerFace, initLibrary, type MachineContext, type OwnerCall, type OwnerCommandInfo } from './owner.js'
 export { viewerFace } from './viewer.js'

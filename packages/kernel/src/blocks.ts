@@ -172,7 +172,7 @@ const KINDS: Record<Block['kind'], Check> = {
   list: shape({ items: listOf(shape({ cell, note: nullable(string), actions, 'about?': string, 'toggle?': shape({ on: boolean, action }), 'aside?': cell })), 'page?': paging }),
   timeline: shape({ entries: listOf(shape({ at: string, title: cell, lines: listOf(string), tag: nullable(tag), 'actions?': actions, 'actor?': who })), 'page?': paging }),
   text: shape({ text: string, tone }),
-  preview: shape({ path: string }),
+  preview: shape({ path: string, 'file?': string }),
   actions: shape({ actions, 'head?': truth }),
   empty: shape({ title: string, hint: nullable(string) }),
   embed: shape({ url: httpUrl, title: string, height: number }),

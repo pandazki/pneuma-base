@@ -116,5 +116,7 @@ export default {
   "文件夹为空": "The folder is empty",
   "只列出前 {0} 项，共 {1} 项。": "The first {0} of {1} entries are listed.",
   "文件夹内容：{0}": "Folder content: {0}",
+  "位置": "Location",
+  "所在文件夹": "Folder",
   "在主面板中打开": "Open in the main panel",
 } satisfies Catalog

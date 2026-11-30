@@ -7,6 +7,7 @@ import {
   identifySession,
   initLibrary,
   listenTo,
+  outsideFile,
   serveProbes,
   loadPlugins,
   makeContext,
@@ -88,6 +89,13 @@ export async function changes(served: Served): Promise<string> {
 }
 
 /** `query` holds the view's id under `view`; every other entry is a parameter of the view. */
+/** A file outside the library that an item points at, as the plugin presenting the item resolves it; null when there is none. */
+export async function outside(served: Served, query: URLSearchParams): Promise<Awaited<ReturnType<typeof outsideFile>>> {
+  const library = await openLibrary(served.dir, await tableOf(served))
+  if (!library) return null
+  return outsideFile(ownerContext(library, served), query.get('path') ?? '', query.get('file') ?? '')
+}
+
 export async function view(served: Served, query: URLSearchParams): Promise<Reply> {
   const table = await tableOf(served)
   const library = await openLibrary(served.dir, table)

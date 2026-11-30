@@ -4,6 +4,9 @@ import { extname, posix } from 'node:path'
 import { mayRead } from './access.js'
 import { parseLibraryPath, regionOf } from './paths.js'
 import { storageOf, type Storage } from './storage.js'
+import { outsideReader } from './outside.js'
+import { pluginContext } from './pipeline.js'
+import { presenterOf } from './presented.js'
 import { BUNDLE_MARKER, levelOf, whatIsOne } from './items.js'
 import { isDescribed, isFailure, type Content, type Context, type FileFacts, type LibraryPath } from '@pneuma-base/sdk'
 
@@ -133,6 +136,26 @@ export async function libraryFile(root: string, input: string, opts: { fetch?: b
     return { data: r.data, token: looked.same === 1 ? head.token : r.token }
   }
   return { kind: 'file', path, size: head.size, type: NAMED_TYPES[extname(path).toLowerCase()] ?? sniffed(head.data ?? new Uint8Array()), token: head.token, read }
+}
+
+/**
+ * A file outside the library that the item at `input` points at as `file`, as the management UI's file
+ * route serves it: the plugin that presents the item says which file that is (`PresentedKind.file`),
+ * and only that. Its type as `libraryFile` gives one; null when the item points at no such file.
+ */
+export async function outsideFile(ctx: Context, input: string, file: string): Promise<LibraryFile | null> {
+  const path = parseLibraryPath(ctx.library.root, input)
+  const presenter = path === null ? null : presenterOf(ctx.library, path)
+  if (path === null || presenter?.kind.file === undefined) return null
+  const at = await presenter.kind.file(path, file, pluginContext(ctx, presenter.plugin.name)).catch(() => null)
+  const reader = typeof at === 'string' ? await outsideReader(at) : null
+  if (reader === null) return null
+  const head = (await reader.read(0, SNIFF)) ?? new Uint8Array()
+  const read = async (offset: number, length: number): Promise<FileRange | null> => {
+    const data = await reader.read(offset, length)
+    return data === null ? null : { data, token: reader.token }
+  }
+  return { kind: 'file', path, size: reader.size, type: NAMED_TYPES[extname(file).toLowerCase()] ?? sniffed(head), token: reader.token, read }
 }
 
 function sniffed(head: Uint8Array): string {

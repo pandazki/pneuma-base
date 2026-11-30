@@ -530,7 +530,7 @@ export function BlockView({ block }: { block: Block }) {
     case 'text':
       return <TextView block={block} />
     case 'preview':
-      return <FilePreview path={block.path} />
+      return <FilePreview path={block.path} file={block.file} />
     case 'actions':
       // Actions for the whole page stand in its head, which draws them.
       return block.head ? null : <ActionBar actions={block.actions} small={false} />
