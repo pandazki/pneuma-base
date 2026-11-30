@@ -464,7 +464,7 @@ export default definePlugin({
 - `trail` 是从根起的一串 `Crumb`，页是一层层的文件夹时给：界面画成路径栏，代替标题和副标题，`show` 印上一层。
 - `open` 是一个开在面板里的链接（`target: 'panel'`），比如列表的第一行：界面打开这一页、面板关着、窗口放得下页和面板时，在面板里打开它，每到这一页一次；`show` 不印它。不是开在面板里的链接被去掉，记成问题。
 
-**自己的一种条目。** 一个插件可以认领名字以某个后缀结尾的带标记的目录，在 `presents` 里声明，每项 `{ suffix, icon, view, add? }`，例如链接插件的 `{ suffix: '.link', icon: 'link', view: 'link.item' }`。文件页、归档页和条目面板给这种目录画 `icon`，不标项数；页里双击或打开它，主面板显示插件的页 `view`，参数 `path` 是它的库内路径；条目面板里，这个插件 `onItemView` 的一节排在最前，代替目录的第一层。`add(dir)` 答一列动作，作为图标按钮放在文件页头上「从本机添加」的旁边，`dir` 是当前文件夹，在根目录时是 null。几个插件认领同一个后缀时，配置里靠前的算数。溯源插件给桌面面板的「在主窗口中打开」也用 `view`。这种条目指着资料库外的文件时（比如链接插件的文件夹链接），`file(path, file, ctx)` 答 `file` 这个名字对应的本机文件的绝对路径，不是时答 null；页上的 `preview` 块带上 `file`，就从这里取内容画出来，别的文件读不到。`card(path, ctx)` 答这个条目单独、画得很小时的样子（桌面面板）：`{ title, shows, opens, picture?, icon?, about? }`，`title` 是名字，`shows` 是它里面的一个文件，画在它的位置上，`opens` 是它指着的资料库外的地方（http 或 https 的地址，或这台机器上的文件夹），「在默认应用中打开」打开它；`shows`、`opens` 可以是 null。`picture`、`icon` 是它里面的图片文件，画得小的地方用它们代表它：`picture` 是条目块的图，`icon` 在没有 `picture` 时铺在自己的颜色上当图，也放在它的名字旁边；`about` 用一两句话说它是什么。`deletes` 用一句话说删除一个这种条目只删什么，在它代表的东西留在原处时写（链接：「只删除资料库中的链接和它的摘要、快照，链接指向的网页或文件夹保持不变。」）；所有者删除之前，页面问的就是这句，没有它时页面说永久删除。活动、首页和桌面面板的动态里，说的是这种条目的那一行带 `title`（`FeedRow.title`），画在文件名的位置上。别的插件用 `ctx.tools.presented(path)` 拿到某个条目的图标、打开它的页和这张卡，`card` 由认领它的插件用自己的上下文答。
+**自己的一种条目。** 一个插件可以认领名字以某个后缀结尾的带标记的目录，在 `presents` 里声明，每项 `{ suffix, icon, view, add? }`，例如链接插件的 `{ suffix: '.link', icon: 'link', view: 'link.item' }`。文件页、归档页和条目面板给这种目录画 `icon`，不标项数；页里双击或打开它，主面板显示插件的页 `view`，参数 `path` 是它的库内路径；条目面板里，这个插件 `onItemView` 的一节排在最前，代替目录的第一层。`add(dir)` 答一列动作，作为图标按钮放在文件页头上「从本机添加」的旁边，`dir` 是当前文件夹，在根目录时是 null。几个插件认领同一个后缀时，配置里靠前的算数。溯源插件给桌面面板的「在主窗口中打开」也用 `view`。这种条目指着资料库外的文件时（比如链接插件的文件夹链接），`file(path, file, ctx)` 答 `file` 这个名字对应的本机文件的绝对路径，不是时答 null；页上的 `preview` 块带上 `file`，就从这里取内容画出来，别的文件读不到。`card(path, ctx)` 答这个条目单独、画得很小时的样子（桌面面板）：`{ title, shows, opens, picture?, icon?, about? }`，`title` 是名字，`shows` 是它里面的一个文件，画在它的位置上，`opens` 是它指着的资料库外的地方（http 或 https 的地址，或这台机器上的文件夹），「在默认应用中打开」打开它；`shows`、`opens` 可以是 null。`picture`、`icon` 是它里面的图片文件，画得小的地方用它们代表它：`picture` 是条目块的图，`icon` 在没有 `picture` 时铺在自己的颜色上当图，也放在它的名字旁边；`about` 用一两句话说它是什么。`deletes` 用一句话说删除一个这种条目只删什么，在它代表的东西留在原处时写（链接：「只删除资料库中的链接和它的摘要、快照，链接指向的网页或文件夹保持不变。」）；所有者删除之前，页面问的就是这句，没有它时页面说永久删除。活动、首页和桌面面板的动态里，说的是这种条目的那一行带 `title`（`FeedRow.title`），画在文件名的位置上。别的插件用 `ctx.tools.presented(path)` 拿到某个条目的图标、打开它的页和这张卡，`card` 由认领它的插件用自己的上下文答。`webRoot` 是这种目录里一个只放网页和它们资源的子目录的名字，插件的组件经 `host.webRoot` 拿到它的只读地址（4.6）。`preview` 是宿主自己显示这种条目、不经插件的页时（今天是桌面面板），用插件自己的组件画它：`{ web, mac?, data(path, ctx) }`，`web` 是 `ui` 目录里的一个 ES 模块（4.6），`mac` 是 `ui` 目录里一个编译好的 `.bundle`，给 Mac 应用的桌面面板用，没有时桌面面板也用 `web`；`data` 答两者画的数据，这个条目画不出时答 null，宿主就画它的卡（`shows`，再没有就是卡本身）。只写 `web` 的插件照样能用。
 
 **条目面板里的一节。** 一个条目在右侧面板打开时，内核按配置次序调每个插件的 `onItemView(路径, ctx, 面板)`。`面板` 是 `{ params, size }`：面板的参数和一页几行，节里的长列表按它分页（`Paging`，`target: 'panel'`，各用一个 `name`）。答的 `{ title, blocks, actions? }` 盖上插件名，排在内核的头一行之后、文件的内容和事实之前；答 `null` 就没有这一节。`actions` 是对这个条目的动作，不放在节里，并进面板的头，排在归档和移动之后，照 4.4 的 `Action` 画：`as: 'primary'` 的是面板唯一的主按钮。路径上没有条目也调；只在归档区的条目，路径是 `_archive/…`；内核自己的文件不调。带标记的目录的面板列出里面的文件，每个文件也有自己的面板：这时 `onItemView` 拿到那个文件的库内路径，比如 `site/index.html`；面板里没有归档按钮，因为目录只能整个归档。
 
@@ -554,11 +554,12 @@ export default definePlugin({
 - 块上的每个动作都必须调一个动词，或这个资料库里在的一条所有者命令，参数合它的参数表；「说」要有插件听这个种类；`call` 里写的 `{输入名}` 都要是这个动作的输入（检查：`blocks`）。不合的同样换成说明出错的文字。按钮和命令是同一个调用，所以 `show` 把每个动作印成做同一件事的命令行：`$ deploy unpublish sites/shop  # 取消发布（仅所有者）`，问话跟在「；需确认：」后面，没填的输入照用法写成 `<提示>`。
 - 能用第一级的块说的，就用第一级。
 
-**第二级：`custom` 块。** 第一级说不出的，比如一条小图，插件在 `ui` 目录里画自己的页（4.5）。
+**第二级：`custom` 块和 `component` 块。** 第一级说不出的，比如一条小图，插件在 `ui` 目录里画自己的页（4.5），或者写自己的组件（4.6）：页在沙箱的框架里；组件画在页面里，不经框架，翻页、切换这类交互不用在框架和页面之间传消息。
 
-- `custom` 块必须带 `text`：用字说出这一块画的，和给框架的 `data` 出自同一份数据（检查：`blocks`）。`show` 印它，读屏软件读它，页打不开时界面显示它。agent 看不到画，只看得到这段字。
+- `custom` 块和 `component` 块必须带 `text`：用字说出这一块画的，和给框架或组件的 `data` 出自同一份数据（检查：`blocks`）。`show` 印它，读屏软件读它，页打不开、组件载入不了时界面显示它。agent 看不到画，只看得到这段字。
 - `custom` 块指向的页必须在插件的 `ui` 目录里，取得到（检查：`blocks`）。
 - 页必须载入 `/plugin-kit/frame.js`，脚本里必须调用 `pneuma.onData`（检查：`blocks`）。没有它们，界面等不到页握手（4.5）。检查不在浏览器里跑页：它读页的文本，和页在 `ui` 目录里直接载入的脚本，只看这两样在不在。脚本出错、画得不对，它看不出，要在浏览器里自己看。
+- `component` 块和 `presents` 的 `preview` 指向的模块必须在插件的 `ui` 目录里，取得到，导出 `mount`（检查：`blocks`）。检查同样只读模块的文本，不跑它。
 
 **重取。** 界面只在这几种时候重取一个视图：资料库的摘要变了（界面每 2 秒看一次）；做完一个动作；到了视图答复里 `refresh` 的秒数，最少 5 秒；连不上服务之后又连接。摘要由每个插件的事实到哪、展开的目录的令牌、内核从存储学到的展开的目录那一层里的改动算出，从不走一遍资料库。
 
@@ -956,12 +957,12 @@ export default definePlugin({ contract: CONTRACT, name: pluginName('copy'), cogn
 | `timeline` | `entries`（每条 `{ at, title, lines, tag }`，`title` 是 `Cell`，`tag` 可以是 `null`） | 条目的 `actions`、`actor`（谁做的，`ActorMark` 或名字：界面在线上画它的记号，名字进悬停，`show` 印名字）；`page` | 时间线 |
 | `text` | `text`、`tone` | | 一段字 |
 | `view-tabs` | `label`、`selected`、`tabs: [{ key, label, link }]` | 同组条目的页签。选择时沿条目链接打开对应的主区或详情面板。 |
-| `media-gallery` | `items: [{ path, title, poster? }]`，媒体和封面用资料库内路径 | 可通过缩略图或键盘切换的媒体预览；文本界面列出各项名称和文件 |
 | `preview` | `path`（库内路径） | `file`（条目指着的资料库外的文件，见 3.6 的 `presents`） | 一个文件的预览 |
 | `actions` | `actions` | `head: true`：这一排是对整页说的，画在页头（条目面板里画在面板的头），按键在页上就做 | 一排动作 |
 | `empty` | `title`、`hint`（文字或 `null`） | | 空的状态 |
 | `embed` | `url`（http 或 https）、`title`、`height` | | 资料库外的一个页面，放在沙箱框架里，带「在新标签页中打开」 |
 | `custom` | `entry`、`height`、`text`、`actions` | `data` | 插件自己画的页，见 4.5；`text` 是这一块用字说的同样的事 |
+| `component` | `module`、`text` | `data`；`path`：它画的条目的库内路径，给出时组件拿得到这个条目的 `webRoot`；`height`：画出来之前先占的高度 | 插件自己的组件，画在页面里，不在框架里，见 4.6；`text` 同 `custom` |
 | `feed` | `groups`（每组 `{ title, count, rows }`，`count` 可以是 `null`）、`empty` | 组的 `day`：组名是一天，下面的时刻写钟点；组的 `link`：打开组名说的东西；组的 `reopen`：组是一个场景时，再打开它的对话（同 `Cell` 的）；组的 `groups`：下一层的组，代替 `rows`；`page` | 发生过的事，按日或按场景分组；没有行时只显示 `empty`，一句灰字。每行 `{ key, at, actor, text, meta, link }`：`actor` 是 `ActorMark` 或一个名字，`meta` 是灰的一行 `Cell`，`link` 可以是 `null`；可选 `whose`（`agent`、`owner`、`approved`、`observed`：Agent 执行、所有者执行、所有者批准、检测到；界面只画 `approved` 和 `observed`，`show` 每行都印）、`action`（一个安静的按钮，比如撤销）或 `settled`（一个灰词，说它后来怎样了），`action` 和 `settled` 不同时有。再可选 `act`、`path`、`name`、`note`，把同一行拆开说：`act` 是哪种动作（`FeedAct`，全部在 sdk 的 `FEED_ACTS` 里，比如 `generated` 做的人添加、`imported` 从外面导入、`changed` 换了内容、`moved` 移动了、`archived` 归档、`note` 备注、`command` 执行了一条命令），`path` 是它说的那个条目的库内路径，`name` 代替 `path`，是说的东西不是路径时整个写出的名字（比如一个请求要的「启用插件 · 同步」），`note` 是做的人随它写的话（添加的备注、一条备注或决策的原话、在做什么）。有 `act` 时界面把动作画成图标，条目只写名字（路径的最后一段），文件夹灰着写在旁边，和上一行同一个文件夹时不再写；`note` 是这一行的第二行，代替 `meta`；没有 `path` 时 `note` 就是这一行。可选 `place`（`RowPlace`，同表格的行）：那个条目现在在哪，界面在记号右边画它的缩略图；`icon`：插件呈现这种条目时它的图标（`IconName`），没有缩略图时画它；`via`：所有者怎么带进来的（`upload`、`paste`、`clipboard`），这一行动作的图标按它画。`text` 仍是整句话：在这一行的提示里，`show` 和导出照印 |
 | `stats` | `stats`（每个 `{ label, value, note }`，`value` 是字，`note` 可以是 `null`） | | 几个数，每个一张小卡 |
 | `tree` | `param`、`selected`、`nodes`（每个 `{ value, label, count, children }`，`count` 可以是 `null`） | | 一棵树，比如文件夹。选一个节点，就是把这一页的参数 `param` 设为它的 `value` 再取一次；排在一页最前面时画在左边一栏。`show` 把每个节点印成打开它的命令 |
@@ -988,7 +989,7 @@ export default definePlugin({ contract: CONTRACT, name: pluginName('copy'), cogn
 | `Call` | `{ face: 'agent', verb, request }`，`request` 是那个动词的请求；或 `{ face: 'owner', command, args: { positional, flags }, stdin? }`。字符串里的 `{输入名}` 换成那个输入的值；正好是 `{输入名}` 的列表元素，`multiple` 的输入一行换成一个元素。带参数的所有者命令的表单用 sdk 的 `formOf(命令, { fixed, values, choices })` 生成：每个参数一个输入，`fixed` 里的不问，直接写进 `Call` |
 | `IconName` | `activity`、`archive`、`archive-restore`、`arrow-down-to-line`、`bookmark`、`box`、`chart-column`、`check`、`circle-alert`、`clock`、`cloud`、`cloud-off`、`cloud-upload`、`code`、`copy`、`corner-left-up`、`database`、`download`、`ellipsis`、`external-link`、`eye`、`file`、`file-text`、`flask-conical`、`folder`、`folder-dot`、`folder-input`、`folder-plus`、`gauge`、`git-branch`、`globe`、`hard-drive`、`history`、`house`、`image`、`info`、`key`、`layers`、`layout-grid`、`link`、`link-2`、`list`、`list-plus`、`lock`、`message-square-plus`、`package`、`pencil`、`plug`、`plus`、`power`、`refresh-cw`、`rocket`、`scale`、`scan-search`、`scroll-text`、`search`、`server`、`settings`、`shield`、`sparkles`、`tag`、`terminal`、`trash-2`、`triangle-alert`、`unplug`、`upload`、`users`（lucide 的图标名，sdk 的 `ICON_NAMES`）。界面把别的名字画成拼图 |
 
-内核核对每一块：种类不认识、缺了必需的字段、类型不对、`feed` 的一行同时有 `action` 和 `settled`、`asks` 的 `suggested` 不在回答里、`ActorMark` 的 `kind` 不是 `agent` 或 `owner`、`embed` 的地址不是 http 或 https、`custom` 的 `entry` 爬出 `ui` 目录或插件没有 `ui`、`chart` 的系列不是 1 到 4 个、某个系列的数和 `x` 不一样多、叠起来的柱有负数、输入的 `pattern` 不是正则、动作调的不是一个动词或这个资料库里在的所有者命令、参数不合那条命令的参数表、「说」的种类没有插件听、`call` 写了动作没有的输入（`each` 的动作另有 `{path}` 和 `{in}`）、输入的 `when` 说到动作没有的输入、`trail` 的链接不是一个链接，都算不合。
+内核核对每一块：种类不认识、缺了必需的字段、类型不对、`feed` 的一行同时有 `action` 和 `settled`、`asks` 的 `suggested` 不在回答里、`ActorMark` 的 `kind` 不是 `agent` 或 `owner`、`embed` 的地址不是 http 或 https、`custom` 的 `entry` 或 `component` 的 `module` 爬出 `ui` 目录或插件没有 `ui`、`chart` 的系列不是 1 到 4 个、某个系列的数和 `x` 不一样多、叠起来的柱有负数、输入的 `pattern` 不是正则、动作调的不是一个动词或这个资料库里在的所有者命令、参数不合那条命令的参数表、「说」的种类没有插件听、`call` 写了动作没有的输入（`each` 的动作另有 `{path}` 和 `{in}`）、输入的 `when` 说到动作没有的输入、`trail` 的链接不是一个链接，都算不合。
 
 ### 4.5 自己画的页
 
@@ -1039,6 +1040,35 @@ export default definePlugin({ contract: CONTRACT, name: pluginName('copy'), cogn
   </body>
 </html>
 ```
+
+### 4.6 自己的组件
+
+`component` 块的 `module` 是插件 `ui` 目录里一个 ES 模块的相对路径，`presents` 的 `preview.web` 也是。界面在这一块要画出来时才用 `import()` 载入 `/plugin-ui/<插件名>/<module>`，每个地址只载入一次，不用构建，写一个普通的 `.js` 就行。模块导出一个 `mount`：
+
+```js
+// ui/preview.js
+/** @type {import('@pneuma-base/sdk/component').ComponentMount<{ pages: { file: string, title: string }[] }>} */
+export function mount(root, host) {
+  const list = document.createElement('ol')
+  const draw = (h) => list.replaceChildren(...h.data.pages.map((p) => Object.assign(document.createElement('li'), { textContent: p.title })))
+  draw(host)
+  root.append(list)
+  return { update: draw, unmount: () => root.replaceChildren() }
+}
+```
+
+- `root` 是界面为这个组件建的一个开放的 shadow root 里的元素，组件的样式和页面的样式互不影响。页面的设计变量（4.5 的 `FRAME_TOKENS`：`--ink`、`--surface`、`--radius-card`……）继承进来，组件用它们画，深浅色就跟着页面。样式写在组件自己放进 `root` 的 `<style>` 里，`frame.css` 的类在这里没有。
+- `host` 是 `{ data, text, path, where, lang, scheme, webRoot, fileUrl }`：块的 `data` 和 `text`；`path` 是块的 `path`，没有时是 null；`where` 是画在哪：`page`（主区里插件的页）、`panel`（条目面板）、`desk`（Mac 应用的桌面面板，宽 336 到 536 点的玻璃面板，底是透明的，组件铺满给它的地方）；`lang` 是产品说的语言 `zh`、`ja` 或 `en`；`scheme` 是 `light` 或 `dark`；`webRoot` 是一个 Promise，答这个条目 `webRoot` 的只读地址（以 `/` 结尾），块没有 `path` 或这种条目没有 `webRoot` 时答 null；`fileUrl(库内路径)` 是页面读资料库里一个文件的地址，给 `<img>`、`<video>` 用。
+- `mount` 答 `{ update(next), unmount() }`：重取视图、换配色或语言时调 `update`，带新的 `host`；块不在了调 `unmount`。没有 `update` 时界面先卸载再重新挂载。另一个条目（`path` 不同）是另一次挂载。
+- 模块载入不了、没有 `mount`、`mount` 或 `update` 抛错时，那一块换成一行灰字，是块的 `text`，页的其余部分照常。
+- 组件上的字都从 `data` 来，按钮和区域的名字也是：插件用 `tr` 写好（6「三种语言」），组件自己没有字。
+- `webRoot` 下的网页是作品自己的内容，组件只能把它放进 `<iframe sandbox="allow-scripts">` 显示，不能放进页面。
+
+组件和插件的 `index.js` 一样可信：`index.js` 本来就在本机以所有者的身份跑，组件也在页面里以页面的身份跑，所以不放进框架。这是约定，不是隔离：组件不调 `/api/*`，不给壳发消息，它要的都在给它的 `data` 里；要做的事用一级的块（比如 `actions`）放在它旁边。
+
+`@pneuma-base/sdk/component` 是这些的类型：`ComponentMount`、`ComponentHost`、`ComponentHandle`、`ComponentWhere`。
+
+桌面面板在 Mac 应用的一个网页视图里打开 `/plugin-kit/preview.html?token=<令牌>#path=<库内路径>&lang=<语言>&scheme=<配色>`。这一页问 `GET /api/item-preview?path=<库内路径>`，按答复载入 `web`，以 `where: 'desk'` 挂载；地址的片段变了就 `update`，换了路径就画那个条目。插件给了 `mac` 时，桌面面板载入那个 `.bundle`，不开这一页。
 
 ## 5. 开发包里的库
 
@@ -1382,7 +1412,7 @@ for (const line of await syncProject(process.cwd(), at === -1 ? undefined : proc
 | `bounded` | 插件只向存储查询自身记录指向的位置，每次只取一页：一个钩子或命令中，对资料库内容的一览和探查合计不超过 1000 条；未登记的目录只在目录本身做有预算的探查，不做一览、不获取内容、不读取，其下的位置一概不查询 | 读工具日志（`sandbox.toolLog`）。脚本跑之前在资料库根放两个未登记的目录：`conformance-heap`（1200 个文件）和 `conformance-locked`（谁都读不了，查完还原权限）。空资料库上和脚本里的每一步、每个视图和条目面板，按规则看这一步新记的行；探查这两个目录本身可以 |
 | `cache` | 删除缓存不丢失任何信息：删除插件在本机的缓存目录、声明为缓存的目录和其记录区的行，前后 find、inspect、check 的答复相同 | 找、看、查各问两遍，删掉缓存（连同存储缓存区里它的行）再问一遍。两遍就答得不一样的，没法比，列成提醒 |
 | `catchup` | 在已有登记条目的资料库中启用后，经补录即可识别这些条目：对启用前添加的条目，find、inspect、check 和条目面板中插件的答复，与启用后添加的条目相同 | 两个新资料库（不是 `bare` 的，溯源插件记着登记），各添加同一个文本文件和同一个目录：一个先启用插件再放，一个放了再启用（`plugin enable` 补录）。比两边找、看、查和条目面板里它的答复，时刻和十六进制的号不算。插件自己答 `registered` 的不查，列成提醒；同一边问两遍就答得不一样的，没法比，列成提醒 |
-| `blocks` | 视图和条目面板中的分节返回的均为合法的块，钩子不抛出错误；每个操作调用一个基本命令或此资料库中存在的所有者命令，参数符合其参数表；custom 块带 text，以文字描述其绘制的内容；custom 块指向的页面位于插件的 ui 目录中，可以获取，载入 /plugin-kit/frame.js，并在脚本中调用 pneuma.onData | 空资料库上和脚本跑完之后，开每个视图（筛选取缺省值）和条目面板（空资料库上是一个不在的路径；脚本之后是移动过的那个文件，和随归档区清除的那个目录在内容区、归档区的两个路径），看答复里它的问题，再取每个 `custom` 块的 `/plugin-ui/<插件名>/<entry>`，读它的文本和它在 `ui` 目录里直接载入的脚本。页不在浏览器里跑 |
+| `blocks` | 视图和条目面板中的分节返回的均为合法的块，钩子不抛出错误；每个操作调用一个基本命令或此资料库中存在的所有者命令，参数符合其参数表；custom 块和 component 块带 text，以文字描述其绘制的内容；custom 块指向的页面位于插件的 ui 目录中，可以获取，载入 /plugin-kit/frame.js，并在脚本中调用 pneuma.onData；component 块和 presents 的 preview 指向的模块位于插件的 ui 目录中，可以获取，并导出 mount | 空资料库上和脚本跑完之后，开每个视图（筛选取缺省值）和条目面板（空资料库上是一个不在的路径；脚本之后是移动过的那个文件，和随归档区清除的那个目录在内容区、归档区的两个路径），看答复里它的问题，再取每个 `custom` 块的 `/plugin-ui/<插件名>/<entry>`，读它的文本和它在 `ui` 目录里直接载入的脚本；取每个 `component` 块的 `module` 和 `presents` 每项 `preview` 的 `web`，读它的文本里有没有导出 `mount`。页和模块都不在浏览器里跑 |
 | `remove` | 停用插件后资料库正常可用：配置和说明中不再有该插件，基本命令正常答复且无问题，界面不再列出其视图，内容无缺失 | `plugin disable`，被拒绝时加 `--force`；看配置、说明、内容的哈希，找、查、看、放的答复，界面的视图清单和问题 |
 
 `loads` 不通过时，后面要启用才能查的几项都记成「未检查：插件加载失败」；`index.js` 根本载入不了时，其余各项都这样记。
@@ -1413,7 +1443,7 @@ test('the plugin follows the standard', async () => {
 })
 ```
 
-`blocks` 不在浏览器里跑 `custom` 页（3.6）。要跑页的脚本，需要一份 DOM 的实现，比如 jsdom；测试工具没有带它，因为它大，又只是近似浏览器。插件要在自己的测试里跑页，自己安装它。
+`blocks` 不在浏览器里跑 `custom` 页和组件（3.6）。要跑页的脚本，需要一份 DOM 的实现，比如 jsdom；测试工具没有带它，因为它大，又只是近似浏览器。插件要在自己的测试里跑页，自己安装它。
 
 目标是网络服务的插件，在 `setup` 里用 `serve` 起一个替身，把目标设置为它的地址，不连真的服务就能跑符合性检查。第 5 节的示例目标可以这样查：连接时它问一次项目，替身对什么都答 200 就够；真的插件的替身答它会调的每个接口，并先打开一个站点，所以视图是带着在线的应用查的。
 
@@ -1521,7 +1551,7 @@ pneuma-base plugin uninstall marks
 | `statements` | 列表，每项是不空的文字，不重复 |
 | `ownerCommands` | 列表，每项有文字的 `summary`、真假的 `destructive` 和 `ownerOnly`、函数 `run`，`readOnly` 和 `setup` 没有或是真假，`askable` 没有或是 `false`，名字以 `<插件名> ` 开头、不是内核的命令、不重复，参数表合 4.3，`act` 合 3.4 |
 | `views` | 没有，或列表，每项 `{ id, title, icon, nav, filters }`，可以带 `ownerOnly`、`home` 和 `desk`（真假）、`with`（文字），`title` 和 `icon` 是文字，`nav` 是真假，`filters` 是列表，`id` 以 `<插件名>.` 开头、不重复 |
-| `presents` | 没有，或列表，每项 `{ suffix, icon, view }`，可以带 `add`、`file`、`card`（函数）和 `deletes`（一句话），`suffix` 是以点开头的文字，`view` 是它自己的一个视图的 `id` |
+| `presents` | 没有，或列表，每项 `{ suffix, icon, view }`，可以带 `add`、`file`、`card`（函数）、`deletes`（一句话）、`webRoot`（子目录名）和 `preview`（`{ web, data }`，可带 `mac`：`web` 是 `ui` 目录里的相对路径，`mac` 是 `ui` 目录里以 `.bundle` 结尾的相对路径，`data` 是函数；插件要有 `ui`），`suffix` 是以点开头的文字，`view` 是它自己的一个视图的 `id` |
 | `probes` | 没有，或列表，每项 `{ name, applies, run }`，可以带 `every`（不小于 60 的秒数）和 `patience`（不小于 0 的天数），`name` 以小写字母开头、只用小写字母、数字和连字符、不重复，`applies` 和 `run` 是函数 |
 | `looks` | 没有，或列表，每项 `{ name, title, accepts, look }`，`name` 以小写字母开头、只用小写字母、数字和连字符、不重复，`title` 是文字，`accepts` 和 `look` 是函数 |
 | `secrets` | 没有，或列表，每项 `{ name, description }`，可以带 `title`（文字）和 `optional`（真假），`name` 合 `SECRET_NAME`，不重复 |
@@ -1608,4 +1638,4 @@ export const rule: ProvenanceOpenRule = {
 
 ### 条目中保存的网页
 
-展示目录条目的插件可在 `presents` 的声明中指定 `webRoot`，值是条目中一个仅包含作品及其资源的子目录名。插件视图用 `web-preview` 块给出条目路径、修订标识和有序的 `pages: [{ file, title }]`。页面和资源路径相对 `webRoot`。网站用页签切换页面，可用 `initial` 指定起始页；固定画布可按顺序翻页和跳页。自适应网页保持原来的相对链接；固定画布用可选的 `canvas: { width, height, theme? }`，片段的资源以画布根为基准。命令行列出页名。浏览器在隔离的 iframe 中加载库内副本，读取地址只允许访问当前条目声明的子目录，随管理服务退出失效。
+展示目录条目的插件可在 `presents` 的声明中指定 `webRoot`，值是条目中一个仅包含作品及其资源的子目录名。插件自己的组件（4.6）经 `host.webRoot` 得到这个子目录的只读地址，把其中的网页放进隔离的 iframe 显示：网站的页面按页签切换，固定画布的幻灯片按顺序翻页。地址只允许读当前条目声明的子目录，随管理服务退出失效。页面地址带 `?canvas=1` 时，服务把它当作固定画布的一页：补上 `<base>`，可选的 `theme` 是相对画布根的样式表，`root` 是画布根相对 `webRoot` 的子目录。

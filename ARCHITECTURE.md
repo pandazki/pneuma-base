@@ -990,7 +990,7 @@ viewerFace.show(req: ViewRequest, call: { ctx; table; env; viaGrant }): Promise<
 - 页的标题、副标题；筛选写成「标签（--名字）：选项 数目 · …」，正在用的标 `*`。
 - 分节是 `#` 标题带数目，下面是说明；字段是「名字：值」；列表的一项是格，有第二格（`aside`）时空两格接在后面，下面是说明和括号里的 `about`，设置（`toggle`）写「已启用」或「已停用」和拨它的命令；`local` 的格写整个路径；语气是警告或出错的文字，前面写「警告：」「错误：」；时刻按命令行的习惯写 UTC 的分钟（`YYYY-MM-DD HH:MMZ`）。
 - 表格对齐成列，带表头，不截短；标签写成 `[标签]`，带 `tip` 的写成 `[标签（为什么）]`，别处的标签也这样；外部地址照写；行的链接在最后一列，写成打开它的 `show` 命令。
-- 预览写路径，外部页面写地址，空状态写标题和提示，`custom` 写它的 `text`，图表写那句话和一张数表。
+- 预览写路径，外部页面写地址，空状态写标题和提示，`custom` 和 `component` 写它们的 `text`，图表写那句话和一张数表。
 - 时间线和 `feed` 一行一条；树的每个节点印成打开它的命令；步骤写成 `[✓]` 或 `[ ]` 加标题。
 - 块上的每个动作印成做同一件事的命令，比如 `$ ledger register scans --recursive  # 登记目录内的文件（仅所有者）`。agent 的会话会被拒的标「（仅所有者）」，要先问的跟着「；需确认：」和问话，没填的输入照用法写成 `<提示>`。
 - 长列表下印「第 21–40 项，共 523 项」和「下一页 → show …」「上一页 → show …」。
@@ -1017,7 +1017,7 @@ viewerFace.show(req: ViewRequest, call: { ctx; table; env; viaGrant }): Promise<
 
 #### 桌面面板（`desk`）
 
-Mac 应用放在桌面上的面板取的那一页（`desk.ts`）。面板最下面的添加区和它显示的刚复制的内容是壳自己的，不在这一页里（`app/README.md`「桌面面板」）。这一页是：每个插件标了 `desk` 的视图的块，按配置次序，用默认参数；一个这样的视图都没有时是资料库的根目录，就是文件页。不进导航，`show desk` 印同一页。
+Mac 应用放在桌面上的面板取的那一页（`desk.ts`）。面板原处打开一个插件认领的条目时，插件的 `presents` 带 `preview` 的，用插件自己的组件画它（`GET /api/item-preview`、`/plugin-kit/preview.html`，见「插件自己的组件」）。面板最下面的添加区和它显示的刚复制的内容是壳自己的，不在这一页里（`app/README.md`「桌面面板」）。这一页是：每个插件标了 `desk` 的视图的块，按配置次序，用默认参数；一个这样的视图都没有时是资料库的根目录，就是文件页。不进导航，`show desk` 印同一页。
 
 溯源插件给两节，只从记录读，不读文件（插件认领的条目，它的 `card` 由那个插件读）：「最新条目」是最后改动的六个没归档的条目，新的在前，和资料库页不选文件夹时第一页是同一个查询；「最近动态」是活动页最新的六行，一个平的列表，日期、场景和翻页留在活动页。
 
@@ -1074,7 +1074,7 @@ Mac 应用放在桌面上的面板取的那一页（`desk.ts`）。面板最下�
 
 #### 块
 
-块的种类有十八个：`section`、`table`、`fields`、`list`、`timeline`、`text`、`preview`、`actions`、`empty`、`embed`、`custom`、`feed`、`stats`、`tree`、`asks`、`steps`、`drop`、`chart`。每种的字段，和 `Cell`、`Action`、`Call`、`Paging` 这些类型，完整的参考在 `PLUGINS.md` 第 4 节，插件自己画的页也在那里。这里只写内核和网页做什么。块的字段只加不改，新加的都是可选的，写好的插件不用跟着改。动作的 `confirm` 由网页弹框问，人点了确认就是内核要的当面确认；所有者命令的 `Call` 带的 `stdin`（比如密钥）不进事件。
+块的种类有二十一个：`section`、`table`、`fields`、`list`、`timeline`、`text`、`preview`、`actions`、`empty`、`embed`、`custom`、`component`、`feed`、`stats`、`view-tabs`、`tree`、`asks`、`steps`、`drop`、`profile`、`chart`。主项目不画任何插件自己的东西：幻灯片、网站、画廊这类预览由插件的组件画（`component`，下面「插件自己的组件」），0.10.0 的 `web-preview` 和 `media-gallery` 两种块已经去掉。每种的字段，和 `Cell`、`Action`、`Call`、`Paging` 这些类型，完整的参考在 `PLUGINS.md` 第 4 节，插件自己画的页也在那里。这里只写内核和网页做什么。块的字段只加不改，新加的都是可选的，写好的插件不用跟着改。动作的 `confirm` 由网页弹框问，人点了确认就是内核要的当面确认；所有者命令的 `Call` 带的 `stdin`（比如密钥）不进事件。
 
 #### 内核核对块
 
@@ -1082,12 +1082,12 @@ Mac 应用放在桌面上的面板取的那一页（`desk.ts`）。面板最下�
 
 - 种类不认识；缺了必需的字段（类型里不带 `?` 的）；字段的类型不对。
 - `feed` 的一行既有 `action` 又有 `settled`；`asks` 的 `suggested` 不在回答里。
-- `embed` 的地址不是 http 或 https；`custom` 的 `entry` 不是 `ui` 目录里的相对路径，或插件没有 `ui`。
+- `embed` 的地址不是 http 或 https；`custom` 的 `entry`、`component` 的 `module` 不是 `ui` 目录里的相对路径，或插件没有 `ui`。
 - `chart` 的系列不是 1 到 4 个（sdk 的 `CHART_SERIES_MAX`），某个系列的数和 `x` 不一样多，叠起来的柱有负数。
 - 输入的 `pattern` 不是正则。
 - 动作的 `call` 不是一个动词或这个资料库里在的一条所有者命令（`parseCall`）；参数不合那条命令的参数表（没填的输入算给了，填的值到分派时再核）；「说」的种类没有插件听；`call` 写了动作没有的输入（表格的 `each` 的动作另有 `{path}`、`{in}`）；输入的 `when` 说到动作没有的输入。
 
-不合的一块换成一段出错的文字，说是哪个插件的块、为什么，并列进问题；页的其余部分照常（K8）。`custom` 块盖上插件名，插件写的不算。答复的 `refresh` 不是数字、`filters` 说了没声明的筛选、`open` 不是开在面板里的链接、`trail` 不是一串名字和链接，都去掉，列进问题。`POST /api/call` 用同一个 `parseCall`。比内核旧的网页遇到不认识的种类，显示成一行字。
+不合的一块换成一段出错的文字，说是哪个插件的块、为什么，并列进问题；页的其余部分照常（K8）。`custom` 和 `component` 块盖上插件名，插件写的不算。答复的 `refresh` 不是数字、`filters` 说了没声明的筛选、`open` 不是开在面板里的链接、`trail` 不是一串名字和链接，都去掉，列进问题。`POST /api/call` 用同一个 `parseCall`。比内核旧的网页遇到不认识的种类，显示成一行字。
 
 #### 分页
 
@@ -1106,6 +1106,16 @@ Mac 应用放在桌面上的面板取的那一页（`desk.ts`）。面板最下�
 - 网页把它放进 `<iframe sandbox="allow-scripts">`，地址是 `/plugin-ui/<插件名>/<entry>`，不带令牌。框架拿不到 `Call`：它要做的动作只能是块声明了的，走和按钮完全一样的路（同一个对话框问 `confirm`，同样经两个面分派）。不让框架直接调接口，是因为「破坏性的要当面确认」「每次操作留痕」只在两个面的入口守得住。
 - 沙箱为的是隔离样式和崩溃，不是防插件：插件的 `index.js` 本来就在本机以所有者的身份跑。
 - 开发包由 `packages/viewer/web/kit` 构建，`frame.css` 带上和网页共用的 `components.css`。
+
+#### 插件自己的组件
+
+框架里的页隔开了样式和崩溃，可每一页是一个文档，翻一页、换一个页签都要在框架和网页之间传消息，在面板和桌面面板里跟不上手。要在原处交互的预览（幻灯片翻页、网站页签、画廊），插件写自己的组件：一个 `component` 块，`module` 是插件 `ui` 目录里的一个 ES 模块，网页用 `import()` 载入 `/plugin-ui/<插件名>/<module>`（`component.tsx`），每个地址一次，画到这一块时才载入，导出的 `mount(root, host)` 画在页面里，不在框架里。模块的契约在 `PLUGINS.md` 第 4.6 节，类型是 `@pneuma-base/sdk/component`。
+
+- `root` 在网页为它建的开放的 shadow root 里，样式两边不串；网页的设计变量（`theme.css`）继承进去，组件用它们画，深浅色跟着网页。
+- `host` 带块的 `data`、`text`、`path`，画在哪（`where`：主区是 `page`，条目面板是 `panel`，桌面面板是 `desk`），语言、配色，条目网页根的只读地址（`webRoot`，读到时才问 `/api/web-preview`），和读资料库文件的地址（`fileUrl`）。重取视图、换配色时调 `update`，块没了调 `unmount`；另一个条目是另一次挂载。
+- 载入不了、没有 `mount`、`mount` 或 `update` 抛错，那一块换成一行灰字，是块的 `text`；页的其余部分照常。`text` 也是这一块的 `aria-label`。
+- 组件和插件的 `index.js` 一样可信，所以不放进框架：它以网页的身份跑。不调 `/api/*`、不给壳发消息是约定，不是隔离（和 CONTEXT 第 2 节第 10 条一个道理）。条目里的网页仍是作品的内容，组件只把它们放进 `<iframe sandbox="allow-scripts">`。
+- 插件声明的一种条目可以带 `preview`（`PresentedKind.preview`）：宿主自己显示这种条目、不经插件的页时，用同一个组件画它。今天是 Mac 应用的桌面面板：它问 `GET /api/item-preview`，插件给了编译好的 `.bundle`（`mac`）就载入它，否则在网页视图里开 `/plugin-kit/preview.html`（下面「路由」）。只写了网页组件的插件照样能用。
 
 #### 网页渲染块的规矩
 
@@ -1174,6 +1184,9 @@ Mac 应用放在桌面上的面板取的那一页（`desk.ts`）。面板最下�
 - `GET /plugin-ui/<插件名>/<路径>`：这个资料库启用了的插件的 `ui` 目录里的文件，只读。路径的段解码后是空、`.`、`..` 或含斜杠的，链接跟到底不在 `ui` 里面的，未启用的插件、没有 `ui` 的插件，都是 404。
 - `/plugin-ui/` 不要令牌：框架拿着令牌就能绕过对话框直接调 `/api/call`，所以它的地址不带令牌，答复带 `Referrer-Policy: no-referrer`（网页的地址里有令牌）。它带 `Content-Security-Policy: sandbox allow-scripts; frame-ancestors 'self'`，单独打开也拿不到网页的源；带 `Access-Control-Allow-Origin: *`，因为沙箱里的框架是不透明的源，模块脚本和字体要 CORS 才载得进来。
 - `GET /plugin-kit/frame.js`、`/plugin-kit/frame.css`：开发包，同样带 CORS。
+- `GET /api/web-preview?item=<库内路径>`：插件认领的一个条目的网页根（`PresentedKind.webRoot`）的只读地址 `{ base }`，`/work-preview/<签名>/<条目>/`；条目不是那种带标记的目录、没有网页根时 404。签名的钥匙每次启动都换，所以地址随服务退出失效；地址里没有令牌。`/work-preview/` 下只给这个子目录里的文件，带 `sandbox allow-scripts` 的 CSP，只许从同一个地址取资源；带 `?canvas=1` 的 HTML 是固定画布的一页，服务补上 `<base>` 和可选的样式表（`theme`、`root`）。
+- `GET /api/item-preview?path=<库内路径>`：认领这个条目的插件怎样用自己的组件画它（`content.ts` 的 `itemPreview`）。没有启用的插件认领它、这种条目没有 `preview`、它的 `data` 答 null 时是 `null`；否则是 `{ plugin, web, mac, data, webRoot, text }`：`web` 是模块的地址 `/plugin-ui/<插件名>/<web>`；`mac` 是这台机器上那个 `.bundle` 的绝对路径，没有或不在时是 null；`data` 是插件答的；`webRoot` 同 `/api/web-preview` 的 `base`，或 null；`text` 是一行说出这个条目的字（它的卡的 `title`，没有时是插件的名称）。Mac 应用的桌面面板照这个形状读。
+- `GET /plugin-kit/preview.html`：桌面面板给插件组件用的宿主页，构建时把 `theme.css` 的设计变量写进去，不缓存，`<html lang>` 写成服务说的语言。桌面面板的网页视图开 `/plugin-kit/preview.html?token=<令牌>#path=<库内路径>&lang=<语言>&scheme=<配色>`：令牌在查询里（答复带 `Referrer-Policy: no-referrer`），别的在片段里。它带着令牌问 `/api/item-preview`，载入 `web`，建 shadow root，按 `scheme` 用设计变量，底是透明的，以 `where: 'desk'` 挂载；片段的配色或语言变了就 `update`，路径变了就画那个条目；哪一步不成就只显示 `text`，用次一级的字色，没有答复时什么都不显示。它很小，没有依赖，不是整个网页。
 - 其余路径是构建出的网页：`/` 是 `index.html`，不缓存；还没构建时答 503，说怎么构建。
 
 `/api/rev` 的摘要由两部分拼成。一部分是内核的 `changeStamp`（`places.ts`）：每个插件的事实现在到哪、展开的目录的令牌、存储报来的展开的目录那一层里的文件最近一次改动；最后这一样，服务在内存里为每个资料库留一个游标，每次轮询从它问一次（第 5 节「上下文里的工具」）。另一部分是本机 `$PNEUMA_BASE_HOME/pairings/` 和 `owner/` 这两个文件夹自己的修改时刻：配对的文件只加不改，加一个就动它，所以新的配对和所有者的决定都让首页重取；所有者的名称和头像每次都先写到一个新名字再改名换上，也动它，所以在一页上改了，别的页和桌面面板都重取；各只看一次，不随文件变多而变贵。摘要从不走资料库的文件夹：没人看过的目录里、一个条目里面的改动，以及存储说不出变化时在原处改了的文件，不改摘要，等页因为别的原因重取时才显示出来。
@@ -1194,7 +1207,7 @@ Mac 应用放在桌面上的面板取的那一页（`desk.ts`）。面板最下�
 - 网页对壳说的话经 `window.webkit.messageHandlers.shell.postMessage` 发出。壳注入的 `shell.js` 发 `ready`、`painted`、`regions`。网页发 `{ type: 'choose', to }`（`drop` 块的「选择…」）、`{ type: 'open', link? }`（打开窗口，给了链接就在窗口里打开它）；面板另发 `{ type: 'height', height }`（壳照它定面板的高）、`{ type: 'waiting', count }`（图标上的点）和 `{ type: 'panel-menu', x, y }`（在这一点弹应用的菜单：外观、资料库、设置…、退出）。设置页的「本机」发 `{ type: 'machine' }`（壳答 `{ machine }`，之后哪里改了这台机器的设置都再答一次）、`{ type: 'machine-set', key, value }`（`appearance` 是 `system`、`light` 或 `dark`；`language` 是 `system`、`zh`、`ja` 或 `en`；`ownerFiles`、`desk`、`login`、`pathLink` 是开或关；`pathFolder` 是安装命令行工具的文件夹，PATH 上能写的之一）和 `{ type: 'clipboard-guide' }`（打开读取剪贴板的引导）。壳答的 `machine` 另带 PATH 上能写的文件夹、要加进 shell 配置文件的那一行、命令路径和读取剪贴板的状态。
 - 为文件，窗口的网页另发：`{ type: 'preview', paths, at }`（快速查看这一组，从第 `at` 个看起；`paths` 空着就是关掉）、`launch`、`reveal`、`copy-path`（各带 `paths`）、`{ type: 'menu', paths, x, y, items }`（在这一点弹出系统的右键菜单，`items` 是网页自己的那几项）、`{ type: 'thumbnails', items, px }`（`items` 是路径和令牌，一次最多 50）、`{ type: 'drag', paths }`、`{ type: 'selection', count }`（选了几个，壳的菜单据此可用不可用）、`{ type: 'reopen', url, run, reveal }`、`{ type: 'reveal-local', path }`（在访达中显示一个格写的这台机器上的路径，`Cell.local`，比如资料库的文件夹、文件夹链接的目标；这一个是绝对路径，不经存储，不在的路径不理；访达只选中它，不打开）。桌面面板另发 `{ type: 'open-target', target }`：插件认领的条目指着的资料库外的地方，http 或 https 的地址在浏览器里打开，这台机器上的文件夹在访达里打开；包（比如一个应用）和别的都不理，所以不会运行什么；还有 `{ type: 'clipboard-guide' }`：打开引导所有者允许应用读取剪贴板的窗口。壳自己的引导用 `{ type: 'paste-privacy' }` 打开系统设置里的那一页。「···」和网页自己的右键菜单里，危险的、要确认、没有要填的动作在菜单里原处问：第一次选它，它换成「确认…」，问的那句话在它下面展开，菜单变宽到读得下；再选才执行，Esc 收回这一问（`controls.tsx` 的 `MenuEntry.confirm`）。别处窗口里一个要确认、没有要填的动作（`confirm` 不空，没有输入），网页不画自己的对话框，发 `{ type: 'confirm', id, text, act, danger }`，壳在窗口上弹系统的表单（危险的那个按钮是红的，回车不按它），答 `{ confirmed: { id, ok } }`；面板里仍是网页的对话框。表单里一项要这台机器上的文件夹或文件（`pick` 是 `local-folder`、`local-file`），网页发 `{ type: 'pick-local', id, folders }`，壳在窗口上弹系统的打开面板，答 `{ picked: { id, path } }`，没选时 `path` 是空字。`paths` 都是库内路径，壳经存储换成这台机器上的文件。面板不发这些，发了壳也不理。
 - 壳对网页说的都是 `pneuma-shell` 事件：`{ window }`、`{ confirmed }`、`{ machine }`（见上）；`{ link }`，窗口照点了这个链接那样打开它；`{ notice: { tone, text } }`，窗口显示成一条提示并重取，说的是拖放和监看做了什么；`{ panel: 'shown' }`，面板又显示出来，重取。为文件另有：`{ previewing }`，快速查看开着没有；`{ key, shift }`，快速查看交还的上下键；`{ command }`，菜单里的打开、快速查看、在访达中显示、复制路径、重命名、列表、图标、上一级，对最近用过的那张表；`{ menu: id }`，右键菜单里网页自己的一项被点了；`{ thumbnail: { path, token, src } }`，一块的图。
-- 壳只听网页自己说的：插件页的框架也在这个网页里，它发来的消息壳不理，所以框架打不开文件、开不了终端。
+- 壳只听网页自己说的：插件页的框架也在这个网页里，它发来的消息壳不理，所以框架打不开文件、开不了终端。插件的组件不在框架里，和网页同一个身份；它不给壳发消息是约定（「插件自己的组件」）。
 
 ### MCP 服务
 
