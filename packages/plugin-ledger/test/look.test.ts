@@ -5,11 +5,11 @@
 import { mkdirSync, mkdtempSync, realpathSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { agentFace, initLibrary, makeContext, openLibrary, ownerFace, type Actor, type CheckResult, type Instant, type Library, type Plugin, type PluginContext, type Session } from '@pneuma-base/kernel'
+import { agentFace, initLibrary, makeContext, openLibrary, ownerFace, type Actor, type CheckResult, type Instant, type Library, type Plugin, type PluginContext, type Session, OWNER_ACTOR, agentActor } from '@pneuma-base/kernel'
 import { describe, expect, it } from 'vitest'
 import { ledger } from '../src/index.js'
 
-const claude: Actor = { kind: 'agent', name: 'claude-code', grant: null }
+const claude: Actor = agentActor('claude-code')
 const session = (id: string): Session => ({ id, source: 'flag', cwd: '/work', machine: 'test', transcript: null })
 const text = (content: string) => ({ kind: 'stdin' as const, content: new TextEncoder().encode(content) })
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -37,7 +37,7 @@ async function library() {
   const base = realpathSync(mkdtempSync(join(process.env.PNEUMA_BASE_TEST_TMP ?? tmpdir(), 'pb-look-')))
   const root = join(base, 'lib')
   const home = join(base, 'home')
-  await initLibrary(root, { plugins: ['ledger'], table, actor: { kind: 'owner' }, session: session('init'), home })
+  await initLibrary(root, { plugins: ['ledger'], table, actor: OWNER_ACTOR, session: session('init'), home })
   const lib = (await openLibrary(root, table)) as Library
   let second = 0
   const now = () => new Date(Date.parse('2026-11-27T03:00:00.000Z') + 1000 * second++).toISOString() as Instant
@@ -45,7 +45,7 @@ async function library() {
   const put = (path: string, content: string) => agentFace.put({ kind: 'place', from: text(content), to: path, origin: { kind: 'imported', source: null, by: null } }, agent())
   const check = (deep?: { dir: string | null }) => agentFace.check({ since: 'last', includeArchived: false, ...(deep ? { deep: deep as never } : {}) }, agent('checker'))
   const run = (command: string, positional: string[], flags: Record<string, string[] | true> = {}) =>
-    ownerFace.dispatch({ ctx: makeContext(lib, { kind: 'owner' }, session('owner'), home, now()), table, env: {}, viaGrant: false, confirm: async () => true }, command, { positional, flags })
+    ownerFace.dispatch({ ctx: makeContext(lib, OWNER_ACTOR, session('owner'), home, now()), table, env: {}, viaGrant: false, confirm: async () => true }, command, { positional, flags })
   const write = (path: string, content: string) => {
     mkdirSync(join(root, path, '..'), { recursive: true })
     writeFileSync(join(root, path), content)

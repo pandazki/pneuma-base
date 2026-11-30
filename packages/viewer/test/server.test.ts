@@ -6,7 +6,7 @@ import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { initLibrary, type Plugin, type PluginTable } from '@pneuma-base/kernel'
+import { initLibrary, type Plugin, type PluginTable, OWNER_ACTOR } from '@pneuma-base/kernel'
 import { FRAME_CLASSES } from '@pneuma-base/sdk/frame'
 import { afterEach, describe, expect, it } from 'vitest'
 import { startServer, type RunningServer } from '../dist/server/index.js'
@@ -24,7 +24,7 @@ async function library(plugins: Plugin[] = []): Promise<Lib> {
   const root = join(tempDir('pb-v-'), 'lib')
   const table = new Map(plugins.map((p) => [p.name as string, p]))
   const home = tempDir('pb-v-home-')
-  await initLibrary(root, { plugins: plugins.map((p) => p.name), table, actor: { kind: 'owner' }, session: { id: 's', source: 'flag', cwd: '/', machine: 'm', transcript: null }, home })
+  await initLibrary(root, { plugins: plugins.map((p) => p.name), table, actor: OWNER_ACTOR, session: { id: 's', source: 'flag', cwd: '/', machine: 'm', transcript: null }, home })
   return {
     root,
     home,
@@ -232,7 +232,7 @@ describe('a library with no plugin over HTTP', () => {
   it('gives the root as people read it, the home directory as ~; holds no state, a server started afresh showing the same views; and a revision stamp that changes when a file changes, looking into no directory no record points into', async () => {
     const home = tempDir('pb-v-user-')
     const root = join(home, 'work', 'lib')
-    await initLibrary(root, { plugins: [], table: new Map(), actor: { kind: 'owner' }, session: { id: 's', source: 'flag', cwd: '/', machine: 'm', transcript: null }, home: tempDir('pb-v-home-') })
+    await initLibrary(root, { plugins: [], table: new Map(), actor: OWNER_ACTOR, session: { id: 's', source: 'flag', cwd: '/', machine: 'm', transcript: null }, home: tempDir('pb-v-home-') })
     writeFileSync(join(root, 'a.md'), 'a')
     const first = await serve(root)
     const before = process.env.HOME

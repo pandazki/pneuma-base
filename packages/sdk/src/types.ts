@@ -12,10 +12,26 @@ export type SyncObservation = { path: LibraryPath; token: string; fingerprint: F
 export type Instant = string & { readonly __brand: 'Instant' } // ISO 8601
 export type GrantId = string & { readonly __brand: 'GrantId' }
 
+/**
+ * Who someone is, one key for everything they do, so that a library can later be worked on by many
+ * people and many agents. A library starts with one person, 我 (`ME`), its owner. An agent's key is its
+ * grant's id, or, when it acts without a grant, its name (`agentId`); a plugin's is its name (`pluginId`).
+ */
+export type ActorId = string & { readonly __brand: 'ActorId' }
+/** The person every library starts with: 我, its owner. */
+export const ME = 'me' as ActorId
+export const agentId = (name: string, grant: GrantId | null): ActorId => (grant ?? `agent:${name}`) as ActorId
+export const pluginId = (name: string): ActorId => `plugin:${name}` as ActorId
+
 export type Actor =
-  | { kind: 'agent'; name: string; grant: GrantId | null }
-  | { kind: 'owner' }
-  | { kind: 'plugin'; name: PluginName }
+  | { kind: 'agent'; id: ActorId; name: string; grant: GrantId | null }
+  | { kind: 'owner'; id: ActorId }
+  | { kind: 'plugin'; id: ActorId; name: PluginName }
+
+/** The actors, each with its key: the owner, 我; an agent by its name and the grant it acts with; a plugin acting on its own. */
+export const OWNER_ACTOR: Actor = { kind: 'owner', id: ME }
+export const agentActor = (name: string, grant: GrantId | null = null): Actor => ({ kind: 'agent', id: agentId(name, grant), name, grant })
+export const pluginActor = (name: PluginName): Actor => ({ kind: 'plugin', id: pluginId(name), name })
 
 export type Session = {
   id: string
@@ -820,9 +836,10 @@ export type Tag = { text: string; tone: Tone; tip?: string }
 export type Link = { view: string; params: Record<string, string>; target: 'main' | 'panel' }
 /**
  * Who did something, where a block says who: an agent, with the name of the grant it used, or the
- * owner. The page draws an agent as its mark, its initial on a colour that comes from its name.
+ * owner. `id`: their key (`ActorId`); the page draws the person at this machine (`ME`) with the name and
+ * picture set for them. The page draws an agent as its product's mark.
  */
-export type ActorMark = { kind: 'agent' | 'owner'; name: string; grant?: string }
+export type ActorMark = { kind: 'agent' | 'owner'; name: string; grant?: string; id?: ActorId }
 /**
  * `at`: the cell is a moment. The page shows it in the viewer's local time, short, with the whole
  * time on hover; `text` is what a reader without a clock shows. `icon`: one of `ICON_NAMES`, shown

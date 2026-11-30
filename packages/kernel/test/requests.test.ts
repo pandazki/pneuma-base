@@ -2,10 +2,10 @@
 // no work, the approved run reaches observe as the command's own event carrying the request, and a
 // command marked `askable: false` is refused. ARCHITECTURE.md「请所有者做」.
 import { describe, expect, it } from 'vitest'
-import { agentFace, ownerFace, type Event, type GrantId, type OwnerCall } from '../src/index.js'
+import { agentActor, agentFace, ownerFace, type Event, type GrantId, type OwnerCall } from '../src/index.js'
 import { fixture, plugin } from './support.js'
 
-const agent = { kind: 'agent' as const, name: 'claude', grant: 'g-1' as GrantId }
+const agent = agentActor('claude', 'g-1' as GrantId)
 
 describe("a plugin's owner commands", () => {
   it('can be asked for; approving runs it as the owner, and its event carries the request and who asked', async () => {

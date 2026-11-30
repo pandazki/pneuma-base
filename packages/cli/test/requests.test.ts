@@ -129,7 +129,7 @@ describe('asking, and the owner deciding', () => {
     const rows = feedRowsIn((ok(owner(['show', 'ledger.activity', '--json'])).json().blocks as any[]).find((b) => b.kind === 'feed').groups)
     const row = rows.find((r) => r.whose === 'approved')
     expect(row).toMatchObject({ actor: { kind: 'owner' }, text: expect.stringContaining('plugin enable') })
-    expect(row.meta).toEqual(expect.arrayContaining([expect.objectContaining({ actor: { kind: 'agent', name: 'claude', grant: 'claude' }, text: expect.stringContaining(approved) })]))
+    expect(row.meta).toEqual(expect.arrayContaining([expect.objectContaining({ actor: expect.objectContaining({ kind: 'agent', name: 'claude', grant: 'claude' }), text: expect.stringContaining(approved) })]))
     expect(rows.filter((r) => r.text.startsWith('pneuma-base request approve'))).toEqual([])
     // The owner's request list names the ask too; the row of asking is the agent's.
     const asking = rows.find((r) => r.text.includes(WHY) && !r.text.startsWith('pneuma-base '))

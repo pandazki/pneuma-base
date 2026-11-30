@@ -7,27 +7,12 @@ import { createHash } from 'node:crypto'
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import {
-  agentFace,
-  initLibrary,
-  makeContext,
-  openLibrary,
-  ownerFace,
-  pluginContext,
-  type Action,
-  type Actor,
-  type Block,
-  type Instant,
-  type LibraryPath,
-  type OwnerResult,
-  type Plugin,
-  type Session,
-} from '@pneuma-base/kernel'
+import { agentFace, initLibrary, makeContext, openLibrary, ownerFace, pluginContext, type Action, type Actor, type Block, type Instant, type LibraryPath, type OwnerResult, type Plugin, type Session, OWNER_ACTOR, agentActor } from '@pneuma-base/kernel'
 import { defineTarget, deployPlugin, siteName, STATUS, switchAction, type ContentId, type Served, type ServingAsk, type SiteName, type Target, type TargetAdapter, type TargetConfig, type TargetView } from '@pneuma-base/sdk/kit'
 import { describe, expect, it } from 'vitest'
 
-const owner: Actor = { kind: 'owner' }
-const claude: Actor = { kind: 'agent', name: 'claude-code', grant: null }
+const owner: Actor = OWNER_ACTOR
+const claude: Actor = agentActor('claude-code')
 const session: Session = { id: 'kit-test', source: 'flag', cwd: '/work', machine: 'test', transcript: null }
 const temp = () => realpathSync(mkdtempSync(join(process.env.PNEUMA_BASE_TEST_TMP ?? tmpdir(), 'pb-kit-')))
 const url = (site: string) => `https://${site}.fake.test/`

@@ -1,7 +1,7 @@
 // The statistics as a page and as the text of `ledger stats`: the four questions in order, each a
 // sentence with its numbers, then a chart where the shape over time says something. The command's
 // text is read off the page's own blocks, so the two say the same. Pure.
-import { originalPath, regionOf, type Block, type Cell, type ChartSeries, type ViewAnswer } from '@pneuma-base/kernel'
+import { originalPath, OWNER_ACTOR, regionOf, type Block, type Cell, type ChartSeries, type ViewAnswer } from '@pneuma-base/kernel'
 import { itemLink, ME } from './ui.js'
 import { md, OWNER_KEY, PERIODS, sum, type AgentRow, type Open, type Stats } from './stats.js'
 import { OWNER } from './views.js'
@@ -120,7 +120,7 @@ function whoDid(s: Stats, owner: string): Block {
   const line = ownerLine(s)
   const items = [
     ...s.agents.map((a) => ({ cell: { text: a.name, actor: { kind: 'agent' as const, name: a.name } }, note: agentLine(a), actions: [] })),
-    ...(line === null ? [] : [{ cell: { text: owner, actor: { kind: 'owner' as const, name: owner } }, note: line, actions: [] }]),
+    ...(line === null ? [] : [{ cell: { text: owner, actor: { kind: 'owner' as const, id: OWNER_ACTOR.id, name: owner } }, note: line, actions: [] }]),
   ]
   return section(tr`操作分布`, null, items.length === 0 ? [text(tr`${span(s)}暂无操作。`)] : [{ kind: 'list', items }])
 }

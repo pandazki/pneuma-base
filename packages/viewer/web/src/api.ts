@@ -1,7 +1,7 @@
 // The page's only way to the library: the server's /api, with the token from the page's address.
 import { knowAgentMarks } from './agents'
 import { knowOwner } from './owner'
-import type { Call, ListedView, PassProgress, PluginProblem, ViewRequest, ViewResult } from '@pneuma-base/kernel'
+import type { ActorId, Call, ListedView, PassProgress, PluginProblem, ViewRequest, ViewResult } from '@pneuma-base/kernel'
 import { tr } from './tr'
 
 const TOKEN = new URLSearchParams(window.location.search).get('token') ?? ''
@@ -17,7 +17,7 @@ export type State = {
   /** The agents drawn as their product's icon, and the names each goes by. */
   agentMarks: { product: string; title: string; names: string[] }[]
   /** How this machine's pages show the owner: a name, or null for 我; the picture's version, or null. */
-  owner?: { name: string | null; avatar: string | null }
+  owner?: { id: ActorId; name: string | null; avatar: string | null }
 }
 
 export type Tone = 'good' | 'warn' | 'bad'
@@ -128,7 +128,7 @@ export const api = {
   state: () =>
     request<State>('/api/state').then((s) => {
       knowAgentMarks(s.agentMarks)
-      knowOwner({ name: s.owner?.name ?? null, avatar: s.owner?.avatar ? `/api/owner-avatar?${new URLSearchParams({ v: s.owner.avatar, token: TOKEN })}` : null })
+      knowOwner({ id: s.owner?.id ?? null, name: s.owner?.name ?? null, avatar: s.owner?.avatar ? `/api/owner-avatar?${new URLSearchParams({ v: s.owner.avatar, token: TOKEN })}` : null })
       return s
     }),
   view: (req: ViewRequest) => request<ViewResult>(`/api/view?${new URLSearchParams({ ...req.params, view: req.view })}`),

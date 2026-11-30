@@ -4,7 +4,7 @@ import type { OriginRef } from '@pneuma-base/kernel'
 // state token, which storage gave when the fact was written; its fingerprint is there only when its
 // content passed through the kernel or somebody read it. Facts written before tokens existed have none.
 import { randomBytes } from 'node:crypto'
-import type { Actor, Context, FeedAct, Fingerprint, Instant, LibraryPath, OwnerVia, PluginContext, Transcript } from '@pneuma-base/kernel'
+import { agentId, ME, pluginId, type Actor, type ActorId, type Context, type FeedAct, type Fingerprint, type GrantId, type Instant, type LibraryPath, type OwnerVia, type PluginContext, type Transcript } from '@pneuma-base/kernel'
 import { commandNow } from './words.js'
 
 export type ItemId = string & { readonly __brand: 'ItemId' }
@@ -40,7 +40,8 @@ export type FactBody =
   | { kind: 'checked' } // the actor looked at what changed: its check, or the owner's 全部标为已读 on the home page
   | { kind: 'unowned.left'; paths: LibraryPath[] } // the owner dismissed these items: they stay unregistered and are not asked about again
 
-export type FactActor = { kind: 'agent' | 'owner' | 'plugin'; name: string; grant: string | null }
+/** `id`: their key, absent in facts written before actors had keys (actorKey). */
+export type FactActor = { kind: 'agent' | 'owner' | 'plugin'; id?: ActorId; name: string; grant: string | null }
 
 /** The request a fact asked, took back or answered: approved, or turned down by a decline, whose request an older ledger named only in its summary. */
 export function requestOf(f: Fact): string | null {
@@ -64,15 +65,16 @@ export type Envelope = {
 export type Fact = Envelope & FactBody
 
 /** The ledger plugin acting on its own, for what it observes. */
-export const LEDGER_ACTOR: FactActor = { kind: 'plugin', name: 'ledger', grant: null }
+export const LEDGER_ACTOR: FactActor = { kind: 'plugin', id: pluginId('ledger'), name: 'ledger', grant: null }
 
 export function factActor(actor: Actor): FactActor {
-  if (actor.kind === 'agent') return { kind: 'agent', name: actor.name, grant: actor.grant }
-  if (actor.kind === 'plugin') return { kind: 'plugin', name: actor.name, grant: null }
-  return { kind: 'owner', name: 'owner', grant: null }
+  if (actor.kind === 'agent') return { kind: 'agent', id: actor.id, name: actor.name, grant: actor.grant }
+  if (actor.kind === 'plugin') return { kind: 'plugin', id: actor.id, name: actor.name, grant: null }
+  return { kind: 'owner', id: actor.id, name: 'owner', grant: null }
 }
 
-export const actorKey = (a: FactActor) => `${a.kind}:${a.name}:${a.grant ?? ''}`
+/** Who acted, by their key (`ActorId`); a fact written before actors had keys gets the one they have now. */
+export const actorKey = (a: FactActor): ActorId => a.id ?? (a.kind === 'owner' ? ME : a.kind === 'plugin' ? pluginId(a.name) : agentId(a.name, a.grant as GrantId | null))
 
 const safe = (text: string) => text.replace(/[^A-Za-z0-9_-]/g, '')
 

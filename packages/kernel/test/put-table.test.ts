@@ -1,7 +1,7 @@
 // K1: the put totalization table (ARCHITECTURE.md 第 6 节「放」), one row per cell.
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { agentFace, ownerFace, type AcceptedPut, type GrantId, type Origin, type PlaceOverExisting, type Plugin, type PutResult, type ReviseOutcome } from '../src/index.js'
+import { agentActor, agentFace, ownerFace, type AcceptedPut, type GrantId, type Origin, type PlaceOverExisting, type Plugin, type PutResult, type ReviseOutcome } from '../src/index.js'
 import { fixture, outsideFile, plugin, type Fixture } from './support.js'
 
 const imported = { kind: 'imported', source: null, by: null } as const
@@ -20,7 +20,7 @@ async function asGrantee(f: Fixture, area: string | null, readOnly = false) {
   )
   if (r.outcome !== 'done') throw new Error(r.text)
   const grant = (r.data as { grant: { id: GrantId } }).grant
-  await f.reopen({ kind: 'agent', name: 'claude-code', grant: grant.id })
+  await f.reopen(agentActor('claude-code', grant.id))
 }
 
 describe('an origin and a note from a form', () => {

@@ -4,7 +4,7 @@ import { Check, Copy, FolderSearch, Info } from 'lucide-react'
 import { useEffect, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { api, outsideUrl } from './api'
 import { ActorBadge } from './pieces/actor'
-import { useOwner } from './owner'
+import { isMe, useOwner } from './owner'
 import { useEnv } from './env'
 import { ViewIcon } from './icons'
 import { cellFont, fitMiddle } from './measure'
@@ -127,8 +127,8 @@ export function CellView({ cell, line = false, first = false, room }: { cell: Ce
   const fitted = fit(cell.text)
   // In a table a cell that says who is the mark alone, its name in the tooltip: the marks tell the agents apart.
   const markOnly = line && cell.actor !== undefined
-  // A cell that names the owner names them as this machine's pages do.
-  const named = cell.actor?.kind === 'owner' && (cell.text === '' || cell.text === cell.actor.name) ? (me.name ?? cell.actor.name) : null
+  // A cell that names the person at this machine names them as its pages do.
+  const named = cell.actor?.kind === 'owner' && isMe(me, cell.actor.id) && (cell.text === '' || cell.text === cell.actor.name) ? (me.name ?? cell.actor.name) : null
   const words = markOnly ? '' : (named ?? (cell.text === '' && cell.actor ? cell.actor.name : cell.text))
   // On one line, a path-like text is cut in its folders, so its last part stays readable, unless it is cut in the middle.
   const cut = line && cell.mono && !middle ? words.lastIndexOf('/') : -1

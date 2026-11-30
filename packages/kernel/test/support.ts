@@ -1,24 +1,14 @@
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import {
-  initLibrary,
-  makeContext,
-  openLibrary,
-  type Actor,
-  type Context,
-  type Library,
-  type Plugin,
-  type PluginName,
-  type Session,
-} from '../src/index.js'
+import { OWNER_ACTOR, initLibrary, makeContext, openLibrary, type Actor, type Context, type Library, type Plugin, type PluginName, type Session } from '../src/index.js'
 
 export function tempDir(prefix = 'pb-k-'): string {
   return realpathSync(mkdtempSync(join(process.env.PNEUMA_BASE_TEST_TMP ?? tmpdir(), prefix)))
 }
 
 export const session: Session = { id: 'test-session', source: 'flag', cwd: '/', machine: 'test', transcript: null }
-export const owner: Actor = { kind: 'owner' }
+export const owner: Actor = OWNER_ACTOR
 
 export function plugin(name: string, parts: Partial<Plugin> = {}): Plugin {
   return { contract: 2, name: name as PluginName, cognition: null, storage: [], statements: [], ownerCommands: [], ...parts }

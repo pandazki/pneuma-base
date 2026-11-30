@@ -18,7 +18,7 @@ import {
   type Tag,
   type ViewDecl,
 } from '@pneuma-base/kernel'
-import type { FactActor, How, SceneId } from './facts.js'
+import { actorKey, type FactActor, type How, type SceneId } from './facts.js'
 import { COPIES_RESTORE } from './copies.js'
 import { archived, type ItemRow, type OriginLike, type SceneRow } from './model.js'
 import { DEFAULT_PERIOD, PERIODS } from './stats.js'
@@ -94,10 +94,10 @@ export const ME = tr`我`
 
 /** An actor as blocks draw it: an agent with the name of the grant it used, the owner; the ledger's own observations by its name. */
 export function actorMark(a: FactActor, grants: readonly Grant[]): ActorMark | string {
-  if (a.kind === 'owner') return { kind: 'owner', name: ME }
+  if (a.kind === 'owner') return { kind: 'owner', id: actorKey(a), name: ME }
   if (a.kind === 'plugin') return a.name
   const grant = a.grant === null ? undefined : (grants.find((g) => g.id === a.grant)?.name ?? a.grant)
-  return { kind: 'agent', name: a.name, ...(grant === undefined ? {} : { grant }) }
+  return { kind: 'agent', id: actorKey(a), name: a.name, ...(grant === undefined ? {} : { grant }) }
 }
 
 /** A cell that says who: the actor's mark, and its name as the text, an agent of a known product by the product's name. */

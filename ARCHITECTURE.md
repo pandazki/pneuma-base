@@ -545,7 +545,7 @@ interface AgentFace {
 
 #### 记什么
 
-事实经 `tools.storage.records.append` 追加，写了不改；一个钩子的事实一次写下。信封是 `id`、`at`、`scene`、`actor`（`agent`、`owner` 或 `plugin`，带名字和授权）、`where`（工作目录、机器、会话号从哪来、对话记录的指针）和 `how`：`tool` 是工具做的，`reported` 是行动者说的，`observed` 是检测到的。种类：
+事实经 `tools.storage.records.append` 追加，写了不改；一个钩子的事实一次写下。信封是 `id`、`at`、`scene`、`actor`（`agent`、`owner` 或 `plugin`，带键 `id`、名字和授权；键出现以前写下的事实没有 `id`，读的时候按现在的规则补上：所有者是 `me`，agent 是授权编号或 `agent:<名字>`，插件是 `plugin:<名字>`；溯源的行按键归到人和 agent 上）、`where`（工作目录、机器、会话号从哪来、对话记录的指针）和 `how`：`tool` 是工具做的，`reported` 是行动者说的，`observed` 是检测到的。种类：
 
 | 种类 | 记的是 |
 | --- | --- |

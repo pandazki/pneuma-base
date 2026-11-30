@@ -4,7 +4,7 @@
 import { mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { agentFace, initLibrary, makeContext, openLibrary, pluginName, type Actor, type Library, type LibraryPath, type Plugin, type Session } from '@pneuma-base/kernel'
+import { agentFace, initLibrary, makeContext, openLibrary, pluginName, type Actor, type Library, type LibraryPath, type Plugin, type Session, OWNER_ACTOR, agentActor } from '@pneuma-base/kernel'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { ledger } from '../src/index.js'
 
@@ -18,9 +18,9 @@ const finder: Plugin = {
   onFind: async () => ['notes/coffee.md', 'notes/loose.md'].map((path) => ({ path: path as LibraryPath, title: path, group: null, detail: '按意思：…' })),
 }
 const table = new Map([ledger, finder].map((p) => [p.name as string, p]))
-const owner: Actor = { kind: 'owner' }
-const claude: Actor = { kind: 'agent', name: 'claude-code', grant: null }
-const codex: Actor = { kind: 'agent', name: 'codex', grant: null }
+const owner: Actor = OWNER_ACTOR
+const claude: Actor = agentActor('claude-code')
+const codex: Actor = agentActor('codex')
 const session = (id: string): Session => ({ id, source: 'flag', cwd: '/work', machine: 'test', transcript: null })
 const text = (content: string) => ({ kind: 'stdin' as const, content: new TextEncoder().encode(content) })
 

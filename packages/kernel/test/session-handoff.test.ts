@@ -1,3 +1,4 @@
+import { agentActor } from '@pneuma-base/sdk'
 import { createHash, randomUUID } from 'node:crypto'
 import { readFile, stat, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -73,7 +74,7 @@ it('guards session actions at the owner boundary and replays a request without o
 
 it('reconstructs from portable provenance alone after both the item and client history disappear', async () => {
   const f = await fixture()
-  const author = { ...f.ctx, actor: { kind: 'agent', name: 'artist', grant: null } as const }
+  const author = { ...f.ctx, actor: agentActor('artist') }
   const put = await agentFace.put({
     kind: 'place', to: 'art.md', from: { kind: 'stdin', content: Buffer.from('draft') },
     origin: { kind: 'generated', from: [], outside: [] }, references: [{ namespace: 'drawing/job', id: 'job-1' }], note: 'Use the original blue.',

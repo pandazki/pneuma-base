@@ -95,15 +95,15 @@ describe('opening a conversation again', () => {
 })
 
 describe('identifyActor', () => {
-  it('prefers the grant, then --as, then the agent product in the environment, else the owner', () => {
+  it('prefers the grant, then --as, then the agent product in the environment, else the owner, 我; each with its key', () => {
     const grant = { id: 'g' as GrantId, name: 'n', agent: 'codex', area: null, readOnly: false }
-    expect(identifyActor({ grant, as: 'x', env: all })).toEqual({ kind: 'agent', name: 'codex', grant: 'g' })
-    expect(identifyActor({ grant: null, as: 'x', env: all })).toEqual({ kind: 'agent', name: 'x', grant: null })
-    expect(identifyActor({ grant: null, as: null, env: { CLAUDE_CODE_SESSION_ID: 'c' } })).toEqual({ kind: 'agent', name: 'claude-code', grant: null })
-    expect(identifyActor({ grant: null, as: null, env: { CLAUDECODE: '1' } })).toEqual({ kind: 'agent', name: 'claude-code', grant: null })
-    expect(identifyActor({ grant: null, as: null, env: { CODEX_THREAD_ID: 'x' } })).toEqual({ kind: 'agent', name: 'codex', grant: null })
-    expect(identifyActor({ grant: null, as: null, env: { ANTIGRAVITY_CONVERSATION_ID: 'a' } })).toEqual({ kind: 'agent', name: 'antigravity', grant: null })
-    expect(identifyActor({ grant: null, as: null, env: { ANTIGRAVITY_AGENT: '1' } })).toEqual({ kind: 'agent', name: 'antigravity', grant: null })
-    expect(identifyActor({ grant: null, as: null, env: {} })).toEqual({ kind: 'owner' })
+    expect(identifyActor({ grant, as: 'x', env: all })).toEqual({ kind: 'agent', id: 'g', name: 'codex', grant: 'g' })
+    expect(identifyActor({ grant: null, as: 'x', env: all })).toEqual({ kind: 'agent', id: 'agent:x', name: 'x', grant: null })
+    expect(identifyActor({ grant: null, as: null, env: { CLAUDE_CODE_SESSION_ID: 'c' } })).toEqual({ kind: 'agent', id: 'agent:claude-code', name: 'claude-code', grant: null })
+    expect(identifyActor({ grant: null, as: null, env: { CLAUDECODE: '1' } })).toEqual({ kind: 'agent', id: 'agent:claude-code', name: 'claude-code', grant: null })
+    expect(identifyActor({ grant: null, as: null, env: { CODEX_THREAD_ID: 'x' } })).toEqual({ kind: 'agent', id: 'agent:codex', name: 'codex', grant: null })
+    expect(identifyActor({ grant: null, as: null, env: { ANTIGRAVITY_CONVERSATION_ID: 'a' } })).toEqual({ kind: 'agent', id: 'agent:antigravity', name: 'antigravity', grant: null })
+    expect(identifyActor({ grant: null, as: null, env: { ANTIGRAVITY_AGENT: '1' } })).toEqual({ kind: 'agent', id: 'agent:antigravity', name: 'antigravity', grant: null })
+    expect(identifyActor({ grant: null, as: null, env: {} })).toEqual({ kind: 'owner', id: 'me' })
   })
 })

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { agentFace, identifySession, isFailure, makeContext, parseLibraryPath, provenanceHistoryForPath, type Origin, type PutRequest } from '../src/index.js'
+import { agentActor, agentFace, identifySession, isFailure, makeContext, parseLibraryPath, provenanceHistoryForPath, type Origin, type PutRequest } from '../src/index.js'
 import { fixture, plugin, session } from './support.js'
 
 const imported: Origin<string> = { kind: 'imported', source: null, by: 'owner' }
@@ -10,7 +10,7 @@ const source = (text: string): Extract<PutRequest, { kind: 'place' }>['from'] =>
 it('preserves native identity independently of a caller-named scene, including conflicting reports and a custom tool', async () => {
   const f = await fixture()
   const detected = identifySession({ flag: 'scene', env: { CODEX_THREAD_ID: 'native-id', HOME: f.home }, machine: 'synthetic', cwd: f.root })
-  const ctx = makeContext(f.library, { kind: 'agent', name: 'illustrator', grant: null }, detected, f.home)
+  const ctx = makeContext(f.library, agentActor('illustrator'), detected, f.home)
   const put: PutRequest = { kind: 'place', to: 'image', from: source('generated'), origin: generated, references: [job, { namespace: 'codex/thread', id: 'other' }] }
   expect((await agentFace.put(put, ctx)).outcome).toBe('accepted')
   const first = (await agentFace.inspect({ target: 'image' }, ctx)).provenance
@@ -36,7 +36,7 @@ it('keeps the user upload and the agent revision as separate immutable versions'
   const f = await fixture([plugin('keeper', { revise: async () => ({ outcome: 'held', note: null }) })])
   await agentFace.put({ kind: 'place', to: 'drawing', from: source('upload'), origin: imported }, f.ctx)
   expect((await agentFace.inspect({ target: 'drawing' }, f.ctx)).provenance).toEqual({ kind: 'user-uploaded' })
-  const author = makeContext(f.library, { kind: 'agent', name: 'artist', grant: null }, session, f.home)
+  const author = makeContext(f.library, agentActor('artist'), session, f.home)
   await agentFace.put({ kind: 'place', to: 'drawing', from: source('revision'), origin: generated, references: [job] }, author)
   const path = parseLibraryPath(f.root, 'drawing')!
   const history = await provenanceHistoryForPath(author, path)
@@ -55,7 +55,7 @@ it('finishes the original creation receipt after interruption between publishing
   const { storageOf } = await import('../src/storage.js')
   const { preparePlacedProvenance, prepareMovedProvenance } = await import('../src/provenance.js')
   const f = await fixture()
-  const author = makeContext(f.library, { kind: 'agent', name: 'painter', grant: null }, session, f.home)
+  const author = makeContext(f.library, agentActor('painter'), session, f.home)
   const path = parseLibraryPath(f.root, 'picture')!
   const target = parseLibraryPath(f.root, 'renamed')!
   const bytes = 'picture content'
@@ -92,7 +92,7 @@ it('carries public facts independently of the local index and matches copied byt
   const { storageOf } = await import('../src/storage.js')
   const f = await fixture()
   const other = await fixture()
-  const author = makeContext(f.library, { kind: 'agent', name: 'painter', grant: null }, session, f.home)
+  const author = makeContext(f.library, agentActor('painter'), session, f.home)
   const dest = makeContext(other.library, f.ctx.actor, { ...session, machine: 'second' }, other.home)
   await agentFace.put({ kind: 'place', to: 'image', from: source('picture content'), origin: generated, references: [job] }, author)
   const original = (await agentFace.inspect({ target: 'image' }, f.ctx)).provenance
@@ -116,7 +116,7 @@ it('invalidates the origin of a bundle when an existing nested file changes', as
   mkdirSync(join(root, 'inner'))
   writeFileSync(join(root, 'inner', 'doc'), 'original')
   const f = await fixture()
-  const author = makeContext(f.library, { kind: 'agent', name: 'generator', grant: null }, session, f.home)
+  const author = makeContext(f.library, agentActor('generator'), session, f.home)
   await agentFace.put({ kind: 'place', from: { kind: 'directory', path: root }, to: 'design', origin: generated }, author)
   expect((await agentFace.inspect({ target: 'design' }, f.ctx)).provenance?.kind).toBe('agent-generated')
   f.write('design/inner/doc', 'changed')
@@ -125,8 +125,8 @@ it('invalidates the origin of a bundle when an existing nested file changes', as
 
 it('can report a new reference for an already registered version without changing its author or creation id', async () => {
   const f = await fixture()
-  const first = makeContext(f.library, { kind: 'agent', name: 'author', grant: null }, session, f.home)
-  const editor = makeContext(f.library, { kind: 'agent', name: 'reviewer', grant: null }, session, f.home)
+  const first = makeContext(f.library, agentActor('author'), session, f.home)
+  const editor = makeContext(f.library, agentActor('reviewer'), session, f.home)
   await agentFace.put({ kind: 'place', from: source('design'), to: 'drawing', origin: generated }, first)
   const original = (await agentFace.inspect({ target: 'drawing' }, first)).provenance
   if (original?.kind !== 'agent-generated') throw Error('Missing original creation')
@@ -146,7 +146,7 @@ it('recovers the provenance of an existing directory from its registration marke
   const { markBundle, nowOf, whatIsOne } = await import('../src/items.js')
   const { prepareBundleRegistration } = await import('../src/provenance.js')
   const f = await fixture()
-  const author = makeContext(f.library, { kind: 'agent', name: 'maker', grant: null }, session, f.home)
+  const author = makeContext(f.library, agentActor('maker'), session, f.home)
   f.write('design/page', 'content')
   const target = parseLibraryPath(f.root, 'design')!
   const store = storageOf(f.root)

@@ -6,7 +6,7 @@
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { agentFace, initLibrary, makeContext, openLibrary, ownerFace, type Actor, type Instant, type OwnerArgs, type Session } from '@pneuma-base/kernel'
+import { agentFace, initLibrary, makeContext, openLibrary, ownerFace, type Actor, type Instant, type OwnerArgs, type Session, OWNER_ACTOR } from '@pneuma-base/kernel'
 import { expect, it } from 'vitest'
 import { deploy } from '../src/index.js'
 
@@ -42,7 +42,7 @@ async function oldLibrary(config = CONFIG) {
   const [root, home, www] = [join(dir, 'lib'), join(dir, 'home'), join(dir, 'www')]
   mkdirSync(www)
   const table = new Map([[deploy.name as string, deploy]])
-  const owner: Actor = { kind: 'owner' }
+  const owner: Actor = OWNER_ACTOR
   const session: Session = { id: 'old-records', source: 'flag', cwd: dir, machine: 'test', transcript: null }
   await initLibrary(root, { plugins: ['deploy'], table, actor: owner, session, home })
   const lib = await openLibrary(root, table)

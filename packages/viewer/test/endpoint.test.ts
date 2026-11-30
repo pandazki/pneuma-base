@@ -6,7 +6,7 @@ import { connect, createServer, type Server } from 'node:net'
 import { networkInterfaces, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { guideText, initLibrary } from '@pneuma-base/kernel'
+import { guideText, initLibrary, OWNER_ACTOR } from '@pneuma-base/kernel'
 import { ESLint } from 'eslint'
 import { afterEach, describe, expect, it } from 'vitest'
 import { startServer, type McpEndpoint, type McpRequest, type RunningServer, type ServerOptions } from '../dist/server/index.js'
@@ -23,7 +23,7 @@ afterEach(async () => {
 async function library(): Promise<{ root: string; home: string }> {
   const root = join(tempDir('pb-e-'), 'lib')
   const home = tempDir('pb-e-home-')
-  await initLibrary(root, { plugins: [], table: new Map(), actor: { kind: 'owner' }, session: { id: 's', source: 'flag', cwd: '/', machine: 'm', transcript: null }, home })
+  await initLibrary(root, { plugins: [], table: new Map(), actor: OWNER_ACTOR, session: { id: 's', source: 'flag', cwd: '/', machine: 'm', transcript: null }, home })
   return { root, home }
 }
 

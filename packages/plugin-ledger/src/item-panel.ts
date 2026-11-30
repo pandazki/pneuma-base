@@ -1,7 +1,7 @@
 // The ledger's section of the kernel's item panel: who brought an item in and how, its state, its
 // basis, what happened to it, what was generated from it and its copies, each long list a page at a
 // time; and the section of a file nobody registered or one inside a bundle.
-import { pageOfList, pagingOf, shortDir, type Action, type Block, type Cell, type Grant, type ItemSection, type LibraryPath, type Paging, type Tag } from '@pneuma-base/kernel'
+import { OWNER_ACTOR, pageOfList, pagingOf, shortDir, type Action, type Block, type Cell, type Grant, type ItemSection, type LibraryPath, type Paging, type Tag } from '@pneuma-base/kernel'
 import { COPIES_ABOUT } from './copies-page.js'
 import type { FactActor } from './facts.js'
 import { acceptAction, actorCell, actorMark, counted, input, itemLink, MARK_TONE, ME, moment, originCell, provenanceActions, restoreAction, sceneCell, STATE_TONE, type StateKind } from './ui.js'
@@ -126,7 +126,7 @@ export function itemSection(v: ItemView, lookup: Lookup, grants: readonly Grant[
   const changes = v.versions.map((ver, i) => ({
     at: ver.at,
     title: { text: i === 0 ? tr`添加` : ver.claimed ? claimWords(ver) : tr`内容已更新`, ...(ver.actor.kind === 'agent' && ver.by !== 'owner' && ver.how !== 'observed' && (i > 0 || v.origin.kind === 'made') ? { sessionSource: 'revision:' + JSON.stringify([v.path, ver.at]) } : {}) },
-    actor: ver.by === 'owner' ? ({ kind: 'owner', name: ME } as const) : actorMark(ver.actor, grants),
+    actor: ver.by === 'owner' ? ({ kind: 'owner', id: OWNER_ACTOR.id, name: ME } as const) : actorMark(ver.actor, grants),
     lines: [
       ...(ver.note === null ? [] : [ver.note]),
       ...(ver.by === 'owner' ? [tr`${who(ver.actor, ME)} 代为记录`] : []),

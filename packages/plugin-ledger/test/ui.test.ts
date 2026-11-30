@@ -3,12 +3,12 @@
 import { mkdirSync, mkdtempSync, readdirSync, realpathSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { agentFace, initLibrary, makeContext, openLibrary, ownerFace, viewerFace, type Actor, type Block, type FeedGroup, type FeedRow, type Instant, type Library, type Session, type ViewResult } from '@pneuma-base/kernel'
+import { agentFace, initLibrary, makeContext, openLibrary, ownerFace, viewerFace, type Actor, type Block, type FeedGroup, type FeedRow, type Instant, type Library, type Session, type ViewResult, OWNER_ACTOR, agentActor } from '@pneuma-base/kernel'
 import { describe, expect, it } from 'vitest'
 import { ledger } from '../src/index.js'
 
 const table = new Map([[ledger.name as string, ledger]])
-const claude: Actor = { kind: 'agent', name: 'claude-code', grant: null }
+const claude: Actor = agentActor('claude-code')
 const session = (id: string): Session => ({ id, source: 'flag', cwd: '/work/shop', machine: 'test', transcript: null })
 let second = 0
 const next = () => `2026-11-25T02:00:${String(second++).padStart(2, '0')}.000Z` as Instant
@@ -19,7 +19,7 @@ async function relayed() {
   const base = realpathSync(mkdtempSync(join(process.env.PNEUMA_BASE_TEST_TMP ?? tmpdir(), 'pb-ui-')))
   const root = join(base, 'lib')
   const home = join(base, 'home')
-  await initLibrary(root, { plugins: ['ledger'], table, actor: { kind: 'owner' }, session: session('init'), home })
+  await initLibrary(root, { plugins: ['ledger'], table, actor: OWNER_ACTOR, session: session('init'), home })
   const lib = await openLibrary(root, table)
   if (!lib) throw new Error('no library')
   const ctx = () => makeContext(lib, claude, session('sess-a'), home, next())
@@ -30,9 +30,9 @@ async function relayed() {
   await agentFace.put({ kind: 'place', from: text('rec'), to: 'recommendation.md', origin: { kind: 'generated', from: ['comparison.md'], outside: [] } }, ctx())
   await agentFace.say({ kind: 'decision', about: 'comparison.md', text: '用 Paddle', args: {} }, ctx())
   await agentFace.archive({ kind: 'archive', path: 'old.md' }, ctx())
-  const show = (view: string, params: Record<string, string> = {}, ctx = makeContext(lib, { kind: 'owner' }, session('ui'), home, next())) => viewerFace.show({ view, params }, { ctx, table, env: {}, viaGrant: false })
+  const show = (view: string, params: Record<string, string> = {}, ctx = makeContext(lib, OWNER_ACTOR, session('ui'), home, next())) => viewerFace.show({ view, params }, { ctx, table, env: {}, viaGrant: false })
   /** Later work by codex in another scene. */
-  const codex = () => makeContext(lib, { kind: 'agent', name: 'codex', grant: null }, session('sess-b'), home, next())
+  const codex = () => makeContext(lib, agentActor('codex'), session('sess-b'), home, next())
   /** Later work by claude-code in a scene of its own. */
   const claudeIn = (id: string) => makeContext(lib, claude, session(id), home, next())
   return { root, show, codex, claudeIn }
@@ -417,9 +417,9 @@ describe('items nobody registered', () => {
     for (let i = 0; i < count; i++) writeFileSync(join(root, i % 2 ? `notes/n${i}.md` : `f${i}.txt`), `file ${i}`)
     // The files were there a while before the folder became a library.
     for (let i = 0; i < count; i++) utimesSync(join(root, i % 2 ? `notes/n${i}.md` : `f${i}.txt`), new Date('2026-01-01'), new Date('2026-01-01'))
-    await initLibrary(root, { plugins: ['ledger'], table, actor: { kind: 'owner' }, session: session('init'), home })
+    await initLibrary(root, { plugins: ['ledger'], table, actor: OWNER_ACTOR, session: session('init'), home })
     const lib = (await openLibrary(root, table)) as Library
-    const owner = () => makeContext(lib, { kind: 'owner' }, session('ui'), home, new Date().toISOString() as Instant)
+    const owner = () => makeContext(lib, OWNER_ACTOR, session('ui'), home, new Date().toISOString() as Instant)
     const show = (view: string, params: Record<string, string> = {}) => viewerFace.show({ view, params }, { ctx: owner(), table, env: {}, viaGrant: false })
     const run = (call: { command: string; args: { positional: string[]; flags: Record<string, string[] | true> } }) =>
       ownerFace.dispatch({ ctx: owner(), table, env: {}, viaGrant: false, confirm: async () => true }, call.command, call.args)
@@ -516,7 +516,7 @@ describe('copies and changes in the ledger’s blocks', () => {
     expect((await activity()).filter((row) => row.text === '记录 src/stripe.html 为所有者直接修改').map((row) => nameOf(row.actor))).toEqual(['codex'])
     await agentFace.put({ kind: 'place', from: text('stripe v3'), to: 'src/stripe.html', origin: { kind: 'imported', source: null, by: null } }, codex())
     const stripe = sectionNamed(shown(await show('item', { path: 'src/stripe.html' })).blocks, '溯源')
-    expect(sectionNamed(stripe.blocks, '历史记录').blocks[0]).toMatchObject({ entries: [{ tag: { text: '当前' } }, { title: { text: '所有者直接修改' }, actor: { kind: 'owner' }, lines: ['codex 代为记录'] }, {}] })
+    expect(sectionNamed(stripe.blocks, '历史记录').blocks[0]).toMatchObject({ entries: [{ tag: { text: '当前' } }, { title: { text: '所有者直接修改' }, actor: { kind: 'owner', id: 'me' }, lines: ['codex 代为记录'] }, {}] })
     expect(sectionNamed(stripe.blocks, '历史副本').blocks.find((b) => b.kind === 'list')).toMatchObject({ items: [{ note: '所有者直接修改的内容，codex 代为记录' }] })
   })
 })
