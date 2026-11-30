@@ -4,7 +4,7 @@
 // changed, after an action, and every `refresh` seconds when its answer asks for that.
 import type { Action, Block, Crumb, Link, PluginProblem, ViewDecl, ViewRequest, ViewResult } from '@pneuma-base/kernel'
 import { LoaderCircle, Unplug } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { api, ApiError, type State, type Tone } from './api'
 import { Blocks, sameLink } from './blocks'
 import { ActionDialog, perform } from './chrome'
@@ -14,6 +14,7 @@ import { BlockEnvContext, type BlockEnv, type Done } from './env'
 import { Filters, headActions, HeadActions, LookTools, PathBar, ViewSwitch } from './page-head'
 import { pageActions, Palette } from './palette'
 import { PANEL, SIDE, useFileLook, usePrefs } from './prefs'
+import { InlinePreview } from './preview'
 import { MachineSettings } from './machine'
 import { activate, back, closeAll, closeTab, follow, retop, shownOf, useRoute } from './route'
 import { confirmInShell, IN_SHELL, type ShellCommand } from './shell'
@@ -87,6 +88,12 @@ function withDefaults(req: ViewRequest, decl: ViewDecl | undefined, sort: string
 
 /** The first table of a page whose rows stand for places: a list of files, which the page's head shows as a list or as icons. */
 const filesTable = (blocks: readonly Block[]) => blocks.find((b): b is Extract<Block, { kind: 'table' }> => b.kind === 'table' && b.rows.some((r) => r.place !== undefined)) ?? null
+
+/** A view's parameters without `preview`: the file shown in place of the page is the page's to draw, never the view's to answer. */
+function withoutPreview(params: Record<string, string>): Record<string, string> {
+  const { preview, ...rest } = params
+  return preview === undefined ? params : rest
+}
 
 const keyOf = (req: ViewRequest | null) => (req === null ? null : JSON.stringify([req.view, Object.entries(req.params).sort()]))
 
@@ -280,9 +287,11 @@ export function App() {
   const views = useMemo(() => state.data?.views ?? [], [state.data])
   const firstNav = firstPage(views)
   const current = route.main !== null && views.some((v) => v.id === route.main?.view) ? route.main : firstNav === null ? null : { view: firstNav, params: {} }
+  const previewing = current?.params.preview ?? null
+  const page = current === null || previewing === null ? current : { view: current.view, params: withoutPreview(current.params) }
   const decl = views.find((v) => v.id === current?.view)
   const [fileLook, setFileLook] = useFileLook(state.data?.library?.id ?? null, current?.view ?? null)
-  const request = current === null ? null : withDefaults(current, decl, fileLook.sort)
+  const request = page === null ? null : withDefaults(page, decl, fileLook.sort)
   const shown = useLoad(keyOf(request), tick, () => api.view(request as ViewRequest), refreshOf)
   const top = shownOf(route)
   const detail = useLoad(keyOf(top), tick, () => api.view(top as ViewRequest), refreshOf)
@@ -404,10 +413,35 @@ export function App() {
   const onMainParam = useCallback(
     (name: string, value: string) => {
       if (name === 'sort') setFileLook({ sort: value })
-      if (current) go((r) => ({ ...r, main: { view: current.view, params: { ...current.params, [name]: value } } }))
+      if (page) go((r) => ({ ...r, main: { view: page.view, params: { ...page.params, [name]: value } } }))
     },
-    [current, go, setFileLook],
+    [page, go, setFileLook],
   )
+  // A file shown in place of the page: the page stays, hidden, and comes back where it was scrolled to.
+  const mainRef = useRef<HTMLElement | null>(null)
+  const scrolledTo = useRef(0)
+  const pageRef = useRef(page)
+  pageRef.current = page
+  const previewingRef = useRef(previewing)
+  previewingRef.current = previewing
+  const preview = useCallback(
+    (path: string) => {
+      const at = pageRef.current
+      if (at === null) return
+      if (previewingRef.current === null) scrolledTo.current = mainRef.current?.scrollTop ?? 0
+      go((r) => ({ ...r, main: { view: at.view, params: { ...at.params, preview: path } } }))
+    },
+    [go],
+  )
+  const closePreview = useCallback(() => {
+    const at = pageRef.current
+    if (at !== null) go((r) => ({ ...r, main: at }))
+  }, [go])
+  const shownInPlace = previewing !== null
+  useLayoutEffect(() => {
+    const main = mainRef.current
+    if (main) main.scrollTop = shownInPlace ? 0 : scrolledTo.current
+  }, [shownInPlace])
   const onPanelParam = useCallback((name: string, value: string) => top && go((r) => retop(r, { view: top.view, params: { ...top.params, [name]: value } })), [top, go])
   // The app opens a link it was given, from the menu bar panel, and says what a drop or its watcher did.
   const { push } = toasts
@@ -433,7 +467,10 @@ export function App() {
     [go],
   )
   const root = state.data?.library?.root ?? null
-  const env: BlockEnv = useMemo(() => ({ tick, onLink, onAction, onParam: onMainParam, onPage, selected, look: fileLook.look, root }), [tick, onLink, onAction, onMainParam, onPage, selected, fileLook.look, root])
+  const env: BlockEnv = useMemo(
+    () => ({ tick, onLink, onAction, onParam: onMainParam, onPage, selected, preview, previewing, look: fileLook.look, root }),
+    [tick, onLink, onAction, onMainParam, onPage, selected, preview, previewing, fileLook.look, root],
+  )
   const panelEnv: BlockEnv = useMemo(() => ({ ...env, onParam: onPanelParam, look: 'list' as const }), [env, onPanelParam])
   const dialog = usePresence(pending, 200)
   const paletteShown = usePresence(palette ? true : null, 150)
@@ -487,14 +524,15 @@ export function App() {
           <Resizer label={tr`侧边栏宽度`} className="resizer-side" value={prefs.side} min={SIDE.min} max={SIDE.max} initial={SIDE.initial} grows="right" onChange={(side) => setPrefs({ side })} onDrag={setResizing} />
         )}
         <div className="work">
-          <main className="main" data-scrolled={scrolled || undefined} onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 0)}>
+          <main ref={mainRef} className="main" data-scrolled={scrolled || undefined} data-previewing={shownInPlace || undefined} onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 0)}>
             {down ? (
               <div className="down" role="alert">
                 <Unplug strokeWidth={2} aria-hidden />
                 {tr`无法连接服务，正在重试。以下为最后一次加载的内容。`}
               </div>
             ) : null}
-            <header className="page-head" data-drag>
+            {previewing !== null ? <InlinePreview path={previewing} onClose={closePreview} /> : null}
+            <header className="page-head" data-drag hidden={shownInPlace}>
               {result?.trail && result.trail.length > 0 ? (
                 <PathBar trail={result.trail} onGo={onLink} />
               ) : (
@@ -510,7 +548,7 @@ export function App() {
                 <ViewSwitch entry={entry} current={current?.view ?? ''} onSelect={(view) => go((r) => ({ ...r, main: { view, params: {} } }))} />
               </div>
             </header>
-            <div className="page-body">
+            <div className="page-body" hidden={shownInPlace}>
               <Problems problems={data.problems} />
               <Shown key={current?.view} result={shown.data} failed={shown.failed} />
               {current?.view === 'settings' && shown.data?.outcome === 'shown' ? <MachineSettings /> : null}

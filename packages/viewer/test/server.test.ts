@@ -109,6 +109,7 @@ describe('the file endpoint', () => {
     lib.write('page.html', '<script>alert(1)</script>')
     lib.write('pic.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')
     lib.write('blob.bin', '\u0000\u0001\u0002')
+    lib.write('clip.mp4', '\u0000\u0000\u0000\u0018ftypmp42')
     lib.write('dir/inner.md', 'x')
     const outside = join(tempDir('pb-v-out-'), 'secret.txt')
     writeFileSync(outside, 'secret')
@@ -142,6 +143,8 @@ describe('the file endpoint', () => {
     expect(html.headers['x-content-type-options']).toBe('nosniff')
     expect((await file('pic.svg')).headers['content-security-policy']).toContain('sandbox')
     expect((await file('blob.bin')).type).toBe('application/octet-stream')
+    // A video plays in the page's own preview only when it is typed as one.
+    expect((await file('clip.mp4')).type).toBe('video/mp4')
   })
 
   it('does not fetch a placeholder’s content unless asked', async () => {

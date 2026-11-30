@@ -84,6 +84,13 @@ export default {
   "安装命令行工具": "Install command line tool",
   "在 PATH 中的一个文件夹内创建名为 pneuma-base 的链接，指向本机命令。文件夹在设置窗口中选择。": "Creates a link named pneuma-base in a folder on PATH, pointing to the command on this machine. The folder is chosen in the Settings window.",
   "登录时启动": "Open at login",
+  // markdown.ts
+  "脚注": "Footnotes",
+  "备注": "Note",
+  "提示": "Tip",
+  "重要": "Important",
+  "警告": "Warning",
+  "注意": "Caution",
   // measure.ts
   "00 分钟前": "00 min ago",
   "今天 00:00": "Today 00:00",
@@ -164,7 +171,6 @@ export default {
   "移动": "Move",
   "归档": "Archive",
   "取消归档": "Unarchive",
-  "备注": "Note",
   "决策": "Decision",
   "任务": "Task",
   "补充依据": "Add basis",
@@ -179,6 +185,10 @@ export default {
   "分页": "Pages",
   "上一页": "Previous page",
   "下一页": "Next page",
+  // preview.tsx
+  "显示详情": "Show details",
+  "在默认应用中打开": "Open in default app",
+  "无法在页面中预览此文件。": "This file cannot be previewed in the page.",
   // sidebar.tsx
   "自动更新 · 最近变更 {0}": "Auto-updating · last change {0}",
   "自动更新：每 {0} 秒检查资料库变更": "Auto-updating: checks the library for changes every {0} {0|second|seconds}",

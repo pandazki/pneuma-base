@@ -75,8 +75,8 @@ async function fileContent(store: Storage, path: LibraryPath, fetch: boolean): P
   }
 }
 
-/** The images the file route serves as images, by the file's name. */
-const IMAGES: Readonly<Record<string, string>> = {
+/** What the file route serves by the file's name: images, sound, video and PDF, none of which the page runs. */
+const NAMED_TYPES: Readonly<Record<string, string>> = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
@@ -84,6 +84,20 @@ const IMAGES: Readonly<Record<string, string>> = {
   '.webp': 'image/webp',
   '.avif': 'image/avif',
   '.svg': 'image/svg+xml',
+  '.mp4': 'video/mp4',
+  '.m4v': 'video/x-m4v',
+  '.mov': 'video/quicktime',
+  '.webm': 'video/webm',
+  '.mp3': 'audio/mpeg',
+  '.m4a': 'audio/mp4',
+  '.aac': 'audio/aac',
+  '.wav': 'audio/wav',
+  '.flac': 'audio/flac',
+  '.ogg': 'audio/ogg',
+  '.oga': 'audio/ogg',
+  '.aif': 'audio/aiff',
+  '.aiff': 'audio/aiff',
+  '.pdf': 'application/pdf',
 }
 
 /** How many bytes of a file decide whether it is text. */
@@ -94,9 +108,9 @@ type FileRange = { data: Uint8Array; token: string }
 
 /**
  * A file of the content or the archive as the management UI's file route serves it: its size, its type
- * (an image by its name; otherwise text when its first bytes are UTF-8 without NUL, else bytes; never
- * HTML), and a reader of ranges, each through storage. `elsewhere`: a sync service keeps only a
- * placeholder here, and its content is fetched only when asked with `fetch`.
+ * (an image, a sound, a video or a PDF by its name; otherwise text when its first bytes are UTF-8
+ * without NUL, else bytes; never HTML), and a reader of ranges, each through storage. `elsewhere`: a
+ * sync service keeps only a placeholder here, and its content is fetched only when asked with `fetch`.
  */
 type LibraryFile =
   | { kind: 'file'; path: LibraryPath; size: number; type: string; token: string; read(offset: number, length: number): Promise<FileRange | null> }
@@ -118,7 +132,7 @@ export async function libraryFile(root: string, input: string, opts: { fetch?: b
     const looked = await store.look([{ place: path, token: head.token }])
     return { data: r.data, token: looked.same === 1 ? head.token : r.token }
   }
-  return { kind: 'file', path, size: head.size, type: IMAGES[extname(path).toLowerCase()] ?? sniffed(head.data ?? new Uint8Array()), token: head.token, read }
+  return { kind: 'file', path, size: head.size, type: NAMED_TYPES[extname(path).toLowerCase()] ?? sniffed(head.data ?? new Uint8Array()), token: head.token, read }
 }
 
 function sniffed(head: Uint8Array): string {

@@ -76,6 +76,13 @@ export const LEDGER_VIEWS: readonly ViewDecl[] = [
 ]
 
 export const itemLink = (path: string): Link => ({ view: 'item', params: { path }, target: 'panel' })
+/** A folder on the kernel's files page, where any directory opens to its first level: registered as one item or not. */
+export const folderLink = (dir: string): Link => ({ view: 'files', params: { dir }, target: 'main' })
+/** A file shown in place of the library page at its folder: the page draws it itself (`preview`, ARCHITECTURE.md「链接」). */
+export function previewLink(path: string): Link {
+  const dir = path.slice(0, Math.max(0, path.lastIndexOf('/')))
+  return { view: ITEMS_VIEW, params: { ...(dir === '' ? {} : { dir }), preview: path }, target: 'main' }
+}
 /** A section of a ledger page: its title and how many it holds, when that is known. */
 export const counted = (title: string, count: number | null, blocks: Block[]): Extract<Block, { kind: 'section' }> => ({ kind: 'section', title, note: null, count, blocks, actions: [] })
 export const sceneLink = (scene: SceneId): Link => ({ view: SCENE_VIEW, params: { scene }, target: 'panel' })

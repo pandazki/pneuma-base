@@ -7,7 +7,7 @@ import { originColumnCell } from './items-page.js'
 import type { ItemRow } from './model.js'
 import { getAll } from './queries.js'
 import type { Records } from './rows.js'
-import { actorCell, counted, itemLink, moment, pathCell, shownPath } from './ui.js'
+import { actorCell, counted, folderLink, moment, pathCell, previewLink, shownPath } from './ui.js'
 import { tr } from './tr.js'
 
 /** How many items, and how many rows of what happened, the panel is given: its large size shows them all, the smaller ones the first. */
@@ -33,7 +33,8 @@ export async function deskAnswer(recs: Records, latest: readonly ItemRow[], gran
   const rows: TableRow[] = latest.map((item) => ({
     key: item.id,
     cells: { path: { ...pathCell(item), text: shownPath(item) }, origin: originColumnCell(item.origin, item.entered.how), who: actorCell(item.entered.actor, grants), at: moment(item.last.at) },
-    link: itemLink(item.path),
+    // In the main window a file is shown on the library page at its folder, and a directory item opens to its first level.
+    link: item.bundle ? folderLink(item.path) : previewLink(item.path),
     actions: [],
     place: { path: item.path, kind: item.bundle ? 'bundle' : 'file', token: item.now?.token ?? item.token },
   }))
