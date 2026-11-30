@@ -9,6 +9,7 @@ import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { promisify } from 'node:util'
 import { fingerprintOfManifest, ITEM_FILES, validOpenId } from '@pneuma-base/kernel'
+import { gallerySources } from './gallery.js'
 import type { Fingerprint } from '@pneuma-base/kernel'
 import type { WorkManifest } from './work-manifest.js'
 
@@ -337,6 +338,7 @@ async function collect(session: SkillsSession, workspace: string, state: string,
     works.set(set, files)
     const declaration = name === mark || (set && selectedSet === set && name === 'manifest.json') || name === 'project.json'
     if (declaration && name.endsWith('.json')) {
+      if (session.mode === 'sticker' && name === 'pack.json') enqueue(posix.join(set, 'project.json'), set)
       for (const ref of artifactReferences(await optionalJson(absolute, 32 * 1024 * 1024))) {
         const target = relativeReference(path, ref)
         if (target) enqueue(target, set)
@@ -402,7 +404,7 @@ async function copyAndHash(input: string, output: string, signal?: AbortSignal, 
 
 // Directory items have a storage-wide file limit. Keep a normal, extractable copy of the
 // complete work alongside its playable exports when e.g. a Sprite has thousands of frames.
-async function archiveLargeWork(source: string, files: string[], hashes: { path: string; fingerprint: Fingerprint }[], entryFile?: string, signal?: AbortSignal) {
+async function archiveLargeWork(source: string, files: string[], hashes: { path: string; fingerprint: Fingerprint }[], work: Pick<WorkManifest, 'mode' | 'contentRoot' | 'entryFile'>, signal?: AbortSignal) {
   const content = join(source, 'content')
   const list = source + '.tar-list'
   const archive = join(source, 'originals.tar')
@@ -416,8 +418,14 @@ async function archiveLargeWork(source: string, files: string[], hashes: { path:
   } finally { await unlink(list) }
   const digest = createHash('sha256')
   for await (const chunk of createReadStream(archive, { signal })) digest.update(chunk)
+  const gallery = await gallerySources(work.mode, files, work.contentRoot, file => optionalJson(join(content, file), 32 * 1024 * 1024))
+  const manifests = ['project.json', 'pack.json', 'manifest.json'].map(file => posix.join(work.contentRoot ?? '', file))
+  const previews = new Set(gallery.map(item => item.path))
+  const posters = new Set(gallery.flatMap(item => item.poster ? [item.poster] : []))
   const priority = (path: string) => {
-    if (path === entryFile) return -1
+    if (path === work.entryFile || manifests.includes(path)) return -3
+    if (previews.has(path)) return -2
+    if (posters.has(path)) return -1
     if (/^(manifest\.json|index\.html?|theme\.css)$|(?:^|\/)preview\.(gif|webp|mp4)$/i.test(path)) return 0
     if (/\.(?:html?|css|[cm]?js|json|pdf|mp4|webm|gif|md)$/i.test(path)) return 1
     if (/(?:^|\/)(?:frames?|cells?)(?:\/|$)/i.test(path)) return 3
@@ -587,7 +595,7 @@ export async function stageSkillsSession(session: SkillsSession, temporaryRoot: 
     let { files, hashes } = work
     let archive: WorkManifest['archive']
     if (files.length + 1 + Number(cover) > ITEM_FILES) {
-      const packed = await archiveLargeWork(source, files, hashes, entryFile, options.signal)
+      const packed = await archiveLargeWork(source, files, hashes, { mode: session.mode, contentRoot, entryFile }, options.signal)
       files = packed.files
       hashes = packed.hashes
       archive = packed.archive

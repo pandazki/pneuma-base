@@ -5,6 +5,8 @@ export default {
   // collect.ts
   "作品收录失败": "Work could not be collected",
   "已保存的作品仍可使用。收录会自动重试。": "Saved works are still available. Collection will retry automatically.",
+  // gallery.ts
+  "{0}（首帧）": "{0} (first frame)",
   // index.ts
   "自动收录本机 Pneuma Skills 的作品和来源": "Automatically collect works and their sources from Pneuma Skills on this Mac",
   "## Pneuma Skills：会话作品\n\n此资料库已启用**Pneuma Skills**插件。打开资料库时，会自动保存本机 Pneuma Skills 会话中的作品。条目记录模式和会话来源，可从来源继续原会话。": "## Pneuma Skills: Session works\n\nThis library has the **Pneuma Skills** plugin enabled. While the library is open, it saves works from local Pneuma Skills sessions. Each item records its mode and the session you can resume.",
