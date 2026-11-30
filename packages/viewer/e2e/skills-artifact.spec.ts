@@ -1,7 +1,53 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, tempDir, test, write } from './support.ts'
+import { expect, png, tempDir, test, write } from './support.ts'
+
+test('selecting a work previews it in place and keeps its session details folded', async ({ pb, page }) => {
+  const lib = join(tempDir(), 'library')
+  pb.run(['init', lib, '--bare'])
+  pb.run(['plugin', 'enable', 'pneuma-skills', '--library', lib])
+  const deck = tempDir()
+  write(deck, 'work.json', JSON.stringify({ version: 1, sessionKey: 'd'.repeat(64), title: 'Proposal', mode: 'slide', backend: 'codex',
+    files: ['manifest.json', 'a.html', 'b.html'] }))
+  write(deck, 'content/manifest.json', JSON.stringify({ slides: ['b.html', 'a.html'] }))
+  write(deck, 'content/b.html', '<h1>Proposal cover</h1>')
+  write(deck, 'content/a.html', '<h1>Results</h1>')
+  const site = tempDir()
+  write(site, 'work.json', JSON.stringify({ version: 1, sessionKey: 'e'.repeat(64), title: 'Exhibition', mode: 'webcraft',
+    files: ['about.html', 'index.html'] }))
+  write(site, 'content/index.html', '<h1>Exhibition home</h1>')
+  write(site, 'content/about.html', '<h1>About the artist</h1>')
+  pb.run(['put', deck, '--to', 'deck.pneuma-skills', '--generated', '--library', lib])
+  pb.run(['put', site, '--to', 'site.pneuma-skills', '--generated', '--library', lib])
+  const { url } = await pb.view(lib)
+  const resumes: string[] = []
+  page.on('request', req => { if (req.postData()?.includes('session resume')) resumes.push(req.url()) })
+  await page.goto(url + '#view=files')
+  await page.getByText('deck.pneuma-skills', { exact: true }).click()
+  const panel = page.getByRole('complementary', { name: '详情' })
+  const frame = panel.frameLocator('iframe')
+  await expect(frame.getByRole('heading')).toHaveText('Proposal cover')
+  await expect(panel.getByRole('button', { name: '下一页' })).toHaveCount(0)
+  await expect(panel.getByRole('button', { name: '在 Pneuma Skills 中继续' })).toBeVisible()
+  const details = panel.getByRole('button', { name: '作品信息' })
+  await expect(details).toHaveAttribute('aria-expanded', 'false')
+  await details.click()
+  await expect(panel.getByText('codex', { exact: true })).toBeVisible()
+  await details.click()
+  await expect(panel.getByText('codex', { exact: true })).toBeHidden()
+  await page.getByText('site.pneuma-skills', { exact: true }).click()
+  await expect(frame.getByRole('heading')).toHaveText('Exhibition home')
+  await expect(panel.locator('iframe')).toHaveCount(1)
+  expect(new URLSearchParams(new URL(page.url()).hash.slice(1)).get('view')).toBe('files')
+  await page.getByRole('main').getByText('site.pneuma-skills', { exact: true }).dblclick()
+  await expect(page.getByRole('main').frameLocator('iframe').getByRole('heading')).toHaveText('Exhibition home')
+  await expect(frame.getByRole('heading')).toHaveText('Proposal cover')
+  await page.goBack()
+  await expect(page.getByRole('main').getByText('site.pneuma-skills', { exact: true })).toBeVisible()
+  await expect(frame.getByRole('heading')).toHaveText('Exhibition home')
+  expect(resumes).toEqual([])
+})
 
 test('an archived deck opens in manifest order, with its shared styling, image and original-session action', async ({ pb, page }) => {
   const lib = join(tempDir(), 'library')
@@ -22,7 +68,9 @@ test('an archived deck opens in manifest order, with its shared styling, image a
   const { url } = await pb.view(lib)
   await page.goto(url + '#view=files')
   await page.getByText(item, { exact: true }).first().dblclick()
-  await expect(page.getByRole('heading', { name: 'Design review' }).first()).toBeVisible()
+  await expect(page.getByRole('main').getByRole('heading', { name: 'Design review' })).toBeVisible()
+  await expect(page.getByRole('complementary', { name: '详情' })).toHaveCount(0)
+  await expect(page.locator('iframe')).toHaveCount(1)
   const cover = page.frameLocator('iframe[title="Cover"]')
   await expect(cover.locator('h1')).toHaveText('Design review')
   await expect(cover.locator('body')).toHaveCSS('background-color', 'rgb(25, 43, 69)')
@@ -36,6 +84,33 @@ test('an archived deck opens in manifest order, with its shared styling, image a
   await page.getByRole('button', { name: '下一页' }).click()
   await expect(page.frameLocator('iframe[title="Details"]').locator('h1')).toHaveText('Continue with the next iteration')
   await expect(page.getByRole('button', { name: '在 Pneuma Skills 中继续' }).first()).toBeVisible()
+})
+
+test('the item panel shows a native cover, text, or the original-session action for works without a visual export', async ({ pb, page }) => {
+  const lib = join(tempDir(), 'library')
+  pb.run(['init', lib, '--bare'])
+  pb.run(['plugin', 'enable', 'pneuma-skills', '--library', lib])
+  const saved = (title: string, files: string[], cover = false) => {
+    const source = tempDir()
+    write(source, 'work.json', JSON.stringify({ version: 1, sessionKey: 'f'.repeat(64), title, mode: 'doc', files, ...(cover ? { thumbnail: 'thumbnail.png' } : {}) }))
+    for (const name of files) write(source, 'content/' + name, 'Reference notes')
+    if (cover) write(source, 'thumbnail.png', png(40, 24, [40, 80, 90]))
+    pb.run(['put', source, '--to', title + '.pneuma-skills', '--generated', '--library', lib])
+  }
+  saved('Cover', ['notes.txt', 'scene.json'], true)
+  saved('Notes', ['notes.txt'])
+  saved('Scene', ['scene.json'])
+  const { url } = await pb.view(lib)
+  await page.goto(url + '#view=files')
+  const select = (title: string) => page.getByRole('main').getByText(title + '.pneuma-skills', { exact: true }).click()
+  const panel = page.getByRole('complementary', { name: '详情' })
+  await select('Cover')
+  await expect.poll(() => panel.getByRole('img', { name: /thumbnail.png$/ }).evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(40)
+  await select('Notes')
+  await expect(panel.getByText('Reference notes')).toBeVisible()
+  await select('Scene')
+  await expect(panel.getByText('暂无作品预览')).toBeVisible()
+  await expect(panel.getByRole('button', { name: '在 Pneuma Skills 中继续' })).toBeVisible()
 })
 
 test('the saved web site runs its scripts and navigates to a second saved page', async ({ page, pb }) => {

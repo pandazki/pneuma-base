@@ -401,9 +401,14 @@ export function App() {
   )
 
   const onLink = useCallback(
-    (link: Link, newTab = false) => {
+    (link: Link, newTab = false, fromPanel: Link | null = null) => {
       const req = { view: link.view, params: link.params }
-      if (link.target === 'main') go((r) => ({ ...r, main: req }))
+      if (link.target === 'main') go((r) => {
+        if (!sameLink(fromPanel, shownOf(r))) return { ...r, main: req }
+        const front = r.tabs[r.active]
+        const remaining = front && front.length > 1 ? back(r) : closeTab(r, r.active)
+        return { ...remaining, main: req }
+      })
       else go((r) => follow(r, req, newTab))
     },
     [go],

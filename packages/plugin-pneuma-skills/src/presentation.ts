@@ -6,7 +6,7 @@ const SUFFIX = '.pneuma-skills'
 const VIEW = 'pneuma-skills.work'
 const CLIENT = 'pneuma-skills.desktop'
 const title = 'Pneuma Skills'
-const target = (path: LibraryPath, file?: string): Link => ({ view: VIEW, target: 'main', params: { path, ...(file ? { file } : {}) } })
+const target = (path: LibraryPath, file: string): Link => ({ view: VIEW, target: 'main', params: { path, file } })
 const asset = (path: LibraryPath, file: string) => `${path}/content/${file}` as LibraryPath
 
 async function jsonFile(ctx: PluginContext, path: string) {
@@ -37,7 +37,7 @@ function metadata(work: WorkManifest) {
   return rows.flatMap(([label, text]) => label && text ? [{ label, value: { text } }] : [])
 }
 
-const media = /\.(?:pdf|md|markdown|png|jpe?g|svg|avif|gif|webp|mp4|m4v|mov|webm|mp3|m4a|aac|wav|flac|oga|ogg)$/i
+const media = /\.(?:pdf|md|markdown|png|jpe?g|svg|avif|gif|webp|mp4|m4v|mov|webm|mp3|m4a|aac|wav|flac|oga|ogg|aiff?)$/i
 const html = /\.html?$/i
 
 /** Manifest order and labels come from Skills, including web sites whose front page is not index.html. */
@@ -68,17 +68,12 @@ function firstMedia(work: WorkManifest): string | undefined {
     ?? work.files.find(f => media.test(f))
 }
 
-async function workView(ctx: PluginContext, params: Record<string, string>, size: number): Promise<ViewAnswer> {
-  const resolved = await ctx.tools.resolve(params.path ?? '')
-  const path = resolved?.path
-  const found = path && !resolved?.bundle ? await workAt(ctx, path) : null
-  if (!path || !found) return { title, subtitle: null, blocks: [{ kind: 'empty', title: tr`无法读取作品信息`, hint: params.path ?? null }] }
-  const { work, revision } = found
-  const blocks: Block[] = [{ kind: 'actions', head: true, actions: [openSession(path)] }]
-  const selected = params.file && work.files.includes(params.file) ? params.file : null
+type SavedWork = NonNullable<Awaited<ReturnType<typeof workAt>>>
+type PreviewFor = { kind: 'panel' } | { kind: 'work'; file: string | null }
+
+async function workPreview(ctx: PluginContext, path: LibraryPath, { work, revision }: SavedWork, forView: PreviewFor): Promise<Block> {
+  const selected = forView.kind === 'work' ? forView.file : null
   const pages = await pagesOf(ctx, path, work)
-  const theme = (work.contentRoot ? work.contentRoot + '/' : '') + 'theme.css'
-  const canvas = work.mode === 'slide' ? { width: work.slideWidth ?? 1280, height: work.slideHeight ?? 720, ...(work.contentRoot ? { root: work.contentRoot } : {}), ...(work.files.includes(theme) ? { theme: 'theme.css' } : {}) } : undefined
   const primary = work.entryFile
   const drawn = primary && /\.(?:drawio|excalidraw)$/i.test(primary)
   const companion = drawn && primary ? work.files.find(f => (f.startsWith(primary + '.') || f.slice(0, f.lastIndexOf('.')) === primary.slice(0, primary.lastIndexOf('.'))) && /\.(?:svg|png|pdf)$/i.test(f)) : undefined
@@ -87,19 +82,42 @@ async function workView(ctx: PluginContext, params: Record<string, string>, size
   const pageFile = selected ?? (primary && html.test(primary) ? primary : null)
   if ((pageFile && html.test(pageFile)) || (!selected && hasWebOutput)) {
     const shown = pageFile ? [{ file: pageFile, title: pages.find(p => p.file === pageFile)?.title ?? pageFile }] : pages
-    blocks.push({ kind: 'web-preview', path, pages: shown, revision, ...(canvas ? { canvas } : {}) })
-  } else {
-    const file = selected ?? preferredMedia
-    const at = file ? asset(path, file) : picture(path, work) ?? (primary ? asset(path, primary) : undefined)
-    if (at) blocks.push({ kind: 'preview', path: at })
+    const theme = (work.contentRoot ? work.contentRoot + '/' : '') + 'theme.css'
+    const canvas = work.mode === 'slide' ? { width: work.slideWidth ?? 1280, height: work.slideHeight ?? 720, ...(work.contentRoot ? { root: work.contentRoot } : {}), ...(work.files.includes(theme) ? { theme: 'theme.css' } : {}) } : undefined
+    return { kind: 'web-preview', path, pages: forView.kind === 'panel' ? shown.slice(0, 1) : shown, revision, ...(canvas ? { canvas } : {}) }
   }
+  const file = selected ?? preferredMedia
+  const at = file && (forView.kind === 'work' || media.test(file)) ? asset(path, file) : picture(path, work)
+  if (at) return { kind: 'preview', path: at }
+  if (forView.kind === 'work' && primary) return { kind: 'preview', path: asset(path, primary) }
+  const plain = primary ?? work.files.find(f => /\.txt$/i.test(f))
+  if (plain && /\.txt$/i.test(plain)) return { kind: 'preview', path: asset(path, plain) }
+  return { kind: 'empty', title: tr`暂无作品预览`, hint: tr`可在 Pneuma Skills 中打开原会话查看作品。` }
+}
+
+function workInfo(work: WorkManifest): Block {
+  const blocks: Block[] = []
   if (work.description) blocks.push({ kind: 'text', tone: 'neutral', text: work.description })
-  const facts: Extract<Block, { kind: 'fields' }> = { kind: 'fields', fields: metadata(work) }
+  blocks.push({ kind: 'fields', fields: metadata(work) })
+  return { kind: 'section', title: tr`作品信息`, collapse: 'closed', blocks, note: null, count: null, actions: [] }
+}
+
+async function workView(ctx: PluginContext, params: Record<string, string>, size: number): Promise<ViewAnswer> {
+  const resolved = await ctx.tools.resolve(params.path ?? '')
+  const path = resolved?.path
+  const found = path && !resolved?.bundle ? await workAt(ctx, path) : null
+  if (!path || !found) return { title, subtitle: null, blocks: [{ kind: 'empty', title: tr`无法读取作品信息`, hint: params.path ?? null }] }
+  const { work } = found
+  const selected = params.file && work.files.includes(params.file) ? params.file : null
+  const blocks: Block[] = [
+    { kind: 'actions', head: true, actions: [openSession(path)] },
+    await workPreview(ctx, path, found, { kind: 'work', file: selected }),
+    workInfo(work),
+  ]
   if (work.archive) {
     const archive = `${path}/${work.archive.file}` as LibraryPath
-    facts.fields.unshift({ label: tr`全部原始文件（${work.archive.files} 个）`, value: { text: archive, download: archive, icon: 'download', mono: true } })
+    blocks.push({ kind: 'fields', fields: [{ label: tr`全部原始文件（${work.archive.files} 个）`, value: { text: archive, download: archive, icon: 'download', mono: true } }] })
   }
-  blocks.push(facts)
   const list = pageOfList(work.files, params, size)
   blocks.push({ kind: 'section', title: tr`作品文件`, count: work.files.length, collapse: 'closed', note: null, actions: [], blocks: [{
     kind: 'list', items: list.rows.map(file => ({ cell: { text: file, icon: 'file', link: target(path, file) }, note: null, actions: [] })),
@@ -124,9 +142,9 @@ export const presentation = {
   async onItemView(path, ctx) {
     const found = await workAt(ctx, path)
     if (!found) return null
-    return { title, actions: [openSession(path)], blocks: [
-      { kind: 'list', items: [{ cell: { text: found.work.title, icon: 'eye', link: target(path) }, note: found.work.description ?? null, actions: [] }] },
-      { kind: 'fields', fields: metadata(found.work) },
+    return { title: found.work.title, actions: [openSession(path)], blocks: [
+      await workPreview(ctx, path, found, { kind: 'panel' }),
+      workInfo(found.work),
     ] }
   },
   async onInspect(req, ctx) {
