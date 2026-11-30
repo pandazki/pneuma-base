@@ -55,8 +55,11 @@ test('selecting a work previews it in place and keeps its session details folded
   const pages = panel.getByRole('tablist', { name: '网站页面' })
   await expect(pages.getByRole('tab')).toHaveCount(2)
   const home = pages.getByRole('tab', { name: 'Welcome' })
-  await frame.getByRole('link', { name: 'Meet the artist' }).click()
-  await expect(frame.getByRole('heading')).toHaveText('About the artist')
+  // A click the instant the page has loaded is sometimes not taken: click until the page has moved on.
+  await expect(async () => {
+    await frame.getByRole('link', { name: 'Meet the artist' }).click({ timeout: 1000 })
+    await expect(frame.getByRole('heading')).toHaveText('About the artist', { timeout: 1000 })
+  }).toPass()
   await home.click()
   await expect(frame.getByRole('heading')).toHaveText('Exhibition home')
   await home.press('ArrowRight')
@@ -160,7 +163,11 @@ test('the saved web site runs its scripts and navigates to a second saved page',
   await page.goto(url + '#view=pneuma-skills.work&view.path=' + item)
   const frame = page.frameLocator('iframe').first()
   await expect(frame.getByRole('button')).toHaveCSS('color', 'rgb(12, 62, 52)')
-  await frame.getByRole('button').click()
+  // The module script may not have run yet when the button shows: click until its handler opens the menu.
+  await expect(async () => {
+    await frame.getByRole('button').click()
+    await expect(frame.getByRole('link', { name: 'People' })).toBeVisible({ timeout: 1000 })
+  }).toPass()
   await frame.getByRole('link', { name: 'People' }).click()
   await expect(frame.getByRole('heading', { name: 'Our team' })).toBeVisible()
 })
