@@ -6,9 +6,10 @@ import { parseLibraryPath, regionOf } from './paths.js'
 import { storageOf, type Storage } from './storage.js'
 import { outsideReader } from './outside.js'
 import { pluginContext } from './pipeline.js'
+import { pluginTitle } from './claims.js'
 import { presentedAt, presenterOf } from './presented.js'
 import { BUNDLE_MARKER, levelOf, whatIsOne } from './items.js'
-import { isDescribed, isFailure, type Content, type Context, type FileFacts, type Library, type LibraryPath } from '@pneuma-base/sdk'
+import { isDescribed, isFailure, type Content, type Context, type FileFacts, type Library, type LibraryPath, type PluginName } from '@pneuma-base/sdk'
 
 /** The most text inspect gives: a long document or a page of a site fits; a dump or a data file does not. */
 export const CONTENT_LIMIT = 256 * 1024
@@ -148,6 +149,28 @@ export async function bundleWebRoot(library: Library, item: string): Promise<str
   if (!subdir || !/^[a-zA-Z0-9_-]+$/.test(subdir)) return null
   const at = await whatIsOne(storageOf(library.root), path)
   return at.kind === 'bundle' ? posix.join(path, subdir) : null
+}
+
+/**
+ * How the plugin presenting the item at `input` draws it with its own components where the host shows
+ * it (`PresentedKind.preview`): its `web` module and `mac` bundle, by their paths in its `ui` directory,
+ * the `data` they draw from, and `text`, a line that names the item (its card's title, else the
+ * plugin's). Null when the path is no item a plugin presents, the kind has no preview, or `data` says null.
+ */
+export type ItemPreview = { plugin: PluginName; web: string; mac: string | null; data: unknown; text: string }
+
+export async function itemPreview(ctx: Context, input: string): Promise<ItemPreview | null> {
+  const path = parseLibraryPath(ctx.library.root, input)
+  if (!path || path !== input || regionOf(path) === 'kernel') return null
+  const presenter = presenterOf(ctx.library, path)
+  const preview = presenter?.kind.preview
+  if (!presenter || !preview || typeof presenter.plugin.ui !== 'string') return null
+  if ((await whatIsOne(storageOf(ctx.library.root), path)).kind !== 'bundle') return null
+  const own = pluginContext(ctx, presenter.plugin.name)
+  const data = await preview.data(path, own).catch(() => null)
+  if (data === null || data === undefined) return null
+  const card = presenter.kind.card === undefined ? null : await presenter.kind.card(path, own).catch(() => null)
+  return { plugin: presenter.plugin.name, web: preview.web, mac: preview.mac ?? null, data, text: card?.title || pluginTitle(presenter.plugin) }
 }
 
 /**

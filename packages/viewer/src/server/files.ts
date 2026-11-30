@@ -20,11 +20,12 @@ export async function scratchFile(name: string, use: (path: string) => Promise<b
 }
 
 /**
- * The regular file `rest` names inside a plugin's `ui` directory, links followed and still inside it.
- * `rest` is the URL path after the plugin's name, still percent-encoded; a segment that is empty, a
- * dot segment or holds a slash once decoded is refused. Null for anything else.
+ * The regular file `rest` names inside a plugin's `ui` directory, links followed and still inside it;
+ * with `kind` `dir`, the directory it names, such as a component's compiled `.bundle`. `rest` is the URL
+ * path after the plugin's name, still percent-encoded; a segment that is empty, a dot segment or holds a
+ * slash once decoded is refused. Null for anything else.
  */
-export async function pluginUiFile(ui: string, rest: string): Promise<string | null> {
+export async function pluginUiFile(ui: string, rest: string, kind: 'file' | 'dir' = 'file'): Promise<string | null> {
   const segments = rest.split('/').map((s) => {
     try {
       return decodeURIComponent(s)
@@ -37,7 +38,8 @@ export async function pluginUiFile(ui: string, rest: string): Promise<string | n
   if (base === null) return null
   const real = await realpath(join(base, ...segments)).catch(() => null)
   if (real === null || !real.startsWith(`${base}${sep}`)) return null
-  return (await stat(real)).isFile() ? real : null
+  const s = await stat(real)
+  return (kind === 'file' ? s.isFile() : s.isDirectory()) ? real : null
 }
 
 /**

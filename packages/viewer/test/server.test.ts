@@ -353,6 +353,60 @@ describe('a plugin’s own pages and the kit they load (custom blocks)', () => {
   })
 })
 
+describe('an item drawn by its plugin’s own component', () => {
+  it('answers how the plugin presenting an item draws it, its web root and its compiled bundle; null when no plugin presents it, its kind has no preview, or its data is null', async () => {
+    const ui = tempDir('pb-v-ui-')
+    writeFileSync(join(ui, 'preview.js'), 'export function mount() {}\n')
+    mkdirSync(join(ui, 'Deck.bundle'))
+    const view = { id: 'decks.item', title: 'Decks', icon: 'box' as const, nav: false, filters: [] }
+    const plugin: Plugin = { contract: 2, name: 'decks' as Plugin['name'], cognition: null, storage: [], statements: [], ownerCommands: [], ui, views: [view],
+      onView: async () => ({ title: 'Decks', subtitle: null, blocks: [] }),
+      presents: [
+        { suffix: '.deck', view: view.id, icon: 'box', webRoot: 'content', card: async () => ({ title: 'Quarterly review', shows: null, opens: null }),
+          preview: { web: 'preview.js', mac: 'Deck.bundle', data: async (path) => (path.startsWith('blank') ? null : { kind: 'deck', pages: [{ file: 'a.html', title: 'Cover' }] }) } },
+        { suffix: '.sheet', view: view.id, icon: 'box', preview: { web: 'preview.js', mac: 'Missing.bundle', data: async () => ({ kind: 'sheet' }) } },
+        { suffix: '.note', view: view.id, icon: 'box' },
+      ] }
+    const lib = await library([plugin])
+    for (const item of ['one.deck', 'blank.deck', 'two.sheet', 'three.note']) {
+      lib.write(`${item}/.pneuma-item`, '{}')
+      lib.write(`${item}/content/a.html`, '<h1>Cover</h1>')
+    }
+    lib.write('loose.md', 'not an item')
+    const server = await serve(lib.root, { table: new Map([[plugin.name, plugin]]) })
+    const ask = (path: string) => http(server, `/api/item-preview?path=${encodeURIComponent(path)}`)
+    expect((await http(server, '/api/item-preview?path=one.deck', { token: null })).status).toBe(401)
+
+    const deck = await ask('one.deck')
+    expect(deck.status, deck.text).toBe(200)
+    const answer = deck.json()
+    expect(answer).toEqual({ plugin: 'decks', web: '/plugin-ui/decks/preview.js', mac: join(realpathSync(ui), 'Deck.bundle'), data: { kind: 'deck', pages: [{ file: 'a.html', title: 'Cover' }] }, webRoot: expect.stringMatching(/^\/work-preview\/[\w-]+\/[\w-]+\/$/), text: 'Quarterly review' })
+    expect((await http(server, `${answer.webRoot}a.html`, { token: null })).text).toBe('<h1>Cover</h1>')
+    expect((await http(server, answer.web, { token: null })).text).toContain('export function mount')
+
+    // No web root and no bundle on this machine: both null; no card: the plugin names it.
+    expect((await ask('two.sheet')).json()).toEqual({ plugin: 'decks', web: '/plugin-ui/decks/preview.js', mac: null, data: { kind: 'sheet' }, webRoot: null, text: 'decks' })
+    for (const path of ['blank.deck', 'three.note', 'loose.md', 'nothing.deck', 'one.deck/content', '../one.deck']) {
+      const r = await ask(path)
+      expect(r.status, path).toBe(200)
+      expect(r.json(), path).toBeNull()
+    }
+  })
+
+  it('serves the desk’s host page with the design tokens written in', async () => {
+    const server = await serve(tempDir('pb-v-'))
+    const page = await http(server, '/plugin-kit/preview.html', { token: null })
+    expect(page.status).toBe(200)
+    expect(page.type).toContain('text/html')
+    expect(page.headers['referrer-policy']).toBe('no-referrer')
+    expect(page.headers['cache-control']).toBe('no-store')
+    expect(page.text).toMatch(/<html lang="(zh-CN|ja|en)" data-shell>/)
+    expect(page.text).toContain('/api/item-preview')
+    expect(page.text).not.toContain('/* tokens */')
+    for (const rule of [':root {', ":root:where([data-scheme='dark']) {", 'html[data-shell] {']) expect(page.text).toContain(rule)
+  })
+})
+
 describe('archived web previews', () => {
   it('issues a read capability to the owner for only a presented bundle’s web root', async () => {
     const plugin: Plugin = { contract: 2, name: 'web' as Plugin['name'], cognition: null, storage: [], statements: [], ownerCommands: [],

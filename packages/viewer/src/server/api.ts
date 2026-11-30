@@ -9,6 +9,7 @@ import {
   identifySession,
   initLibrary,
   isLaunchOnlyPlugin,
+  itemPreview,
   listenTo,
   outsideFile,
   serveProbes,
@@ -28,7 +29,7 @@ import {
   type PassProgress,
   type PluginTable,
 } from '@pneuma-base/kernel'
-import { scratchFile } from './files.js'
+import { pluginUiFile, scratchFile } from './files.js'
 import { archiveSummary, askSummary, inspectSummary, ownerSummary, passSummary, putSummary, readSummary, saySummary, type Summary } from './summary.js'
 
 /**
@@ -103,6 +104,23 @@ export async function outside(served: Served, query: URLSearchParams): Promise<A
   const library = await openLibrary(served.dir, await tableOf(served))
   if (!library) return null
   return outsideFile(ownerContext(library, served), query.get('path') ?? '', query.get('file') ?? '')
+}
+
+/**
+ * How the plugin presenting the item at `path` draws it with its own components where the host shows it
+ * (the desk panel), or null: its web module's address, the absolute path of its compiled Mac bundle on
+ * this machine when it has one, the data both draw from, the item's web root's read-only address, and a
+ * line naming the item. The desk's Mac half reads exactly this shape.
+ */
+export async function itemPreviewOf(served: Served, path: string, webRoot: (item: string) => Promise<string | null>): Promise<Reply> {
+  const library = await openLibrary(served.dir, await tableOf(served))
+  if (!library) return NOT_A_LIBRARY
+  const preview = await itemPreview(ownerContext(listened(served, library), served), path)
+  const ui = preview === null ? undefined : library.plugins.find((p) => p.name === preview.plugin)?.ui
+  if (preview === null || typeof ui !== 'string') return reply(null)
+  const encoded = (file: string) => file.split('/').map(encodeURIComponent).join('/')
+  const mac = preview.mac === null ? null : await pluginUiFile(ui, encoded(preview.mac), 'dir')
+  return reply({ plugin: preview.plugin, web: `/plugin-ui/${encodeURIComponent(preview.plugin)}/${encoded(preview.web)}`, mac, data: preview.data, webRoot: await webRoot(path), text: preview.text })
 }
 
 export async function view(served: Served, query: URLSearchParams): Promise<Reply> {

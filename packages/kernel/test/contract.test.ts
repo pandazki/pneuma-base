@@ -44,6 +44,7 @@ describe('the loader of a plugin outside the repository', () => {
     const command = (parts: Record<string, unknown>) => ({ ownerCommands: [{ ...GOOD.ownerCommands[0], ...parts }] })
     const host = { flags: [{ name: 'host', hint: '主机', kind: 'value' }] }
     const kernelName = { name: 'plugin', statements: [], views: [], ownerCommands: [{ ...GOOD.ownerCommands[0], name: 'plugin enable' }] }
+    const deck = (preview: Record<string, unknown>) => ({ suffix: '.deck', icon: 'box', view: 'echo.page', preview })
     const cases: { parts: Record<string, unknown>; drop?: string[]; dir?: string; names: RegExp }[] = [
       { parts: {}, drop: ['contract'], names: /contract.*2/ },
       { parts: { contract: 3 }, names: /contract.*3.*2/ },
@@ -64,8 +65,13 @@ describe('the loader of a plugin outside the repository', () => {
       { parts: { statements: ['echo', 'twice', 'twice'] }, names: /twice/ },
       { parts: { version: 1 }, names: /version/ },
       { parts: kernelName, dir: 'plugin', names: /plugin enable/ },
+      { parts: { ui: '/somewhere/ui', presents: [deck({ web: '../preview.js', data: 'HOOK' })] }, names: /preview/ },
+      { parts: { ui: '/somewhere/ui', presents: [deck({ web: 'preview.js', mac: 'Deck.app', data: 'HOOK' })] }, names: /preview.*\.bundle/ },
+      { parts: { ui: '/somewhere/ui', presents: [deck({ web: 'preview.js' })] }, names: /preview/ },
+      { parts: { presents: [deck({ web: 'preview.js', data: 'HOOK' })] }, names: /preview.*ui/ },
     ]
     for (const c of cases) expect(await why(c.parts, c.drop, c.dir), JSON.stringify(c.parts)).toMatch(c.names)
+    expect(await why({ ui: '/somewhere/ui', presents: [deck({ web: 'preview.js', mac: 'Deck.bundle', data: 'HOOK' })] })).toBeNull()
   })
 
   it('checks a built-in plugin as it checks one of this machine: one that breaks a rule is a fault of this pneuma-base, and throws', async () => {

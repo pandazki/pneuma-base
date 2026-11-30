@@ -15,6 +15,7 @@ import { ActionBar, InlineAction, placeActions } from './actions'
 import { About, CellView, Moment, TagView, wantsTab } from './cells'
 import { useEnv } from './env'
 import { IconGrid, placed, RenameField, Unseen, useFiles } from './files'
+import { ComponentView } from './component'
 import { CustomView } from './frame'
 import { ViewIcon } from './icons'
 import { cellFont, extras, fitColumns, naturalColumns, textRoom, textWidth } from './measure'
@@ -571,6 +572,8 @@ export function BlockView({ block }: { block: Block }) {
       return <EmbedView block={block} />
     case 'custom':
       return <CustomView block={block} />
+    case 'component':
+      return <ComponentView block={block} />
     default:
       return (
         <p className="unknown">

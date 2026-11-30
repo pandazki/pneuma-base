@@ -266,6 +266,8 @@ function blockLines(block: Block, commands: readonly OwnerCommandInfo[], depth: 
       return [tr`${indent}嵌入页面「${block.title}」：${block.url}`]
     case 'custom':
       return [...block.text.split('\n').map((l) => `${indent}${l}`), ...actions(Object.values(block.actions))]
+    case 'component':
+      return block.text.split('\n').map((l) => `${indent}${l}`)
     case 'feed':
       if (block.groups.every((g) => rowsIn(g) === 0)) return [`${indent}${block.empty}`]
       return [...block.groups.flatMap((g) => groupLines(g, commands, indent)), ...pageLines(block.page, indent)]

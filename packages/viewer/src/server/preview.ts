@@ -42,11 +42,19 @@ export function previewFiles(served: Served) {
     return library && bundleWebRoot(library, item)
   }
 
+  /** The read-only address of the item's web root, ending in a slash; null when the item has none. */
+  const base = async (item: string): Promise<string | null> => {
+    if (item.length > 4096 || !await rootOf(item)) return null
+    const payload = Buffer.from(item).toString('base64url')
+    return `${PREVIEW_PATH}${sign(payload)}/${payload}/`
+  }
+
   return {
+    base,
     async issue(res: ServerResponse, item: string) {
-      if (item.length > 4096 || !await rootOf(item)) return denied(res)
-      const payload = Buffer.from(item).toString('base64url')
-      sendJson(res, { status: 200, json: { base: `${PREVIEW_PATH}${sign(payload)}/${payload}/` } })
+      const at = await base(item)
+      if (at === null) return denied(res)
+      sendJson(res, { status: 200, json: { base: at } })
     },
     async serve(req: IncomingMessage, res: ServerResponse, url: URL) {
       const [signature, payload, ...encoded] = url.pathname.slice(PREVIEW_PATH.length).split('/')

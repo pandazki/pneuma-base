@@ -30,6 +30,8 @@ export type BlockEnv = {
   tick: number
   /** How a table of files shows them here: a list, or icons; the panel always lists. */
   look: 'list' | 'icons'
+  /** Where the blocks stand: the main area's page, or a panel (the item panel, the menu bar's). */
+  where: 'page' | 'panel'
   /** The library's folder on the server's machine, for a path to copy; null when unknown. */
   root: string | null
 }
