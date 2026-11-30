@@ -1,24 +1,35 @@
 #!/bin/sh
-# Builds app/dist/Pneuma Base.app from this checkout: self-contained, signed ad hoc. Inside are a Node
+# Builds app/dist/Pneuma Base.app from this checkout: self-contained and signed. Inside are a Node
 # program and the command line (with the management pages, the six built-in plugins, the local folder's
 # storage provider and the contract suite's program); the app runs only those. One command, no Xcode project.
-#   app/build.sh [--node <path>] [--dist]
+#   app/build.sh [--node <path>] [--sign <identity>] [--dist]
 # The Node is --node, else $PNEUMA_BASE_NODE, else the `node` on PATH. It must meet the command line's
 # Node floor and depend on nothing outside macOS itself, as the builds from nodejs.org do; Homebrew's
 # does not. --dist also zips the app into app/dist/ for someone to download.
+# The signer is --sign, else $PNEUMA_BASE_SIGN, else the first Apple Development certificate in the
+# keychain, else none ("-", ad hoc). An ad hoc signature names this one build, so macOS takes every
+# rebuild for a new app and asks again for the folders and the clipboard it was allowed; a certificate's
+# signature names the same app each time. With --dist the default is ad hoc: a certificate carries its
+# owner's name into the zip.
 set -eu
 cd "$(dirname "$0")"
 repo=$(cd .. && pwd)
 
 node=${PNEUMA_BASE_NODE:-}
+sign=${PNEUMA_BASE_SIGN:-}
 dist=no
 while [ $# -gt 0 ]; do
   case $1 in
     --node) node=$2; shift 2 ;;
+    --sign) sign=$2; shift 2 ;;
     --dist) dist=yes; shift ;;
-    *) echo "usage: app/build.sh [--node <path>] [--dist]" >&2; exit 1 ;;
+    *) echo "usage: app/build.sh [--node <path>] [--sign <identity>] [--dist]" >&2; exit 1 ;;
   esac
 done
+if [ -z "$sign" ]; then
+  [ $dist = yes ] || sign=$(security find-identity -v -p codesigning 2>/dev/null | awk '/"Apple Development: / && !/CSSMERR/ { print $2; exit }')
+  [ -n "$sign" ] || sign=-
+fi
 [ -n "$node" ] || node=$(command -v node || true)
 [ -n "$node" ] && [ -x "$node" ] || { echo "no Node found: give one with --node <path>" >&2; exit 1; }
 node=$(realpath "$node")
@@ -67,10 +78,11 @@ mkdir -p "$contents/Resources/agents"
 cp ../packages/viewer/web/src/agents/*.svg ../packages/viewer/web/src/agents/NOTICE.md "$contents/Resources/agents/"
 sed -e "s|@VERSION@|$version|" Resources/Info.plist > "$contents/Info.plist"
 sh Icon/compile.sh "$contents/Resources"
-# A node signed by its maker keeps that signature; one that is not gets an ad hoc one, as the app does.
-codesign --verify "$contents/MacOS/node" 2>/dev/null || codesign --force --sign - --timestamp=none "$contents/MacOS/node"
-codesign --force --sign - --timestamp=none "$app"
-echo "built $(pwd)/$app: Node $("$node" -p process.versions.node) ($(lipo -archs "$node")), command line $version, $(du -sh "$app" | cut -f1)"
+# A node signed by its maker keeps that signature; one that is not is signed as the app is.
+codesign --verify "$contents/MacOS/node" 2>/dev/null || codesign --force --sign "$sign" --timestamp=none "$contents/MacOS/node"
+codesign --force --sign "$sign" --timestamp=none "$app"
+signer=$(codesign -dvv "$app" 2>&1 | sed -n 's/^Authority=//p' | head -1)
+echo "built $(pwd)/$app: Node $("$node" -p process.versions.node) ($(lipo -archs "$node")), command line $version, $(du -sh "$app" | cut -f1), signed ${signer:-ad hoc}"
 
 if [ $dist = yes ]; then
   zip="dist/Pneuma-Base-$version-$(lipo -archs "$node" | tr ' ' '-').zip"
