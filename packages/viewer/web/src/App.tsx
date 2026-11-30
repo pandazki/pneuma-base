@@ -400,18 +400,23 @@ export function App() {
     [refresh, busy, settle, report, go],
   )
 
+  const mainRef = useRef<HTMLElement | null>(null)
   const onLink = useCallback(
-    (link: Link, newTab = false, fromPanel: Link | null = null) => {
+    (link: Link, newTab = false, counterpart: Link | null = null) => {
       const req = { view: link.view, params: link.params }
-      if (link.target === 'main') go((r) => {
-        if (!sameLink(fromPanel, shownOf(r))) return { ...r, main: req }
-        const front = r.tabs[r.active]
-        const remaining = front && front.length > 1 ? back(r) : closeTab(r, r.active)
-        return { ...remaining, main: req }
-      })
-      else go((r) => follow(r, req, newTab))
+      if (link.target === 'main') {
+        if (counterpart?.target === 'panel') mainRef.current?.focus({ preventScroll: true })
+        go((r) => {
+          if (counterpart?.target !== 'panel' || !sameLink(counterpart, shownOf(r))) return { ...r, main: req }
+          const front = r.tabs[r.active]
+          const remaining = front && front.length > 1 ? back(r) : closeTab(r, r.active)
+          return { ...remaining, main: req }
+        })
+      } else if (counterpart?.target === 'main' && sameLink(counterpart, route.main)) {
+        mainRef.current?.focus({ preventScroll: true })
+      } else go((r) => follow(r, req, newTab))
     },
-    [go],
+    [go, route.main],
   )
   onLinkRef.current = onLink
   // In the app, a question with nothing to fill in is the system's sheet.
@@ -434,7 +439,6 @@ export function App() {
     [page, go, setFileLook],
   )
   // A file shown in place of the page: the page stays, hidden, and comes back where it was scrolled to.
-  const mainRef = useRef<HTMLElement | null>(null)
   const scrolledTo = useRef(0)
   const pageRef = useRef(page)
   pageRef.current = page
@@ -540,7 +544,7 @@ export function App() {
           <Resizer label={tr`侧边栏宽度`} className="resizer-side" value={prefs.side} min={SIDE.min} max={SIDE.max} initial={SIDE.initial} grows="right" onChange={(side) => setPrefs({ side })} onDrag={setResizing} />
         )}
         <div className="work">
-          <main ref={mainRef} className="main" data-scrolled={scrolled || undefined} data-previewing={shownInPlace || undefined} onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 0)}>
+          <main ref={mainRef} tabIndex={-1} className="main" data-scrolled={scrolled || undefined} data-previewing={shownInPlace || undefined} onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 0)}>
             {down ? (
               <div className="down" role="alert">
                 <Unplug strokeWidth={2} aria-hidden />

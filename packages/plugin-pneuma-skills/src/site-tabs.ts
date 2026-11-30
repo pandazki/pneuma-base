@@ -57,8 +57,12 @@ export async function siteTabs(ctx: PluginContext, path: LibraryPath, work: Work
     if (titles.has(site.title)) duplicates.add(site.title)
     titles.add(site.title)
   }
-  return [{ kind: 'view-tabs', label: tr`站点`, selected: path, tabs: sites.map(site => ({
-    key: site.path, label: duplicates.has(site.title) ? posix.basename(site.path, '.pneuma-skills') + ' · ' + posix.dirname(site.path) : site.title,
-    link: { view: target === 'panel' ? 'item' : 'pneuma-skills.work', params: { path: site.path }, target },
-  })) }]
+  const tabs = sites.map(site => {
+    const params = { path: site.path }
+    const panel: Link = { view: 'item', params, target: 'panel' }
+    const main: Link = { view: 'pneuma-skills.work', params, target: 'main' }
+    const label = duplicates.has(site.title) ? posix.basename(site.path, '.pneuma-skills') + ' · ' + posix.dirname(site.path) : site.title
+    return { key: site.path, label, link: target === 'panel' ? panel : main, counterpart: target === 'panel' ? main : panel }
+  })
+  return [{ kind: 'view-tabs', label: tr`站点`, selected: path, tabs }]
 }

@@ -27,7 +27,7 @@ export function ViewTabs({ block }: { block: Extract<Block, { kind: 'view-tabs' 
     <div className="view-tabs-strip" role="tablist" aria-label={block.label} ref={strip}>
       {block.tabs.map((tab, index) => <button type="button" role="tab" key={tab.key} title={tab.label}
         aria-selected={tab.key === block.selected} tabIndex={tab.key === block.selected ? 0 : -1}
-        onKeyDown={event => moveFocus(event, index)} onClick={() => { if (tab.key !== block.selected) onLink(tab.link) }}>{tab.label}</button>)}
+        onKeyDown={event => moveFocus(event, index)} onClick={() => { if (tab.key !== block.selected) onLink(tab.link, false, tab.counterpart) }}>{tab.label}</button>)}
     </div>
   </div>
 }

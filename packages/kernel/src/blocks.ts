@@ -181,7 +181,7 @@ const KINDS: Record<Block['kind'], Check> = {
   custom: shape({ entry, height: number, text: string, 'data?': anything, actions: recordOf(action) }),
   feed: shape({ groups: listOf(feedGroup), empty: string, 'page?': paging }),
   stats: shape({ stats: listOf(shape({ label: string, value: string, note: nullable(string) })) }),
-  'view-tabs': shape({ label: string, selected: string, tabs: listOf(shape({ key: string, label: string, link })) }),
+  'view-tabs': shape({ label: string, selected: string, tabs: listOf(shape({ key: string, label: string, link, 'counterpart?': link })) }),
   tree: shape({ param: string, selected: string, nodes: listOf(treeNode) }),
   asks: shape({ asks: listOf(ask), empty: string }),
   steps: shape({ steps: listOf(shape({ key: string, title: string, done: boolean, summary: nullable(string), blocks: listOf(anything) })) }),
