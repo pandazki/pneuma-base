@@ -202,3 +202,29 @@ test('the context menu: the library’s archive, move and rename in place; a tim
   await expect(move.getByRole('tree', { name: '新路径' }).getByRole('treeitem', { name: 'inbox', selected: true })).toBeVisible()
   await expect(move.getByRole('textbox', { name: '名称' })).toHaveValue('c-picture.png')
 })
+
+test('selected files start one session with the selected paths', async ({ page, pb }) => {
+  const { url } = await library(pb)
+  const calls: { command: string; args: { flags: Record<string, string[]> } }[] = []
+  await page.route('**/api/call', async (route) => {
+    const body = route.request().postDataJSON() as { call: { command?: string; args: { flags: Record<string, string[]> } } }
+    if (!body.call.command?.startsWith('session ')) return route.continue()
+    calls.push({ command: body.call.command, args: body.call.args })
+    const data = { options: [{ id: 'test-client', label: 'Test client', available: true }], preferred: 'test-client' }
+    await route.fulfill({ json: { tone: 'good', text: 'Handed off', result: { outcome: 'done', text: 'Handed off', data, problems: [] } } })
+  })
+  await page.goto(`${url}#view=files&view.dir=inbox`)
+  const main = page.getByRole('main')
+  await main.getByRole('row', { name: /a-report\.pdf/ }).click()
+  await main.getByRole('row', { name: /b-notes\.md/ }).click({ modifiers: ['Meta'] })
+  await main.getByRole('row', { name: /b-notes\.md/ }).click({ button: 'right' })
+  await page.getByText('Start new session with 2 files…').click()
+  const dialog = page.getByRole('dialog', { name: 'Start new session' })
+  await expect(dialog.getByRole('combobox')).toHaveValue('test-client')
+  await dialog.getByRole('button', { name: 'Start session' }).click()
+  await expect(dialog.getByRole('status')).toHaveText('Handed off')
+  const starts = calls.filter((call) => call.command === 'session new')
+  expect(starts).toHaveLength(1)
+  expect(starts[0]?.args.flags.paths).toEqual(['inbox/a-report.pdf', 'inbox/b-notes.md'])
+  expect(starts[0]?.args.flags.request).toHaveLength(1)
+})

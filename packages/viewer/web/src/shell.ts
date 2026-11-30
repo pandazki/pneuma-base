@@ -58,7 +58,6 @@ type ShellMessage =
   | { type: 'thumbnails'; items: { path: string; token: string | null }[]; px: number }
   | { type: 'drag'; paths: string[] }
   | { type: 'selection'; count: number }
-  | { type: 'reopen'; url: string | null; run: { command: string; cwd: string } | null; reveal: string }
   | { type: 'confirm'; id: number; text: string; act: string; danger: boolean }
   | { type: 'pick-local'; id: number; folders: boolean }
   | { type: 'reveal-local'; path: string }

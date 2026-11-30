@@ -1,6 +1,6 @@
 // The small pieces every block draws with: a moment, an ⓘ, a tag, a cell, an action's button.
-import type { Cell, Reopen, Tag, Tone } from '@pneuma-base/kernel'
-import { Check, Copy, FolderSearch, Info, MessageSquareShare } from 'lucide-react'
+import type { Cell, Tag, Tone } from '@pneuma-base/kernel'
+import { Check, Copy, FolderSearch, Info } from 'lucide-react'
 import { useEffect, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { outsideUrl } from './api'
 import { ActorBadge } from './pieces/actor'
@@ -10,6 +10,7 @@ import { cellFont, fitMiddle } from './measure'
 import { IN_SHELL, tellShell } from './shell'
 import { fullTime, shortTime, useNow } from './time'
 import { tr } from './tr'
+import { SessionButton } from './session'
 
 /** A moment in the viewer's local time, short and relative for the recent past, the whole of it on hover. */
 export function Moment({ at, format = shortTime }: { at: string; format?: (iso: string, now: Date) => string }) {
@@ -86,25 +87,6 @@ function RevealButton({ path }: { path: string }) {
       }}
     >
       <FolderSearch strokeWidth={2} aria-hidden />
-    </button>
-  )
-}
-
-/** 打开对话: in the Mac app, the scene's conversation opened again, the first way that works here. */
-export function ReopenButton({ reopen }: { reopen: Reopen }) {
-  if (!IN_SHELL) return null
-  return (
-    <button
-      type="button"
-      className="icon-btn reopen"
-      aria-label={tr`打开对话`}
-      data-tip={tr`打开对话`}
-      onClick={(e) => {
-        e.stopPropagation()
-        tellShell({ type: 'reopen', url: reopen.url, run: reopen.run, reveal: reopen.reveal })
-      }}
-    >
-      <MessageSquareShare strokeWidth={2} aria-hidden />
     </button>
   )
 }
@@ -187,7 +169,7 @@ export function CellView({ cell, line = false, first = false, room }: { cell: Ce
       {text}
       {cell.copy ? <CopyButton value={href ?? cell.text} /> : null}
       {cell.tag ? <TagView tag={cell.tag} /> : null}
-      {cell.reopen ? <ReopenButton reopen={cell.reopen} /> : null}
+      {cell.sessionSource ? <SessionButton source={cell.sessionSource} /> : null}
     </span>
   )
   if (!cell.link || href) return content

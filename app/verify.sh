@@ -284,14 +284,8 @@ mark; shell_post "$menu"; logged "menu: 打开 |"; hook "menu-pick:归档"
 i=0; while [ "$(heard 'window.__heard.some((d) => d.menu === "archive")')" != true ] && [ $i -lt 20 ]; do sleep 0.1; i=$((i+1)); done
 [ "$(heard 'window.__heard.some((d) => d.menu === "archive")')" = true ] && ok "menu: the page's entry comes back to the page as { menu: id }" || fail "menu-pick 归档: heard $(heard 'JSON.stringify(window.__heard.filter((d) => "menu" in d))')"
 
-mark; shell_post '{ type: "reopen", url: "https://example.com/session/1", run: null, reveal: "" }'
-logged "opener: url https://example.com/session/1" && ok "reopen: a URL an application handles is opened (stubbed)" || fail "reopen by URL: $(since_mark | grep 'reopen:\|opener:')"
-mark; shell_post "{ type: \"reopen\", url: \"pneuma-verify-nothing://session/1\", run: { command: \"echo resumed\", cwd: \"$work\" }, reveal: \"$lib/report.pdf\" }"
-logged "reopen: run echo resumed in $work" && command_file=$(since_mark | sed -n 's/.* opener: run //p' | head -1) && [ -x "$command_file" ] \
-  && [ "$(cat "$command_file")" = "$(printf '#!/bin/sh\ncd '"'"'%s'"'"' || exit 1\nexec echo resumed' "$work")" ] \
-  && ok "reopen: no handler for the URL, so a .command file that cds into the directory and execs the command (not opened)" || fail "reopen by command: $(since_mark | tail -4)"
-mark; shell_post "{ type: \"reopen\", url: null, run: null, reveal: \"$lib/report.pdf\" }"
-logged "reopen: reveal $lib/report.pdf" && logged "opener: reveal $lib/report.pdf" && ok "reopen: with neither, the transcript is revealed (stubbed)" || fail "reopen by reveal: $(since_mark | grep 'reopen:\|opener:')"
+mark; shell_post "{ type: \"reopen\", url: \"https://example.com/session/1\", run: { command: \"echo resumed\", cwd: \"$work\" }, reveal: \"$lib/report.pdf\" }"
+if since_mark | grep -q 'opener: \(url\|run\|reveal\)'; then fail "legacy reopen must not dispatch"; else ok "legacy raw reopen is rejected"; fi
 hook owner-files:off; wait_for "app: owner files off" 5 && hook owner-files:on && wait_for "app: owner files on" 5 && ok "owner-files:off and :on switch 直接拷入的文件记为我导入" || fail "owner-files hooks: $(grep 'owner files' "$log")"
 
 # A small plain folder written in is registered as one thing; a project folder of 80,000 files is the ledger's question.
@@ -572,14 +566,7 @@ as_product "$work/proj-claude" talk/gone.md CLAUDE_CODE_SESSION_ID=$gone_id
 rm "$fake_home/.claude/projects/$folder/$gone_id.jsonl"
 # Opens the item panel of $1 and waits for its provenance.
 panel_of() { hook "route:view=files&view.dir=talk&panel=item&panel.path=$1"; page_until "document.querySelector(\"[aria-label=详情]\")?.innerText.includes(\"溯源\") === true" 15; }
-panel_of talk/claude.md; mark; page_eval "document.querySelector(\"[aria-label=详情] button[aria-label=打开对话]\")?.click(), \"clicked\"" >/dev/null
-logged "reopen: run claude --resume $claude_id in $work/proj-claude" && logged "exec claude --resume $claude_id" && ok "reopen, Claude Code: its resume command, in a terminal, in the directory it ran in (stubbed)" || fail "reopen Claude Code: $(since_mark | grep 'reopen:\|opener:' | head -3)"
-panel_of talk/codex.md; mark; page_eval "document.querySelector(\"[aria-label=详情] button[aria-label=打开对话]\")?.click(), \"clicked\"" >/dev/null
-if logged "reopen: url codex://threads/$codex_id"; then ok "reopen, Codex: its link, an application here handles codex:// (stubbed)"
-elif logged "reopen: run codex resume $codex_id in $work/proj-codex"; then ok "reopen, Codex: nothing here handles codex://, so its resume command in its directory (stubbed)"
-else fail "reopen Codex: $(since_mark | grep 'reopen:\|opener:' | head -3)"; fi
-panel_of talk/antigravity.md && [ "$(page_eval "$reopen_buttons")" = 0 ] && ok "reopen: a product with no rule offers nothing" || fail "reopen, no rule: $(page_eval "$reopen_buttons") buttons"
-panel_of talk/gone.md && [ "$(page_eval "$reopen_buttons")" = 0 ] && ok "reopen: a conversation whose file is gone offers nothing" || fail "reopen, gone: $(page_eval "$reopen_buttons") buttons"
+panel_of talk/claude.md && ok "item provenance remains visible" || fail "item provenance"
 hook "route:view=files"
 
 # A change made straight in the library while those are not taken as the owner's: 已修改, in the list and on the tile.

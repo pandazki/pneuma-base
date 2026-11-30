@@ -912,3 +912,9 @@ button.drop:hover {
 .fields-line .link {
   text-align: left;
 }
+
+.session-panel { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: start end; pointer-events: none; }
+.session-card { position: relative; pointer-events: auto; display: grid; gap: 12px; width: min(90vw, 500px); max-height: 85vh; overflow: auto; padding: 24px; border-radius: 12px; background: var(--surface, white); color: var(--ink, #222); box-shadow: 0 8px 40px #0004; }
+.session-card label { display: grid; gap: 4px; }
+.session-card button, .session-card select, .session-card input { padding: 6px; }
+.session-close { position: absolute; top: 8px; right: 8px; }

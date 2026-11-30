@@ -792,7 +792,7 @@ export type ActorMark = { kind: 'agent' | 'owner'; name: string; grant?: string 
  * the library is kept; the page shows its last part, the whole in its tooltip, a way to copy it, and
  * in the Mac app a way to show it in Finder. The text form prints the whole path.
  */
-export type Cell = { text: string; mono?: boolean; muted?: boolean; tag?: Tag; link?: Link; at?: Instant; icon?: IconName; href?: string; copy?: true; actor?: ActorMark; normal?: true; reopen?: Reopen; local?: true }
+export type Cell = { text: string; mono?: boolean; muted?: boolean; tag?: Tag; link?: Link; at?: Instant; icon?: IconName; href?: string; copy?: true; actor?: ActorMark; normal?: true; reopen?: Reopen; sessionSource?: string; local?: true }
 
 /**
  * How the Mac app opens a scene's conversation again on this machine, the first way it can: `url`,
@@ -979,7 +979,7 @@ export type FeedRow = {
  * rows, which are then empty, such as a day's scenes; one level deep. `day`: the heading is a day, so
  * the moments under it are clock times.
  */
-export type FeedGroup = { title: string; count: number | null; link?: Link; rows: FeedRow[]; reopen?: Reopen; groups?: FeedGroup[]; day?: true }
+export type FeedGroup = { title: string; count: number | null; link?: Link; rows: FeedRow[]; reopen?: Reopen; sessionSource?: string; groups?: FeedGroup[]; day?: true }
 /**
  * One row of a list: its cell, a grey `note` under it, and its actions. `about`: what the row is, said
  * whole, shown on demand beside the cell, as a section's. `toggle`: the row is a setting that is on or
