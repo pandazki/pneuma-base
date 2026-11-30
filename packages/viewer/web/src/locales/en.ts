@@ -201,6 +201,7 @@ export default {
   "客户端": "Client",
   "使用默认值": "Use default",
   "选择客户端": "Choose a client",
+  "（草稿）": " (draft)",
   "任务（可选）": "Task (optional)",
   "恢复": "Resume",
   "开始会话": "Start session",

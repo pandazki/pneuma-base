@@ -4,7 +4,7 @@ import { ChevronDown, MessageSquareShare } from 'lucide-react'
 import { tr } from './tr'
 import { api } from './api'
 
-type Option = { id: string; label: string; available: boolean; reason?: string }
+type Option = { id: string; label: string; available: boolean; reason?: string; delivery?: 'draft' | 'send' }
 type Selection = { paths: string[]; tokens?: string[]; source?: string }
 
 type Options = { options: Option[]; preferred: string | null; reason: string }
@@ -20,6 +20,8 @@ const call = (command: string, flags: Record<string, string[] | true>) => api.ca
 
 /** All process decisions remain with the owner service. */
 export function SessionPanel({ source, selection, settings = false, initialStatus = '', onClose }: { source?: string; selection?: Selection; settings?: boolean; initialStatus?: string; onClose: () => void }) {
+  const closeButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => { closeButton.current?.focus() }, [])
   const [mode, setMode] = useState<'resume' | 'new' | 'settings'>(settings ? 'settings' : selection ? 'new' : 'resume')
   const [options, setOptions] = useState<Option[]>([])
   const [target, setTarget] = useState('')
@@ -32,7 +34,8 @@ export function SessionPanel({ source, selection, settings = false, initialStatu
   const pending = useRef(false)
   useEffect(() => {
     let live = true
-    setStatus(initialStatus || tr`正在检查客户端…`)
+    const previous = mode === 'resume' ? initialStatus : ''
+    setStatus(previous || tr`正在检查客户端…`)
     if (mode === 'settings') void call('plugin list', {}).then(reply => {
       const result = reply.result
       if (!live || typeof result !== 'object' || !result || !('data' in result)) return
@@ -47,7 +50,7 @@ export function SessionPanel({ source, selection, settings = false, initialStatu
       const found = parseOptions(reply.result)
       setOptions(found?.options ?? [])
       setTarget(found?.options.find((o) => o.available && o.id === found.preferred)?.id ?? found?.options.find((o) => o.available)?.id ?? '')
-      setStatus(initialStatus || (found ? found.reason : reply.text))
+      setStatus(previous || (found ? found.reason : reply.text))
     }, (error: unknown) => { if (live) setStatus(String(error)) })
     return () => { live = false }
   }, [mode, source, initialStatus, reload])
@@ -72,18 +75,20 @@ export function SessionPanel({ source, selection, settings = false, initialStatu
     if (mode === 'resume') void perform('session resume', { ...sourceFlags, ...(target ? { target: [target] } : {}), request: [request.current] })
     else if (mode === 'new' && target) void perform('session new', { paths: selection?.paths ?? [], ...(selection?.tokens ? { tokens: selection.tokens } : {}), target: [target], ...(task ? { task: [task] } : {}), ...sourceFlags, request: [request.current] })
   }
-  return createPortal(<div className="session-panel" role="dialog" aria-label={mode === 'new' ? tr`新建会话` : tr`会话选项`} onClick={(e) => e.stopPropagation()}>
+  return createPortal(<div className="session-panel" role="dialog" aria-label={mode === 'new' ? tr`新建会话` : tr`会话选项`} onClick={(e) => e.stopPropagation()} onKeyDown={e => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose() }
+  }}>
     <div className="session-card">
-      <button type="button" className="session-close" onClick={onClose} aria-label={tr`关闭`}>×</button>
+      <button ref={closeButton} type="button" className="icon-btn session-close" onClick={onClose} aria-label={tr`关闭`}>×</button>
       <h3>{mode === 'new' ? selection ? tr`用选中的 ${selection.paths.length} 个条目新建会话` : tr`在新会话中重建` : mode === 'settings' ? tr`默认客户端` : tr`恢复会话`}</h3>
       {selection?.paths.length ? <p>{selection.paths.join(', ')}</p> : null}
-      <label>{tr`客户端`} <select value={target} onChange={(e) => { request.current = requestId(); setTarget(e.target.value) }}><option value="">{mode === 'resume' ? tr`使用默认值` : tr`选择客户端`}</option>{options.map((o) => <option key={o.id} value={o.id} disabled={!o.available}>{o.label}{o.reason ? ` — ${o.reason}` : ''}</option>)}</select></label>
+      <label>{tr`客户端`} <select value={target} onChange={(e) => { request.current = requestId(); setTarget(e.target.value) }}><option value="">{mode === 'resume' ? tr`使用默认值` : tr`选择客户端`}</option>{options.map((o) => <option key={o.id} value={o.id} disabled={!o.available}>{o.label}{o.delivery === 'draft' ? tr`（草稿）` : ''}{o.reason ? ` — ${o.reason}` : ''}</option>)}</select></label>
       {mode === 'new' ? <label>{tr`任务（可选）`} <input value={task} onChange={(e) => { request.current = requestId(); setTask(e.target.value) }} /></label> : null}
-      {mode !== 'settings' ? <button type="button" disabled={busy || (mode === 'new' && !target)} onClick={submit}>{mode === 'resume' ? tr`恢复` : tr`开始会话`}</button> : null}
-      <button type="button" disabled={busy || !target} onClick={() => void perform('session default', { target: [target], ...(mode === 'resume' ? sourceFlags : {}) })}>{mode === 'resume' ? tr`设为此类来源的默认客户端` : tr`设为全局默认客户端`}</button>
-      <button type="button" disabled={busy} onClick={() => void perform('session default', { reset: true, ...(mode === 'resume' ? sourceFlags : {}) })}>{mode === 'resume' ? tr`重置此类来源的默认客户端` : tr`重置全局默认客户端`}</button>
-      {mode === 'resume' ? <button type="button" onClick={() => { request.current = requestId(); setMode('new') }}>{tr`带着来源材料新建会话…`}</button> : null}
-      {mode === 'settings' && adapters ? ['orca', 'cursor'].filter(id => !adapters.includes(id)).map(id => <button key={id} type="button" disabled={busy} onClick={() => void install(id)}>{tr`安装 ${id === 'orca' ? 'Orca' : 'Cursor'} 集成`}</button>) : null}
+      {mode !== 'settings' ? <button type="button" className="btn btn-primary" disabled={busy || (mode === 'new' && !target)} onClick={submit}>{mode === 'resume' ? tr`恢复` : tr`开始会话`}</button> : null}
+      <button type="button" className="btn btn-quiet" disabled={busy || !target} onClick={() => void perform('session default', { target: [target], ...(mode === 'resume' ? sourceFlags : {}) })}>{mode === 'resume' ? tr`设为此类来源的默认客户端` : tr`设为全局默认客户端`}</button>
+      <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => void perform('session default', { reset: true, ...(mode === 'resume' ? sourceFlags : {}) })}>{mode === 'resume' ? tr`重置此类来源的默认客户端` : tr`重置全局默认客户端`}</button>
+      {mode === 'resume' ? <button type="button" className="btn btn-quiet" onClick={() => { request.current = requestId(); setMode('new') }}>{tr`带着来源材料新建会话…`}</button> : null}
+      {mode === 'settings' && adapters ? ['orca', 'cursor'].filter(id => !adapters.includes(id)).map(id => <button key={id} type="button" className="btn btn-quiet" disabled={busy} onClick={() => void install(id)}>{tr`安装 ${id === 'orca' ? 'Orca' : 'Cursor'} 集成`}</button>) : null}
       {status ? <p role="status">{status}</p> : null}
     </div>
   </div>, document.body)

@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { readFile, stat } from 'node:fs/promises'
+import { readFile, stat, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import type { Fingerprint, LibraryPath } from '@pneuma-base/sdk'
+import { agentFace } from '../src/agent.js'
 import { ownerFace } from '../src/owner.js'
 import { launchOnce, withHandoff } from '../src/session-handoff.js'
 import { storageOf } from '../src/storage.js'
@@ -68,4 +69,23 @@ it('guards session actions at the owner boundary and replays a request without o
   expect(await run()).toMatchObject({ status: 'dispatched' })
   expect(starts).toBe(1)
   expect(await launchOnce(f.ctx, id, 'other', async () => { throw new Error('duplicate') })).toMatchObject({ status: 'unavailable' })
+})
+
+it('reconstructs from portable provenance alone after both the item and client history disappear', async () => {
+  const f = await fixture()
+  const author = { ...f.ctx, actor: { kind: 'agent', name: 'artist', grant: null } as const }
+  const put = await agentFace.put({
+    kind: 'place', to: 'art.md', from: { kind: 'stdin', content: Buffer.from('draft') },
+    origin: { kind: 'generated', from: [], outside: [] }, references: [{ namespace: 'drawing/job', id: 'job-1' }], note: 'Use the original blue.',
+  }, author)
+  expect(put.outcome).toBe('accepted')
+  await unlink(join(f.root, 'art.md'))
+  const work = await workOf(f.ctx, { kind: 'item', path: path('art.md') })
+  expect(work.provenance).toMatchObject({ kind: 'agent-generated', note: 'Use the original blue.' })
+  const result = await withHandoff(f.ctx, [], work, null, async dir => {
+    const manifest = JSON.parse(await readFile(join(dir, 'manifest.json'), 'utf8'))
+    expect(manifest.items[0]).toMatchObject({ content: null, provenance: { references: [{ namespace: 'drawing/job', id: 'job-1' }] } })
+    return { status: 'draft', target: 'receiver' }
+  })
+  expect(result.status).toBe('draft')
 })
