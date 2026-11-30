@@ -191,18 +191,21 @@ async function candidates(input: LaunchIntent, ctx: LaunchContext, only?: string
       return ready({ kind: 'open', command: requiresMacOpen(CODEX_DESKTOP, url.href, env), draft: true })
     }
     if (cwd === null) return no(tr`工作目录不可用。`)
+    // An explicit CLAUDE_CONFIG_DIR also relocates Claude's onboarding and account settings.
+    const overrides = { ...cleared, ...(profile === null ? {} : { [profile.key]: env[profile.key] === undefined ? undefined : profile.active }) }
     if (target.kind === 'claude-desktop' && input.kind === 'resume') {
       if (profile !== null && profile.active !== profile.defaultHome) return no(tr`Claude Desktop 使用另一处会话存储。`)
       const program = await system.program('claude', env)
       if (program === null || !await claudeDesktopAvailable(program, env, system)) return no(tr`本机缺少 Claude Desktop 或支持此操作的 Claude Code CLI。`)
-      return ready({ kind: 'open', command: { program, cwd, args: ['--desktop', '--resume', input.ref.id], env }, draft: false })
+      if (!await system.bundle('com.apple.Terminal', env)) return no(tr`本机缺少支持的终端。`)
+      // Claude rejects --desktop when stdout is redirected. The terminal also shows any transfer prompt.
+      return ready({ kind: 'terminal', command: { program, cwd, args: ['--desktop', '--resume', input.ref.id], env }, overrides })
     }
     if (target.kind !== 'cli' && target.kind !== 'orca') return no(tr`该客户端不支持此次操作。`)
     const name = target.kind === 'orca' ? target.agent : target.program
     const program = await system.program(name, env)
     if (program === null) return no(tr`${name} 命令行不可用。`)
     const args = target.kind === 'cli' ? (input.kind === 'resume' ? target.resume : target.start ?? []) : (input.kind === 'resume' ? (name === 'claude' ? CLAUDE_RESUME : CODEX_RESUME) : FRESH)
-    const overrides = { ...cleared, ...(profile === null ? {} : { [profile.key]: profile.active }) }
     const command = { program, cwd, args: planArgs(args, input.kind === 'resume' ? input.ref.id : input.prompt), env: { ...env, ...overrides } }
     if (target.kind === 'cli') {
       const available = system.platform === 'darwin' ? await system.bundle('com.apple.Terminal', env)

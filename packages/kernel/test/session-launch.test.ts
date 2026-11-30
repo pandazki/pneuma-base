@@ -84,7 +84,8 @@ describe('owner session launcher', () => {
     const { ctx, calls } = setup()
     const resume: LaunchIntent = { kind: 'resume', ref: { namespace: 'claude-code/session', id: ID }, cwd }
     await expect(dispatchLaunch(resume, ctx, 'claude-desktop')).resolves.toEqual({ status: 'dispatched', target: 'claude-desktop' })
-    expect(calls[0]?.args).toEqual(['--desktop', '--resume', ID])
+    expect(calls[0]?.args.slice(0, 2)).toEqual(['-b', 'com.apple.Terminal'])
+    expect(await readFile(calls[0]?.args[2] ?? '', 'utf8')).toContain(`'--desktop' '--resume' '${ID}'`)
     await expect(dispatchLaunch({ kind: 'start', cwd, prompt: 'Check & explain\nnext' }, ctx, 'codex-desktop')).resolves.toEqual({ status: 'draft', target: 'codex-desktop' })
     const url = new URL(calls[1]?.args[2] ?? '')
     expect(url.searchParams.get('path')).toBe(cwd)
@@ -114,6 +115,21 @@ describe('owner session launcher', () => {
       { ...resume, ref: { ...resume.ref, id: '--last' } },
     ]) expect(await dispatchLaunch(input, ctx)).toMatchObject({ status: 'unavailable' })
     expect(calls).toEqual([])
+  })
+
+  it('preserves Claude’s implicit profile and passes an explicitly configured profile to the new terminal', async () => {
+    const { ctx, calls } = setup()
+    const profile = join(root, 'custom-profile')
+    await writeFile(join(root, 'claude'), '#!/bin/sh\nprintf "%s" "${CLAUDE_CONFIG_DIR-unset}"\n', { mode: 0o755 })
+    const input: LaunchIntent = { kind: 'resume', cwd, ref: { namespace: 'claude-code/session', id: ID } }
+    for (const custom of [undefined, profile]) {
+      const env = { ...ctx.env, CLAUDE_CONFIG_DIR: custom }
+      await dispatchLaunch(input, { ...ctx, env }, 'claude-code-cli')
+      const helper = calls.at(-1)?.args.at(-1)
+      expect(helper).toBeDefined()
+      const result = await runLocal({ program: SHELL, args: [helper ?? ''], env: { PATH: '/bin:/usr/bin', CLAUDE_CONFIG_DIR: 'stale' } })
+      expect(result).toEqual({ outcome: 'ok', stdout: custom ?? 'unset' })
+    }
   })
 
   it('uses an opted-in Orca local workspace and preserves the explicit ID', async () => {
