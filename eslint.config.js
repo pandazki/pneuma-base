@@ -155,6 +155,7 @@ const MAY_TOUCH_FILES = {
   'packages/kernel/src/launch-system.ts': 'owner-selected local programs, installed app metadata, and private terminal requests',
   'packages/kernel/src/launch-adapters.ts': 'versioned adapters installed under $PNEUMA_BASE_HOME',
   'packages/kernel/src/launch-preferences.ts': 'client preferences under $PNEUMA_BASE_HOME',
+  'packages/kernel/src/owner-profile.ts': "the owner's name and picture for this machine's pages under $PNEUMA_BASE_HOME/owner, and the picture of this machine the owner picks",
   'packages/kernel/src/launcher.ts': 'the launcher under $PNEUMA_BASE_HOME',
   'packages/kernel/src/connections.ts': "agents' configuration files and the connection records under $PNEUMA_BASE_HOME",
   'packages/kernel/src/products.ts': 'where each agent product keeps its configuration and its conversations',
