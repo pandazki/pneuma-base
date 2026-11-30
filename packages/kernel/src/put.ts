@@ -1,7 +1,9 @@
 // put: placing content in the library, registering what is already there, moving an item. ARCHITECTURE.md
 // 「放」. Every change goes through storage with its expectation, under a hold from the write until every
 // plugin's records are in; a register reads no content: a glance for a file, the marker for a directory.
-import { createHash } from 'node:crypto'
+import { clearStagedBundle } from './provenance-journal.js'
+import { prepareBundleRegistration, preparePlacedProvenance, prepareMovedProvenance, recordRegistration, recoverProvenance } from './provenance.js'
+import { createHash, randomUUID } from 'node:crypto'
 import { isAbsolute, relative, sep } from 'node:path'
 import { writableContent } from './access.js'
 import { openDirectories } from './places.js'
@@ -12,6 +14,7 @@ import { storageOf, type Source, type Storage } from './storage.js'
 import { enclosingBundle, LEVEL, markBundle, nowOf, ITEM_FILES, ITEM_RULE, whatIs, whatIsOne, type At } from './items.js'
 import {
   isFailure,
+  isOriginRef,
   type AcceptedPut,
   type Context,
   type Fingerprint,
@@ -80,12 +83,18 @@ function refusalOf(failure: StorageFailure, subject: string): Refused {
  * whoever looks meanwhile sees them held, not as items nobody registered or items gone.
  */
 export async function put(req: PutRequest, ctx: Context): Promise<PutResult> {
+  const references = req.kind === 'move' ? [] : req.references ?? []
+  if (!Array.isArray(references) || references.length > 64 || !references.every(isOriginRef) || (references.length && req.kind !== 'move' && req.origin.kind !== 'generated')) throw new Error('Invalid origin references')
   const store = storageOf(ctx.library.root)
   const holds: string[] = []
   try {
     const step = req.kind === 'register' ? await register(req, ctx, store, holds) : req.kind === 'place' ? await place(req, ctx, store, holds) : await move(req, ctx, store, holds)
     if ('refused' in step) return { outcome: 'refused', reason: step.refused, subject: step.subject, notes: step.notes, problems: step.problems }
-    const told = [step.put, ...(step.more ?? [])]
+    const told = [step.put, ...(step.more ?? [])].map(one => references.length ? { ...one, references } : one)
+    for (const one of told) {
+      if (one.kind === 'move' || one.kind === 'place' && one.copied) continue
+      await recordRegistration(ctx, one, references)
+    }
     const heard = notesOf(
       await eachPlugin(ctx, async (plugin, pctx) => {
         if (!plugin.onPut) return null
@@ -142,6 +151,7 @@ async function register(req: Extract<PutRequest, { kind: 'register' }>, ctx: Con
   if (req.observed && ctx.actor.kind !== 'owner') return refuse('agent-session', req.path)
   const target = await writable(ctx, store, req.path)
   if ('refused' in target) return target
+  await recoverProvenance(ctx, target.path)
   const origin = await parseOrigin(ctx, store, req.origin)
   if ('refused' in origin) return origin
   const at = await whatIsOne(store, target.path)
@@ -150,21 +160,30 @@ async function register(req: Extract<PutRequest, { kind: 'register' }>, ctx: Con
   const action = PUT_TABLE.register[s === 'file' || s === 'bundle' ? 'same' : s]
   if (typeof action === 'object') return refuse(action.refuse, req.path)
   const open = action === 'mark' ? await openDirectories(ctx) : { dirs: [], problems: [] }
-  const step = open.dirs.includes(target.path) ? await registerFiles(req, store, holds, target.path, origin) : await registerOne(req, store, holds, at, action === 'mark', origin)
+  const step = open.dirs.includes(target.path) ? await registerFiles(req, store, holds, target.path, origin) : await registerOne(req, ctx, store, holds, at, action === 'mark', origin)
   return { ...step, problems: [...open.problems, ...step.problems] }
 }
 
 /** A register of one item at `at`: a file as it is, or a directory marked as one item first (`mark`). */
-async function registerOne(req: Extract<PutRequest, { kind: 'register' }>, store: Storage, holds: string[], at: At, mark: boolean, origin: Origin): Promise<Accepted | Refused> {
+async function registerOne(req: Extract<PutRequest, { kind: 'register' }>, ctx: Context, store: Storage, holds: string[], at: At, mark: boolean, origin: Origin): Promise<Accepted | Refused> {
   const hold = await holdFor(store, holds, [at.path], at.kind === 'file' ? HOLD_FILE_MS : HOLD_DIR_MS)
   if (typeof hold !== 'string') return hold
+  const current = await whatIsOne(store, at.path)
+  if (!current.entry || current.entry.token !== at.entry?.token) return refuse('busy', req.path)
+  const put: Extract<AcceptedPut, {kind:'register'}> = { kind: 'register', path: at.path, fingerprint: null, now: nowOf(current.entry, mark ? 'bundle' : current.kind),
+    origin, note: given(req.note ?? null), ...(req.observed ? { observed: true } : {}) }
   if (mark) {
-    const marked = await markBundle(store, at.path, hold)
-    if (isFailure(marked)) return refusalOf(marked, req.path)
+    const prepared = await prepareBundleRegistration(ctx, put, req.references ?? [])
+    const marked = await markBundle(store, at.path, hold, prepared.marker)
+    if (isFailure(marked)) {
+      await prepared.receipt.cancel()
+      return refusalOf(marked, req.path)
+    }
+    const now = await whatIsOne(store, at.path)
+    if (!now.entry) return refuse('busy', req.path)
+    put.now = nowOf(now.entry, now.kind)
+    await prepared.receipt.finish(put.now.token)
   }
-  const now = mark ? await whatIsOne(store, at.path) : at
-  if (now.entry === null) return refuse('busy', req.path)
-  const put: AcceptedPut = { kind: 'register', path: at.path, fingerprint: null, now: nowOf(now.entry, now.kind), origin, note: given(req.note ?? null), ...(req.observed ? { observed: true } : {}) }
   return { put, copied: false, notes: [], problems: [] }
 }
 
@@ -232,6 +251,7 @@ async function contentOf(store: Storage, place: LibraryPath) {
 async function place(req: Extract<PutRequest, { kind: 'place' }>, ctx: Context, store: Storage, holds: string[]): Promise<Accepted | Refused> {
   const target = await writable(ctx, store, req.to)
   if ('refused' in target) return target
+  await recoverProvenance(ctx, target.path)
   const origin = await parseOrigin(ctx, store, req.origin)
   if ('refused' in origin) return origin
   const incoming = await incomingOf(ctx, store, req.from)
@@ -261,6 +281,10 @@ async function place(req: Extract<PutRequest, { kind: 'place' }>, ctx: Context, 
     problems,
   })
   if (action === 'accept') {
+    const hold = await holdFor(store, holds, [target.path], HOLD_FILE_MS)
+    if (typeof hold !== 'string') return hold
+    const current = await whatIsOne(store, target.path)
+    if (current.entry?.token !== at.entry?.token) return refuse('busy', req.to)
     const fingerprint = (await incoming.fingerprint()) as Fingerprint
     return accepted(fingerprint, nowOf(at.entry as NonNullable<At['entry']>, at.kind), false, null)
   }
@@ -284,18 +308,48 @@ async function place(req: Extract<PutRequest, { kind: 'place' }>, ctx: Context, 
     previous = { token, fingerprint: current }
   }
   const expect = action === 'copy' ? 'empty' : (at.entry?.token ?? 'empty')
-  const written = await store.write(target.path, incoming.source, expect, { hold, ...(incoming.kind === 'bundle' ? { rule: ITEM_RULE, limit: ITEM_FILES } : {}) })
-  if (isFailure(written)) {
-    if (written.side === 'from') return refusalOf({ ...written, reason: written.reason === 'noise' ? 'no_such_place' : written.reason }, req.from.kind === 'stdin' ? '-' : req.from.path)
-    return refusalOf(written, req.to)
+  const stage = store.own('kernel')
+  const stagePath = incoming.kind === 'bundle' ? (await clearStagedBundle(ctx, target.path)) + '/' + randomUUID() : ''
+  try {
+    // A directory has no digest before storage copies it. Keep that copy private until
+    // the receipt names its digest, and publish from the exact bytes storage inspected.
+    let payload = incoming.source
+    let digest = await incoming.fingerprint()
+    if (incoming.kind === 'bundle') {
+      const staged = await stage.write(stagePath, incoming.source, 'empty', { rule: ITEM_RULE, limit: ITEM_FILES })
+      if (isFailure(staged)) return refusalOf(staged, req.from.kind === 'stdin' ? '-' : req.from.path)
+      payload = { records: 'kernel', place: stagePath }
+      digest = staged.fingerprint
+    }
+    if (!digest) return refuse('busy', req.to)
+    const prepared = await preparePlacedProvenance(ctx, {
+      kind: 'place', path: target.path, fingerprint: digest, origin, note, source, copied: true, previous,
+      now: { token: '', kind: incoming.kind, size: incoming.size, files: null, modifiedAt: ctx.now },
+    }, req.references ?? [])
+    const written = await store.write(target.path, payload, expect, { hold, ...(incoming.kind === 'bundle' ? { rule: ITEM_RULE, limit: ITEM_FILES } : {}) })
+    if (isFailure(written)) {
+      await prepared.cancel()
+      if (written.side === 'from') return refusalOf({ ...written, reason: written.reason === 'noise' ? 'no_such_place' : written.reason }, req.from.kind === 'stdin' ? '-' : req.from.path)
+      return refusalOf(written, req.to)
+    }
+    let entry = written.entry
+    if (incoming.kind === 'bundle') {
+      const marked = await markBundle(store, target.path, hold)
+      if (isFailure(marked)) return refusalOf(marked, req.to)
+      entry = (await whatIsOne(store, target.path)).entry ?? entry
+    }
+    const result = accepted(written.fingerprint, nowOf(entry, incoming.kind, { bytes: written.bytes, ...(written.files === undefined ? {} : { files: written.files }) }), true, previous, notes, problems)
+    if (written.fingerprint === digest) {
+      await prepared.finish(entry.token ?? '')
+    } else {
+      // The outside file changed while storage was copying it. Record the bytes actually placed.
+      if (result.put.kind === 'place') await recordRegistration(ctx, result.put, req.references ?? [])
+      await prepared.cancel()
+    }
+    return result
+  } finally {
+    if (stagePath) await clearStagedBundle(ctx, target.path)
   }
-  let entry = written.entry
-  if (incoming.kind === 'bundle') {
-    const marked = await markBundle(store, target.path, hold)
-    if (isFailure(marked)) return refusalOf(marked, req.to)
-    entry = (await whatIsOne(store, target.path)).entry ?? entry
-  }
-  return accepted(written.fingerprint, nowOf(entry, incoming.kind, { bytes: written.bytes, ...(written.files === undefined ? {} : { files: written.files }) }), true, previous, notes, problems)
 }
 
 async function move(req: Extract<PutRequest, { kind: 'move' }>, ctx: Context, store: Storage, holds: string[]): Promise<Accepted | Refused> {
@@ -303,6 +357,8 @@ async function move(req: Extract<PutRequest, { kind: 'move' }>, ctx: Context, st
   if ('refused' in from) return from
   const to = await writable(ctx, store, req.to)
   if ('refused' in to) return to
+  await recoverProvenance(ctx, from.path)
+  await recoverProvenance(ctx, to.path)
   const [source, there] = await whatIs(store, [from.path, to.path]) as [At, At]
   if (source.failed === 'noise') return refuse('ignored', req.from)
   if (source.kind !== 'file' && source.kind !== 'bundle') return refuse('no-such-file', req.from)
@@ -311,8 +367,13 @@ async function move(req: Extract<PutRequest, { kind: 'move' }>, ctx: Context, st
   if (typeof action === 'object') return refuse(action.refuse, req.to)
   const hold = await holdFor(store, holds, [from.path, to.path], source.kind === 'file' ? HOLD_FILE_MS : HOLD_DIR_MS)
   if (typeof hold !== 'string') return hold
+  const prepared = await prepareMovedProvenance(ctx, from.path, to.path, source.kind)
   const moved = await store.move(from.path, to.path, { from: source.entry?.token ?? '', to: 'empty' }, { hold })
-  if (isFailure(moved)) return refusalOf(moved, req.to)
+  if (isFailure(moved)) {
+    await prepared.cancel()
+    return refusalOf(moved, req.to)
+  }
+  await prepared.finish(moved.entry.token ?? '')
   return { put: { kind: 'move', from: from.path, path: to.path, fingerprint: null, now: nowOf(moved.entry, source.kind) }, copied: false, notes: [], problems: [] }
 }
 

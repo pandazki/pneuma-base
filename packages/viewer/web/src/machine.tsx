@@ -8,6 +8,7 @@ import { About } from './cells'
 import { chooseScheme, useSchemeChoice, type SchemeChoice } from './scheme'
 import { IN_SHELL, tellShell, type LanguageChoice } from './shell'
 import { tr } from './tr'
+import { SessionSettings } from './session'
 
 /** What the app tells of this machine's settings. */
 type Machine = {
@@ -162,5 +163,5 @@ function InShell() {
 }
 
 export function MachineSettings() {
-  return IN_SHELL ? <InShell /> : <InBrowser />
+  return <>{IN_SHELL ? <InShell /> : <InBrowser />}<Section title={tr`会话`}><Row icon={SquareTerminal} name={tr`默认客户端`}><SessionSettings /></Row></Section></>
 }

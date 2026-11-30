@@ -42,6 +42,10 @@ const NO_PLACE: Record<string, string> = {
   find: '一个搜索框要一个人自己打字的页面参数，界面的页现在只从筛选的选项和链接拿参数；要等界面能问一个自由的输入。找按名字时，人翻「文件」和「库」',
   'say task': '说的是 agent 这次会话在做什么；人在界面里的操作自成一个主人的场景，场景里记的就是做了哪些操作',
   ask: '请是 agent 请主人做一条主人命令；主人在界面里直接按那条命令的按钮，用不着请谁',
+  'session options': 'The viewer queries available targets when opening the session chooser.',
+  'session resume': 'The provenance control opens the original session through the session chooser.',
+  'session new': 'The viewer starts one session from the selected-file menu.',
+  'session default': 'The session chooser and machine settings write the default target.',
   'launcher install': '没有要主人决定的：应用每次启动时写它，接上 agent 时缺了也写；从包装的，主人在终端里跑',
   'say deployable': '声明是 agent 的话；主人在部署页按「发布条目」，声明和发布是同一下',
 }
@@ -208,6 +212,9 @@ beforeAll(async () => {
   // A plugin on this machine the library has not enabled, and a secret set, so their buttons are on the settings page.
   await write(join(work, 'extra/index.js'), "export default { contract: 2, name: 'extra', cognition: null, storage: [], statements: [], ownerCommands: [] }\n")
   expect(sb.run(['plugin', 'install', join(work, 'extra')], { cwd: work }).code).toBe(0)
+  const adapter = join(work, 'opener-update')
+  await write(join(adapter, 'index.js'), "export default { contract: 2, name: 'codex-opener', version: '1.1.0', title: 'Codex', cognition: null, storage: [], statements: [], ownerCommands: [], provenance: [] }\n")
+  expect(sb.run(['plugin', 'update', 'codex-opener', adapter], { cwd: work }).code).toBe(0)
   expect(sb.run(['secret', 'set', 'search', 'key'], { cwd: work, input: 'sk-test\n' }).code).toBe(0)
   // A storage provider installed on this machine, so the settings page has 换新版本 and 卸掉: its registry entry, as
   // storage install writes it last (installing for real runs the contract suite, which the slow tests do).

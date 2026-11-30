@@ -44,7 +44,8 @@ import {
 } from 'lucide-react'
 import type { KeyboardEvent, MouseEvent } from 'react'
 import { ActionButton } from '../actions'
-import { CellView, ReopenButton, wantsTab } from '../cells'
+import { CellView, wantsTab } from '../cells'
+import { SessionButton } from '../session'
 import { useEnv } from '../env'
 import { feedMoments, fullTime, useNow } from '../time'
 import { ActorBadge } from './actor'
@@ -128,7 +129,7 @@ function Head({ group }: { group: FeedGroup }) {
       ) : (
         <span>{inner}</span>
       )}
-      {group.reopen ? <ReopenButton reopen={group.reopen} /> : null}
+      {group.sessionSource ? <SessionButton source={group.sessionSource} /> : null}
     </h4>
   )
 }
@@ -208,7 +209,7 @@ function Row({ row, folder, moment, dense }: { row: FeedRow; folder: string | nu
   const cells = row.meta.filter((cell) => cell.normal !== true)
   const drawn = note !== null || (parts && !about && row.note !== undefined) ? [] : cells
   const tip = [row.text, ...(drawn === cells ? [] : cells.map((c) => c.text))].join('\n')
-  const reopen = row.meta.find((c) => c.reopen !== undefined)?.reopen
+  const source = row.meta.find((c) => c.sessionSource !== undefined)?.sessionSource
   const line = open ? (
     <span role="link" tabIndex={0} className="feed-line" aria-current={current || undefined} onKeyDown={open.onKeyDown} title={tip}>
       <Line row={row} folder={folder} dense={dense} />
@@ -259,9 +260,9 @@ function Row({ row, folder, moment, dense }: { row: FeedRow; folder: string | nu
         <div className="feed-end">
           <span className="tag">{row.settled}</span>
         </div>
-      ) : reopen && drawn !== cells ? (
+      ) : source && drawn !== cells ? (
         <div className="feed-end feed-hover">
-          <ReopenButton reopen={reopen} />
+          <SessionButton source={source} />
         </div>
       ) : null}
     </li>

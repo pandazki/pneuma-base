@@ -21,7 +21,15 @@ const variablesOf = (product: AgentProduct): readonly string[] => [...(product.s
  * from an agent product's variable also points to the product's conversation file, when it is there.
  */
 export function identifySession(input: { flag: string | null; env: Env; cwd: string; machine: string }): Session {
-  const base = { cwd: input.cwd, machine: input.machine, transcript: null }
+  const references = RECOGNISED.flatMap((product) => {
+    const id = input.env[product.session]
+    if (!id || !PLAIN_ID.test(id) || id.length > 512) return []
+    if (!product.origin) return []
+    const { namespace, profileVariable } = product.origin
+    const scope = profileVariable ? input.env[profileVariable] : undefined
+    return [{ namespace, id, ...(scope ? { scope } : {}) }]
+  })
+  const base = { cwd: input.cwd, machine: input.machine, transcript: null, ...(references.length ? { references } : {}) }
   if (input.flag) return { id: input.flag, source: 'flag', ...base }
   const given = input.env.PNEUMA_BASE_SESSION
   if (given) return { id: given, source: 'env', ...base }

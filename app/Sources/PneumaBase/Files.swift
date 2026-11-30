@@ -58,7 +58,6 @@ enum FileMessage {
   case thumbnails([(path: String, token: String?)], px: Int)
   case drag([String])
   case selection(Int)
-  case reopen(url: URL?, run: (command: String, cwd: String)?, reveal: String?)
   /// An absolute path the page was given as a local cell: the library's folder, a place in it, a folder a link points at.
   case revealLocal(String)
   /// The place outside the library a presented item points at: an http or https address, or a folder of this machine.
@@ -87,12 +86,6 @@ enum FileMessage {
       self = .thumbnails(items, px: Int(number("px")))
     case "drag": self = .drag(paths)
     case "selection": self = .selection(Int(number("count")))
-    case "reopen":
-      let run = (body["run"] as? [String: Any]).flatMap { r -> (command: String, cwd: String)? in
-        guard let command = r["command"] as? String, let cwd = r["cwd"] as? String else { return nil }
-        return (command, cwd)
-      }
-      self = .reopen(url: (body["url"] as? String).flatMap(URL.init(string:)), run: run, reveal: (body["reveal"] as? String).flatMap { $0.isEmpty ? nil : $0 })
     case "reveal-local": guard let path = body["path"] as? String else { return nil }
       self = .revealLocal(path)
     case "open-target": guard let target = body["target"] as? String else { return nil }
@@ -204,7 +197,6 @@ final class FileActions {
     case .thumbnails(let items, let px): Task { await thumbnails(items, px: px) }
     case .drag(let paths): Task { drag(await resolve(paths)) }
     case .selection(let count): selection = count
-    case .reopen(let url, let run, let reveal): reopen(url: url, run: run, reveal: reveal)
     case .revealLocal(let path): revealLocal(path)
     case .openTarget(let target): openTarget(target)
     case .pastePrivacy: if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Pasteboard") { opener.open(url: url) }
@@ -354,47 +346,7 @@ final class FileActions {
     if !window.dragFiles(urls, source: dragSource) { Log.line("drag: no mouse event to start from") }
   }
 
-  // MARK: Opening a conversation again
 
-  /// The first way that works: the URL when an application handles it; the resume command in the
-  /// default terminal when its directory is still there; the transcript in Finder when it is still there.
-  private func reopen(url: URL?, run: (command: String, cwd: String)?, reveal: String?) {
-    if let url, NSWorkspace.shared.urlForApplication(toOpen: url) != nil {
-      Log.line("reopen: url \(url.absoluteString)")
-      return opener.open(url: url)
-    }
-    var isDir: ObjCBool = false
-    if let run, FileManager.default.fileExists(atPath: run.cwd, isDirectory: &isDir), isDir.boolValue {
-      do {
-        let file = try Self.commandFile(run)
-        Log.line("reopen: run \(run.command) in \(run.cwd)")
-        return opener.run(file)
-      } catch {
-        Log.line("reopen: no command file: \(error.localizedDescription)")
-      }
-    }
-    if let reveal, FileManager.default.fileExists(atPath: reveal) {
-      Log.line("reopen: reveal \(reveal)")
-      return opener.reveal([URL(fileURLWithPath: reveal)])
-    }
-    Log.line("reopen: nothing to open")
-  }
-
-  /// A `.command` file that runs `command` in `cwd`, in the app's folder under the temporary
-  /// directory; the ones written before are removed.
-  private static func commandFile(_ run: (command: String, cwd: String)) throws -> URL {
-    let fm = FileManager.default
-    let dir = fm.temporaryDirectory.appendingPathComponent("dev.pneumabase.reopen", isDirectory: true)
-    try fm.createDirectory(at: dir, withIntermediateDirectories: true)
-    for old in (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [] where old.pathExtension == "command" {
-      try? fm.removeItem(at: old)
-    }
-    let file = dir.appendingPathComponent("resume-\(UUID().uuidString.prefix(8).lowercased()).command")
-    let quoted = "'" + run.cwd.replacingOccurrences(of: "'", with: "'\\''") + "'"
-    try "#!/bin/sh\ncd \(quoted) || exit 1\nexec \(run.command)\n".write(to: file, atomically: true, encoding: .utf8)
-    try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
-    return file
-  }
 }
 
 /// A menu entry's action.

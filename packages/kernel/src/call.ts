@@ -1,5 +1,6 @@
 // A Call parsed from JSON, or what is wrong with it: at the viewer's POST /api/call, and for the
 // actions a view's blocks carry (blocks.ts).
+import { isOriginRef } from '@pneuma-base/sdk'
 import type { Call, Instant, LibraryPath, Origin, OwnerArgs, PutRequest } from '@pneuma-base/sdk'
 
 type Raw = Record<string, unknown>
@@ -29,9 +30,14 @@ function origin(raw: unknown): Origin<string> {
 
 /** Only a file can be placed from the page; standard input belongs to the command line. */
 function putRequest(r: Raw): PutRequest {
+  const refs = r.references
+  if (refs !== undefined && (!Array.isArray(refs) || refs.length > 64 || !refs.every(isOriginRef) || !isObject(r.origin) || r.origin.kind !== 'generated')) {
+    throw new Malformed('Invalid references for the generated origin')
+  }
+  const evidence = refs === undefined ? {} : { references: refs }
   if (r.kind === 'register') {
     need(isString(r.path), 'register needs a path')
-    return { kind: 'register', path: r.path as string, origin: origin(r.origin) }
+    return { kind: 'register', path: r.path as string, origin: origin(r.origin), ...evidence }
   }
   if (r.kind === 'move') {
     need(isString(r.from) && isString(r.to), 'move needs from and to')
@@ -40,7 +46,7 @@ function putRequest(r: Raw): PutRequest {
   need(r.kind === 'place' && isString(r.to), 'put is neither register, move nor place')
   const from = r.from
   need(isObject(from) && from.kind === 'file' && isString(from.path), 'place from the page takes a file path')
-  return { kind: 'place', from: { kind: 'file', path: (from as Raw).path as string }, to: r.to as string, origin: origin(r.origin) }
+  return { kind: 'place', from: { kind: 'file', path: (from as Raw).path as string }, to: r.to as string, origin: origin(r.origin), ...evidence }
 }
 
 function agentCall(verb: unknown, r: Raw): Call {

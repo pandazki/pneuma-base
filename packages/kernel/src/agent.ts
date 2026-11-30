@@ -1,3 +1,4 @@
+import { provenanceForPath, provenanceVersion, recoverProvenance } from './provenance.js'
 import { archive } from './archive.js'
 import { asksOf } from './asks.js'
 import { callableIn } from './blocks.js'
@@ -133,10 +134,14 @@ async function marked(store: Storage, hits: Hit[]): Promise<Hit[]> {
 
 async function inspect(req: InspectRequest, ctx: Context): Promise<InspectResult> {
   const store = storageOf(ctx.library.root)
+  const path = parseLibraryPath(ctx.library.root, req.target)
+  const candidates = path === null || regionOf(path) === 'kernel' ? [] : regionOf(path) === 'archive' ? [path] : [path, archivedPath(path)]
+  const pending = (await Promise.all(candidates.map(p => recoverProvenance(ctx, p)))).some(Boolean)
   const named = await namedBy(ctx, store, req.target, req.content !== undefined)
+  const version = named.file === null && named.place === undefined ? await provenanceVersion(ctx, req.target) : null
   const heard = await eachPlugin(ctx, (plugin, pctx) => plugin.onInspect?.(req, pctx))
   const request = named.file === null && named.place === undefined ? await requestNamed(ctx.library.root, req.target) : null
-  const result: InspectResult = { file: named.file, ...(named.place ? { place: named.place } : {}), sections: stamp(heard), problems: [...(named.problems ?? []), ...heard.problems], ...(request === null ? {} : { request }) }
+  const result: InspectResult = { file: named.file, ...(pending ? {provenancePending: true} : {}), ...(version ? {version, provenance: version.provenance} : {}), ...(named.file ? { provenance: await provenanceForPath(ctx, named.file.path, named.file.token, named.file.fingerprint) } : {}), ...(named.place ? { place: named.place } : {}), sections: stamp(heard), problems: [...(named.problems ?? []), ...heard.problems], ...(request === null ? {} : { request }) }
   if (req.content === undefined) return result
   return { ...result, content: named.file === null ? { kind: 'unavailable', path: null, reason: 'no-such-file' } : await contentOf(ctx, store, named.file, req.content.file, req.content.fetch === true) }
 }

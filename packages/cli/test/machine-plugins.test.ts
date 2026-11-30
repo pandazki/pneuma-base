@@ -103,6 +103,25 @@ describe('a plugin on this machine', () => {
     expect(sb.run(['plugin', 'uninstall', 'ledger', '--json']).json()).toMatchObject({ outcome: 'refused', reason: 'built-in' })
     expect(sb.run(['plugin', 'uninstall', 'nobody', '--json']).json()).toMatchObject({ outcome: 'refused', reason: 'not-on-machine' })
   })
+
+  it('installs optional launch adapters and independently pins, updates, and rolls back a default', () => {
+    const list = () => sb.run(['plugin', 'list', '--json']).json().data.plugins
+    expect(list()).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: 'codex-opener', version: '1.0.0', origin: 'built-in' }),
+      expect.objectContaining({ name: 'claude-code-opener', version: '1.0.0', origin: 'built-in' }),
+    ]))
+    expect(list()).not.toContainEqual(expect.objectContaining({ name: 'orca' }))
+    expect(install('orca').json()).toMatchObject({ outcome: 'done', data: { name: 'orca', version: '1.0.0' } })
+    expect(list()).toContainEqual(expect.objectContaining({ name: 'orca', origin: 'machine' }))
+    const newer = source({ 'index.js': "export default { contract: 2, name: 'codex-opener', version: '1.1.0', cognition: null, storage: [], statements: [], ownerCommands: [], provenance: [] }\n" })
+    const update = () => sb.run(['plugin', 'update', 'codex-opener', newer, '--json']).json()
+    expect(sb.run(['plugin', 'pin', 'codex-opener', '--json']).json()).toMatchObject({ outcome: 'done', data: { pinned: true, version: '1.0.0' } })
+    expect(update()).toMatchObject({ outcome: 'refused', reason: 'adapter-install-failed' })
+    expect(sb.run(['plugin', 'pin', 'codex-opener', '--clear', '--json']).json()).toMatchObject({ outcome: 'done', data: { pinned: false } })
+    expect(update()).toMatchObject({ outcome: 'done', data: { version: '1.1.0', replaced: '1.0.0' } })
+    expect(sb.run(['plugin', 'rollback', 'codex-opener', '--json']).json()).toMatchObject({ outcome: 'done', data: { version: '1.0.0' } })
+    expect(list()).toContainEqual(expect.objectContaining({ name: 'codex-opener', version: '1.0.0' }))
+  })
 })
 
 // ---- the UI's server ----

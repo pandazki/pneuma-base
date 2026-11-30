@@ -1,4 +1,6 @@
 // The plugin contract's shapes, which a plugin and the kernel exchange. ARCHITECTURE.md「动词」 and 「插件机制」.
+import type { WorkContext, WorkSubject } from './work-context.js'
+import type { OriginRef, Provenance, ProvenanceVersion } from './provenance.js'
 import type { IconName } from './icons.js'
 import type { Description, PluginStorage, StorageFailure, Written } from './storage.js'
 
@@ -6,6 +8,7 @@ import type { Description, PluginStorage, StorageFailure, Written } from './stor
 export type LibraryPath = string & { readonly __brand: 'LibraryPath' } // library-relative, '/'-separated
 export type Fingerprint = string & { readonly __brand: 'Fingerprint' } // sha256 of the content, hex
 export type PluginName = string & { readonly __brand: 'PluginName' }
+export type SyncObservation = { path: LibraryPath; token: string; fingerprint: Fingerprint }
 export type Instant = string & { readonly __brand: 'Instant' } // ISO 8601
 export type GrantId = string & { readonly __brand: 'GrantId' }
 
@@ -21,6 +24,7 @@ export type Session = {
   machine: string
   /** Null unless the id came from an agent product whose layout the kernel knows and the file is there. */
   transcript: Transcript | null
+  references?: OriginRef[]
 }
 
 /**
@@ -165,6 +169,8 @@ export interface PluginTools {
    * `registered`. With no such plugin the page is empty and `keeper` is null.
    */
   registered(opts?: { after?: string; limit?: number }): Promise<RegisteredPage & { keeper: PluginName | null }>
+  /** Available to the sync carrier during a transfer. Binds verified content to metadata-only registrations. */
+  recordSyncContent?(items: readonly SyncObservation[]): Promise<void>
   /** What its probes last found of the item at `path` on this machine, one per probe that has run; nothing runs for this. */
   probed(path: LibraryPath): Promise<Probed[]>
   /**
@@ -212,8 +218,8 @@ export type PlaceSource = { kind: 'file'; path: string } | { kind: 'directory'; 
  * somebody says replaces it.
  */
 export type PutRequest =
-  | { kind: 'register'; path: string; origin: Origin<string>; note?: string | null; observed?: true }
-  | { kind: 'place'; from: PlaceSource; to: string; origin: Origin<string>; note?: string | null }
+  | { kind: 'register'; path: string; origin: Origin<string>; references?: OriginRef[]; note?: string | null; observed?: true }
+  | { kind: 'place'; from: PlaceSource; to: string; origin: Origin<string>; references?: OriginRef[]; note?: string | null }
   | { kind: 'move'; from: string; to: string }
 
 /**
@@ -243,7 +249,7 @@ export type ThingNow = { token: string; kind: ItemKind; size: number | null; fil
  * fingerprints it in the same pass); a register or a move reads no content and gives null, and the
  * item is known by `now.token` until something asks for its content.
  */
-export type AcceptedPut =
+export type AcceptedPut = { references?: OriginRef[] } & (
   | { kind: 'register'; path: LibraryPath; fingerprint: Fingerprint | null; now: ThingNow; origin: Origin; note: string | null; observed?: true }
   | {
       kind: 'place'
@@ -264,6 +270,7 @@ export type AcceptedPut =
    * A plugin registers the ones it does not know and leaves the ones it knows as they are.
    */
   | { kind: 'register-files'; path: LibraryPath; files: { path: LibraryPath; now: ThingNow }[]; origin: Origin; note: string | null; observed?: true }
+)
 
 /**
  * What `revise` receives: a place onto a path whose content is to be replaced. `token` is the state of
@@ -348,7 +355,7 @@ export type Content =
  * what the target names. `content` is there only when the request asked for it; `request`, when the
  * target is a request's id.
  */
-export type InspectResult = { file: FileFacts | null; place?: PlaceFacts; sections: Section[]; problems: PluginProblem[]; content?: Content; request?: OwnerRequest }
+export type InspectResult = { provenance?: Provenance; provenancePending?: true; version?: ProvenanceVersion; file: FileFacts | null; place?: PlaceFacts; sections: Section[]; problems: PluginProblem[]; content?: Content; request?: OwnerRequest }
 
 export type SayRequest = { kind: string; about: string | null; text: string | null; args: Record<string, string[]> }
 export type SayResult =
@@ -593,6 +600,22 @@ export type OwnerActDone = { kind: FeedAct; object: string | null }
 export type CognitionSection = { title: string; text: string }
 export type StorageDecl = { dir: string; kind: 'body' | 'cache' } // relative to the plugin's own directory
 
+export type ProvenanceArg = string | { readonly slot: 'native-id' | 'prompt'; readonly prefix?: string }
+
+export type ProvenanceOpenRule = {
+  readonly schema: 1
+  readonly namespace: string
+  readonly target: string
+  readonly label: string
+  readonly operation: 'open' | 'resume-exact'
+  readonly idFormat: 'uuid' | 'token'
+  readonly launch:
+    | { readonly kind: 'desktop'; readonly client: 'codex' | 'claude-code' }
+    | { readonly kind: 'orca'; readonly agent: 'codex' | 'claude' }
+    | { readonly kind: 'cli'; readonly program: string; readonly args: readonly ProvenanceArg[]; readonly start?: readonly ProvenanceArg[] }
+    | { readonly kind: 'url'; readonly bundle: string; readonly prefix: string; readonly scopeQuery?: string }
+}
+
 /** An object with only a contract, a name and empty lists is a valid plugin. */
 export interface Plugin {
   /** The plugin contract it is written against: the sdk's `CONTRACT` (2), the only one the kernel runs. */
@@ -607,6 +630,7 @@ export interface Plugin {
   /** What it brings, said whole, shown on demand beside its title. */
   readonly about?: string
   readonly cognition: CognitionSection | null
+  readonly provenance?: readonly ProvenanceOpenRule[]
   /**
    * With `revise`: whether it holds every replaced content (`every`) or only some (`some`, the
    * default), such as only what an agent declared. The description's same-name rule follows (K6).
@@ -624,6 +648,8 @@ export interface Plugin {
   readonly onFind?: (req: FindRequest, ctx: PluginContext) => Promise<PluginFindAnswer>
   /** What it knows about paths that others found and it did not: each hit is about one of `paths`. */
   readonly onFound?: (paths: readonly LibraryPath[], req: FindRequest, ctx: PluginContext) => Promise<PluginHit[]>
+  /** Selected item or scene evidence held by this library plugin. */
+  readonly onWorkContext?: (subject: WorkSubject, ctx: PluginContext) => Promise<WorkContext | null>
   readonly onInspect?: (req: InspectRequest, ctx: PluginContext) => Promise<PluginSection[]>
   readonly onSay?: (req: SayRequest, ctx: PluginContext) => Promise<SayAnswer>
   readonly onCheck?: (req: CheckRequest, ctx: PluginContext) => Promise<PluginSection[]>
@@ -792,7 +818,7 @@ export type ActorMark = { kind: 'agent' | 'owner'; name: string; grant?: string 
  * the library is kept; the page shows its last part, the whole in its tooltip, a way to copy it, and
  * in the Mac app a way to show it in Finder. The text form prints the whole path.
  */
-export type Cell = { text: string; mono?: boolean; muted?: boolean; tag?: Tag; link?: Link; at?: Instant; icon?: IconName; href?: string; copy?: true; actor?: ActorMark; normal?: true; reopen?: Reopen; local?: true }
+export type Cell = { text: string; mono?: boolean; muted?: boolean; tag?: Tag; link?: Link; at?: Instant; icon?: IconName; href?: string; copy?: true; actor?: ActorMark; normal?: true; reopen?: Reopen; sessionSource?: string; local?: true }
 
 /**
  * How the Mac app opens a scene's conversation again on this machine, the first way it can: `url`,
@@ -979,7 +1005,7 @@ export type FeedRow = {
  * rows, which are then empty, such as a day's scenes; one level deep. `day`: the heading is a day, so
  * the moments under it are clock times.
  */
-export type FeedGroup = { title: string; count: number | null; link?: Link; rows: FeedRow[]; reopen?: Reopen; groups?: FeedGroup[]; day?: true }
+export type FeedGroup = { title: string; count: number | null; link?: Link; rows: FeedRow[]; reopen?: Reopen; sessionSource?: string; groups?: FeedGroup[]; day?: true }
 /**
  * One row of a list: its cell, a grey `note` under it, and its actions. `about`: what the row is, said
  * whole, shown on demand beside the cell, as a section's. `toggle`: the row is a setting that is on or

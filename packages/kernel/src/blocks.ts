@@ -101,7 +101,7 @@ const actorMark = shape({ kind: oneOf('agent', 'owner'), name: string, 'grant?':
 const who: Check = (v, at) => (typeof v === 'string' ? null : actorMark(v, at))
 const truth: Check = (v, at) => (v === true ? null : tr`${at} 只能为 true`)
 const reopen = shape({ url: nullable(string), run: nullable(shape({ command: string, cwd: string })), reveal: string })
-const cell = shape({ text: string, 'mono?': boolean, 'muted?': boolean, 'tag?': tag, 'link?': link, 'at?': string, 'icon?': string, 'href?': string, 'copy?': boolean, 'actor?': actorMark, 'normal?': truth, 'reopen?': reopen, 'local?': truth })
+const cell = shape({ text: string, 'mono?': boolean, 'muted?': boolean, 'tag?': tag, 'link?': link, 'at?': string, 'icon?': string, 'href?': string, 'copy?': boolean, 'actor?': actorMark, 'normal?': truth, 'reopen?': reopen, 'sessionSource?': string, 'local?': truth })
 const paging = shape({ first: number, shown: number, total: number, 'atLeast?': boolean, prev: nullable(link), next: nullable(link) })
 
 const call: Check = (v, at) => {
@@ -133,7 +133,7 @@ const feedRow = both(
   shape({ key: string, at: string, actor: who, text: string, meta: listOf(cell), 'whose?': oneOf('agent', 'owner', 'approved', 'observed'), 'action?': action, 'settled?': string, link: nullable(link), 'act?': oneOf(...FEED_ACTS), 'path?': string, 'name?': string, 'note?': string }),
   (v, at) => ((v as Raw).action !== undefined && (v as Raw).settled !== undefined ? tr`${at} 不能同时有 action 和 settled` : null),
 )
-const feedGroup: Check = (v, at) => shape({ title: string, count: nullable(number), 'link?': link, rows: listOf(feedRow), 'reopen?': reopen, 'groups?': listOf(feedGroup), 'day?': truth })(v, at)
+const feedGroup: Check = (v, at) => shape({ title: string, count: nullable(number), 'link?': link, rows: listOf(feedRow), 'reopen?': reopen, 'sessionSource?': string, 'groups?': listOf(feedGroup), 'day?': truth })(v, at)
 const rowPlace = shape({ path: string, kind: oneOf('file', 'bundle', 'open', 'closed'), token: nullable(string), 'elsewhere?': truth })
 const treeNode: Check = (v, at) => shape({ value: string, label: string, count: nullable(number), children: listOf(treeNode) })(v, at)
 const ask = both(

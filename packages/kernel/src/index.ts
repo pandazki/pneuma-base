@@ -1,4 +1,5 @@
 export * from '@pneuma-base/sdk'
+export { provenanceForPath, recordedProvenanceForPath, provenanceVersion, provenanceHistoryForPath } from './provenance.js'
 export { actWords, PLUGIN_ACTS } from './acts.js'
 export { agentFace } from './agent.js'
 export { CONTENT_LIMIT, libraryFile, outsideFile } from './content.js'
@@ -29,4 +30,6 @@ export { dropEndpoint, endpointOf, guideUrl, PREFERRED_PORT, recordEndpoint, sen
 export { guideText } from './guide.js'
 export { pairingAnswer, requestPairing, type PairRequest, type PairRequested } from './pairing.js'
 export { sizeText } from './view-parts.js'
+export { launchOptions, dispatchLaunch, setLaunchDefault, type LaunchIntent, type LaunchContext, type LaunchOption, type LaunchReceipt } from './session-launch.js'
+export { isLaunchOnlyPlugin } from './launch-adapters.js'
 export { serveProbes, stopProbes } from './probes.js'

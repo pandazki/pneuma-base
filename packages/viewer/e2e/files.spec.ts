@@ -167,7 +167,7 @@ test('the context menu: the library’s archive, move and rename in place; a tim
   await page.goto(`${url}#view=files&view.dir=inbox`)
   await row(/a-report\.pdf/).click({ button: 'right' })
   const menu = page.getByRole('menu', { name: '所选文件' })
-  await expect(menu.getByRole('menuitem')).toHaveText(['快速查看空格', '复制路径', '归档', '移动…', '重命名'])
+  await expect(menu.getByRole('menuitem')).toHaveText(['快速查看空格', '复制路径', '用选中的 1 个条目新建会话…', '归档', '移动…', '重命名'])
   await menu.getByRole('menuitem', { name: '归档' }).click()
   await expect(row(/a-report\.pdf/)).toHaveCount(0)
   expect(pb.run(['--library', lib, 'inspect', '_archive/inbox/a-report.pdf']).stdout).toContain('a-report.pdf')
@@ -191,7 +191,7 @@ test('the context menu: the library’s archive, move and rename in place; a tim
   await expect(row(/c-picture\.png/)).toBeVisible()
   await row(/notes\.md/).click({ modifiers: ['Meta'] })
   await row(/notes\.md/).click({ button: 'right' })
-  await expect(menu.getByRole('menuitem')).toHaveText(['快速查看空格', '复制路径', '归档'])
+  await expect(menu.getByRole('menuitem')).toHaveText(['快速查看空格', '复制路径', '用选中的 2 个条目新建会话…', '归档'])
   await page.keyboard.press('Escape')
 
   // 移动… asks where from the library's folders, starting from where it is: its folder chosen, its name kept.
@@ -201,4 +201,52 @@ test('the context menu: the library’s archive, move and rename in place; a tim
   const move = page.getByRole('dialog')
   await expect(move.getByRole('tree', { name: '新路径' }).getByRole('treeitem', { name: 'inbox', selected: true })).toBeVisible()
   await expect(move.getByRole('textbox', { name: '名称' })).toHaveValue('c-picture.png')
+})
+
+test('selected files start one session with the selected paths', async ({ page, pb }) => {
+  const { url } = await library(pb)
+  const calls: { command: string; args: { flags: Record<string, string[]> } }[] = []
+  await page.route('**/api/call', async (route) => {
+    const body = route.request().postDataJSON() as { call: { command?: string; args: { flags: Record<string, string[]> } } }
+    if (!body.call.command?.startsWith('session ')) return route.continue()
+    calls.push({ command: body.call.command, args: body.call.args })
+    const data = { options: [{ id: 'test-client', label: 'Test client', available: true }], preferred: 'test-client' }
+    await route.fulfill({ json: { tone: 'good', text: 'Handed off', result: { outcome: 'done', text: 'Handed off', data, problems: [] } } })
+  })
+  await page.goto(`${url}#view=files&view.dir=inbox`)
+  const main = page.getByRole('main')
+  await main.getByRole('row', { name: /a-report\.pdf/ }).click()
+  await main.getByRole('row', { name: /b-notes\.md/ }).click({ modifiers: ['Meta'] })
+  await main.getByRole('row', { name: /b-notes\.md/ }).click({ button: 'right' })
+  await page.getByText(/Start new session with 2 items|用选中的 2 个条目新建会话/).click()
+  const dialog = page.getByRole('dialog', { name: /Start new session|新建会话/ })
+  await expect(dialog.getByRole('combobox')).toHaveValue('test-client')
+  await dialog.getByRole('button', { name: /Start session|开始会话/ }).click()
+  await expect(dialog.getByRole('status')).toHaveText('Handed off')
+  const starts = calls.filter((call) => call.command === 'session new')
+  expect(starts).toHaveLength(1)
+  expect(starts[0]?.args.flags.paths).toEqual(['inbox/a-report.pdf', 'inbox/b-notes.md'])
+  expect(starts[0]?.args.flags.request).toHaveLength(1)
+})
+
+test('missing external work leaves the file open; optional clients install on this machine', async ({ page, pb }) => {
+  const { url, lib } = await library(pb)
+  pb.run(['--library', lib, '--as', 'designer', 'put', '-', '--to', 'art.md', '--generated', '--origin-ref', JSON.stringify({ namespace: 'drawing/job', id: 'missing-job' })], { input: '# Art' })
+  await page.goto(`${url}#view=files`)
+  await page.getByRole('main').getByRole('row', { name: /art\.md/ }).click()
+  const detail = page.getByRole('complementary')
+  await detail.getByRole('button', { name: '恢复会话', exact: true }).first().click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('status')).toContainText('无法打开会话')
+  await dialog.getByRole('button', { name: '带着来源材料新建会话…' }).click()
+  await expect(dialog.getByRole('heading')).toHaveText('在新会话中重建')
+  await dialog.getByRole('button', { name: '关闭' }).click()
+  await expect(detail.getByRole('heading', { name: 'art.md' })).toBeVisible()
+
+  await page.goto(`${url}#view=settings`)
+  await page.getByRole('button', { name: '默认会话客户端…' }).click()
+  await page.getByRole('button', { name: '安装 Cursor 集成' }).click()
+  await expect(page.getByRole('button', { name: '安装 Cursor 集成' })).toHaveCount(0)
+  const installed = JSON.parse(pb.run(['plugin', 'list', '--json']).stdout)
+  expect(installed.data.plugins.map((row: { name: string }) => row.name)).toEqual(expect.arrayContaining(['cursor', 'claude-code-opener', 'codex-opener']))
 })

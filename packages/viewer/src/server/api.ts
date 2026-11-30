@@ -6,6 +6,7 @@ import {
   changeStamp,
   identifySession,
   initLibrary,
+  isLaunchOnlyPlugin,
   listenTo,
   outsideFile,
   serveProbes,
@@ -54,7 +55,7 @@ function ownerContext(library: Library, served: Served, pass?: Pass): Context {
   return pass === undefined ? ctx : { ...ctx, pass }
 }
 
-const available = (table: PluginTable) => [...table.values()].map((p) => ({ name: p.name, title: p.cognition?.title ?? null }))
+const available = (table: PluginTable) => [...table.values()].filter((plugin) => !isLaunchOnlyPlugin(plugin)).map((p) => ({ name: p.name, title: p.cognition?.title ?? null }))
 
 export async function state(served: Served): Promise<Reply> {
   const table = await tableOf(served)

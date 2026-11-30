@@ -1,6 +1,7 @@
 // The kernel's helpers on a plugin's context, `PluginContext.tools`, bound to the operation's library:
 // storage in its own words, at the places a plugin's records point, through the one door.
-import { type Context, type LibraryPath, type Pass, type Place, type PlaceReader, type PlaceStore, type PluginName, type PluginStorage, type PluginTools, type WriteSource } from '@pneuma-base/sdk'
+import type { Context, LibraryPath, Pass, Place, PlaceReader, PlaceStore, PluginName, PluginStorage, PluginTools, SyncObservation, WriteSource } from '@pneuma-base/sdk'
+import { recordSyncContent } from './provenance.js'
 import { registerPage } from './backfill.js'
 import { changesWithin } from './changes.js'
 import { archivedPath, originalPath, parseLibraryPath, regionOf } from './paths.js'
@@ -92,9 +93,13 @@ function pluginStorage(store: Storage, name: PluginName, places: readonly string
     changed: (mark) => changesWithin(store, mark),
     own: placeStore(store.own(name), name),
     records: store.records(name),
-    recordPlaces: async () => [REQUESTS, ...places],
-    recordPlace: (place) => ({ own: reader(placeStore(store.own(place), name)), facts: { since: store.records(place).since } }),
+    recordPlaces: async () => [REQUESTS, 'provenance', ...places],
+    recordPlace(place) {
+      if (place === 'kernel') throw new Error('The kernel journal is private')
+      return { own: reader(placeStore(store.own(place), name)), facts: { since: store.records(place).since } }
+    },
     carry(place) {
+      if (place === 'kernel' || place === 'provenance' && name !== 'sync') throw new Error('Only sync may carry public provenance')
       const own = placeStore(store.own(place), name)
       return {
         copy: (at, from, expect) => own.write(at, { path: from }, expect),
@@ -135,6 +140,7 @@ export function pluginTools(ctx: Context, name: PluginName, heard?: StorageHeard
       return agentFace.put(req, ctx)
     },
     registered: (opts = {}) => registerPage(ctx, opts),
+    ...(name === 'sync' ? { recordSyncContent: (items: readonly SyncObservation[]) => recordSyncContent(ctx, items) } : {}),
     storage: loggedStorage(pluginStorage(store, name, ctx.library.config.plugins, heard), name),
   }
 }

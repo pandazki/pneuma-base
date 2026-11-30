@@ -1,6 +1,7 @@
 // The item panel: one item of the library, or a directory that is no item (open, nobody looked into,
 // or ignored), as storage says it is now, with what each plugin knows about it.
 import { posix } from 'node:path'
+import { provenanceForPath } from './provenance.js'
 import { fileFacts, ignoreRuleOf } from './agent.js'
 import { callableIn, checkBlocks, type Callable } from './blocks.js'
 import { pluginTitle } from './claims.js'
@@ -171,9 +172,13 @@ async function itemSections(ctx: Context, facts: FileFacts, bundle: LibraryPath 
   const [glanced] = await storageOf(ctx.library.root).glance([facts.path], ['macos'])
   const facets = glanced !== undefined && isDescribed(glanced) ? glanced.facets : undefined
   const told = facetFields(facets, facts.modifiedAt)
+  const origin = bundle === null ? await provenanceForPath(ctx, facts.path, facts.token) : null
   const record: Block = {
     kind: 'fields',
     fields: [
+      ...(origin ? [{ label: tr`来源`, value: origin.kind === 'agent-generated'
+        ? { text: origin.actor.kind === 'agent' ? origin.actor.name : tr`Agent 生成`, sessionSource: 'path:' + facts.path }
+        : { text: origin.kind === 'user-uploaded' ? tr`用户上传` : tr`来源待考` } }] : []),
       ...(bundle !== null ? [{ label: tr`位置`, value: { text: bundle, mono: true, icon: 'package' as const, link: itemLink(bundle) } }] : []),
       { label: tr`类型`, value: { text: facts.kind === 'bundle' ? tr`条目（带标记的目录）` : tr`普通文件` } },
       ...(facts.size !== null ? [{ label: tr`大小`, value: { text: sizeText(facts.size) } }] : []),

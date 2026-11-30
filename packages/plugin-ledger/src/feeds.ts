@@ -1,14 +1,14 @@
 // The ledger's pages that tell what happened, each a feed of facts read from the log a page at a
 // time: the home page's part (since the owner last looked, and what needs looking at), the activity
 // page, the scenes and one scene.
-import { actWords, FIRST_WORDS, pageAt, pagingOf, PAGE_ROWS, PLUGIN_ACTS, shortDir, type Action, type Block, type Cell, type FeedGroup, type FeedRow, type Grant, type Instant, type LibraryPath, type Reopen, type Stat, type ViewAnswer } from '@pneuma-base/kernel'
-import { reopenFor, type Conversation } from './conversation.js'
+import { actWords, FIRST_WORDS, pageAt, pagingOf, PAGE_ROWS, PLUGIN_ACTS, shortDir, type Action, type Block, type Cell, type FeedGroup, type FeedRow, type Grant, type Instant, type LibraryPath, type Stat, type ViewAnswer } from '@pneuma-base/kernel'
+import type { Conversation } from './conversation.js'
 import { isAct, type Fact, type FactActor, type SceneId } from './facts.js'
 import { archived, type SceneRow } from './model.js'
 import { counters, lookupOf } from './queries.js'
 import type { Records } from './rows.js'
 import { statusCounts } from './status-page.js'
-import { ACTIVITY_VIEW, actorMark, grantCell, itemLink, ME, SCENE_VIEW, SCENES_VIEW, sceneCell, sceneTask, sceneLink, STATUS_VIEW, WHO_OPTIONS } from './ui.js'
+import { ACTIVITY_VIEW, actorMark, grantCell, itemLink, ME, SCENE_VIEW, SCENES_VIEW, sceneCell, sceneSource, sceneTask, sceneLink, STATUS_VIEW, WHO_OPTIONS } from './ui.js'
 import { actorNames, factLine, shortScene, when, whereConversation, type Lookup, type StatusList } from './views.js'
 import { actNow, commandNow, objectNow, saidKind } from './words.js'
 import { tr } from './tr.js'
@@ -148,9 +148,7 @@ function sceneGroups(lookup: Lookup, acts: readonly Fact[], grants: readonly Gra
       else groups.push({ title: '', count: null, rows: [row] })
       continue
     }
-    const again = lookup.scenes.get(scene)
-    const reopen = again === undefined ? null : reopenFor(again)
-    groups.push({ title: sceneTitle(lookup, scene), count: members.length, link: sceneLink(scene), rows: members.map((f) => factRow(lookup, f, grants, false)), ...(reopen === null ? {} : { reopen }) })
+    groups.push({ title: sceneTitle(lookup, scene), count: members.length, link: sceneLink(scene), rows: members.map((f) => factRow(lookup, f, grants, false)), ...sceneSource(lookup.scenes.get(scene)) })
   }
   return groups
 }
@@ -274,7 +272,7 @@ export async function scenesAnswer(records: Read, params: Record<string, string>
     const others = actorNames(scene.actors.filter((a) => a !== lead && a.name !== lead.name), ME)
     const touched = scene.touched - scene.puts
     const meta: Cell[] = [
-      { text: scene.puts > 0 ? tr`添加 ${scene.puts} 个条目` : touched > 0 ? tr`修改 ${touched} 个条目` : tr`无新增条目`, muted: true },
+      { text: scene.puts > 0 ? tr`添加 ${scene.puts} 个条目` : touched > 0 ? tr`修改 ${touched} 个条目` : tr`无新增条目`, muted: true, ...sceneSource(scene) },
       ...(others ? [{ text: tr`另有 ${others}`, muted: true }] : []),
     ]
     return { key: scene.id, at: scene.first, actor: actorMark(lead, grants), text: sceneTask(scene) ?? tr`场景 ${shortScene(scene.id)}`, meta, link: sceneLink(scene.id) }
@@ -300,9 +298,9 @@ function durationText(ms: number): string {
 const CONVERSATION_TONE = { here: 'neutral', gone: 'warn', elsewhere: 'neutral' } as const
 
 /** The conversation's file, to copy, with whether it is here; the command that resumes it, only when it is. */
-function conversationFields(c: Conversation | null, reopen: Reopen | null): { label: string; value: Cell }[] {
+function conversationFields(c: Conversation | null): { label: string; value: Cell }[] {
   if (c === null) return []
-  const file = { label: tr`对话`, value: { text: c.path, mono: true, copy: true as const, tag: { text: whereConversation(c), tone: CONVERSATION_TONE[c.status] }, ...(reopen === null ? {} : { reopen }) } }
+  const file = { label: tr`对话`, value: { text: c.path, mono: true, copy: true as const, tag: { text: whereConversation(c), tone: CONVERSATION_TONE[c.status] } } }
   return c.status === 'here' && c.resume ? [file, { label: tr`继续对话`, value: { text: c.resume, mono: true, copy: true } }] : [file]
 }
 
@@ -330,7 +328,7 @@ export async function sceneAnswer(records: Read, scene: SceneRow, conversation: 
   const paging = pagingOf({ view: SCENE_VIEW, params: { ...params, scene: scene.id }, rows: size, shown: facts.length, next: page.more?.after ?? null, total: count, target: 'panel' })
   // The page is the scene: its rows need no heading of their own.
   const feed: Block = { kind: 'feed', groups: [{ title: '', count: null, rows: facts.map((f) => factRow(lookup, f, grants, false)) }], empty: tr`本次会话暂无活动`, page: paging }
-  const talk = conversationFields(conversation, reopenFor(scene))
+  const talk = conversationFields(conversation)
   const record: Block = {
     kind: 'section',
     title: tr`记录`,
@@ -344,12 +342,12 @@ export async function sceneAnswer(records: Read, scene: SceneRow, conversation: 
         fields: [
           { label: tr`执行者`, value: { text: actorNames(scene.actors, ME) } },
           ...(scene.cwds.length > 0 ? [{ label: tr`位置`, value: { text: scene.cwds.map((d) => shortDir(d, 36)).join(tr`、`), mono: true, muted: true } }] : []),
-          { label: tr`场景编号`, value: { text: scene.id, mono: true, muted: true } },
+          { label: tr`场景编号`, value: { text: scene.id, mono: true, muted: true, ...sceneSource(scene) } },
         ],
       },
     ],
   }
-  return { title: sceneTask(scene) ?? tr`场景 ${shortScene(scene.id)}`, subtitle: `${actorNames(scene.actors, ME)} · ${when(scene.first)}`, blocks: [...figures, ...(talk.length > 0 ? [{ kind: 'fields' as const, fields: talk }] : []), feed, record] }
+  return { title: sceneTask(scene) ?? tr`场景 ${shortScene(scene.id)}`, subtitle: `${actorNames(scene.actors, ME)} · ${when(scene.first)}`, blocks: [{ kind: 'fields', fields: [{ label: tr`场景`, value: { text: scene.id, ...sceneSource(scene) } }] }, ...figures, ...(talk.length > 0 ? [{ kind: 'fields' as const, fields: talk }] : []), feed, record] }
 }
 
 /** The answer when no single scene has the id or prefix asked for. */

@@ -816,7 +816,7 @@ env -u CLAUDECODE -u CLAUDE_CODE_SESSION_ID -u CODEX_THREAD_ID -u ANTIGRAVITY_CO
 | `changed(mark)`，异步 | `{ places, mark, within }` | 从插件存下的上一个 `mark` 起内容里变了什么。`places` 是变了的位置（一个位置可以代表它的目录），可以在任意深处；`within` 是它们所在的带标记的目录，这个条目本身算变了。`places` 为 `null` 是存储说不出，插件要用 `lookRows` 把记过的每个位置都比一遍：`mark` 是 `null`（还没有过）、一次变了的超过 10000 个位置、或没有常驻的进程（界面的服务）在听这个资料库时，都是这样。存下新的 `mark`，下次接着问；它只对这个资料库有用 |
 | `own` | 上面 `glance` 到 `remove` 这九个 | 插件记录处里事实以外的地方：历史副本、配置这类内容，位置相对 `.pneuma-base/<插件名>/`。还没写过时根是一个空目录；第一次写就建立它。这里没有噪音，`hold` 管不到，`changed` 从不报告；放事实的 `facts` 不在其中，答 `outside` |
 | `records` | 见下 | 插件的记录处：只追加的事实，和从事实推出的行 |
-| `recordPlaces()`，异步 | 名字的列表 | 内核在这个资料库里认得的记录处：内核自己的 `requests`，和这个资料库启用的每个插件的 |
+| `recordPlaces()`，异步 | 名字的列表 | 包含内核的 `requests`、`provenance` 和资料库启用的插件记录处。同步插件执行同步时，可用 `tools.recordSyncContent` 把已核对的内容指纹绑定到先前只登记过的条目版本。 |
 | `recordPlace(名字)` | `{ own, facts }` | 读另一个记录处：`facts` 只有 `since`（同下），`own` 是它事实以外的地方，只有不改东西的那几个：`glance`、`overview`、`look`、`lookRows`、`content`、`read`。名字可以不在 `recordPlaces()` 里，比如别的机器上启用的插件写的。插件只写自己的记录处（检查：`writes`） |
 | `carry(名字)` | `{ copy, remove, facts }` | 只给把整个资料库带到别处的插件用（比如同步）：按字节写一个记录处要同步的部分。`copy(位置, 库外的路径, 预期)` 把资料库外的文件或目录复制到那个位置上，`remove(位置, 预期)` 拿掉；`facts(名字, 库外的路径)` 把别处写下的一个事实文件整个放进它的事实里，名字写成 `<YYYY-MM-DD>/<名字>.jsonl`，答 `{ carried }`，那里已经有这个名字时什么都不改、答 `false`，所以带两次和带一次一样。它不能追加事实、写行，也不能改已有的事实文件 |
 
@@ -1568,3 +1568,37 @@ pneuma-base plugin uninstall marks
 | 符合性检查 | `loads` 要 `contract` 是 `CONTRACT`。新增 `bounded`，排在 `writes` 之后，和 `catchup`，排在 `cache` 之后（第 7 节） |
 
 一个条目靠不透明的状态令牌认，比较交给存储；带标记的目录的令牌只说它自己这一层（4.2「一个条目，插件能指望什么」）。
+
+## 给来源添加打开方式
+
+Claude Code 和 Codex 的打开规则随主程序提供。Orca 和 Cursor 在本机选装。一个社区插件可声明多个 `Plugin.provenance` 规则。每个规则说明它能打开哪种来源、完整 ID 的格式和传给客户端的参数。宿主按本机偏好、可用程序和这一次的选择决定打开方式。下面是一条支持任务 ID 的规则。
+
+```ts
+import type { ProvenanceOpenRule } from '@pneuma-base/sdk'
+
+export const rule: ProvenanceOpenRule = {
+  schema: 1,
+  namespace: 'drawing/job',
+  target: 'studio',
+  label: 'Drawing Studio',
+  operation: 'resume-exact',
+  idFormat: 'token',
+  launch: {
+    kind: 'cli',
+    program: 'drawing-studio',
+    args: ['resume', { slot: 'native-id' }],
+    start: ['new', '--', { slot: 'prompt' }],
+  },
+}
+```
+
+将规则放入插件的 `provenance: [rule]`，沿用插件自己的 `name`、`version` 和 `contract`。安装到本机就可以打开匹配的来源。资料库里的插件若持有决定、任务或历史副本，可通过 `onWorkContext(subject, ctx)` 提供所选条目、修订或场景的证据。宿主在交接前核对存留文件的内容指纹。
+
+| 所有者命令 | 用途 |
+| --- | --- |
+| `plugin install orca`、`plugin install cursor` | 安装选配客户端的打开规则 |
+| `plugin update <插件> <发布目录>` | 校验并切换到本地发布目录中的版本 |
+| `plugin pin <插件>`、`plugin pin <插件> --clear` | 固定或解除固定当前版本 |
+| `plugin rollback <插件>` | 切换到上次使用的版本 |
+
+每次客户端更新，可用一次性工作区回放精确 ID、缺失 ID、新会话提示和结果未知这几个用例，再发布新版本的规则。规则的版本与资料库中的来源格式独立。

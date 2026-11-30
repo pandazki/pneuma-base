@@ -1,3 +1,4 @@
+import { prepareMovedProvenance, recoverProvenance } from './provenance.js'
 import { posix } from 'node:path'
 import { mayWrite } from './access.js'
 import { ARCHIVE_DIR, archivedPath, originalPath, parseLibraryPath, regionOf, withSuffix } from './paths.js'
@@ -32,6 +33,8 @@ export async function archive(req: ArchiveRequest, ctx: Context): Promise<Archiv
   if (original === null) return refused('outside-library')
   if (!mayWrite(ctx, original)) return refused('outside-grant')
   const inArchive = archivedPath(original)
+  await recoverProvenance(ctx, original)
+  await recoverProvenance(ctx, inArchive)
   const bundle = (await enclosingBundle(store, original)) ?? (await enclosingBundle(store, inArchive))
   if (bundle !== null) return refused('inside-bundle', bundle)
 
@@ -59,8 +62,13 @@ export async function archive(req: ArchiveRequest, ctx: Context): Promise<Archiv
       const held = await store.hold([from, to], HOLD_MS)
       if (isFailure(held)) return refused('busy')
       hold = held.hold
+      const prepared = await prepareMovedProvenance(ctx, from, to, source.kind === 'bundle' ? 'bundle' : 'file')
       const moved = await store.move(from, to, { from: source.entry?.token ?? '', to: slot.expect }, { hold })
-      if (isFailure(moved)) return refused(moved.reason === 'noise' ? 'ignored' : moved.reason === 'refused' && action === 'move-out' ? 'original-path-taken' : 'busy')
+      if (isFailure(moved)) {
+        await prepared.cancel()
+        return refused(moved.reason === 'noise' ? 'ignored' : moved.reason === 'refused' && action === 'move-out' ? 'original-path-taken' : 'busy')
+      }
+      await prepared.finish(moved.entry.token ?? '')
       await store.release(hold)
       hold = null
       if (action === 'move-out') await dropEmptyParents(store, from)

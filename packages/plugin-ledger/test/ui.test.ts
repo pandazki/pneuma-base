@@ -234,9 +234,10 @@ describe('the scenes page', () => {
 
     const r = shown(await show('ledger.scene', { scene: 'sess-a' }))
     expect(r.title).toBe('给小店选支付服务')
-    expect(r.blocks.map((b) => (b.kind === 'section' ? `section:${b.title}` : b.kind))).toEqual(['stats', 'feed', 'section:记录'])
+    expect(r.blocks.map((b) => (b.kind === 'section' ? `section:${b.title}` : b.kind))).toEqual(['fields', 'stats', 'feed', 'section:记录'])
     // Under a minute long says nothing: the figures that are not nothing.
-    expect(r.blocks[0]).toEqual({
+    expect(r.blocks[0]).toMatchObject({ kind: 'fields', fields: [{ value: { sessionSource: 'scene:sess-a' } }] })
+    expect(r.blocks[1]).toEqual({
       kind: 'stats',
       stats: [
         { label: '添加', value: '4', note: '导入 2 个，生成 2 个' },

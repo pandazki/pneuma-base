@@ -20,3 +20,5 @@ description: 持久化资料库和制品库（Pneuma Base）。本次任务要�
 ```
 
 不覆盖或删除资料库中已有的条目，不再使用的条目用 `archive` 归档。密钥和凭证不添加到资料库。
+
+生成或修订条目时，如果原工具提供准确的工作 ID，可在 `put --generated` 上追加 `--origin-ref '{"namespace":"drawing/job","id":"实际工作 ID"}'`。使用工具给出的 ID；不知道就省略。用 `inspect <库内路径> --json` 读取来源，或用 `inspect <pv-开头的创建记录 ID>` 查询当时的版本。

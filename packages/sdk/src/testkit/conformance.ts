@@ -448,6 +448,13 @@ async function removeIt(owner: (args: string[]) => Promise<any>, name: string, f
   return r
 }
 
+/** An item mutation also appends a kernel provenance fact. Existing facts and files in the journal stay protected. */
+function addedByProvenance(change: Change, step: Step): boolean {
+  if (!step.touches.length || change.change !== 'added') return false
+  const dirs = ['.pneuma-base/kernel', '.pneuma-base/kernel/provenance-stage', '.pneuma-base/kernel/pending-provenance', '.pneuma-base/provenance', '.pneuma-base/provenance/facts']
+  return dirs.includes(change.path) || /^\.pneuma-base\/provenance\/facts\/\d{4}-\d{2}-\d{2}(?:\/\d+-[a-z0-9]+-\d+\.jsonl)?$/.test(change.path)
+}
+
 /** Runs each step, then judges what it changed: only the paths its verb changes, and new files under the plugin's own directory. */
 async function runSteps(
   root: string,
@@ -468,7 +475,7 @@ async function runSteps(
         const rel = c.path === own ? '.' : c.path.slice(own.length + 1)
         if (c.change === 'added' || rel === '.' || step.dropsOwn || rewritable.some((r) => within(rel, r))) continue
         fail('writes', `${step.what}时，插件自身目录中已有的 ${c.path} ${WORD[c.change]}`)
-      } else if (!step.touches.some((t) => within(c.path, t) || t.startsWith(`${c.path}/`))) {
+      } else if (!addedByProvenance(c, step) && !step.touches.some((t) => within(c.path, t) || t.startsWith(`${c.path}/`))) {
         fail('writes', `${step.what}时，${c.path} ${WORD[c.change]}，该路径不在插件自身目录 ${own}/ 下`)
       }
     }

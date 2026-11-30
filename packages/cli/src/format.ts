@@ -100,11 +100,14 @@ export function inspectText(target: string, r: InspectResult, inner: string | nu
     ? [tr`${f.archived ? tr`${f.path}（已归档）` : f.path} · ${what}，修改时间 ${minute(f.modifiedAt)}${print}`, ...(f.level && r.content?.kind !== 'level' ? levelText(f.path, f.level) : [])]
     : r.place
       ? placeText(r.place)
-      : r.sections.length > 0 || r.request
+      : r.sections.length > 0 || r.request || r.version || r.provenancePending
         ? []
         : [tr`资料库中不存在该文件：${target}`]
   const request = r.request ? requestText(r.request) : []
-  return [...request, ...sectionsText(r.sections), ...file, ...(r.content && r.file ? contentText(target, r.content, inner) : []), ...tail([], r.problems)]
+  const p = r.provenance
+  const provenance = !p ? [] : p.kind === 'agent-generated' ? [tr`Agent 生成 · ${p.creationId}`, ...p.references.map(ref => `  ${ref.namespace} · ${ref.id}${ref.scope ? ` (${ref.scope})` : ''}`)] : [p.kind === 'user-uploaded' ? tr`用户上传` : tr`来源待考`]
+  const details = r.sections.length ? [...provenance, ...file] : [...file.slice(0, 1), ...provenance, ...file.slice(1)]
+  return [...request, ...sectionsText(r.sections), ...(r.provenancePending ? [tr`来源登记尚未完成`] : []), ...details, ...(r.content && r.file ? contentText(target, r.content, inner) : []), ...tail([], r.problems)]
 }
 
 /** How many entries of a level the command line names before it gives the total and the command for the rest. */

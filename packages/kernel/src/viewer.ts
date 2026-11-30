@@ -8,6 +8,7 @@ import { deskPage } from './desk.js'
 import { homePage } from './home.js'
 import { itemPage } from './item-page.js'
 import { ignoreSection } from './ignore-commands.js'
+import { adapterState, defaultLaunchAdapters, isLaunchOnlyPlugin, optionalLaunchAdapters } from './launch-adapters.js'
 import { DESCRIPTION_FILE, parseLibraryPath } from './paths.js'
 import { lookedAt } from './probes.js'
 import { machineDirOf } from './plugin-table.js'
@@ -117,7 +118,8 @@ function pluginsSection({ library }: Context, table: PluginTable): Block {
       ],
     }
   }
-  const names = [...table.keys(), ...config.plugins.filter((name) => !table.has(name))]
+  const names = [...table.values()].filter((p) => !isLaunchOnlyPlugin(p) || config.plugins.includes(p.name)).map((p) => p.name)
+  names.push(...config.plugins.filter((name) => !table.has(name)))
   return {
     kind: 'section',
     title: tr`插件`,
@@ -127,6 +129,29 @@ function pluginsSection({ library }: Context, table: PluginTable): Block {
     blocks: names.length > 0 ? [{ kind: 'list', items: names.map(item) }] : [{ kind: 'text', tone: 'neutral', text: tr`此 pneuma-base 中没有可用插件。资料库仍可添加、搜索、查看和归档条目。` }],
     actions: [{ ...kernelAction('plugin install', tr`从目录安装插件`), as: 'icon', icon: 'folder-plus' }],
   }
+}
+
+async function launchAdaptersSection(home: string, table: PluginTable): Promise<Block> {
+  const bundled = new Map([...defaultLaunchAdapters, ...optionalLaunchAdapters])
+  const installed = new Map([...defaultLaunchAdapters, ...[...table].filter(([, plugin]) => plugin.provenance !== undefined)])
+  const catalog = new Map([...bundled, ...installed])
+  const items = await Promise.all([...catalog].map(async ([name, plugin]): Promise<ListItem> => {
+    const enabled = installed.has(name)
+    const fixed = { plugin: name }
+    const state = await adapterState(home, name)
+    const actions: Action[] = enabled ? [
+      { ...kernelAction('plugin update', tr`从发布目录更新`, { fixed }), as: 'menu' },
+      { ...kernelAction('plugin pin', state?.pinned ? tr`解除固定` : tr`固定版本`, { fixed: { ...fixed, version: false, clear: state?.pinned === true } }), as: 'menu' },
+      ...(state?.previous ? [{ ...kernelAction('plugin rollback', tr`恢复上一版本`, { fixed }), as: 'menu' as const }] : []),
+      ...(!defaultLaunchAdapters.has(name) ? [{ ...kernelAction('plugin uninstall', tr`卸载`, { fixed }), as: 'menu' as const }] : []),
+    ] : [kernelAction('plugin install', tr`安装`, { fixed: { dir: name } })]
+    return {
+      cell: { text: pluginTitle(plugin), icon: 'package', ...(!enabled ? { tag: { text: tr`未安装`, tone: 'neutral' } } : {}) },
+      note: enabled ? [plugin.version, ...(state?.pinned ? [tr`已固定版本`] : [])].filter(Boolean).join(' · ') : null,
+      actions,
+    }
+  }))
+  return { kind: 'section', title: tr`会话打开方式`, note: null, count: null, blocks: [{ kind: 'list', items }], actions: [] }
 }
 
 /** Settings: the plugins, their secrets, where the library is kept with its ignore rules; then, folded, the library's id and the file that describes it. */
@@ -150,7 +175,7 @@ async function settingsPage(_params: Record<string, string>, { ctx, table }: Vie
     ],
   }
   const secrets = await secretsSection(ctx)
-  return shown(tr`设置`, null, [pluginsSection(ctx, table), ...(secrets ? [secrets] : []), await storageSection(ctx, [await ignoreSection(root)]), record])
+  return shown(tr`设置`, null, [pluginsSection(ctx, table), ...(secrets ? [secrets] : []), await storageSection(ctx, [await ignoreSection(root)]), record, await launchAdaptersSection(ctx.home, table)])
 }
 
 // ---- the face ----

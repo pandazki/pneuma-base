@@ -18,7 +18,7 @@ const owner = (args: string[]) => sb.run(['--library', lib, ...args])
 
 /** `count` files in folders of a hundred, made before the folder becomes a library. */
 function folder(count: number): string {
-  const dir = join(tempDir(), 'lib')
+  const dir = join(tempDir(), 'parent-d0', 'lib')
   for (let i = 0; i < count; i++) {
     const sub = join(dir, `d${Math.floor(i / 100)}`)
     if (i % 100 === 0) mkdirSync(sub, { recursive: true })
@@ -55,7 +55,7 @@ describe('items nobody registered, settled by the owner at once', () => {
   it('a directory asked about is asked about no more once the owner ignores it, on home and in check, and again once the rule goes', () => {
     lib = folder(3)
     ok(sb.run(['init', lib]))
-    const asked = () => [ok(owner(['show', 'home'])).stdout, ok(owner(['check'])).stdout].map((out) => out.includes('d0/'))
+    const asked = () => [ok(owner(['show', 'home'])).stdout, ok(owner(['check'])).stdout].map((out) => /^- d0\/ 未登记/m.test(out))
     expect(asked()).toEqual([true, true])
     ok(owner(['ignore', 'add', 'd0']))
     expect(asked()).toEqual([false, false])

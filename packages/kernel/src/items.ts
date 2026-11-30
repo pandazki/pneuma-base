@@ -83,8 +83,9 @@ export async function enclosingBundles(store: Storage, places: readonly Place[])
 }
 
 /** Writes the marker into `dir`, making it a bundle; refused when one is there already. */
-export async function markBundle(store: Storage, dir: LibraryPath, hold?: string) {
-  return store.write(markerOf(dir), { data: MARKER_TEXT }, 'empty', hold === undefined ? {} : { hold })
+export async function markBundle(store: Storage, dir: LibraryPath, hold?: string, registration?: string) {
+  const data = registration ? JSON.stringify({format: 1, registration}) + '\n' : MARKER_TEXT
+  return store.write(markerOf(dir), { data }, 'empty', hold === undefined ? {} : { hold })
 }
 
 /** What storage says an item is now, from its description; a bundle's bytes and files only when the content passed through. */

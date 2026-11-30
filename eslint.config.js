@@ -138,6 +138,7 @@ const pluginBoundary = {
 // record area, and say what: machine state under $PNEUMA_BASE_HOME, paths outside the library that a
 // person or a plugin names, and the files of other programs.
 const MAY_TOUCH_FILES = {
+  'packages/kernel/src/session-handoff.ts': 'private machine-local handoff copies and launch receipts under $PNEUMA_BASE_HOME',
   'packages/kernel/src/storage.ts': 'the door itself: it starts the storage program and finds its binary',
   'packages/kernel/src/address.ts': "a library's address: the real path of the folder a caller names, and the folder init makes, before storage can answer for it",
   'packages/kernel/src/paths.ts': 'an absolute path a caller wrote, resolved through links to the library path it names; a path already under the root is taken as written',
@@ -151,6 +152,9 @@ const MAY_TOUCH_FILES = {
   'packages/kernel/src/pairing.ts': 'pairings under $PNEUMA_BASE_HOME',
   'packages/kernel/src/secrets.ts': "plugins' secrets under $PNEUMA_BASE_HOME",
   'packages/kernel/src/plugin-table.ts': 'plugins installed under $PNEUMA_BASE_HOME',
+  'packages/kernel/src/launch-system.ts': 'owner-selected local programs, installed app metadata, and private terminal requests',
+  'packages/kernel/src/launch-adapters.ts': 'versioned adapters installed under $PNEUMA_BASE_HOME',
+  'packages/kernel/src/launch-preferences.ts': 'client preferences under $PNEUMA_BASE_HOME',
   'packages/kernel/src/launcher.ts': 'the launcher under $PNEUMA_BASE_HOME',
   'packages/kernel/src/connections.ts': "agents' configuration files and the connection records under $PNEUMA_BASE_HOME",
   'packages/kernel/src/products.ts': 'where each agent product keeps its configuration and its conversations',
