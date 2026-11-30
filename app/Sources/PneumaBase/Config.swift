@@ -139,6 +139,8 @@ struct Prefs: Codable {
   var desk: Bool?
   /// The desktop panel's size, as its context menu chose it: unset means medium.
   var deskSize: DeskSize?
+  /// 以后再说 in the guide to reading the clipboard: it is not shown when the app opens. Unset means shown.
+  var clipboardGuideLater: Bool?
   /// The symbolic link to the launcher that 安装命令行工具 put on the owner's PATH; unset means off.
   var pathLink: String?
   /// 外观: unset means following the system.
