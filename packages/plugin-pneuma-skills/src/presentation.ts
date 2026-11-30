@@ -1,8 +1,9 @@
-import { isFailure, recordedProvenanceForPath, pageOfList, pagingOf, type Action, type Block, type LibraryPath, type Link, type Plugin, type PluginContext, type ViewAnswer } from '@pneuma-base/kernel'
+import { recordedProvenanceForPath, pageOfList, pagingOf, type Action, type Block, type LibraryPath, type Link, type Plugin, type PluginContext, type ViewAnswer } from '@pneuma-base/kernel'
 import { tr } from './tr.js'
 import { galleryItems } from './gallery.js'
+import { jsonFile, workAt } from './work-files.js'
 import { siteTabs } from './site-tabs.js'
-import { isWorkManifest, record, skillsReference, type WorkManifest } from './work-manifest.js'
+import { record, skillsReference, type WorkManifest } from './work-manifest.js'
 
 const SUFFIX = '.pneuma-skills'
 const VIEW = 'pneuma-skills.work'
@@ -10,19 +11,6 @@ const CLIENT = 'pneuma-skills.desktop'
 const title = 'Pneuma Skills'
 const target = (path: LibraryPath, file: string): Link => ({ view: VIEW, target: 'main', params: { path, file } })
 const asset = (path: LibraryPath, file: string) => `${path}/content/${file}` as LibraryPath
-
-async function jsonFile(ctx: PluginContext, path: string) {
-  const read = await ctx.tools.storage.read(path, { length: 4 * 1024 * 1024 })
-  if (isFailure(read) || !read.data || read.data.length < read.size) return null
-  try { const data: unknown = JSON.parse(new TextDecoder().decode(read.data)); return { data, token: read.token } } catch { return null }
-}
-
-async function workAt(ctx: PluginContext, path: LibraryPath) {
-  if (!path.endsWith(SUFFIX) || ctx.tools.regionOf(path) === 'kernel') return null
-  if ((await ctx.tools.what([path]))[0]?.kind !== 'bundle') return null
-  const f = await jsonFile(ctx, `${path}/work.json`)
-  return f && isWorkManifest(f.data) ? { work: f.data, revision: f.token } : null
-}
 
 async function openActions(ctx: PluginContext, path: LibraryPath, work: WorkManifest): Promise<Action[]> {
   const origin = await recordedProvenanceForPath(ctx, path)
@@ -146,7 +134,7 @@ async function workView(ctx: PluginContext, params: Record<string, string>, size
   const selected = params.file && work.files.includes(params.file) ? params.file : null
   const blocks: Block[] = [
     { kind: 'actions', head: true, actions: await openActions(ctx, path, work) },
-    ...await siteTabs(ctx, path, work, 'main', peer => workAt(ctx, peer)),
+    ...await siteTabs(ctx, path, work, 'main'),
     await workPreview(ctx, path, found, { kind: 'work', file: selected }),
     workInfo(work),
   ]
@@ -179,7 +167,7 @@ export const presentation = {
     const found = await workAt(ctx, path)
     if (!found) return null
     return { title: found.work.title, actions: await openActions(ctx, path, found.work), blocks: [
-      ...await siteTabs(ctx, path, found.work, 'panel', peer => workAt(ctx, peer)),
+      ...await siteTabs(ctx, path, found.work, 'panel'),
       await workPreview(ctx, path, found, { kind: 'panel' }),
       workInfo(found.work),
     ] }

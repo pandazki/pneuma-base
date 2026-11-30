@@ -2,9 +2,8 @@ import { posix } from 'node:path'
 import { isFailure, parseLibraryPath, type Block, type LibraryPath, type Link, type PluginContext } from '@pneuma-base/kernel'
 import { binding, identity } from './ingest.js'
 import { tr } from './tr.js'
-import type { WorkManifest } from './work-manifest.js'
-
-const isSite = (work: WorkManifest) => work.mode === 'webcraft' && work.files.some(file => /\.html?$/i.test(file))
+import { workAt } from './work-files.js'
+import { isWebcraftSite, type WorkManifest } from './work-manifest.js'
 
 async function siteGroup(ctx: PluginContext, path: LibraryPath) {
   const key = await identity(ctx, path).read()
@@ -13,9 +12,8 @@ async function siteGroup(ctx: PluginContext, path: LibraryPath) {
   return rows[0]?.fields?.group
 }
 
-export async function siteTabs(ctx: PluginContext, path: LibraryPath, work: WorkManifest, target: Link['target'],
-  load: (path: LibraryPath) => Promise<{ work: WorkManifest } | null>): Promise<Block[]> {
-  if (!isSite(work) || ctx.tools.regionOf(path) !== 'content') return []
+export async function siteTabs(ctx: PluginContext, path: LibraryPath, work: WorkManifest, target: Link['target']): Promise<Block[]> {
+  if (!isWebcraftSite(work) || ctx.tools.regionOf(path) !== 'content') return []
   const group = await siteGroup(ctx, path)
   const candidates = new Set<LibraryPath>([path])
   if (group) {
@@ -46,8 +44,8 @@ export async function siteTabs(ctx: PluginContext, path: LibraryPath, work: Work
   }
   const sites: { path: LibraryPath; title: string }[] = []
   for (const peer of candidates) {
-    const other = peer === path ? work : (await load(peer))?.work
-    if (!other || !isSite(other)) continue
+    const other = peer === path ? work : (await workAt(ctx, peer))?.work
+    if (!other || !isWebcraftSite(other)) continue
     if (!group && other.project !== work.project && other.sessionKey !== work.sessionKey) continue
     sites.push({ path: peer, title: other.title })
   }
@@ -60,7 +58,7 @@ export async function siteTabs(ctx: PluginContext, path: LibraryPath, work: Work
     titles.add(site.title)
   }
   return [{ kind: 'view-tabs', label: tr`站点`, selected: path, tabs: sites.map(site => ({
-    key: site.path, label: duplicates.has(site.title) ? posix.basename(site.path, '.pneuma-skills') : site.title,
+    key: site.path, label: duplicates.has(site.title) ? posix.basename(site.path, '.pneuma-skills') + ' · ' + posix.dirname(site.path) : site.title,
     link: { view: target === 'panel' ? 'item' : 'pneuma-skills.work', params: { path: site.path }, target },
   })) }]
 }

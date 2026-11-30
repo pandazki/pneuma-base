@@ -5,6 +5,8 @@ import {
   configFile, isFailure, makeContext, parseLibraryPath, pluginContext, pluginName, provenanceVersion, recordedProvenanceForPath,
   type Library, type LibraryPath, type PluginContext,
 } from '@pneuma-base/kernel'
+import { workAt } from './work-files.js'
+import { isWebcraftSite } from './work-manifest.js'
 import { tr } from './tr.js'
 import { skillsReference } from './work-manifest.js'
 import type { StagedWork, SkillsSession } from './source.js'
@@ -154,9 +156,24 @@ export async function followMove(ctx: PluginContext, from: LibraryPath, to: Libr
 
 // Site memberships use work identities so the usual binding continues to own moves and archives.
 async function rememberSite(ctx: PluginContext, session: SkillsSession, work: StagedWork) {
-  if (work.metadata.mode !== 'webcraft' || !work.metadata.files.some(file => /\.html?$/i.test(file))) return
+  if (!isWebcraftSite(work.metadata)) return
   const group = session.kind === 'project' ? 'project/' + hash(projectRoot(session)) : 'session/' + session.sessionKey
   const records = ctx.tools.storage.records
+  if (session.kind === 'project' && !(await records.get('site-groups', [group])).rows.length) {
+    const folder = collection + '/' + await projectFolder(ctx, session)
+    const sites = []
+    // Recover sites collected before the index existed, including works whose source has disappeared.
+    for (const name of (await siblingNames(ctx, folder)).values()) {
+      if (!name.endsWith('.pneuma-skills')) continue
+      const path = parseLibraryPath(ctx.library.root, folder + '/' + name)
+      if (!path) continue
+      const key = await configFile(ctx, claimFile(path), storedString).read()
+      if (!key || !/^[a-f0-9]{64}$/.test(key) || await binding(ctx, key).read() !== path) continue
+      const saved = await workAt(ctx, path)
+      if (saved && isWebcraftSite(saved.work)) sites.push({ key, fields: { group }, value: true })
+    }
+    await records.put({ sites, 'site-groups': [{ key: group, value: true }] })
+  }
   const { rows } = await records.get('sites', [work.key])
   if (rows[0]?.fields?.group !== group) await records.put({ sites: [{ key: work.key, fields: { group }, value: true }] })
 }

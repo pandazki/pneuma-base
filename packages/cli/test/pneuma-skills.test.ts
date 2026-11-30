@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { once } from 'node:events'
 import { expect, it } from 'vitest'
@@ -254,4 +254,35 @@ it('collects a newly referenced quick-session site after Skills records its outp
     const copies = join(library, 'Pneuma Skills', 'Quick Sessions')
     await expect.poll(() => readdirSync(copies).some(name => readFileSync(join(copies, name, 'content/article.html'), 'utf8').includes('Autumn')), { timeout: 8_000 }).toBe(true)
   } finally { await server.stop() }
+})
+
+
+it('rebuilds project site tabs from previously bound copies when a source session is no longer available', async () => {
+  const sb = sandbox()
+  const lib = join(tempDir(), 'library')
+  const project = tempDir()
+  const a = projectSession(project, 'a', 'Exhibition')
+  const b = projectSession(project, 'b', 'Catalog')
+  mkdirSync(join(sb.home, '.pneuma'))
+  const registry = join(sb.home, '.pneuma/sessions.json')
+  const save = (sessions: typeof a.entry[]) => writeFileSync(registry, JSON.stringify({ projects: [{ root: project, name: 'Studio' }], sessions }))
+  save([a.entry, b.entry])
+  expect(sb.run(['init', lib]).code).toBe(0)
+  const index = storageOf(lib).records('pneuma-skills')
+  const group = 'project/' + createHash('sha256').update(project).digest('hex')
+  const siteCount = () => index.count('sites', 'group', group)
+  let server = viewer(sb, lib)
+  try {
+    await expect.poll(siteCount, { timeout: 8_000 }).toBe(2)
+    await server.stop()
+    await index.reset()
+    renameSync(dirname(b.set), join(tempDir(), 'offline'))
+    save([a.entry])
+    server = viewer(sb, lib)
+    await expect.poll(siteCount, { timeout: 8_000 }).toBe(2)
+    const shown = sb.run(['--library', lib, 'show', 'pneuma-skills.work', '--path', 'Pneuma Skills/Studio/Exhibition.pneuma-skills'])
+    expect(shown.stdout).toContain('Catalog →')
+  } finally {
+    await server.stop()
+  }
 })
