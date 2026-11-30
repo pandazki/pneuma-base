@@ -1,6 +1,6 @@
 // The ledger's part of the desktop panel: the items that changed last, and the latest rows of what
-// happened, seen or not. From the rows alone: no file is read, but a presented item's card, which the
-// plugin that presents it gives.
+// happened, seen or not. From the rows alone: no file is read, except for a presented item's card,
+// which the plugin that presents it reads.
 import type { Block, FeedGroup, FeedRow, Grant, Instant, PluginTools, TableRow, ViewAnswer } from '@pneuma-base/kernel'
 import type { ItemId } from './facts.js'
 import { activityAnswer } from './feeds.js'
