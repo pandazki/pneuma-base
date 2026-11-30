@@ -95,7 +95,7 @@ export function itemSection(v: ItemView, lookup: Lookup, grants: readonly Grant[
   const worthReading = live && ((v.state.kind === 'consistent' && v.fingerprint === null && v.dependents.length > 0) || (v.state.kind === 'changed' && v.state.now === null && v.fingerprint !== null))
   const blocks: Block[] = [
     { kind: 'fields', line: true, fields: [{ label: tr`执行者`, value: actorCell(entered.actor, grants) }, { label: tr`来源`, value: originCell(v.origin, v.entered.how) }, { label: tr`时间`, value: moment(entered.at) }] },
-    { kind: 'fields', line: true, fields: [{ label: tr`场景`, value: { ...sceneCell(lookup, entered.scene), icon: 'history', ...(v.doing ? { text: v.doing } : {}) } }] },
+    { kind: 'fields', line: true, fields: [{ label: tr`场景`, value: { ...sceneCell(lookup, entered.scene), sessionSource: `revision:${JSON.stringify([v.path, entered.at])}`, icon: 'history', ...(v.doing ? { text: v.doing } : {}) } }] },
   ]
   if (v.state.kind !== 'consistent') blocks.push({ kind: 'fields', fields: [{ label: tr`状态`, value: stateWords(v) }] })
 
@@ -122,7 +122,7 @@ export function itemSection(v: ItemView, lookup: Lookup, grants: readonly Grant[
   // What happened to it: each content change with the sentence it came with, and what was said about it, newest first.
   const changes = v.versions.map((ver, i) => ({
     at: ver.at,
-    title: { text: i === 0 ? tr`添加` : ver.claimed ? claimWords(ver) : tr`内容已更新` },
+    title: { text: i === 0 ? tr`添加` : ver.claimed ? claimWords(ver) : tr`内容已更新`, sessionSource: `revision:${JSON.stringify([v.path, ver.at])}` },
     actor: ver.by === 'owner' ? ({ kind: 'owner', name: ME } as const) : actorMark(ver.actor, grants),
     lines: [
       ...(ver.note === null ? [] : [ver.note]),

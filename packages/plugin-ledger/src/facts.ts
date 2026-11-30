@@ -56,7 +56,7 @@ export type Envelope = {
   at: Instant
   scene: SceneId
   actor: FactActor
-  where: { cwd: string; machine: string; sessionSource: 'flag' | 'env' | 'minted'; transcript: Transcript | null }
+  where: { cwd: string; machine: string; sessionSource: 'flag' | 'env' | 'minted'; transcript: Transcript | null; references?: { namespace: string; id: string; scope?: string }[] }
   how: How
 }
 
@@ -94,8 +94,9 @@ export function newItemId(): ItemId {
 /** One fact in the context's scene. Ids sort by time, then by order within this process. */
 export function fact(ctx: Context, how: How, body: FactBody, actor: FactActor = factActor(ctx.actor)): Fact {
   const { cwd, machine, source, transcript } = ctx.session
+  const references = (ctx.session as typeof ctx.session & { references?: { namespace: string; id: string; scope?: string }[] }).references
   const id = `f_${compact(ctx.now)}_${writer}_${(sequence++).toString(36).padStart(4, '0')}`
-  return { id, at: ctx.now, scene: sceneOf(ctx), actor, where: { cwd, machine, sessionSource: source, transcript }, how, ...body }
+  return { id, at: ctx.now, scene: sceneOf(ctx), actor, where: { cwd, machine, sessionSource: source, transcript, ...(references?.length ? { references } : {}) }, how, ...body }
 }
 
 /** Appends the facts through storage as one write; they are never rewritten. */

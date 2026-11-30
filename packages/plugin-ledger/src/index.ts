@@ -39,6 +39,7 @@ import { ambiguousText, itemText, sceneText, sceneView, sinceText, sinceViewOf, 
 import { flavorOf } from './words.js'
 import { adopt, archiveSide, purged, recordOf, recordPut, records, recordSay, rowAt, withDeclined, writing } from './writing.js'
 import { tr } from './tr.js'
+import { workContext } from './work-context.js'
 
 /**
  * An agent by the grant it acts with, as `inspect @<grant>` names it: when it was last here, in how
@@ -115,6 +116,8 @@ export const ledger: Plugin = {
   statements: ['task', 'decision', 'note', 'basis', 'revised'],
   ownerCommands: [...copiesCommands, REGISTER, DISMISS, LEDGER_STATS, LEDGER_EXPORT],
   views: LEDGER_VIEWS,
+
+  onWorkContext: workContext,
 
   async onPut(req, ctx) {
     await stateOf(ctx)

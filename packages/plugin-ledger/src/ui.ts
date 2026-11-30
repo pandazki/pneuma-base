@@ -18,7 +18,6 @@ import {
   type Tag,
   type ViewDecl,
 } from '@pneuma-base/kernel'
-import { reopenFor } from './conversation.js'
 import type { FactActor, How, SceneId } from './facts.js'
 import { COPIES_RESTORE } from './copies.js'
 import { archived, type ItemRow, type OriginLike, type SceneRow } from './model.js'
@@ -128,8 +127,7 @@ export function sceneTask(scene: SceneRow): string | null {
 export function sceneCell(lookup: Lookup, id: SceneId): Cell {
   const scene = lookup.scenes.get(id)
   const task = scene ? sceneTask(scene) : null
-  const reopen = scene ? reopenFor(scene) : null
-  return { text: task ?? tr`场景 ${shortScene(id)}`, link: sceneLink(id), ...(reopen === null ? {} : { reopen }) }
+  return { text: task ?? tr`场景 ${shortScene(id)}`, link: sceneLink(id), sessionSource: `scene:${id}` }
 }
 
 // ---- the owner's operations: each a call to one of the two faces ----
