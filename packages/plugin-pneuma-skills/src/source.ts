@@ -2,48 +2,22 @@
 import { execFile } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { constants, createReadStream, createWriteStream } from 'node:fs'
-import { lstat, mkdir, open, readdir, realpath, rename, unlink, utimes, writeFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
-import { basename, dirname, extname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path'
+import { lstat, mkdir, open, realpath, rename, unlink, utimes, writeFile } from 'node:fs/promises'
+import { basename, dirname, extname, isAbsolute, join, posix, relative, sep } from 'node:path'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { promisify } from 'node:util'
 import { fingerprintOfManifest, ITEM_FILES, validOpenId } from '@pneuma-base/kernel'
+import { canonical, field, internalModes, jsonFile, missing, optionalJson, record, safeName, sha256 } from './native-files.js'
+import { sessionBirth, type SkillsSession } from './catalog.js'
+export { listSkillsProjects, listSelectableSessions, resolveSelectableSession, selectionSessionProject, selectionSessionLabel, type SkillsSession } from './catalog.js'
 import { gallerySources } from './gallery.js'
 import type { Fingerprint } from '@pneuma-base/kernel'
 import type { WorkManifest } from './work-manifest.js'
 
 const run = promisify(execFile)
-const sha256 = (data: string) => createHash('sha256').update(data).digest('hex')
-const safeName = (name: string) => name.length > 0 && !name.startsWith('.') && !name.includes('/') && !name.includes('\\') &&
-  Array.from(name).every(c => c.charCodeAt(0) >= 32 && c.charCodeAt(0) !== 127)
 const sorted = (paths: Iterable<string>) => [...paths].sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)))
-const missing = (error: unknown) => error instanceof Error && 'code' in error && (error.code === 'ENOENT' || error.code === 'ENOTDIR')
 const within = (path: string, root: string) => path === root || path.startsWith(root + sep)
-function record(value: unknown): Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : {}
-}
-function field(data: Record<string, unknown>, name: string): string | undefined {
-  const value = data[name]
-  return typeof value === 'string' && value.trim() ? value.trim().slice(0, 4096) : undefined
-}
-async function jsonFile(path: string, maxBytes: number): Promise<unknown> {
-  try {
-    const info = await lstat(path)
-    if (!info.isFile() || info.size > maxBytes) return undefined
-    const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW)
-    try { return JSON.parse(await file.readFile('utf8')) } finally { await file.close() }
-  } catch (error) {
-    if (missing(error)) return undefined
-    throw error
-  }
-}
-
-// A draft manifest or an optional piece of session context may be mid-write. Its bytes
-// remain part of the work; the next change can supply its title or other metadata.
-async function optionalJson(path: string, maxBytes: number) {
-  try { return await jsonFile(path, maxBytes) } catch (error) { if (error instanceof SyntaxError) return undefined; throw error }
-}
 
 function firstPrompt(history: unknown): string | undefined {
   if (!Array.isArray(history)) return undefined
@@ -59,78 +33,7 @@ function firstPrompt(history: unknown): string | undefined {
   }
 }
 
-export type SkillsSession = {
-  sessionKey: string
-  mode: string
-  kind: 'project' | 'quick'
-  workspace: string
-  stateDir: string
-  project?: string
-  sessionName?: string
-  displayName?: string
-  description?: string
-  backend?: string
-}
 export type StagedWork = { key: string; source: string; fingerprint: string; metadata: WorkManifest }
-export async function listSkillsSessions(home = homedir(), onProblem?: (message: string) => void): Promise<SkillsSession[]> {
-  const raw = await jsonFile(join(home, '.pneuma', 'sessions.json'), 32 * 1024 * 1024)
-  const data = record(raw)
-  const entries: unknown[] = Array.isArray(raw) ? raw : Array.isArray(data.sessions) ? data.sessions : []
-  const projects = new Map<string, string>()
-  for (const item of Array.isArray(data.projects) ? data.projects : []) {
-    const project = record(item)
-    if (typeof project.root === 'string' && isAbsolute(project.root) && !project.root.includes('\0') && resolve(project.root) !== resolve(home) && resolve(project.root) !== dirname(resolve(project.root))) projects.set(project.root, field(project, 'displayName') ?? field(project, 'name') ?? basename(project.root))
-  }
-  const sessions = new Map<string, SkillsSession>()
-  for (const item of entries) {
-    const r = record(item)
-    const mode = field(r, 'mode') ?? (Array.isArray(raw) ? 'doc' : undefined)
-    const id = r.id
-    if (!mode || internalModes.has(mode) || typeof id !== 'string' || !id) continue
-    const kind = r.kind ?? (Array.isArray(raw) ? 'quick' : undefined)
-    if (kind !== 'project' && kind !== 'quick') continue
-    const base = kind === 'project' ? r.projectRoot : r.workspace
-    if (typeof base !== 'string' || !isAbsolute(base) || base.includes('\0') || resolve(base) === dirname(resolve(base)) || resolve(base) === resolve(home)) continue
-    const sid = r.sessionId
-    if (kind === 'project' && (typeof sid !== 'string' || !safeName(sid))) continue
-    const workspace = kind === 'project' ? join(base, '.pneuma/sessions', String(sid)) : resolve(base)
-    const sessionKey = sha256(id)
-    sessions.set(sessionKey, {
-      sessionKey, mode, kind, workspace, stateDir: kind === 'project' ? workspace : join(workspace, '.pneuma'),
-      project: kind === 'project' ? projects.get(base) ?? basename(base) : undefined,
-      sessionName: field(r, 'sessionName'), displayName: field(r, 'displayName'),
-      description: field(r, 'description'), backend: field(r, 'backendType'),
-    })
-  }
-  // Recent Sessions is capped. The registered project's immediate session directories are
-  // also authoritative; use the directory name just as Skills' project launcher does.
-  async function olderSessions(root: string, project: string) {
-    const base = await canonical(root)
-    if (!base) return
-    const parent = join(base, '.pneuma/sessions')
-    if (await canonical(parent) !== parent) return
-    for (const dir of await readdir(parent, { withFileTypes: true })) {
-      if (!dir.isDirectory() || !safeName(dir.name)) continue
-      const sessionKey = sha256(root + '::' + dir.name)
-      if (sessions.has(sessionKey)) continue
-      const workspace = join(parent, dir.name)
-      try {
-        const info = record(await optionalJson(join(workspace, 'session.json'), 512 * 1024))
-        const mode = field(info, 'mode')
-        if (mode && !internalModes.has(mode) && info.internal !== true && !info.borrow) {
-          const registered = join(root, '.pneuma/sessions', dir.name)
-          sessions.set(sessionKey, { kind: 'project', project, workspace: registered, stateDir: registered, sessionKey, mode, sessionName: field(info, 'sessionName') })
-        }
-      } catch (error) { if (!onProblem) throw error; onProblem(String(error)) }
-    }
-  }
-  for (const [root, project] of projects) {
-    try { await olderSessions(root, project) }
-    catch (error) { if (!onProblem) throw error; onProblem(String(error)) }
-  }
-  return [...sessions.values()]
-}
-
 // Markers from the first-party modes' content-set contracts. Checkpoints below also capture
 // outputs outside these layouts and outputs of installed modes that this plugin has never seen.
 const marker: Record<string, string> = {
@@ -164,9 +67,6 @@ async function presentFile(path: string): Promise<boolean> {
 }
 async function plainDir(path: string): Promise<boolean> {
   try { return (await lstat(path)).isDirectory() } catch (error) { if (missing(error)) return false; throw error }
-}
-async function canonical(path: string): Promise<string | undefined> {
-  try { return await realpath(path) } catch (error) { if (missing(error)) return undefined; throw error }
 }
 
 async function isWorkFile(workspace: string, name: string, flatState: boolean, excluded?: string) {
@@ -209,7 +109,6 @@ async function checkpointPaths(state: string, signal?: AbortSignal) {
   return { tracked, changed }
 }
 
-const internalModes = new Set(['evolve', 'project-evolve', 'project-tidy', 'project-onboard'])
 
 function outputReferences(history: unknown, workspace: string, realWorkspace: string): string[] {
   if (!Array.isArray(history)) return []
@@ -270,7 +169,7 @@ export async function sessionHistorySignature(session: SkillsSession) {
   return historySignature(history, session, await canonical(session.workspace) ?? session.workspace)
 }
 
-export type StageOptions = { excludeRoot?: string; handoffCache?: string; watchDirectories?: { add(path: string, name: string): unknown }; historyRead?(signature: string): void; signal?: AbortSignal }
+export type StageOptions = { acceptsBirth?(birth: number | null): boolean; excludeRoot?: string; handoffCache?: string; watchDirectories?: { add(path: string, name: string): unknown }; historyRead?(signature: string): void; signal?: AbortSignal }
 async function collect(session: SkillsSession, workspace: string, state: string, history: unknown, options: StageOptions) {
   const works = new Map<string, Set<string>>()
   const siteBriefs = new Set<string>()
@@ -459,7 +358,8 @@ export async function stageSkillsSession(session: SkillsSession, temporaryRoot: 
   const info = record(await jsonFile(join(state, 'session.json'), 512 * 1024))
   // Quick handoff can reuse a workspace for another mode while both entries remain in Recent Sessions.
   if (info.mode !== session.mode || internalModes.has(session.mode) || info.internal === true || record(info.borrow).role === 'borrow-target') return []
-  const birth = typeof info.createdAt === 'number' && Number.isSafeInteger(info.createdAt) && info.createdAt > 0 && Number.isFinite(new Date(info.createdAt).getTime()) ? info.createdAt : null
+  const birth = sessionBirth(info)
+  if (options.acceptsBirth && !options.acceptsBirth(birth)) return []
   // Skills consumes the inbound brief after the first turn. Keep only the fields shown with
   // the work, keyed by this exact session generation, including when its first output is still pending.
   const handoffPath = join(workspace, '.pneuma/inbound-handoff.json')

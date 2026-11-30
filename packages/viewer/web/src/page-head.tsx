@@ -1,7 +1,8 @@
 // The page's head: where a page of folders stands, the view's filters, the look and the sort of a
 // page of files, the page's head actions and the views that share its entry of the navigation.
 import type { Action, Block, Crumb, FilterOption, Link, ListedView, SortKey, ViewDecl } from '@pneuma-base/kernel'
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ChevronLeft, ChevronRight, LayoutGrid, List } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ChevronLeft, ChevronRight, LayoutGrid, List, Search } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { ActionBar, useActionKeys } from './actions'
 import { sortAfter } from './blocks'
 import { Choice, Menu } from './controls'
@@ -99,31 +100,41 @@ function FilterMenu({ label, options, value, onChange }: { label: string; option
   )
 }
 
+function FilterSearch({ label, value, onChange }: { label: string; value: string; onChange(value: string): void }) {
+  const [draft, setDraft] = useState(value)
+  useEffect(() => setDraft(value), [value])
+  return (
+    <form className="filter-search" role="search" aria-label={label} onSubmit={(event) => {
+      event.preventDefault()
+      onChange(draft.trim())
+    }}>
+      <button type="submit" className="icon-btn" aria-label={label}><Search aria-hidden /></button>
+      <input type="search" aria-label={label} placeholder={label} value={draft} onChange={(event) => {
+        const text = event.currentTarget.value
+        setDraft(text)
+        if (!text && value) onChange('')
+      }} />
+    </form>
+  )
+}
+
 /**
  * The view's filters, each with the options the answer saw, with their counts, when it gave them. An
  * option counted 0 is left out unless it is the one in effect; a filter left with one option or none
  * has nothing to choose and is left out. Their labels are for screen readers: the options say it.
  */
 export function Filters({ decl, answered, params, onChange }: { decl: ViewDecl | undefined; answered: { name: string; options: FilterOption[] }[] | undefined; params: Record<string, string>; onChange(name: string, value: string): void }) {
-  const filters = (decl?.filters ?? [])
-    .map((f) => {
-      const value = params[f.name] ?? f.default
-      const options = (answered?.find((a) => a.name === f.name)?.options ?? f.options).filter((o) => o.count !== 0 || o.value === value)
-      return { ...f, value, options }
-    })
-    .filter((f) => f.options.length > 1)
-  if (filters.length === 0) return null
-  return (
-    <div className="filters" role="toolbar" aria-label={tr`筛选`}>
-      {filters.map((f) =>
-        f.as === 'menu' ? (
-          <FilterMenu key={f.name} label={f.label} options={f.options} value={f.value} onChange={(value) => onChange(f.name, value)} />
-        ) : (
-          <Choice key={f.name} label={f.label} options={f.options} value={f.value} onChange={(value) => onChange(f.name, value)} />
-        ),
-      )}
-    </div>
-  )
+  const controls = decl?.filters.map((f) => {
+    const value = params[f.name] ?? f.default
+    const select = (text: string) => onChange(f.name, text)
+    if (f.as === 'search') return <FilterSearch key={f.name} label={f.label} value={value} onChange={select} />
+    const options = (answered?.find((a) => a.name === f.name)?.options ?? f.options).filter((o) => o.count !== 0 || o.value === value)
+    if (options.length < 2) return null
+    return f.as === 'menu'
+      ? <FilterMenu key={f.name} label={f.label} options={options} value={value} onChange={select} />
+      : <Choice key={f.name} label={f.label} options={options} value={value} onChange={select} />
+  })
+  return controls?.some(Boolean) ? <div className="filters" role="toolbar" aria-label={tr`筛选`}>{controls}</div> : null
 }
 
 /** The views that share one entry of the navigation, as icons at the right of the page's head, the one shown pressed. */

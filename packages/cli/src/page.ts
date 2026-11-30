@@ -272,6 +272,7 @@ function blockLines(block: Block, commands: readonly OwnerCommandInfo[], depth: 
       if (block.asks.length === 0) return [`${indent}${block.empty}`]
       return block.asks.flatMap((a) => [
         a.about === null ? tr`${indent}- ${a.text}（${whoText(a.by)}）` : tr`${indent}- ${a.text}（${whoText(a.by)}）  关于 ${a.about} → ${linkCommand({ view: 'item', params: { path: a.about }, target: 'panel' })}`,
+        ...(a.open ? [`${indent}    ${a.open.label} → ${linkCommand(a.open.link)}`] : []),
         ...(a.command === undefined ? [] : [`${indent}    ${a.command}`]),
         ...a.actions.map((x, i) => (i === a.suggested ? tr`${actionLine(x, commands, `${indent}    `)}（推荐）` : actionLine(x, commands, `${indent}    `))),
       ])
@@ -328,7 +329,7 @@ export function viewListText(list: ViewList): string[] {
     v.title,
     v.by,
     [
-      ...v.filters.map((f) => `[--${f.name} ${f.options.flatMap((o) => (o.value === '' ? [] : [o.value])).join('|')}]`),
+      ...v.filters.map((f) => `[--${f.name} ${f.as === 'search' ? '<' + f.label + '>' : f.options.flatMap((o) => (o.value === '' ? [] : [o.value])).join('|')}]`),
       ...(v.ownerOnly === true ? [tr`仅所有者`] : []),
       ...(shares(v) ? [tr`与 ${v.with} 共用入口`] : []),
       ...(v.nav ? [] : [tr`从其他页面的链接打开`]),

@@ -6,7 +6,9 @@ import { join, relative, isAbsolute, sep } from 'node:path'
 import type { Library, PluginAsk, PluginContext } from '@pneuma-base/kernel'
 import { tr } from './tr.js'
 import { collectWork, NAME } from './ingest.js'
-import { listSkillsSessions, sessionHistorySignature, stageSkillsSession, type SkillsSession } from './source.js'
+import { sessionHistorySignature, stageSkillsSession, type SkillsSession } from './source.js'
+import { discoveryCursor, permits, selectedSkillsSessions } from './catalog.js'
+import { readSelection, selectionSetting, type Selection } from './preferences.js'
 
 type SessionWatches = { session: SkillsSession; signature: string; historySignature?: string; directories: Map<string, FSWatcher>; interests: Map<string, Set<string>> }
 type WatchOptions = { library(): Promise<Library | null>; home: string; userHome?: string; report(error: string): void; changed?(): void }
@@ -67,7 +69,11 @@ export function watchSkillsLibrary(opts: WatchOptions): { stop(): Promise<void> 
   }
   let catalog = true
   let active: string | null = null
+  let cursor = discoveryCursor()
   let registry: FSWatcher | null = null
+  let preferences: FSWatcher | null = null
+  let scopeChanged = new AbortController()
+  let selectionSignature: string | undefined
   let timer: NodeJS.Timeout | undefined
   let running: Promise<void> | undefined
   let pending = false
@@ -135,27 +141,71 @@ export function watchSkillsLibrary(opts: WatchOptions): { stop(): Promise<void> 
       for (const key of sessions.keys()) forget(key)
       registry?.close()
       registry = null
+      preferences?.close()
+      preferences = null
+      selectionSignature = undefined
+      cursor = discoveryCursor()
       active = id
       issues.clear()
       published = undefined
       catalog = true
     }
     if (!id || !library) return
+    if (!preferences) {
+      const { directory: dir, filename } = selectionSetting(opts.home, id)
+      await mkdir(dir, { recursive: true, mode: 0o700 })
+      if (stop.signal.aborted) return
+      preferences = watch(dir, { persistent: false }, (_event, name) => {
+        if (name === filename || name === null) {
+          scopeChanged.abort()
+          scopeChanged = new AbortController()
+          catalog = true
+          schedule()
+        }
+      })
+      preferences.on('error', (err) => { opts.report(String(err)); preferences?.close(); preferences = null })
+    }
+    const signal = AbortSignal.any([stop.signal, scopeChanged.signal])
+    let selection: Selection
+    try {
+      selection = await readSelection(opts.home, id)
+      issues.delete('preferences')
+    } catch (error) {
+      registry?.close()
+      registry = null
+      for (const key of sessions.keys()) forget(key)
+      catalog = true
+      problem('preferences', 'Pneuma Skills', error)
+      await saveIssues(id)
+      return
+    }
+    const signature = JSON.stringify(selection)
+    if (selectionSignature !== signature) { selectionSignature = signature; catalog = true }
+    if (!selection.projects.length && !selection.sessions.length && !selection.futureSince) {
+      cursor = discoveryCursor()
+      registry?.close()
+      registry = null
+      for (const key of sessions.keys()) forget(key)
+      issues.clear()
+      await saveIssues(id)
+      return
+    }
     watchRegistry()
     if (catalog) {
       catalog = false
       let found: SkillsSession[]
       try {
         const notices: string[] = []
-        found = await listSkillsSessions(home, message => notices.push(message))
+        found = await selectedSkillsSessions(home, selection, message => notices.push(message), cursor, signal)
         if (notices.length) problem('registry', 'Pneuma Skills', notices.join('\n'))
         else issues.delete('registry')
       } catch (error) {
+        if (signal.aborted) return
         problem('registry', 'Pneuma Skills', error)
         await saveIssues(id)
         return
       }
-      if (stop.signal.aborted) return
+      if (signal.aborted) return
       const present = new Set<string>()
       for (const session of found) {
         const rel = relative(library.root, session.workspace)
@@ -173,6 +223,7 @@ export function watchSkillsLibrary(opts: WatchOptions): { stop(): Promise<void> 
     // Skills flushes history periodically during a turn. Only newly named files or a new
     // description justify restaging the already-collected work.
     for (const key of [...historyChanged]) {
+      if (signal.aborted) return
       historyChanged.delete(key)
       const state = sessions.get(key)
       if (!state || dirty.has(key)) continue
@@ -181,16 +232,19 @@ export function watchSkillsLibrary(opts: WatchOptions): { stop(): Promise<void> 
       } catch { dirty.add(key) } // The normal capture path records the diagnostic and retries.
     }
     for (const key of [...dirty]) {
-      if (stop.signal.aborted) return
+      if (signal.aborted) return
       dirty.delete(key)
       const state = sessions.get(key)
       if (!state) continue
+      const scope = await readSelection(opts.home, id)
+      if (!permits(scope, state.session)) { catalog = true; schedule(); continue }
       const dir = await mkdtemp(join(tmpdir(), 'pneuma-skills-'))
       const watched = new Map<string, Set<string>>()
       try {
         // Observe before copying; an editor changing the workspace during capture queues the next pass.
         const works = await stageSkillsSession(state.session, dir, {
-          excludeRoot: library.root, handoffCache: join(opts.home, 'cache', id, NAME, 'handoffs'), signal: stop.signal,
+          acceptsBirth: birth => permits(scope, state.session, birth),
+          excludeRoot: library.root, handoffCache: join(opts.home, 'cache', id, NAME, 'handoffs'), signal,
           historyRead(signature) { state.historySignature = signature },
           watchDirectories: {
             add(place, name) {
@@ -201,16 +255,18 @@ export function watchSkillsLibrary(opts: WatchOptions): { stop(): Promise<void> 
             },
           },
         })
-        if (stop.signal.aborted) return
+        if (signal.aborted) { dirty.add(key); return }
         for (const [place, w] of state.directories) {
           if (!watched.has(place)) { w.close(); state.directories.delete(place); state.interests.delete(place) }
         }
         const problems: string[] = []
         for (const work of works) {
-          if (stop.signal.aborted) return
+          if (signal.aborted) { dirty.add(key); return }
           const current = await opts.library()
           if (current?.config.id !== id || !current.plugins.some((p) => p.name === NAME)) return
           try {
+            const birth = work.metadata.createdAt ? Date.parse(work.metadata.createdAt) : null
+            if (!permits(await readSelection(opts.home, id), state.session, birth)) { catalog = true; schedule(); break }
             await collectWork(current, opts.home, state.session, work)
           } catch (error) {
             problems.push(work.metadata.title + ': ' + (error instanceof Error ? error.message : String(error)))
@@ -221,7 +277,8 @@ export function watchSkillsLibrary(opts: WatchOptions): { stop(): Promise<void> 
         if (watched.size) retry.delete(key)
         else retry.add(key)
       } catch (err) {
-        if (!stop.signal.aborted) {
+        if (signal.aborted) dirty.add(key)
+        else {
           if (err instanceof Error && 'code' in err && err.code === 'ENOENT') issues.delete(key)
           else problem(key, state.session.sessionName || state.session.displayName || state.session.mode, err)
           retry.add(key)
@@ -248,6 +305,7 @@ export function watchSkillsLibrary(opts: WatchOptions): { stop(): Promise<void> 
       clearTimeout(timer)
       for (const key of sessions.keys()) forget(key)
       registry?.close()
+      preferences?.close()
       await running
     },
   }

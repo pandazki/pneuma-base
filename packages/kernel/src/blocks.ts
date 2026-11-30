@@ -137,7 +137,7 @@ const feedGroup: Check = (v, at) => shape({ title: string, count: nullable(numbe
 const rowPlace = shape({ path: string, kind: oneOf('file', 'bundle', 'open', 'closed'), token: nullable(string), 'elsewhere?': truth })
 const treeNode: Check = (v, at) => shape({ value: string, label: string, count: nullable(number), children: listOf(treeNode) })(v, at)
 const ask = both(
-  shape({ key: string, by: who, text: string, 'command?': string, about: nullable(string), actions, 'suggested?': number, 'name?': cell, 'kind?': string, 'code?': string, 'why?': string, 'note?': string, 'more?': string }),
+  shape({ key: string, by: who, text: string, 'command?': string, 'open?': shape({ label: string, link }), about: nullable(string), actions, 'suggested?': number, 'name?': cell, 'kind?': string, 'code?': string, 'why?': string, 'note?': string, 'more?': string }),
   (v, at) => {
     const { suggested, actions: list } = v as { suggested?: number; actions: unknown[] }
     return suggested === undefined || (Number.isInteger(suggested) && suggested >= 0 && suggested < list.length) ? null : tr`${at}.suggested 应为 actions 中的索引`

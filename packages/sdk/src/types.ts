@@ -1058,6 +1058,8 @@ export type TreeNode = { value: string; label: string; count: number | null; chi
  * `text` and `command` are in the tooltip, never on the card.
  */
 export type Ask = {
+  /** Opens the page on which the owner can make this choice. Following it does not answer the ask. */
+  open?: { label: string; link: Link }
   key: string
   by: string | ActorMark
   text: string
@@ -1144,9 +1146,13 @@ export type FilterOption = { value: string; label: string; count?: number }
 /**
  * A filter of the page's head. The page shows its options as tabs, an option counted 0 left out
  * unless chosen, and `label` only to screen readers and the text form; `as` `menu` makes it one
- * button that opens the options, for a choice among many, such as which agent.
+ * button that opens the options, for a choice among many, such as which agent. A search filter
+ * submits free text as the named view parameter. Its value can be shared in the page address.
  */
-export type ViewFilter = { name: string; label: string; options: FilterOption[]; default: string; as?: 'tabs' | 'menu' }
+export type ViewFilter = { name: string; label: string; default: string } & (
+  | { as?: 'tabs' | 'menu'; options: FilterOption[] }
+  | { as: 'search' }
+)
 /**
  * `icon` is one of `ICON_NAMES`. A view with `nav` false is reached only through links, as a detail.
  * `ownerOnly`: a page of management, refused in an agent's session as an owner-only command is.

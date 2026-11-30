@@ -53,7 +53,7 @@ test('collected project site tabs follow a moved work, omit archived sites and s
   function site(workspace: string, state: string, title: string) {
     write(workspace, 'release/manifest.json', JSON.stringify({ title, pages: ['index.html'] }))
     write(workspace, 'release/index.html', '<h1>' + title + '</h1>')
-    write(state, 'session.json', JSON.stringify({ mode: 'webcraft', createdAt: 1790000000000 }))
+    write(state, 'session.json', JSON.stringify({ mode: 'webcraft', sessionName: title, createdAt: 1790000000000 }))
     write(state, 'viewer-state.json', JSON.stringify({ contentSet: 'release', file: 'index.html' }))
   }
   const sessions = ['Launch', 'Field notes'].map(title => {
@@ -67,7 +67,14 @@ test('collected project site tabs follow a moved work, omit archived sites and s
     return { id: workspace + '::webcraft', kind: 'quick', workspace, mode: 'webcraft' }
   })
   write(pb.home, '.pneuma/sessions.json', JSON.stringify({ projects: [{ root: project, displayName: 'Studio' }], sessions: [...sessions, ...quick] }))
+  pb.run(['--library', lib, 'pneuma-skills', 'source', 'set', '--kind', 'project', '--id', project, '--enabled', 'on'])
   const { url } = await pb.view(lib)
+  await page.goto(url + '#view=pneuma-skills.sources&view.group=quick')
+  for (const title of ['Idea A', 'Idea B']) {
+    const select = page.getByRole('switch', { name: title, exact: true })
+    await select.click()
+    await expect(select).toBeChecked()
+  }
   const at = (path: string) => url + '#view=pneuma-skills.work&view.path=' + encodeURIComponent(path)
   const scope = 'Pneuma Skills/Studio/'
   await page.goto(at(scope + 'Launch.pneuma-skills'))

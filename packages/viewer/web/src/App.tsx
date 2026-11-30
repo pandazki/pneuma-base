@@ -561,7 +561,13 @@ export function App() {
                   {result?.subtitle ? <p>{localMoments(result.subtitle)}</p> : null}
                 </>
               )}
-              <Filters decl={decl} answered={result?.filters} params={request?.params ?? {}} onChange={onMainParam} />
+              <Filters decl={decl} answered={result?.filters} params={request?.params ?? {}} onChange={(name, value) => {
+                if (!page) return
+                const params = { ...page.params, [name]: value }
+                delete params.after
+                delete params.back
+                go((r) => ({ ...r, main: { view: page.view, params } }))
+              }} />
               <div className="page-tools">
                 {placedTable ? <LookTools look={fileLook.look} sorted={placedTable.sorted} onLook={(look) => setFileLook({ look })} onSort={(sort) => onMainParam('sort', sort)} /> : null}
                 {result ? <HeadActions actions={headActions(result.blocks)} /> : null}

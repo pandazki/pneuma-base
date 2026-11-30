@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { gallerySources } from '../src/gallery.js'
-import { listSkillsSessions, stageSkillsSession } from '../src/source.js'
+import { stageSkillsSession } from '../src/source.js'
+import { listSkillsSessions } from '../src/catalog.js'
 
 function gallery(mode: string, files: string[], manifests: Record<string, unknown>, root?: string) {
   return gallerySources(mode, [...Object.keys(manifests), ...files], root, async file => manifests[file])
@@ -47,7 +48,7 @@ it('reads the take inventory named by a sticker pack before its first checkpoint
     await json(join(room, 'pack.json'), { stickers: [{ id: 's01', caption: 'Launch', take: 's01-take-2' }] })
     const assets = [1, 2, 3].map(n => ({ id: 's01-take-' + n, uri: 'stickers/s01/take-' + n + '.gif', status: n === 3 ? 'failed' : 'ready' }))
     await json(join(room, 'project.json'), { assets }); for (const a of assets) await writeFile(join(room, a.uri), 'gif')
-    const [session] = await listSkillsSessions(dir)
+    const [session] = await listSkillsSessions(dir, null)
     const [work] = await stageSkillsSession(session!, await mkdtemp(join(dir, 'stage-')))
     expect(work).toBeDefined()
     const got = await gallerySources('sticker', work!.metadata.files, undefined, async file => JSON.parse(await readFile(join(work!.source, 'content', file), 'utf8')))
@@ -93,7 +94,7 @@ it('keeps each ready motion preview or first frame directly available beside a l
     ] } })
     await writeFile(join(room, loop.uri), 'webp')
     for (let i = 0; i < frames.length; i += 100) await Promise.all(frames.slice(i, i + 100).map(frame => writeFile(join(room, frame.uri), 'frame')))
-    const [session] = await listSkillsSessions(dir)
+    const [session] = await listSkillsSessions(dir, null)
     const [work] = await stageSkillsSession(session!, await mkdtemp(join(dir, 'stage-')))
     expect(work!.metadata.archive?.files).toBe(5002)
     expect(work!.metadata.files).toEqual(['motions/a/frames/4999.png', loop.uri, 'project.json'])

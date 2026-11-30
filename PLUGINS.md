@@ -457,7 +457,7 @@ export default definePlugin({
 
 **自己的页。** 在 `views` 里声明，在 `onView` 里答 `{ title, subtitle, blocks, refresh?, open?, trail?, filters? }`（`filters` 见 4.4 的 `FilterOption`）。
 
-- `id` 必须以 `<插件名>.` 开头（检查：`names`）。`icon` 是 sdk 的 `IconName`（4.4），别的名字画成拼图。没给的筛选取它的 `default`，界面和 `show` 一样。
+- `id` 必须以 `<插件名>.` 开头（检查：`names`）。`icon` 是 sdk 的 `IconName`（4.4），别的名字画成拼图。没给的筛选取它的 `default`，界面和 `show` 一样。用 `{ name, label, as: 'search', default: '' }` 声明搜索框。用户提交的文字在 `req.params[name]` 里，插件先筛选再分页。
 - `nav: false` 的页只能经链接到达。一个插件在导航里只有一页时，导航上写插件的名字（第 2 节），不写这一页的 `title`。
 - `with: '<另一页的编号>'` 的页不单占导航的一项，和那一页共用一项：那几页的页头有一排图标在它们之间切换，命令面板的「前往」照样列出它，`show` 的页列表标出它和谁一个入口；写的编号不在时它自己占一项。导航短，人才找得到东西：一个插件的几页，除了主页都该 `with` 到主页或内核的某一页（比如设置一类的 `with: 'settings'`）。
 - 管理用的页声明 `ownerOnly: true`：在 agent 的会话里以 `agent-session` 拒绝，话和只给所有者的命令被拒时一样；别的页两边一样。
@@ -472,7 +472,7 @@ export default definePlugin({
 
 **桌面面板。** 视图声明 `desk: true`，它的块就放在 Mac 应用的桌面面板上，按配置次序，用每个筛选的默认值；通常同时 `nav: false`。面板放在桌面上一眼看的：最新的东西、刚发生的事。它是 Mac 应用自己画的，不照页面画，只画两样：第一个 `table` 的行是条目块，最多六个，要带 `place`（画它的缩略图，能拖出去），执行者取 `who` 列，来源取 `origin` 列，时刻取 `at` 列，`link` 点了在主窗口里打开；第一个 `feed` 的行是动态，最多六行，按给的次序。别的块和 `section` 的标题不画。几个插件都声明 `desk` 时，按配置次序取第一个表格和第一个动态。溯源插件这样给出「最新条目」和「最近动态」。`show desk` 印同一页。
 
-**问所有者。** `onAsks(ctx)` 答此刻只有所有者能定的事，`PluginAsk[]`，每件 `{ key, text, about, actions, suggested?, command? }`：`key` 在这个插件里不重复，`text` 是整件事的一句话，`about` 是关于的库内路径或 `null`，`actions` 是几个回答（只给所有者的命令也行），`suggested` 是推荐的那个回答在 `actions` 里的位置，`command` 是这件事说到的一条命令行。它们出现在首页的「待处理」里，也在 agent 的 `check` 里；`show` 和 `check` 印 `text`、`command` 和每个回答的命令。
+**问所有者。** `onAsks(ctx)` 答此刻只有所有者能定的事，`PluginAsk[]`，每件 `{ key, text, about, actions, suggested?, command?, open? }`：`key` 在这个插件里不重复，`text` 是整件事的一句话，`about` 是关于的库内路径或 `null`，`actions` 是几个回答（只给所有者的命令也行），`suggested` 是推荐的那个回答在 `actions` 里的位置，`command` 是这件事说到的一条命令行。如果要在另一页完成选择，`open: { label, link }` 提供进入该页的主按钮；打开页面时，待处理事项仍保留。它们出现在首页的「待处理」里，也在 agent 的 `check` 里；`show` 和 `check` 印 `text`、`command` 和每个回答的命令。
 
 页面说得少，按部分画，部分都可选：`name` 是头上的名称（一个 `Cell`，如 `{ text: 'brand/exports/', icon: 'folder' }`；不写时，关于一个路径的就以那个路径为头，否则是插件的名称），`kind` 是名称不说明是什么事时两到四个字的种类，`code` 是要所有者核对的码，`why` 是提的一方自己的原因，`note` 是一行灰字，用产品的话说推荐的回答会做什么（「启用插件 · 同步」）或现状（「未登记 · 3 个文件」），`more` 是其余，放在 ⓘ 里。一件部分都不给时，头是插件的名称，下面是 `text`。`text` 和 `command` 只在提示里，不在页面上。推荐的回答（没有推荐时第一个）是主按钮，其余里第一个不标 `as: 'menu'`、不危险的是旁边的普通按钮（拒绝），别的在「···」里。
 

@@ -4,7 +4,8 @@ import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
-import { listSkillsSessions, stageSkillsSession } from '../src/source.js'
+import { stageSkillsSession } from '../src/source.js'
+import { listSkillsSessions } from '../src/catalog.js'
 
 const roots: string[] = []
 afterEach(async () => { for (const dir of roots.splice(0)) await rm(dir, { recursive: true, force: true }) })
@@ -53,7 +54,7 @@ it('opens the exact registered session, separates its decks, copies their bytes 
   }
   await mkdir(join(workspace, 'unrelated'))
   await writeFile(join(workspace, 'unrelated/payroll.csv'), 'private')
-  const [s] = await listSkillsSessions(home)
+  const [s] = await listSkillsSessions(home, null)
   expect(s!.sessionKey).toBe(createHash('sha256').update(id).digest('hex'))
   const works = await stageSkillsSession(s!, await stage())
   expect(works).toHaveLength(2)
@@ -97,7 +98,7 @@ it('reads flat project sessions, retains custom output types, and never imports 
   const destination = join(room, 'my-library')
   await mkdir(destination)
   await writeFile(join(destination, 'elsewhere.txt'), 'private')
-  const sessions = await listSkillsSessions(home)
+  const sessions = await listSkillsSessions(home, projectRoot)
   expect(sessions).toHaveLength(1)
   const [work] = await stageSkillsSession(sessions[0]!, await stage(), { excludeRoot: destination })
   expect(work!.metadata).toMatchObject({ project: 'Studio', files: ['mesh.custom', 'render.png'] })
@@ -114,7 +115,7 @@ it('recovers custom-mode outputs in a shared quick workspace from checkpoint cha
   await writeFile(join(workspace, 'thing.custom'), 'created')
   git('add', 'thing.custom')
   git('commit', '-qm', 'turn-1')
-  const [s] = await listSkillsSessions(home)
+  const [s] = await listSkillsSessions(home, null)
   const [work] = await stageSkillsSession(s!, await stage())
   expect(work!.metadata.files).toEqual(['thing.custom'])
 })
@@ -139,7 +140,7 @@ it('recovers a project session that has fallen out of Recent Sessions, preservin
   await writeFile(join(workspace, 'notes/second.md'), '# second')
   await writeFile(join(workspace, 'notes/unrelated.md'), 'not identified by Skills')
   await writeFile(join(workspace, 'notes/figures/hello world.png'), 'figure')
-  const [s] = await listSkillsSessions(home)
+  const [s] = await listSkillsSessions(home, projectRoot)
   expect(s!.sessionKey).toBe(createHash('sha256').update(projectRoot + '::older').digest('hex'))
   const works = await stageSkillsSession(s!, await stage())
   expect(works.map(w => w.metadata.entryFile)).toEqual(['notes/second.md', 'notes/spec.md'])
@@ -163,7 +164,7 @@ it('retains all 5,001 animation frames as a standard archive while its preview s
     await Promise.all(Array.from({ length: Math.min(100, 5001 - from) }, (_, j) =>
       writeFile(join(frames, String(from + j) + '.png'), 'frame-' + (from + j))))
   }
-  const [session] = await listSkillsSessions(home)
+  const [session] = await listSkillsSessions(home, null)
   const [work] = await stageSkillsSession(session!, await stage())
   expect(work!.metadata.archive).toEqual({ file: 'originals.tar', files: 5003 })
   expect(work!.metadata.files).toEqual(['motions/walk/preview.gif', 'project.json'])
@@ -179,7 +180,7 @@ it('keeps the diagram source and its rendered companion in the same quick-sessio
   await json(join(workspace, '.pneuma/viewer-state.json'), { file: 'map.excalidraw' })
   await json(join(workspace, 'map.excalidraw'), {})
   await writeFile(join(workspace, 'map.svg'), '<svg/>')
-  const [session] = await listSkillsSessions(home)
+  const [session] = await listSkillsSessions(home, null)
   const [work] = await stageSkillsSession(session!, await stage())
   expect(work!.metadata).toMatchObject({ entryFile: 'map.excalidraw', files: ['map.excalidraw', 'map.svg'] })
 })
@@ -200,7 +201,7 @@ it('leaves an initial seed alone and collects a direct edit to a recorded file b
   await json(join(workspace, '.pneuma/history.json'), [assistant(tool('read', join(workspace, 'draft.md')),
     { type: 'tool_result', tool_use_id: 'preview-seed', content: image, fileRefs: [{ path: image, kind: 'output' }] })])
   await writeFile(join(workspace, 'unrecorded.md'), 'pre-existing, outside the recorded work')
-  const [session] = await listSkillsSessions(home)
+  const [session] = await listSkillsSessions(home, null)
   expect(await stageSkillsSession(session!, await stage())).toEqual([])
   await writeFile(join(workspace, 'draft.md'), '# First human edit')
   const works = await stageSkillsSession(session!, await stage())
@@ -236,7 +237,7 @@ it('skips internal modes, hidden and borrowed sessions, and an empty deck beside
     sessions.push({ kind: 'quick', id: room + '::' + item.mode, workspace: room, mode: item.mode })
   }
   await json(join(home, '.pneuma/sessions.json'), { projects: [], sessions })
-  const listed = await listSkillsSessions(home)
+  const listed = await listSkillsSessions(home, null)
   expect(listed.some(session => session.workspace === join(workspace, 'empty'))).toBe(true)
   expect(listed.every(session => session.mode === 'slide')).toBe(true)
   const works = []
@@ -256,7 +257,7 @@ it('collects a large export named by the Skills size-cap block and skips ordinar
   await writeFile(join(workspace, 'ignored.mp4'), 'other bytes')
   await writeFile(join(workspace, '.pneuma/shadow.git/info/exclude'),
     '/ignored.mp4\n# >>> pneuma:oversized\n/render.mp4\n# <<< pneuma:oversized\n')
-  const [session] = await listSkillsSessions(home)
+  const [session] = await listSkillsSessions(home, null)
   const works = await stageSkillsSession(session!, await stage())
   expect(works.map(work => work.metadata.files)).toEqual([['render.mp4']])
   expect(await readFile(join(works[0]!.source, 'content/render.mp4'), 'utf8')).toBe('video bytes')
@@ -268,7 +269,7 @@ it('keeps a first-turn slide design outline before there are any slides', async 
   await json(join(workspace, '.pneuma/session.json'), { mode: 'slide' })
   await writeFile(join(workspace, 'design_outline.md'), '# Three-slide pitch')
   await json(join(workspace, '.pneuma/history.json'), [assistant(tool('write', join(workspace, 'design_outline.md')))])
-  const [session] = await listSkillsSessions(home)
+  const [session] = await listSkillsSessions(home, null)
   const works = await stageSkillsSession(session!, await stage())
   expect(works.map(work => work.metadata.files)).toEqual([['design_outline.md']])
 })
@@ -285,7 +286,7 @@ it('retains cross-set URLs for a Kami page and its shared stylesheet without imp
   await writeFile(join(workspace, 'spring/index.html'), html)
   await writeFile(join(workspace, '_shared/styles.css'), 'h1 { color: green }')
   await writeFile(join(workspace, '_shared/unreferenced.css'), 'private')
-  const [session] = await listSkillsSessions(home)
+  const [session] = await listSkillsSessions(home, null)
   const works = await stageSkillsSession(session!, await stage())
   expect(works).toHaveLength(1)
   const work = works[0]!
@@ -309,7 +310,7 @@ it.each(['webcraft', 'kami'])('attaches recorded product and design briefs to au
   await writeFile(join(workspace, 'DESIGN.md'), 'Unrecorded notes')
   git('add', 'PRODUCT.md')
   git('commit', '-qm', 'brief')
-  const [session] = await listSkillsSessions(home)
+  const [session] = await listSkillsSessions(home, null)
   const capture = async () => stageSkillsSession(session!, await stage())
   await writeFile(join(workspace, '.pneuma/thumbnail.png'), 'native-cover')
   const before = await capture()

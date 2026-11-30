@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { cpSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { once } from 'node:events'
+import type { Block, ListItem } from '@pneuma-base/sdk'
 import { expect, it } from 'vitest'
 import { storageOf } from '../../kernel/dist/storage.js'
 import { sandbox, tempDir, type Sandbox } from './helpers.js'
@@ -23,20 +24,44 @@ function viewer(sb: Sandbox, library: string) {
   }
 }
 
-function website(workspace: string, stateDir: string, title: string) {
+function setSource(sb: Sandbox, library: string, kind: 'project' | 'session' | 'future', enabled: boolean, id?: string) {
+  const args = ['pneuma-skills', 'source', 'set', '--kind', kind, '--enabled', enabled ? 'on' : 'off']
+  if (id) args.push('--id', id)
+  const result = sb.run(['--library', library, ...args, '--json'])
+  expect(result.code, result.stdout + result.stderr).toBe(0)
+}
+
+function sourceRows(sb: Sandbox, library: string, ...params: string[]) {
+  const result = sb.run(['--library', library, 'show', 'pneuma-skills.sources', ...params, '--json'])
+  expect(result.code, result.stdout + result.stderr).toBe(0)
+  const lists = (blocks: Block[]): ListItem[] => blocks.flatMap(block =>
+    block.kind === 'list' ? block.items : block.kind === 'section' ? lists(block.blocks) : [])
+  return lists(result.json().blocks)
+}
+
+function sessionChoices(sb: Sandbox, library: string, ...params: string[]) {
+  return sourceRows(sb, library, ...params).flatMap(row => {
+    const call = row.toggle?.action.call
+    if (call?.face !== 'owner') return []
+    const { kind, id } = call.args.flags
+    return Array.isArray(kind) && kind[0] === 'session' && Array.isArray(id) && id[0] ? [{ name: row.cell.text, id: id[0] }] : []
+  })
+}
+
+function website(workspace: string, stateDir: string, title: string, createdAt = 1_790_000_000_000) {
   const set = join(workspace, 'en')
   mkdirSync(set, { recursive: true })
   mkdirSync(stateDir, { recursive: true })
-  writeFileSync(join(stateDir, 'session.json'), JSON.stringify({ mode: 'webcraft', sessionName: 'First website', backendType: 'codex', createdAt: 1_790_000_000_000 }))
+  writeFileSync(join(stateDir, 'session.json'), JSON.stringify({ mode: 'webcraft', sessionName: 'First website', backendType: 'codex', createdAt }))
   writeFileSync(join(stateDir, 'viewer-state.json'), JSON.stringify({ contentSet: 'en', file: 'index.html' }))
   writeFileSync(join(set, 'manifest.json'), JSON.stringify({ title, pages: ['index.html'] }))
   writeFileSync(join(set, 'index.html'), 'first')
   return set
 }
 
-function projectSession(projectRoot: string, sessionId: string, title: string) {
+function projectSession(projectRoot: string, sessionId: string, title: string, createdAt?: number) {
   const workspace = join(projectRoot, '.pneuma/sessions', sessionId)
-  const set = website(workspace, workspace, title)
+  const set = website(workspace, workspace, title, createdAt)
   return { set, entry: { id: projectRoot + '::' + sessionId, kind: 'project', projectRoot, sessionId, mode: 'webcraft', backendType: 'codex' } }
 }
 
@@ -47,7 +72,7 @@ function registered(sb: Sandbox) {
   writeFileSync(join(sb.home, '.pneuma/sessions.json'), JSON.stringify({
     projects: [{ root: project, name: 'Cafe' }], sessions: [entry],
   }))
-  return { set, session: createHash('sha256').update(entry.id).digest('hex') }
+  return { project, set, session: createHash('sha256').update(entry.id).digest('hex') }
 }
 
 it('adds a compact Codex action only after Skills records the actual thread', async () => {
@@ -55,6 +80,7 @@ it('adds a compact Codex action only after Skills records the actual thread', as
   const lib = join(tempDir(), 'library')
   sb.run(['init', lib])
   const fixture = registered(sb)
+  setSource(sb, lib, 'project', true, fixture.project)
   const state = join(dirname(fixture.set), 'session.json')
   const info = JSON.parse(readFileSync(state, 'utf8'))
   const thread = 'a1741101-cac4-47e2-af09-d2a65f79435f'
@@ -99,6 +125,10 @@ it('the open library collects a Skills work, revises the same copy, and retains 
   const server = viewer(sb, lib)
   const works = join(lib, 'Pneuma Skills')
   try {
+    await expect.poll(server.log).toContain('127.0.0.1')
+    await new Promise(resolve => setTimeout(resolve, 800))
+    expect(readdirSync(lib)).not.toContain('Pneuma Skills')
+    setSource(sb, lib, 'project', true, fixture.project)
     await expect.poll(() => readdirSync(works, { withFileTypes: true }).filter((entry) => entry.isDirectory()).length,
       { timeout: 12_000, message: server.log() }).toBe(1)
     const group = readdirSync(works)[0]!
@@ -174,6 +204,9 @@ it('groups sessions by project identity across display-name changes and keeps qu
     sessions: [...sessions, { id: quick + '::webcraft', kind: 'quick', mode: 'webcraft', workspace: quick }],
   }))
   save('Cafe')
+  for (const root of [left, right, blocked]) setSource(sb, library, 'project', true, root)
+  const [quickChoice] = sessionChoices(sb, library, '--group', 'quick')
+  setSource(sb, library, 'session', true, quickChoice!.id)
   const parent = join(library, 'Pneuma Skills')
   mkdirSync(join(parent, 'EXISTING'), { recursive: true })
   writeFileSync(join(parent, 'EXISTING', 'mine.txt'), 'owner folder')
@@ -242,6 +275,8 @@ it('collects a newly referenced quick-session site after Skills records its outp
   mkdirSync(join(sb.home, '.pneuma'))
   writeFileSync(join(sb.home, '.pneuma/sessions.json'), JSON.stringify([{ id: root + '::webcraft', workspace: root, mode: 'webcraft' }]))
   expect(sb.run(['init', library]).code).toBe(0)
+  const [quick] = sessionChoices(sb, library, '--group', 'quick')
+  setSource(sb, library, 'session', true, quick!.id)
   const server = viewer(sb, library)
   try {
     await expect.poll(server.log).toContain('127.0.0.1')
@@ -268,6 +303,7 @@ it('rebuilds project site tabs from previously bound copies when a source sessio
   const save = (sessions: typeof a.entry[]) => writeFileSync(registry, JSON.stringify({ projects: [{ root: project, name: 'Studio' }], sessions }))
   save([a.entry, b.entry])
   expect(sb.run(['init', lib]).code).toBe(0)
+  setSource(sb, lib, 'project', true, project)
   const index = storageOf(lib).records('pneuma-skills')
   const group = 'project/' + createHash('sha256').update(project).digest('hex')
   const siteCount = () => index.count('sites', 'group', group)
@@ -285,4 +321,85 @@ it('rebuilds project site tabs from previously bound copies when a source sessio
   } finally {
     await server.stop()
   }
+})
+
+it('imports a historical session on its own and only new generations after global opt-in', async () => {
+  const sb = sandbox()
+  const library = join(tempDir(), 'chosen')
+  const otherLibrary = join(tempDir(), 'other')
+  for (const path of [library, otherLibrary]) expect(sb.run(['init', path]).code).toBe(0)
+  const project = tempDir()
+  const registry = join(sb.home, '.pneuma/sessions.json')
+  mkdirSync(dirname(registry))
+  const old = Date.now() - 86_400_000
+  const picked = projectSession(project, 'picked', 'Selected history', old)
+  const metadata = join(dirname(picked.set), 'session.json')
+  writeFileSync(metadata, JSON.stringify({ ...JSON.parse(readFileSync(metadata, 'utf8')), sessionName: 'One historic session' }))
+  const entries = [projectSession(project, 'sibling', 'Unselected history', old).entry]
+  const save = () => writeFileSync(registry, JSON.stringify({ projects: [{ root: project, name: 'Studio' }], sessions: entries }))
+  save()
+  const copies = join(library, 'Pneuma Skills/Studio')
+  const workNames = () => readdirSync(copies).sort()
+  const newSession = (id: string, title: string, birth = Date.now()) => {
+    entries.push(projectSession(project, id, title, birth).entry)
+    save()
+  }
+  let server = viewer(sb, library)
+  const independent = viewer(sb, otherLibrary)
+  try {
+    await expect.poll(server.log).toContain('127.0.0.1')
+    await expect.poll(independent.log).toContain('127.0.0.1')
+    // The chosen session has fallen off Recents. Opening its project in the picker has no import effect.
+    const choice = sessionChoices(sb, library, '--project', project).find(row => row.name === 'One historic session')
+    expect(choice).toBeDefined()
+    expect(readdirSync(library)).not.toContain('Pneuma Skills')
+    setSource(sb, library, 'session', true, choice!.id)
+    await expect.poll(workNames, { timeout: 12_000 }).toEqual(['Selected history.pneuma-skills'])
+    setSource(sb, library, 'future', true)
+    await server.stop()
+    newSession('late-history', 'Discovered later', old)
+    newSession('first-new', 'Created while closed')
+    server = viewer(sb, library)
+    const firstWindow = ['Created while closed.pneuma-skills', 'Selected history.pneuma-skills']
+    await expect.poll(workNames, { timeout: 12_000 }).toEqual(firstWindow)
+    setSource(sb, library, 'future', false)
+    setSource(sb, library, 'session', false, choice!.id)
+    await server.stop()
+    newSession('while-off', 'Made while turned off')
+    writeFileSync(join(picked.set, 'index.html'), 'new content after stopping')
+    setSource(sb, library, 'future', true)
+    newSession('second-new', 'Second window')
+    server = viewer(sb, library)
+    await expect.poll(workNames, { timeout: 12_000 }).toEqual([...firstWindow, 'Second window.pneuma-skills'].sort())
+    expect(readFileSync(join(copies, 'Selected history.pneuma-skills/content/index.html'), 'utf8')).toBe('first')
+    expect(readdirSync(otherLibrary)).not.toContain('Pneuma Skills')
+  } finally {
+    await server.stop()
+    await independent.stop()
+  }
+}, 40_000)
+
+it('browses and searches a ten-thousand-project registry without adding anything to the library', () => {
+  const sb = sandbox()
+  const library = join(tempDir(), 'library')
+  sb.run(['init', library])
+  const registry = join(sb.home, '.pneuma/sessions.json')
+  const projects = Array.from({ length: 10_000 }, (_, i) => {
+    const displayName = 'Workspace ' + String(i).padStart(5, '0')
+    return { root: join(sb.home, displayName), displayName }
+  })
+  mkdirSync(dirname(registry))
+  writeFileSync(registry, JSON.stringify({ projects, sessions: [] }))
+  const first = sourceRows(sb, library).filter(row => row.cell.text.startsWith('Workspace '))
+  expect(first.length).toBeGreaterThan(0)
+  expect(first.length).toBeLessThanOrEqual(50)
+  expect(first.every(row => row.toggle?.on === false)).toBe(true)
+  const searched = sourceRows(sb, library, '--q', '09999').filter(row => row.cell.text.startsWith('Workspace '))
+  expect(searched.map(row => row.cell.text)).toEqual(['Workspace 09999'])
+  const inCodex = { env: { CODEX_THREAD_ID: '53dbfc07-f7ae-4196-8443-73a6d7a09e74' } }
+  const agentView = sb.run(['--library', library, 'show', 'pneuma-skills.sources', '--json'], inCodex)
+  expect(agentView.json()).toMatchObject({ outcome: 'refused', reason: 'agent-session' })
+  const agentChange = sb.run(['--library', library, 'pneuma-skills', 'source', 'set', '--kind', 'future', '--enabled', 'on', '--json'], inCodex)
+  expect(agentChange.json()).toMatchObject({ outcome: 'refused', reason: 'agent-session' })
+  expect(readdirSync(library)).not.toContain('Pneuma Skills')
 })
