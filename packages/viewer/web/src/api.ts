@@ -138,7 +138,6 @@ export const api = {
   save: saved,
   init: (plugins: string[]) => request<CallReply>('/api/init', { plugins }),
   rev: () => request<{ rev: string }>('/api/rev'),
-  webPreview: (item: string) => request<{ base: string }>(`/api/web-preview?${new URLSearchParams({ item })}`),
   /** The read-only address of the web root of the item at `item` (`PresentedKind.webRoot`), ending in a slash; null when it has none. */
   webRoot: (item: string) => request<{ base: string }>(`/api/web-preview?${new URLSearchParams({ item })}`).then((r) => r.base, () => null),
   fileUrl: (path: string) => `/api/file?${new URLSearchParams({ path, token: TOKEN })}`,

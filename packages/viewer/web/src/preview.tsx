@@ -21,7 +21,7 @@ const KINDS: [RegExp, Kind][] = [
   [/\.pdf$/i, 'pdf'],
   [/\.(md|markdown)$/i, 'markdown'],
 ]
-export const kindOf = (path: string): Kind => KINDS.find(([re]) => re.test(path))?.[1] ?? 'text'
+const kindOf = (path: string): Kind => KINDS.find(([re]) => re.test(path))?.[1] ?? 'text'
 
 /** How much of a text the page draws. */
 const TEXT_LIMIT = 200_000

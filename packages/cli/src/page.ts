@@ -252,10 +252,6 @@ function blockLines(block: Block, commands: readonly OwnerCommandInfo[], depth: 
       ]
     case 'text':
       return block.text.split('\n').map((l, i) => `${indent}${i === 0 ? (TONE_LINE[block.tone]?.(l) ?? l) : l}`)
-    case 'media-gallery':
-      return block.items.map(item => `${indent}${item.title} · ${item.path}`)
-    case 'web-preview':
-      return block.pages.map(page => `${indent}${page.title} · ${page.file}`)
     case 'preview':
       return [tr`${indent}预览：${block.file === undefined ? block.path : `${block.path} → ${block.file}`}`]
     case 'actions':
