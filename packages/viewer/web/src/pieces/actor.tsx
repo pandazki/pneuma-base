@@ -6,7 +6,7 @@ import type { ActorMark } from '@pneuma-base/kernel'
 import { Puzzle, User } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { AGENT_GLYPH, useAgentIcon, useAgentTitle } from '../agents'
-import { useOwner } from '../owner'
+import { isMe, useOwner } from '../owner'
 import { tr } from '../tr'
 
 type Size = 18 | 24 | 40
@@ -38,12 +38,14 @@ export function ActorBadge({ actor, size = 18, label = false, titled = false }: 
   const product = useAgentTitle(agent ? name : '')
   const svg = useAgentIcon(agent ? name : '')
   const me = useOwner()
-  const shown = (owner ? me.name : product) ?? name
+  // The name and picture set at this machine are its person's: another person is shown by their own name.
+  const mine = owner && isMe(me, actor.id)
+  const shown = (mine ? me.name : product) ?? name
   const tip = titled || shown !== name ? markWords(shown, actor) : undefined
   const mark = owner ? (
     <Mark kind="person" size={size} tip={tip}>
       <User strokeWidth={1.8} aria-hidden />
-      {me.avatar ? <Picture src={me.avatar} /> : null}
+      {mine && me.avatar ? <Picture src={me.avatar} /> : null}
     </Mark>
   ) : agent ? (
     <Mark kind="agent" size={size} tip={tip} svg={svg ?? AGENT_GLYPH} />

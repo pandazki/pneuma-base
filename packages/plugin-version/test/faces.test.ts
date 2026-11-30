@@ -2,29 +2,14 @@
 // confirmed prune, the archive purge, and the blocks the UI shows (onItemView, onView).
 import { existsSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import {
-  agentFace,
-  initLibrary,
-  makeContext,
-  pluginContext,
-  openLibrary,
-  ownerFace,
-  type Actor,
-  type Block,
-  type Context,
-  type Instant,
-  type LibraryPath,
-  type OwnerCall,
-  type PluginContext,
-  type Session,
-} from '@pneuma-base/kernel'
+import { agentFace, initLibrary, makeContext, pluginContext, openLibrary, ownerFace, type Actor, type Block, type Context, type Instant, type LibraryPath, type OwnerCall, type PluginContext, type Session, OWNER_ACTOR, agentActor } from '@pneuma-base/kernel'
 import { describe, expect, it } from 'vitest'
 import { version } from '../src/index.js'
 import { readTree, tempDir, writeTree } from './run.js'
 
 const table = new Map([[version.name as string, version]])
-const owner: Actor = { kind: 'owner' }
-const claude: Actor = { kind: 'agent', name: 'claude-code', grant: null }
+const owner: Actor = OWNER_ACTOR
+const claude: Actor = agentActor('claude-code')
 const session = (id: string): Session => ({ id, source: 'flag', cwd: '/work', machine: 'test', transcript: null })
 let second = 0
 const next = () => `2026-11-25T02:${String(Math.floor(second / 60)).padStart(2, '0')}:${String(second++ % 60).padStart(2, '0')}.000Z` as Instant

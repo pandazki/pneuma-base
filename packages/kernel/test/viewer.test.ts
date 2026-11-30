@@ -4,7 +4,7 @@
 import { mkdirSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { agentFace, loadPlugins, viewerFace, type Action, type Block, type Event, type ViewResult } from '../src/index.js'
+import { agentActor, agentFace, loadPlugins, viewerFace, type Action, type Block, type Event, type ViewResult } from '../src/index.js'
 import { saveConnection } from '../src/connections.js'
 import { fixture, plugin, type Fixture } from './support.js'
 
@@ -78,7 +78,7 @@ describe('the views', () => {
     expect((await show(f, 'owned.setup')).outcome).toBe('shown')
     expect(await show(f, 'settings', {}, { CLAUDECODE: '1' })).toMatchObject({ outcome: 'refused', reason: 'agent-session', text: expect.stringContaining('CLAUDECODE') })
     expect(await show(f, 'owned.setup', {}, { CODEX_THREAD_ID: 't' })).toMatchObject({ outcome: 'refused', reason: 'agent-session', text: expect.stringContaining('owned.setup') })
-    await f.reopen({ kind: 'agent', name: 'claude-code', grant: null })
+    await f.reopen(agentActor('claude-code'))
     expect(await show(f, 'settings')).toMatchObject({ outcome: 'refused', reason: 'agent-session', text: expect.stringContaining('claude-code') })
     for (const [view, params] of [['files', {}], ['archive', {}], ['item', { path: 'a.md' }]] as const) expect((await show(f, view, params)).outcome).toBe('shown')
   })

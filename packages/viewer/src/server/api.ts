@@ -1,6 +1,7 @@
 // The six endpoints under /api. Each request opens the library afresh: the server holds no state.
 import { hostname } from 'node:os'
 import {
+  OWNER_ACTOR,
   AGENT_MARKS,
   ownerProfile,
   agentFace,
@@ -19,7 +20,6 @@ import {
   shortDir,
   viewerFace,
   writeDescription,
-  type Actor,
   type Call,
   type Context,
   type Env,
@@ -44,7 +44,6 @@ export const tableOf = (served: Served): Promise<PluginTable> => loadPlugins(ser
 
 type Reply = { status: number; json: unknown }
 
-const OWNER: Actor = { kind: 'owner' }
 
 const reply = (json: unknown, status = 200): Reply => ({ status, json })
 const failure = (status: number, error: string): Reply => ({ status, json: { error } })
@@ -52,16 +51,17 @@ const NOT_A_LIBRARY = failure(409, 'not-a-library')
 
 /** Everything in the UI is done by the owner, in the session the server's environment shows, else one minted per request. */
 function ownerContext(library: Library, served: Served, pass?: Pass): Context {
-  const ctx = makeContext(library, OWNER, identifySession({ flag: null, env: served.env, cwd: process.cwd(), machine: hostname() }), served.home)
+  const ctx = makeContext(library, OWNER_ACTOR, identifySession({ flag: null, env: served.env, cwd: process.cwd(), machine: hostname() }), served.home)
   return pass === undefined ? ctx : { ...ctx, pass }
 }
 
 const available = (table: PluginTable) => [...table.values()].filter((plugin) => !isLaunchOnlyPlugin(plugin)).map((p) => ({ name: p.name, title: p.cognition?.title ?? null, ...(table.libraryDefaults?.includes(p.name) ? { selectedByDefault: true } : {}) }))
 
 /** The owner as this machine's pages show them: a name, or null for 我; the picture's version, for its address, or null. */
+/** The person at this machine, by their key, with the name and the picture's version set for this machine's pages. */
 async function ownerShown(served: Served) {
   const { name, avatar } = await ownerProfile(served.home)
-  return { name, avatar: avatar?.version ?? null }
+  return { id: OWNER_ACTOR.id, name, avatar: avatar?.version ?? null }
 }
 
 export async function state(served: Served): Promise<Reply> {
@@ -228,6 +228,6 @@ export async function init(served: Served, body: unknown): Promise<Reply> {
   const plugins = typeof body === 'object' && body !== null ? (body as Record<string, unknown>).plugins : undefined
   if (!Array.isArray(plugins) || !plugins.every((p) => typeof p === 'string')) return failure(400, 'plugins is not a list of names')
   const session = identifySession({ flag: null, env: served.env, cwd: process.cwd(), machine: hostname() })
-  const r = await initLibrary(served.dir, { plugins, table: await tableOf(served), actor: OWNER, session, home: served.home, env: served.env })
+  const r = await initLibrary(served.dir, { plugins, table: await tableOf(served), actor: OWNER_ACTOR, session, home: served.home, env: served.env })
   return reply({ ...ownerSummary(r), result: r })
 }

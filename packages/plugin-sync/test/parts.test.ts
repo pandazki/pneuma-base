@@ -2,21 +2,7 @@
 // and check, called directly on a real library.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import {
-  agentFace,
-  initLibrary,
-  makeContext,
-  pluginContext,
-  openLibrary,
-  ownerFace,
-  pluginName,
-  type Block,
-  type Instant,
-  type LibraryPath,
-  type Plugin,
-  type PluginContext,
-  type Session,
-} from '@pneuma-base/kernel'
+import { agentFace, initLibrary, makeContext, pluginContext, openLibrary, ownerFace, pluginName, type Block, type Instant, type LibraryPath, type Plugin, type PluginContext, type Session, OWNER_ACTOR } from '@pneuma-base/kernel'
 import { describe, expect, it } from 'vitest'
 import { writeFacts, type SyncFact } from '../src/facts.js'
 import { sync } from '../src/index.js'
@@ -33,11 +19,11 @@ async function fixture() {
   const home = tempDir('pb-sync-home-')
   const target = join(tempDir(), 'target')
   const table = new Map<string, Plugin>([[sync.name, sync], [keeper.name, keeper]])
-  const init = await initLibrary(root, { plugins: ['sync', 'keeper'], table, actor: { kind: 'owner' }, session, home })
+  const init = await initLibrary(root, { plugins: ['sync', 'keeper'], table, actor: OWNER_ACTOR, session, home })
   if (init.outcome !== 'done') throw new Error(init.text)
   const library = await openLibrary(root, table)
   if (!library) throw new Error('no library')
-  const ctx = makeContext(library, { kind: 'owner' }, session, home)
+  const ctx = makeContext(library, OWNER_ACTOR, session, home)
   const pctx: PluginContext = pluginContext(ctx, sync.name)
   const owner = async (name: string, flags: Record<string, string[]> = {}) => {
     const r = await ownerFace.dispatch({ ctx, table, env: {}, viaGrant: false, confirm: async () => false }, name, { positional: [], flags })
@@ -81,7 +67,7 @@ describe('the target a machine uses', () => {
     expect((await targetOf(f.pctx)).record).toBeNull()
     await writeFacts(f.pctx, [set('2026-11-25T02:00:00Z', 'test-machine', '/m1/new'), set('2026-11-25T01:00:00Z', 'test-machine', '/m1/old'), set('2026-11-25T03:00:00Z', 'm2', '/m2/t')])
     expect((await targetOf(f.pctx)).record?.target.path).toBe('/m1/new')
-    const elsewhere = pluginContext(makeContext(f.pctx.library, { kind: 'owner' }, { ...session, machine: 'm3' }, f.pctx.home), sync.name)
+    const elsewhere = pluginContext(makeContext(f.pctx.library, OWNER_ACTOR, { ...session, machine: 'm3' }, f.pctx.home), sync.name)
     expect((await targetOf(elsewhere)).record?.target.path).toBe('/m2/t')
 
     const earlier = await fixture()

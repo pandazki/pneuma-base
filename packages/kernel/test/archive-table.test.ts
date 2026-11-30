@@ -4,7 +4,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { agentFace, ownerFace, type ArchiveResult, type GrantId } from '../src/index.js'
+import { agentActor, agentFace, ownerFace, type ArchiveResult, type GrantId } from '../src/index.js'
 import { fixture, type Fixture } from './support.js'
 
 const fp8 = { new: '11507a0e' } // sha256('new')
@@ -17,7 +17,7 @@ function outcome(r: ArchiveResult) {
 async function asGrantee(f: Fixture, area: string) {
   const r = await ownerFace.dispatch({ ctx: f.ctx, table: new Map(), env: {}, viaGrant: false, confirm: async () => false }, 'grant create', { positional: ['claude'], flags: { agent: ['claude-code'], area: [area] } })
   if (r.outcome !== 'done') throw new Error(r.text)
-  await f.reopen({ kind: 'agent', name: 'claude-code', grant: (r.data as { grant: { id: GrantId } }).grant.id })
+  await f.reopen(agentActor('claude-code', (r.data as { grant: { id: GrantId } }).grant.id))
 }
 
 /** A cell: the files before, the path asked about, the answer, and what each named path then holds (null: nothing there). */

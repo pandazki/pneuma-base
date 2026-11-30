@@ -1,5 +1,5 @@
 import type { GrantId, LibraryPath, OriginEvidence as Claim, PluginContext, Provenance as Origin, WorkContext, WorkSubject } from '@pneuma-base/kernel'
-import type { Fact } from './facts.js'
+import { actorKey, type Fact } from './facts.js'
 import type { HistoryRow, ItemRow, SceneRow } from './model.js'
 import { copiesOf, getAll, itemAtPath } from './queries.js'
 import { pagesOf, wherePages } from './rows.js'
@@ -19,7 +19,7 @@ function claimsOf(f: Fact): Claim[] {
 
 function generated(f: Fact, from: LibraryPath[], outside: string[], claims = claimsOf(f)): Origin {
   if (f.actor.kind !== 'agent') return { kind: 'unknown' }
-  return { kind: 'agent-generated', creationId: f.id, actor: { kind: 'agent', name: f.actor.name, grant: f.actor.grant as GrantId | null }, at: f.at, scene: f.scene, machine: f.where.machine, cwd: f.where.cwd, references: claims.map((c) => c.ref).filter((ref, i, all) => all.findIndex(r => r.namespace === ref.namespace && r.id === ref.id && r.scope === ref.scope) === i), claims, note: 'note' in f && typeof f.note === 'string' ? f.note : null, from, outside }
+  return { kind: 'agent-generated', creationId: f.id, actor: { kind: 'agent', id: actorKey(f.actor), name: f.actor.name, grant: f.actor.grant as GrantId | null }, at: f.at, scene: f.scene, machine: f.where.machine, cwd: f.where.cwd, references: claims.map((c) => c.ref).filter((ref, i, all) => all.findIndex(r => r.namespace === ref.namespace && r.id === ref.id && r.scope === ref.scope) === i), claims, note: 'note' in f && typeof f.note === 'string' ? f.note : null, from, outside }
 }
 
 async function factsInScene(ctx: PluginContext, id: string): Promise<Fact[]> {

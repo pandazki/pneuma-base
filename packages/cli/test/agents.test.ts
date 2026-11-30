@@ -295,8 +295,8 @@ describe('the agents page and agent detect', () => {
     ok(run(['grant', 'create', 'helper', '--agent', 'helper', '--area', 'notes', '--read-only', '--library', lib]))
     const items = (sections()['已连接的 Agent']?.[0]?.items ?? []).filter((i) => i.cell.actor?.name !== 'claude-code')
     expect(items.map((i) => [i.cell.text, i.cell.actor, i.cell.tag === undefined])).toEqual([
-      ['grok-bot', { kind: 'agent', name: 'grok-bot', grant: 'grok' }, true],
-      ['helper', { kind: 'agent', name: 'helper', grant: 'helper' }, false],
+      ['grok-bot', { kind: 'agent', id: expect.any(String), name: 'grok-bot', grant: 'grok' }, true],
+      ['helper', { kind: 'agent', id: expect.any(String), name: 'helper', grant: 'helper' }, false],
     ])
     expect(items[0]?.note).toContain('grok')
     expect(items[1]?.note).toContain('notes/')

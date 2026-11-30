@@ -743,7 +743,7 @@ pneuma-base secret remove search key
 | 字段 | 是什么 |
 | --- | --- |
 | `library` | 这次操作的资料库：`root`（绝对的真实路径）、`config`（`id`、插件名的列表、授权）、`plugins`（启用了、这台机器载得了的插件，按配置次序）、`unavailable`（启用了、载不了的名字）、`clashes`（撞名未生效的）、`titles`（这台机器上每个插件的名称，启用了没有都在，页面提到一个插件时用它：同步，不是 sync） |
-| `actor` | 谁在做：`{ kind: 'agent', name, grant }`，或 `{ kind: 'owner' }`，所有者没有名字（`recordStore` 盖的记录里写 `name: 'owner'`，第 5 节）。怎样定下见下面「谁算 agent」。类型里还有 `{ kind: 'plugin', name }`，内核不给 |
+| `actor` | 谁在做，每个都带自己的键 `id`（`ActorId`）：`{ kind: 'agent', id, name, grant }`，或 `{ kind: 'owner', id }`；所有者没有名字（`recordStore` 盖的记录里写 `name: 'owner'`，第 5 节）。资料库开始时只有一个人，「我」，键是 `ME`（`'me'`）；agent 的键是它的授权编号，没带授权时是 `agent:<名字>`（`agentId`）。sdk 的 `OWNER_ACTOR`、`agentActor`、`pluginActor` 造出带键的行动者。怎样定下见下面「谁算 agent」。类型里还有 `{ kind: 'plugin', id, name }`，内核不给 |
 | `session` | 这次会话：`id` 依次取 `--session`、环境变量 `PNEUMA_BASE_SESSION`、`CLAUDE_CODE_SESSION_ID`、`CODEX_THREAD_ID`、`ANTIGRAVITY_CONVERSATION_ID`，都没有就为这次调用造一个，`source` 相应是 `flag`、`env`、`minted`；`cwd` 是调用方的工作目录，界面里是服务进程的，所有者命令里写的相对路径按它解析；`machine` 是主机名；`transcript` 是这次会话的对话在这台机器上的哪个文件：`{ path, resume }`，`path` 把家目录写成 `~`，`resume` 是继续这段对话的命令，产品没有时为 `null`。`transcript` 只在会话号来自 `CLAUDE_CODE_SESSION_ID` 或 `CODEX_THREAD_ID`、文件也在时才有，别的时候是 `null`。它是指针：插件别读它指的文件 |
 | `now` | 这次操作的时刻，ISO 8601 |
 | `home` | 本机的 `$PNEUMA_BASE_HOME`，缺省 `~/.pneuma-base` |
@@ -752,7 +752,7 @@ pneuma-base secret remove search key
 | `secrets` | `get(名字)`：所有者在这台机器上给它设置的密钥，未设置是 `null`；`set(名字, 值)`：所有者命令把拿到的凭证存在这台机器上（3.7） |
 | `tools` | 内核的工具，绑在这次操作的资料库上（4.2）。插件的记录处经 `tools.storage` 读写，上下文里没有它的路径 |
 
-**谁算 agent。** 行动者 `actor`：带授权时是授权给的 agent；写了 `--as <名字>` 时是那个名字；环境里有 `CLAUDE_CODE_SESSION_ID` 或 `CLAUDECODE` 时是 `claude-code`，有 `CODEX_THREAD_ID` 时是 `codex`，有 `ANTIGRAVITY_CONVERSATION_ID` 或 `ANTIGRAVITY_AGENT` 时是 `antigravity`；都没有是所有者。界面里总是所有者。
+**谁算 agent。** 行动者 `actor`：带授权时是授权给的 agent；写了 `--as <名字>` 时是那个名字；环境里有 `CLAUDE_CODE_SESSION_ID` 或 `CLAUDECODE` 时是 `claude-code`，有 `CODEX_THREAD_ID` 时是 `codex`，有 `ANTIGRAVITY_CONVERSATION_ID` 或 `ANTIGRAVITY_AGENT` 时是 `antigravity`；都没有是所有者，「我」。界面里总是所有者。以后一个资料库可以有几个人、几个 agent，谁做的按键分，不按种类分。
 
 所有者命令的门（3.4）认得宽一些。下面任何一样成立时，调用算在 agent 的会话里，拒绝的话说出是哪一样：带着授权（`pneuma-base @<授权名称> …`）；写了 `--as <名字>`；环境里有这些变量之一，值不空：`PNEUMA_BASE_SESSION`、`CLAUDE_CODE_SESSION_ID`、`CODEX_THREAD_ID`、`ANTIGRAVITY_CONVERSATION_ID`、`CLAUDECODE`、`ANTIGRAVITY_AGENT`。所以只有 `PNEUMA_BASE_SESSION` 时行动者是所有者，门照样拒绝。管理界面的服务用启动它的 shell 的环境，所以在 agent 的会话里启动的界面同样被拒。所有者在 agent 产品开的终端里用所有者命令，先去掉这些变量：
 
@@ -975,7 +975,7 @@ export default definePlugin({ contract: CONTRACT, name: pluginName('copy'), cogn
 | --- | --- |
 | `Cell` | `text`；可选 `normal: true`（这是常态的值，比如「一致」「读写」「离线」：页面不画它，一列全是常态就整列让开，`show` 照印）、`mono`、`muted`、`tag`、`link`、`actor`（`ActorMark`，谁做的：文字前画它的记号，`text` 空时显示名字）、`at`（这一格是一个时刻，界面按看的人的本地时间显示，近的写「N 分钟前」「今天 15:34」）、`icon`（`IconName`）、`href`（http 或 https 的地址，新标签页打开，放不下时从中间截短）、`copy: true`（复制 `href`，没有就复制 `text`）、`reopen`（`Reopen`：这一格说的是一个场景，它的对话在这台机器上，Mac 应用在旁边给「打开对话」，浏览器不画；用内核的 `reopenOf` 得到）、`local: true`（`text` 是视图所在那台机器上的绝对路径，比如资料库放在哪：界面只写最后一段，整个路径在提示里，带复制，Mac 应用里另带「在访达中显示」；`show` 印整个路径） |
 | `Tag` | `{ text, tone }`，`tone` 是 `neutral`、`good`、`warn`、`bad`、`info`；可选 `tip`：为什么有这个标记，比如连不上哪里，界面是它的提示和读屏的说明，`show` 印在标签的字后面的（）里。正常的状态给 `normal: true`，不要给它标签；标签留给偏离正常的 |
-| `ActorMark` | `{ kind: 'agent' \| 'owner', name, grant? }`：agent 画成它的产品的单色图标，认不出产品的画成一张脸；所有者画成一个线条的人像，设了头像时是头像；只给一个名字的（插件）画成拼图。名字在记号的提示里。`grant` 是它凭的授权名 |
+| `ActorMark` | `{ kind: 'agent' \| 'owner', name, grant?, id? }`：`id` 是它的键；页面上这台机器的人（`ME`）画在这台机器上设的名称和头像，别人画自己的名字。agent 画成它的产品的单色图标，认不出产品的画成一张脸；所有者画成一个线条的人像，设了头像时是头像；只给一个名字的（插件）画成拼图。名字在记号的提示里。`grant` 是它凭的授权名 |
 | `FilterOption` | `{ value, label, count? }`：筛选的一个选项，`count` 是选它时有几条。视图答复可以带 `filters: { name, options }[]`，给它声明了的筛选这一次的选项和数目（比如出现过的 agent），界面和 `show` 用它代替声明里的选项；只有一个选项的筛选界面不画 |
 | `Link` | `{ view, params, target }`：打开一个视图，`target` 是 `main`（主区）或 `panel`（右侧面板）。条目面板是视图 `item`，参数 `path` |
 | `Crumb` | `{ label, link }`：路径栏的一层，名字和打开它的 `Link` |

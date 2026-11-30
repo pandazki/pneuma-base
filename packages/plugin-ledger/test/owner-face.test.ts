@@ -4,13 +4,13 @@
 import { existsSync, mkdtempSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { agentFace, initLibrary, makeContext, openLibrary, ownerFace, type Actor, type Instant, type Library, type OwnerCall, type Session } from '@pneuma-base/kernel'
+import { agentFace, initLibrary, makeContext, openLibrary, ownerFace, type Actor, type Instant, type Library, type OwnerCall, type Session, OWNER_ACTOR, agentActor } from '@pneuma-base/kernel'
 import { describe, expect, it } from 'vitest'
 import { ledger } from '../src/index.js'
 
 const table = new Map([[ledger.name as string, ledger]])
-const owner: Actor = { kind: 'owner' }
-const claude: Actor = { kind: 'agent', name: 'claude-code', grant: null }
+const owner: Actor = OWNER_ACTOR
+const claude: Actor = agentActor('claude-code')
 const session = (id: string): Session => ({ id, source: 'flag', cwd: '/work', machine: 'test', transcript: null })
 let second = 0
 const next = () => `2026-11-25T01:00:${String(second++).padStart(2, '0')}.000Z` as Instant
@@ -47,7 +47,7 @@ describe('a plugin command run by an agent', () => {
     const both = new Map<string, any>([[ledger.name as string, ledger], ['syncer', syncer]])
     await initLibrary(root, { plugins: ['ledger', 'syncer'], table: both, actor: owner, session: session('init'), home })
     const lib = (await openLibrary(root, both))!
-    const codex: Actor = { kind: 'agent', name: 'codex', grant: null }
+    const codex: Actor = agentActor('codex')
     await ownerFace.dispatch({ ctx: makeContext(lib, codex, session('s-codex'), home, next()), table: both, env: {}, viaGrant: true, confirm: async () => false }, 'syncer run', { positional: [], flags: {} })
     const { lines } = await sinceLines(makeContext(lib, claude, session('s-claude'), home, next()))
     expect(lines).toContain('  pneuma-base syncer run')

@@ -277,6 +277,8 @@ struct DeskMark {
   let owner: Bool
   let agent: Bool
   let product: String?
+  /// Who it is (`ActorId`), when the page says; the owner's picture is drawn for the person at this machine.
+  var id: String? = nil
 }
 
 /// A directory item as the plugin that presents it draws it alone (`ItemCard`): its title, a file inside
@@ -470,6 +472,13 @@ final class DeskModel: ObservableObject {
   /// The owner's picture as this machine's pages show it (设置 › 名称和头像), by its version; nil for the outline.
   @Published var ownerPicture: NSImage?
   private var ownerVersion: String?
+  /// The person at this machine, by their key, whose picture `ownerPicture` is.
+  private var ownerId: String?
+
+  /// The picture of a mark: the owner's, for the person at this machine (or a mark without a key).
+  func picture(of mark: DeskMark) -> NSImage? {
+    mark.owner && (mark.id == nil || ownerId == nil || mark.id == ownerId) ? ownerPicture : nil
+  }
   private var loading = false
   private var again = false
   /// Where the pointer holds the panel while it is moved, from its bottom-left corner.
@@ -516,6 +525,7 @@ final class DeskModel: ObservableObject {
       if products.isEmpty, let marks = state["agentMarks"] as? [[String: Any]] {
         products = marks.compactMap { m in (m["product"] as? String).map { ($0, (m["names"] as? [String]) ?? []) } }
       }
+      ownerId = (state["owner"] as? [String: Any])?["id"] as? String
       let version = (state["owner"] as? [String: Any])?["avatar"] as? String
       if version != ownerVersion {
         ownerVersion = version
@@ -1014,7 +1024,7 @@ final class DeskModel: ObservableObject {
   private func mark(_ actor: Any?, text: String?) -> DeskMark {
     guard let actor = actor as? [String: Any] else { return DeskMark(name: (actor as? String) ?? text ?? "", owner: false, agent: false, product: nil) }
     let name = actor["name"] as? String ?? text ?? ""
-    if actor["kind"] as? String == "owner" { return DeskMark(name: name, owner: true, agent: false, product: nil) }
+    if actor["kind"] as? String == "owner" { return DeskMark(name: name, owner: true, agent: false, product: nil, id: actor["id"] as? String) }
     return DeskMark(name: text ?? name, owner: false, agent: true, product: product(of: name))
   }
 
@@ -1944,7 +1954,7 @@ private struct LineView: View {
 
   var body: some View {
     HStack(spacing: 8) {
-      Avatar(mark: line.mark, size: 20, picture: line.mark.owner ? model.ownerPicture : nil)
+      Avatar(mark: line.mark, size: 20, picture: model.picture(of: line.mark))
       Image(systemName: line.mark.owner ? ownerSymbol(line) : ACT_ICONS[line.act ?? ""] ?? "circle.fill").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
       if let icon = model.icon(of: line) { SiteIcon(icon: icon, side: 15) }
       Text(line.title).font(.system(size: 12, weight: .medium)).lineLimit(1)

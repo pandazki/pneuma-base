@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { hostname } from 'node:os'
 import { basename, resolve } from 'node:path'
 import {
-  configFile, isFailure, makeContext, parseLibraryPath, pluginContext, pluginName, provenanceVersion, recordedProvenanceForPath,
+  agentActor, configFile, isFailure, makeContext, parseLibraryPath, pluginContext, pluginName, provenanceVersion, recordedProvenanceForPath,
   type Library, type LibraryPath, type PluginContext,
 } from '@pneuma-base/kernel'
 import { workAt } from './work-files.js'
@@ -183,7 +183,7 @@ export async function collectWork(library: Library, home: string, session: Skill
   const ref = skillsReference(work.metadata)
   const references = [ref]
   if (work.metadata.codexThreadId) references.push({ namespace: 'codex/thread', id: work.metadata.codexThreadId })
-  const actor = { kind: 'agent' as const, name: work.metadata.backend || 'pneuma-skills', grant: null }
+  const actor = agentActor(work.metadata.backend || 'pneuma-skills')
   const ctx = pluginContext(makeContext(library, actor, {
     id: ref.id, source: 'flag', cwd: session.workspace, machine: hostname(), transcript: null, references,
   }, home), NAME)

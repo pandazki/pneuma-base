@@ -3,27 +3,13 @@
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import {
-  agentFace,
-  initLibrary,
-  makeContext,
-  pluginContext,
-  openLibrary,
-  ownerFace,
-  type Action,
-  type Actor,
-  type Block,
-  type Instant,
-  type LibraryPath,
-  type PluginContext,
-  type Session,
-} from '@pneuma-base/kernel'
+import { agentFace, initLibrary, makeContext, pluginContext, openLibrary, ownerFace, type Action, type Actor, type Block, type Instant, type LibraryPath, type PluginContext, type Session, OWNER_ACTOR, agentActor } from '@pneuma-base/kernel'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { deploy } from '../src/index.js'
 
 const table = new Map([[deploy.name as string, deploy]])
-const owner: Actor = { kind: 'owner' }
-const claude: Actor = { kind: 'agent', name: 'claude-code', grant: null }
+const owner: Actor = OWNER_ACTOR
+const claude: Actor = agentActor('claude-code')
 const session: Session = { id: 'views-test', source: 'flag', cwd: '/work', machine: 'test', transcript: null }
 const temp = () => realpathSync(mkdtempSync(join(process.env.PNEUMA_BASE_TEST_TMP ?? tmpdir(), 'pb-deploy-')))
 

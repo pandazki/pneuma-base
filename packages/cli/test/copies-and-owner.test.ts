@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { agentFace, initLibrary, makeContext, openLibrary, type Library, type Session } from '@pneuma-base/kernel'
+import { agentFace, initLibrary, makeContext, openLibrary, type Library, type Session, OWNER_ACTOR, agentActor } from '@pneuma-base/kernel'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { builtinPlugins } from '../dist/plugins.js'
 import { sandbox, tempDir, type Sandbox } from './helpers.js'
@@ -201,7 +201,7 @@ describe('archive with the ledger', () => {
   let home: string
   let library: Library
   const session = (id: string): Session => ({ id, source: 'flag', cwd: '/', machine: 'test', transcript: null })
-  const as = (name: string, id: string) => makeContext(library, { kind: 'agent', name, grant: null }, session(id), home)
+  const as = (name: string, id: string) => makeContext(library, agentActor(name), session(id), home)
   const claude = () => as('claude-code', 's1')
   const stdin = (text: string) => ({ kind: 'stdin', content: new TextEncoder().encode(text) }) as const
   const check = async (includeArchived: boolean, ctx = claude()) => (await agentFace.check({ since: 'last', includeArchived }, ctx)).sections as { title: string; data: any }[]
@@ -210,7 +210,7 @@ describe('archive with the ledger', () => {
   beforeAll(async () => {
     root = join(tempDir(), 'lib')
     home = tempDir('pb-home-')
-    const init = await initLibrary(root, { plugins: ['ledger'], table: builtinPlugins, actor: { kind: 'owner' }, session: session('init'), home })
+    const init = await initLibrary(root, { plugins: ['ledger'], table: builtinPlugins, actor: OWNER_ACTOR, session: session('init'), home })
     expect(init.outcome).toBe('done')
     library = (await openLibrary(root, builtinPlugins)) as Library
     expect(await agentFace.put({ kind: 'place', from: stdin('source'), to: 'sources/s.md', origin: { kind: 'imported', source: 'https://example.com/s', by: null } }, claude())).toMatchObject({ outcome: 'accepted' })

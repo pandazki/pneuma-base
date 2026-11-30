@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { sentences, type Actor, type Grant, type Session } from '@pneuma-base/sdk'
+import { agentActor, OWNER_ACTOR, sentences, type Actor, type Grant, type Session } from '@pneuma-base/sdk'
 import { AGENT_PRODUCTS, homeOf, type AgentProduct, type Env } from './products.js'
 import { tr } from './tr.js'
 
@@ -42,12 +42,12 @@ export function identifySession(input: { flag: string | null; env: Env; cwd: str
   return { id: randomUUID(), source: 'minted', ...base }
 }
 
-/** Who acts: the grant's agent, the name given with `--as`, the agent product the environment shows, else the owner. */
+/** Who acts, with their key: the grant's agent, the name given with `--as`, the agent product the environment shows, else the owner, 我. */
 export function identifyActor(input: { grant: Grant | null; as: string | null; env: Env }): Actor {
-  if (input.grant) return { kind: 'agent', name: input.grant.agent, grant: input.grant.id }
-  if (input.as) return { kind: 'agent', name: input.as, grant: null }
+  if (input.grant) return agentActor(input.grant.agent, input.grant.id)
+  if (input.as) return agentActor(input.as)
   const product = AGENT_PRODUCTS.find((p) => variablesOf(p).some((n) => Boolean(input.env[n])))
-  return product ? { kind: 'agent', name: product.name, grant: null } : { kind: 'owner' }
+  return product ? agentActor(product.name) : OWNER_ACTOR
 }
 
 /** What shows the call comes from an agent session, in words for the refusal; null when nothing does. */

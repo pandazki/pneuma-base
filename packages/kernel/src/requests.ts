@@ -11,6 +11,7 @@ import { checkArgs } from './params.js'
 import { argsNow, commandNow } from './renamed.js'
 import { storageOf } from './storage.js'
 import {
+  agentId,
   formOf,
   TEXT_ROWS,
   type Action,
@@ -349,7 +350,7 @@ export async function requestAsks(library: Library, commands: readonly OwnerComm
     const does = doesOf(r, commands, library.titles)
     return {
       key: `request:${r.id}`,
-      by: { kind: 'agent', name: r.by.name, ...(grant === undefined ? {} : { grant }) },
+      by: { kind: 'agent', id: agentId(r.by.name, r.by.grant), name: r.by.name, ...(grant === undefined ? {} : { grant }) },
       text: r.why,
       command: r.line,
       about: null,

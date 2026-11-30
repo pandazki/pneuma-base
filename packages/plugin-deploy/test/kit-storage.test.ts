@@ -4,11 +4,11 @@
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { initLibrary, makeContext, openLibrary, pluginContext, type Actor, type Instant, type PluginContext, type PluginName, type Session } from '@pneuma-base/kernel'
+import { initLibrary, makeContext, openLibrary, pluginContext, type Actor, type Instant, type PluginContext, type PluginName, type Session, OWNER_ACTOR } from '@pneuma-base/kernel'
 import { configFile, recordStore } from '@pneuma-base/sdk/kit'
 import { describe, expect, it } from 'vitest'
 
-const owner: Actor = { kind: 'owner' }
+const owner: Actor = OWNER_ACTOR
 const session: Session = { id: 'kit-storage', source: 'flag', cwd: '/work', machine: 'test', transcript: null }
 type Body = { n: number }
 const parse = (raw: Record<string, unknown>): Body | string => (typeof raw.n === 'number' ? { n: raw.n } : '没有 n')

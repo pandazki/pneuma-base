@@ -3,7 +3,7 @@
 import { chmodSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { agentFace, KERNEL_COMMAND_NAMES, ownerFace, type Event, type OwnerCall } from '../src/index.js'
+import { agentActor, agentFace, KERNEL_COMMAND_NAMES, ownerFace, type Event, type OwnerCall } from '../src/index.js'
 import { fixture, outsideFile, plugin, type Fixture } from './support.js'
 
 const NO_ARGS = { positional: [], flags: {} }
@@ -64,7 +64,7 @@ describe('delete', () => {
   it('is refused to an agent, and no agent may ask for it', async () => {
     const f = await fixture()
     f.write('a.md', 'a')
-    const agent = { ...f.ctx, actor: { kind: 'agent' as const, name: 'codex', grant: null } }
+    const agent = { ...f.ctx, actor: agentActor('codex') }
     expect(await ownerFace.dispatch(call(f, { ctx: agent }), 'delete', { positional: ['a.md'], flags: {} })).toMatchObject({ outcome: 'refused', reason: 'agent-session' })
     expect(f.read('a.md')).toBe('a')
   })
@@ -81,7 +81,7 @@ describe('an owner-only command', () => {
     const confirm = async () => (asked = true)
     expect(await ownerFace.dispatch(call(f, { confirm }), 'switch on', NO_ARGS)).toMatchObject({ outcome: 'done', text: 'on' })
     expect(asked).toBe(false)
-    const agent = { ...f.ctx, actor: { kind: 'agent' as const, name: 'codex', grant: null } }
+    const agent = { ...f.ctx, actor: agentActor('codex') }
     for (const [overrides, sign] of [
       [{ env: { CLAUDE_CODE_SESSION_ID: 'c' } }, 'CLAUDE_CODE_SESSION_ID'],
       [{ env: { ANTIGRAVITY_CONVERSATION_ID: 'a' } }, 'ANTIGRAVITY_CONVERSATION_ID'],

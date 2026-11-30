@@ -4,7 +4,7 @@
 // Then agents connecting themselves, by the sentence and by pairing; the products found on this machine
 // and not connected, each with 连接; and what a connected agent may do, from the same command table and
 // by the same rule as the MCP face. ARCHITECTURE.md「Agent 页（`agents`）」.
-import { sentences, type Action, type Block, type ListItem, type Plugin, type PluginProblem, type Tag, type ViewAnswer } from '@pneuma-base/sdk'
+import { agentId, sentences, type Action, type Block, type ListItem, type Plugin, type PluginProblem, type Tag, type ViewAnswer } from '@pneuma-base/sdk'
 import { connectionFacts, NOTHING_WRITTEN, titleOf, WAY_WORD, whereOf } from './agent-commands.js'
 import { pluginTitle } from './claims.js'
 import { endpointOf } from './endpoint.js'
@@ -125,7 +125,7 @@ export async function agentsPage(_params: Record<string, string>, call: ViewerCa
     const note = line([WAY_WORD[c.way], area(c.area), c.grant === c.product ? null : tr`授权 ${c.grant}`, ...(c.inPlace && c.where !== NOTHING_WRITTEN ? [tr`写入 ${c.where}`] : []), await known(c.grant)])
     const tag: Tag | null = !c.inPlace ? { text: c.problems.join(tr`；`), tone: 'warn' } : c.readOnly === true ? { text: tr`只读`, tone: 'neutral' } : null
     rows.push({
-      cell: { text: c.title, actor: { kind: 'agent', name: c.product, grant: c.grant }, ...(tag ? { tag } : {}) },
+      cell: { text: c.title, actor: { kind: 'agent', id: agentId(c.product, config.grants.find((g) => g.name === c.grant)?.id ?? null), name: c.product, grant: c.grant }, ...(tag ? { tag } : {}) },
       note,
       actions: [{ ...kernelAction('agent disconnect', tr`断开连接`, { fixed: { grant: c.grant, 'keep-grant': false }, tone: 'danger', confirm: tr`断开 ${c.title} 的连接？连接时写入的内容将被移除，授权 ${c.grant} 将被撤销，${c.title} 将无法再使用此资料库。` }), icon: 'unplug' }],
     })
@@ -134,7 +134,7 @@ export async function agentsPage(_params: Record<string, string>, call: ViewerCa
   for (const g of config.grants.filter((g) => !connections.some((c) => c.grant === g.name))) {
     const note = line([g.name === g.agent ? null : tr`授权 ${g.name}`, area(g.area), await known(g.name)])
     rows.push({
-      cell: { text: titleOf(g.agent), actor: { kind: 'agent', name: g.agent, grant: g.name }, ...(g.readOnly ? { tag: { text: tr`只读`, tone: 'neutral' as const } } : {}) },
+      cell: { text: titleOf(g.agent), actor: { kind: 'agent', id: agentId(g.agent, g.id), name: g.agent, grant: g.name }, ...(g.readOnly ? { tag: { text: tr`只读`, tone: 'neutral' as const } } : {}) },
       note: note === '' ? null : note,
       actions: [skillAction(g.name, 'claude'), skillAction(g.name, 'codex'), { ...kernelAction('grant revoke', tr`撤销`, { fixed: { name: g.name }, tone: 'danger', confirm: tr`撤销授权 ${g.name}？持有该授权的 Agent 将无法再使用此资料库。` }), icon: 'trash-2' }],
     })

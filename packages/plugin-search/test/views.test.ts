@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { agentFace, BUNDLE_MARKER, initLibrary, makeContext, openLibrary, pluginContext, ownerFace, type Action, type Block, type LibraryPath, type PluginContext, type Session } from '@pneuma-base/kernel'
+import { agentFace, BUNDLE_MARKER, initLibrary, makeContext, openLibrary, pluginContext, ownerFace, type Action, type Block, type LibraryPath, type PluginContext, type Session, OWNER_ACTOR } from '@pneuma-base/kernel'
 import { search } from '../src/index.js'
 
 const tempDir = (prefix: string) => realpathSync(mkdtempSync(join(process.env.PNEUMA_BASE_TEST_TMP ?? tmpdir(), prefix)))
@@ -14,11 +14,11 @@ async function library() {
   const root = join(tempDir('pb-sv-'), 'lib')
   const home = tempDir('pb-sv-home-')
   const table = new Map([[search.name as string, search]])
-  await initLibrary(root, { plugins: ['search'], table, actor: { kind: 'owner' }, session, home })
+  await initLibrary(root, { plugins: ['search'], table, actor: OWNER_ACTOR, session, home })
   const open = async () => {
     const lib = await openLibrary(root, table)
     if (!lib) throw new Error('no library')
-    const ctx = makeContext(lib, { kind: 'owner' }, session, home)
+    const ctx = makeContext(lib, OWNER_ACTOR, session, home)
     const pctx: PluginContext = pluginContext(ctx, search.name)
     return { ctx, pctx, table }
   }
