@@ -523,7 +523,8 @@ logged "preview: $lib/doc.pdf at 0" && ok "page: an arrow Quick Look passes on m
 mark; on_row "$(key doc.pdf)" "$space" >/dev/null
 logged "preview: close" && ok "page: Space again closes it" || fail "page: Space to close: $(since_mark | grep 'preview:\|eval:' | head -3)"
 mark; on_row "$(key report.pdf)" "$double" >/dev/null
-logged "opener: open $lib/report.pdf" && ok "page: a double-click opens the file with its application (stubbed)" || fail "page: double-click: $(since_mark | grep 'opener:\|files:\|eval:' | head -3)"
+page_until 'location.hash.includes("view.preview=report.pdf")' && ok "page: a double-click shows the file in place, in the main panel" || fail "page: double-click: $(page_eval 'location.hash')"
+hook "route:view=files"; page_until 'document.querySelectorAll("[data-files] [data-key]").length > 5'
 on_row "$(key docs)" "$double" >/dev/null
 page_until 'location.hash.includes("view.dir=docs")' && ok "page: a double-click on a folder opens it in the page" || fail "page: double-click on a folder: $(page_eval 'location.hash')"
 hook "route:view=files"; page_until 'document.querySelectorAll("[data-files] [data-key]").length > 5'
@@ -531,7 +532,7 @@ mark; on_row "$(key report.pdf)" 'el.dispatchEvent(new DragEvent("dragstart", { 
 logged "drag: offers $(/usr/bin/python3 -c 'import pathlib, sys; print(pathlib.Path(sys.argv[1]).as_uri())' "$lib/report.pdf") as copy" && ok "page: dragging a row offers the file as a copy" || fail "page: drag: $(since_mark | grep 'drag:\|eval:' | head -3)"
 
 mark; on_row "$(key doc.pdf)" "$right" >/dev/null
-logged "menu: 打开 | 打开方式 | — | 快速查看 | 在访达中显示 | 复制路径 | — | 归档 | 移动… | 重命名" && ok "page: the context menu: the system's entries, then the library's archive, move and rename" || fail "page: the context menu: $(since_mark | grep 'menu:\|eval:' | head -3)"
+logged "menu: 打开 | 打开方式 | — | 快速查看 | 在访达中显示 | 复制路径 | — | 用选中的 1 个条目新建会话… | 归档 | 移动… | 重命名 | — | 删除…" && ok "page: the context menu: the system's entries, then a session with it, the library's archive, move and rename, and delete" || fail "page: the context menu: $(since_mark | grep 'menu:\|eval:' | head -3)"
 hook "menu-pick:归档"
 i=0; while [ ! -f "$lib/_archive/doc.pdf" ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done
 [ -f "$lib/_archive/doc.pdf" ] && [ ! -e "$lib/doc.pdf" ] && ok "page: 归档 from the menu archives it through the library" || fail "page: 归档 from the menu: $(ls "$lib" "$lib/_archive" 2>&1 | tr '\n' ' ')"
