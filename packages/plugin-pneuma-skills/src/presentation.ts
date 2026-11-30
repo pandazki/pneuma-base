@@ -192,7 +192,7 @@ export const presentation = {
     // A deck or a site is drawn by its preview; a file of its own, such as its outline, does not stand for it.
     const first = work.mode === 'slide' || isWebcraftSite(work) ? undefined : firstMedia(work)
     return { title: work.title, opens: null, shows: image ?? (first ? asset(path, first) : null), picture: image, about: work.description }
-  }, preview: { web: PREVIEW, async data(path, ctx) {
+  }, preview: { web: PREVIEW, mac: 'SkillsDesk.bundle', async data(path, ctx) {
     const found = await workAt(ctx, path)
     const shown = found ? await workShown(ctx, path, found, { kind: 'panel' }) : null
     return shown && 'data' in shown ? shown.data : null

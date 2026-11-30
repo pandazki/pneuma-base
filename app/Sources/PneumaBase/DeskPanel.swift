@@ -180,6 +180,17 @@ final class DeskPanel: NSObject, NSWindowDelegate {
 
   func backForTest() { model.close() }
 
+  /// With hooks: the left or right arrow pressed while the panel has the keyboard, as an event of the
+  /// app's own queue: what a plugin's view in the panel does with it, it does.
+  func keyForTest(_ word: String) {
+    guard let panel, let (code, key) = ["left": (123, NSLeftArrowFunctionKey), "right": (124, NSRightArrowFunctionKey)][word],
+      let event = NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
+        context: nil, characters: String(UnicodeScalar(key)!), charactersIgnoringModifiers: String(UnicodeScalar(key)!), isARepeat: false, keyCode: UInt16(code))
+    else { return }
+    NSApp.postEvent(event, atStart: false)
+  }
+
   /// With hooks: ⌘V on the panel; a click on what was copied; how the system lets the app read the clipboard.
   func pasteForTest() { model.pasted() }
   func saveClipForTest() { model.saveClip() }
@@ -195,9 +206,11 @@ final class DeskPanel: NSObject, NSWindowDelegate {
   func hoverForTest(_ files: [URL]?) { model.hover(files) }
 
   /// What the panel shows, in words, for verify.sh: its size, the library, each tile and each line, what
-  /// is open in it, and how many things wait.
+  /// is open in it (a plugin's view with what it says of itself, its accessibility value), and how many things wait.
   func textForTest(to file: URL) {
-    let opened = model.opened.map { ["opened: \($0.path) · \(model.content?.word ?? "loading")"] } ?? []
+    var said = ""
+    if case .native(let view) = model.content, let value = view.accessibilityValue() as? String { said = " · \(value)" }
+    let opened = model.opened.map { ["opened: \($0.path) · \(model.content?.word ?? "loading")\(said)"] } ?? []
       + (model.incoming.map { ["incoming: \($0.phase) \($0.added)/\($0.items.count)" + ($0.problem.map { " · \($0)" } ?? "")] } ?? [])
       + (model.clip.map { ["clip: \($0.content.word) · \($0.content.said)"] } ?? [])
     let lines = [model.size.rawValue, model.name] + opened + model.tiles.map { "\($0.path) · \($0.mark.name) · \($0.origin)" } + model.lines.map { "\($0.mark.name) · \($0.act ?? "") · \($0.title)" } + ["waiting: \(model.waiting)"]
@@ -316,8 +329,13 @@ struct DeskTile: Identifiable {
   var folder: Bool { bundle && card == nil }
 }
 
-/// What a tile opened in the panel shows: drawn by the panel itself when it can be, else by Quick Look.
+/// What a tile opened in the panel shows: drawn by its plugin when it presents it and draws it, else
+/// by the panel itself when it can be, else by Quick Look.
 enum DeskContent {
+  /// The view the plugin's bundle made for it.
+  case native(NSView)
+  /// The plugin's web module, on the server's host page for it.
+  case web(URL)
   case image(NSImage)
   case pdf(PDFDocument)
   case video(AVPlayer)
@@ -334,6 +352,8 @@ enum DeskContent {
 
   var word: String {
     switch self {
+    case .native: "native"
+    case .web: "web"
     case .image: "image"
     case .pdf: "pdf"
     case .video: "video"
@@ -652,6 +672,9 @@ final class DeskModel: ObservableObject {
   /// The tile in the main window, on its item's panel.
   func openInWindow(_ tile: DeskTile) { open(tile.link) }
 
+  /// A link that leaves a plugin's page in the panel, in the browser.
+  func follow(_ url: URL) { onMessage?(["type": "open-target", "target": url.absoluteString]) }
+
   /// An entry of the open folder in its default application: the panel opens one level and no deeper.
   func launch(_ entry: DeskEntry) {
     onMessage?(["type": "launch", "paths": [entry.path]])
@@ -667,8 +690,13 @@ final class DeskModel: ObservableObject {
     }
   }
 
-  /// A card shows its file, or itself; a site is its index.html by Quick Look; a file is read as `read(file:)` reads it.
+  /// A presented item its plugin draws is drawn by the plugin's bundle, else by its web module; else a
+  /// card shows its file, or itself; a site is its index.html by Quick Look; a file is read as `read(file:)` reads it.
   private func read(_ tile: DeskTile) async -> DeskContent {
+    if tile.bundle, let address, let answer = await get(address, "/api/item-preview", ["path": tile.path]), let preview = PluginPreview(answer, address: address) {
+      if let mac = preview.mac, let view = PreviewBundles.view(mac, context: preview.context(path: tile.path)) { return .native(view) }
+      if preview.web != nil, let page = Self.hostPage(tile.path, on: address) { return .web(page) }
+    }
     if let card = tile.card {
       guard let shows = card.shows else { return .card(card) }
       return await read(file: shows)
@@ -678,6 +706,22 @@ final class DeskModel: ObservableObject {
     if tile.bundle { return await local(tile.path).map(DeskContent.preview) ?? .missing }
     return await read(file: tile.path)
   }
+
+  /// The server's page that draws an item with its plugin's web module, for the panel: the token in its
+  /// query, the item, the language and the appearance in its fragment.
+  private static func hostPage(_ path: String, on address: URL) -> URL? {
+    guard var parts = URLComponents(url: address, resolvingAgainstBaseURL: false) else { return nil }
+    let token = parts.queryItems?.first { $0.name == "token" }
+    parts.path = "/plugin-kit/preview.html"
+    parts.queryItems = token.map { [$0] }
+    let dark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+    let said: [(String, String)] = [("path", path), ("lang", Speech.spoken.rawValue), ("scheme", dark ? "dark" : "light")]
+    parts.percentEncodedFragment = said.map { "\($0)=\($1.addingPercentEncoding(withAllowedCharacters: formSafe) ?? "")" }.joined(separator: "&")
+    return parts.url
+  }
+
+  /// What a value keeps unescaped in a fragment read as `URLSearchParams` reads one.
+  private static let formSafe = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~")
 
   /// A folder's first level, as the first page of the files page lists it; the thumbnails come after, one by one.
   private func entries(of tile: DeskTile) async -> [DeskEntry]? {
@@ -1681,6 +1725,8 @@ private struct OpenedView: View {
     case nil:
       // Until it is read: its thumbnail, else its kind; never a spinner.
       if let image = model.images[model.key(tile)] { picture(image).opacity(0.6) } else { Image(systemName: kindSymbol(tile)).font(.system(size: 34, weight: .light)).foregroundStyle(.tertiary) }
+    case .native(let view): BundleView(view: view).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    case .web(let url): PluginPage(url: url, poster: model.images[model.key(tile)], leave: model.follow)
     case .image(let image): picture(image)
     case .pdf(let document): PDFPages(document: document).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     case .video(let player): VideoView(player: player, poster: model.images[model.key(tile)]).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -1743,6 +1789,24 @@ private struct OpenedView: View {
 
   private func picture(_ image: NSImage) -> some View {
     Image(nsImage: image).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+  }
+}
+
+/// A plugin's web module in the panel: the tile's thumbnail stands in for it until the page has drawn it.
+@available(macOS 26.0, *)
+private struct PluginPage: View {
+  let url: URL
+  let poster: NSImage?
+  let leave: (URL) -> Void
+  @State private var drawn = false
+
+  var body: some View {
+    ZStack {
+      if !drawn, let poster { Image(nsImage: poster).resizable().scaledToFit().opacity(0.6).transition(.opacity) }
+      PluginWebView(url: url, drawn: { withAnimation(.easeOut(duration: 0.16)) { drawn = true } }, leave: leave)
+        .opacity(drawn ? 1 : 0)
+    }
+    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
   }
 }
 
