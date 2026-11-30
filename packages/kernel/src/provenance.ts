@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { AcceptedPut, ContentAnswer, Context, Fingerprint, LibraryPath, Origin, OriginEvidence, OriginRef, Provenance, ProvenanceVersion } from '@pneuma-base/sdk'
+import type { AcceptedPut, Context, Fingerprint, LibraryPath, Origin, OriginEvidence, OriginRef, Provenance, ProvenanceVersion, SyncObservation } from '@pneuma-base/sdk'
 import { eachPlugin } from './pipeline.js'
 import { mayRead } from './access.js'
 import { fingerprintOf, whatIsOne, ITEM_RULE, ITEM_FILES } from './items.js'
@@ -37,14 +37,31 @@ function recorded(ctx: Context, id: string, origin: Origin, note: string | null,
   }
 }
 
-/** Registration is metadata-only. When sync reads actual bytes, bind storage's digest to the
- * registration whose state still matches. The second library can verify its copy without importing local tokens. */
-export async function witnessSyncRead(ctx: Context, path: LibraryPath, read: ContentAnswer): Promise<void> {
+/** Sync compares content before transfer. Only a registration still bound to that observed state gains a portable digest. */
+export async function recordSyncContent(ctx: Context, items: readonly SyncObservation[]): Promise<void> {
   const records = recordsOf(ctx)
-  const head = (await bindings(records, [path])).get(path)
-  const version = await currentVersion(records, head)
-  if (!version || version.fingerprint || !head || head.token !== read.token || head.token !== version.token) return
-  await records.append([{ kind: 'version-digest', version: version.id, token: version.token, fingerprint: read.fingerprint } satisfies Digest])
+  for (let i = 0; i < items.length; i += 500) {
+    const page = items.slice(i, i + 500)
+    const heads = await bindings(records, page.map(item => item.path))
+    const candidates = new Map<string, SyncObservation>()
+    for (const item of page) {
+      const head = heads.get(item.path)
+      if (head?.version && head.token === item.token) candidates.set(head.version, item)
+    }
+    const versions = await records.get<Version>('versions', [...candidates.keys()])
+    const pending: Digest[] = []
+    for (const { value: version } of versions.rows) {
+      const observed = candidates.get(version.id)
+      if (observed && !version.fingerprint && version.token === observed.token) {
+        pending.push({ kind: 'version-digest', version: version.id, token: observed.token, fingerprint: observed.fingerprint })
+      }
+    }
+    if (!pending.length) continue
+    const known = await records.get<Digest>('digests', pending.map(d => d.version))
+    const witnessed = new Set(known.rows.map(r => r.key))
+    const added = pending.filter(d => !witnessed.has(d.version))
+    if (added.length) await records.append(added)
+  }
 }
 
 type WrittenPut = Exclude<AcceptedPut, { kind: 'move' }>

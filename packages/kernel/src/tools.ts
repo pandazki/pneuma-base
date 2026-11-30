@@ -1,7 +1,7 @@
 // The kernel's helpers on a plugin's context, `PluginContext.tools`, bound to the operation's library:
 // storage in its own words, at the places a plugin's records point, through the one door.
-import { isFailure, type Context, type LibraryPath, type Pass, type Place, type PlaceReader, type PlaceStore, type PluginName, type PluginStorage, type PluginTools, type WriteSource } from '@pneuma-base/sdk'
-import { witnessSyncRead } from './provenance.js'
+import type { Context, LibraryPath, Pass, Place, PlaceReader, PlaceStore, PluginName, PluginStorage, PluginTools, SyncObservation, WriteSource } from '@pneuma-base/sdk'
+import { recordSyncContent } from './provenance.js'
 import { registerPage } from './backfill.js'
 import { changesWithin } from './changes.js'
 import { archivedPath, originalPath, parseLibraryPath, regionOf } from './paths.js'
@@ -80,15 +80,9 @@ const reader = ({ glance, overview, look, lookRows, content, read }: PlaceStore)
  * enabled plugins), to read, and to copy in as bytes. `heard` carries storage's progress on a
  * content read or write to a pass.
  */
-function pluginStorage(ctx: Context, store: Storage, name: PluginName, places: readonly string[], heard?: StorageHeard): PluginStorage {
-  const content = placeStore(store, name, heard)
+function pluginStorage(store: Storage, name: PluginName, places: readonly string[], heard?: StorageHeard): PluginStorage {
   return {
-    ...content,
-    async content(path, opts) {
-      const result = await content.content(path, opts)
-      if (name === 'sync' && !isFailure(result)) await witnessSyncRead(ctx, path as LibraryPath, result)
-      return result
-    },
+    ...placeStore(store, name, heard),
     probe: store.probe,
     async noise() {
       const { names, paths } = await store.noise.list()
@@ -146,6 +140,7 @@ export function pluginTools(ctx: Context, name: PluginName, heard?: StorageHeard
       return agentFace.put(req, ctx)
     },
     registered: (opts = {}) => registerPage(ctx, opts),
-    storage: loggedStorage(pluginStorage(ctx, store, name, ctx.library.config.plugins, heard), name),
+    ...(name === 'sync' ? { recordSyncContent: (items: readonly SyncObservation[]) => recordSyncContent(ctx, items) } : {}),
+    storage: loggedStorage(pluginStorage(store, name, ctx.library.config.plugins, heard), name),
   }
 }

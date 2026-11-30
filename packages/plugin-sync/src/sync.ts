@@ -82,6 +82,13 @@ export async function prepare(ctx: PluginContext, record: TargetFact | null, mod
     const local = localMap()
     const remote = targetMap()
     await localItems(ctx, rows, base.files.keys(), out, local)
+    if (mode === 'run' && ctx.tools.recordSyncContent) {
+      const observations = [...local.files].flatMap(([path, fingerprint]) => {
+        const token = local.expects.get(path)
+        return token && token !== 'empty' ? [{ path, token, fingerprint }] : []
+      })
+      await ctx.tools.recordSyncContent(observations)
+    }
     for (const place of new Set([...(await ctx.tools.storage.recordPlaces()), ...target.ownPlaces()])) {
       const caches = cacheDirsOf(ctx.library.plugins, place)
       await localOwn(ctx, place, caches, out, local)

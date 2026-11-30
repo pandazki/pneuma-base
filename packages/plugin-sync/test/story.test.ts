@@ -80,6 +80,9 @@ describe('two libraries, one target', () => {
     ok(a.agent(['put', '-', '--to', 'doc.md', '--generated'], 'second version'))
     // The ledger records sync now itself after it ran; that record travels with the next sync.
     factsOfA = factIds(a.dir)
+    const beforeStatus = factsOf(a.dir, 'provenance')
+    ok(a.owner(['sync', 'status']))
+    expect(factsOf(a.dir, 'provenance')).toEqual(beforeStatus)
     ok(a.owner(['sync', 'now']))
 
     b = library(w, 'b', ['version'])

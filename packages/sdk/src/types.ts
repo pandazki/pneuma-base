@@ -8,6 +8,7 @@ import type { Description, PluginStorage, StorageFailure, Written } from './stor
 export type LibraryPath = string & { readonly __brand: 'LibraryPath' } // library-relative, '/'-separated
 export type Fingerprint = string & { readonly __brand: 'Fingerprint' } // sha256 of the content, hex
 export type PluginName = string & { readonly __brand: 'PluginName' }
+export type SyncObservation = { path: LibraryPath; token: string; fingerprint: Fingerprint }
 export type Instant = string & { readonly __brand: 'Instant' } // ISO 8601
 export type GrantId = string & { readonly __brand: 'GrantId' }
 
@@ -168,6 +169,8 @@ export interface PluginTools {
    * `registered`. With no such plugin the page is empty and `keeper` is null.
    */
   registered(opts?: { after?: string; limit?: number }): Promise<RegisteredPage & { keeper: PluginName | null }>
+  /** Available to the sync carrier during a transfer. Binds verified content to metadata-only registrations. */
+  recordSyncContent?(items: readonly SyncObservation[]): Promise<void>
   /** What its probes last found of the item at `path` on this machine, one per probe that has run; nothing runs for this. */
   probed(path: LibraryPath): Promise<Probed[]>
   /**
