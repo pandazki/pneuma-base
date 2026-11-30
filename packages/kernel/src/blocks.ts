@@ -186,6 +186,7 @@ const KINDS: Record<Block['kind'], Check> = {
   asks: shape({ asks: listOf(ask), empty: string }),
   steps: shape({ steps: listOf(shape({ key: string, title: string, done: boolean, summary: nullable(string), blocks: listOf(anything) })) }),
   drop: shape({ to: string, command: string, action }),
+  profile: shape({ name: nullable(string), picture: boolean, actions: shape({ setName: action, resetName: nullable(action), setPicture: action, removePicture: nullable(action) }) }),
   chart,
 }
 
@@ -260,6 +261,8 @@ function ownActions(block: Block): Action[] {
       return block.asks.flatMap((a) => a.actions)
     case 'drop':
       return [block.action]
+    case 'profile':
+      return Object.values(block.actions).filter((a) => a !== null)
     default:
       return []
   }

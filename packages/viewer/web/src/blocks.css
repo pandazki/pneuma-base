@@ -988,3 +988,45 @@ button.drop:hover {
   color: var(--ink);
 }
 .session-close { position: absolute; top: 8px; right: 8px; }
+
+/* 设置 › 名称和头像: a row for the picture and one for the name, each control at the row's end. */
+.profile > li {
+  min-height: 60px;
+}
+.profile-picture {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+}
+/* The × that removes the picture, on its corner, with a larger target than it looks. */
+.profile-remove {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  color: var(--ink-3);
+  transition: color 120ms ease;
+}
+.profile-remove::before {
+  content: '';
+  position: absolute;
+  inset: -7px;
+}
+.profile-remove:hover {
+  color: var(--ink);
+}
+.profile-remove > svg {
+  width: 10px;
+  height: 10px;
+}
+.profile-name {
+  flex: none;
+  width: 240px;
+  max-width: 50%;
+}

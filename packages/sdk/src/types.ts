@@ -1149,7 +1149,17 @@ export type Block =
   | { kind: 'asks'; asks: Ask[]; empty: string }
   | { kind: 'steps'; steps: Step[] }
   | { kind: 'drop'; to: string; command: string; action: Action }
+  | { kind: 'profile'; name: string | null; picture: boolean; actions: ProfileActions }
   | { kind: 'chart'; form: 'bars' | 'stacked' | 'line'; text: string; unit: string; x: string[]; series: ChartSeries[] }
+
+/**
+ * What changes the owner as this machine's pages show them (the `profile` block, 设置 › 名称和头像), each
+ * run with its one input filled: `setName` (`name`), `resetName` (back to 我, null while it is),
+ * `setPicture` (`avatar`, a picture of this machine) and `removePicture` (back to the outline, null while
+ * there is no picture). The page draws the picture with a button that picks one and the name as a field,
+ * kept when it is left.
+ */
+export type ProfileActions = { setName: Action; resetName: Action | null; setPicture: Action; removePicture: Action | null }
 
 /** `count`: how many items the view shows with this option, given by its answer. */
 export type FilterOption = { value: string; label: string; count?: number }

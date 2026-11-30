@@ -281,6 +281,15 @@ function blockLines(block: Block, commands: readonly OwnerCommandInfo[], depth: 
         `${indent}[${s.done ? '✓' : ' '}] ${s.summary === null ? s.title : tr`${s.title}：${s.summary}`}`,
         ...s.blocks.flatMap((b) => blockLines(b, commands, depth + 1, `${indent}    `, req)).filter((l) => l !== ''),
       ])
+    case 'profile': {
+      const { setName, resetName, setPicture, removePicture } = block.actions
+      return [
+        `${indent}- ${tr`名称`}  ${block.name ?? tr`我（默认）`}`,
+        ...actions(resetName === null ? [setName] : [setName, resetName], more),
+        `${indent}- ${tr`头像`}  ${block.picture ? tr`已设置` : tr`未设置`}`,
+        ...actions(removePicture === null ? [setPicture] : [setPicture, removePicture], more),
+      ]
+    }
     case 'drop':
       return [tr`${indent}添加到 ${block.to}/，标记为所有者导入：在应用中将文件或文件夹拖到窗口上，或选择文件；在终端中：`, `${indent}$ ${block.command}`]
     case 'chart':

@@ -967,6 +967,7 @@ export default definePlugin({ contract: CONTRACT, name: pluginName('copy'), cogn
 | `tree` | `param`、`selected`、`nodes`（每个 `{ value, label, count, children }`，`count` 可以是 `null`） | | 一棵树，比如文件夹。选一个节点，就是把这一页的参数 `param` 设为它的 `value` 再取一次；排在一页最前面时画在左边一栏。`show` 把每个节点印成打开它的命令 |
 | `asks` | `asks`（每件 `{ key, by, text, about, actions }`，`by` 是名字或 `ActorMark`，`about` 可以是 `null`）、`empty` | 每件的 `suggested`：推荐的回答在 `actions` 里的位置；`command`：这件事说到的命令行，在提示里和 `show` 里；`name`、`kind`、`code`、`why`、`note`、`more`：按部分画的头、种类、码、原因、灰字和 ⓘ（3.6「问所有者」） | 等所有者定的事；回答后在原处折成一行回执。首页用它放 `onAsks` 的问题，插件自己的页也能用 |
 | `steps` | `steps`（每步 `{ key, title, done, summary, blocks }`，`summary` 可以是 `null`） | | 几步要做的事。第一个没做的是当前的一步，它展开，显示它的块；别的折成一行，点开再看，做完的标题下面是 `summary`（做成了什么）。步里的块逐个核对。放在首页上的会并进「快速开始」（3.6） |
+| `profile` | `name`（没设时 `null`）、`picture`、`actions`（`setName`、`resetName`、`setPicture`、`removePicture`；没设时 `resetName`、`removePicture` 为 `null`） | | 内核的设置页用：这台机器的页面上所有者的名称和头像，在原处改。头像一行是头像、移除的 × 和选图片的按钮，名称一行是离开时保存的输入框。`show` 印现状和各条命令 |
 | `drop` | `to`（资料库里的文件夹）、`command`、`action` | | 把文件添加到 `to`，记成所有者导入的。在 Mac 应用里是一块拖放和「选择…」的区域，经命令行添加；浏览器里接不住拖进来的文件，给出 `action`，按本机路径添加一个文件。`show` 印 `command` |
 | `chart` | `form`（`bars` 并排的柱、`stacked` 叠起来的柱、`line` 线）、`text`（说这张图在说什么的一句话）、`unit`（数的单位，比如「个」「次」，可以是空字）、`x`（横轴的标签）、`series`（1 到 4 个，每个 `{ label, values }`，`values` 和 `x` 一样多，都是数） | | 几个数随时间怎么变。`text` 是图的标题，数要在这句话里说出来，图只画形状。每个系列按次序取一个固定的颜色，浅色深色各一套，所以同一页的几张图颜色一致；系列名直接标在线的末端，放不下时画成图例；悬停或键盘移到一处，给出那一处每个系列的数。叠起来的柱不能有负数。`show` 印那句话和一张数表：一行一个横轴标签，一列一个系列，表头带单位 |
 

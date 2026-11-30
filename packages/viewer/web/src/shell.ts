@@ -60,7 +60,7 @@ type ShellMessage =
   | { type: 'drag'; paths: string[] }
   | { type: 'selection'; count: number }
   | { type: 'confirm'; id: number; text: string; act: string; danger: boolean }
-  | { type: 'pick-local'; id: number; folders: boolean }
+  | { type: 'pick-local'; id: number; folders: boolean; pictures?: true }
   | { type: 'reveal-local'; path: string }
 
 /** What the app's menus ask of the page's selection, and what the context menu's 打开 and 快速查看 hand back. */
@@ -101,8 +101,8 @@ export function confirmInShell(text: string, act: string, danger: boolean): Prom
   })
 }
 
-/** A folder (or else a file) of this machine, picked with the system's open panel on the window: its path, or null when none was. */
-export function pickInShell(folders: boolean): Promise<string | null> {
+/** A folder (or else a file, with `pictures` only a picture) of this machine, picked with the system's open panel on the window: its path, or null when none was. */
+export function pickInShell(folders: boolean, pictures = false): Promise<string | null> {
   const id = ++asked
   return new Promise((resolve) => {
     const answer = (e: Event) => {
@@ -112,7 +112,7 @@ export function pickInShell(folders: boolean): Promise<string | null> {
       resolve(typeof picked.path === 'string' && picked.path !== '' ? picked.path : null)
     }
     window.addEventListener('pneuma-shell', answer)
-    tellShell({ type: 'pick-local', id, folders })
+    tellShell({ type: 'pick-local', id, folders, ...(pictures ? { pictures: true as const } : {}) })
   })
 }
 

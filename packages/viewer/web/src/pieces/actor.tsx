@@ -9,7 +9,7 @@ import { AGENT_GLYPH, useAgentIcon, useAgentTitle } from '../agents'
 import { useOwner } from '../owner'
 import { tr } from '../tr'
 
-type Size = 18 | 24
+type Size = 18 | 24 | 40
 
 /** What a mark stands for, in words: the name it is shown by, and the grant an agent acted by where it is another name. */
 const markWords = (shown: string, actor: ActorMark | string) => (typeof actor === 'string' || !actor.grant || actor.grant === shown ? shown : tr`${shown} · 授权 ${actor.grant}`)
