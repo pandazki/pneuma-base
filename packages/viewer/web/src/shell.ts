@@ -9,6 +9,9 @@ export const IN_SHELL = new URLSearchParams(window.location.search).get('shell')
 /** The menu bar panel's layout of the page, which the app loads with `?panel=tray` in its small window. */
 export const IN_TRAY = IN_SHELL && new URLSearchParams(window.location.search).get('panel') === 'tray'
 
+/** The panel on the system's glass (macOS 26 and later, `&glass=1`): the page draws no ground of its own. */
+export const ON_GLASS = IN_TRAY && new URLSearchParams(window.location.search).get('glass') === '1'
+
 /** An entry of the page's own in the system's context menu: what comes back as `{ menu: id }` when chosen. */
 
 /** The app's language: the system's, or one the owner chose. */
@@ -39,6 +42,7 @@ type ShellMessage =
   | { type: 'choose'; to: string }
   | { type: 'open'; link?: Link }
   | { type: 'height'; height: number }
+  | { type: 'ready' }
   | { type: 'waiting'; count: number }
   | { type: 'panel-menu'; x: number; y: number }
   | { type: 'machine' }
