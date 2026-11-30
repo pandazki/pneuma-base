@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'nod
 import { dirname, join } from 'node:path'
 import { once } from 'node:events'
 import { expect, it } from 'vitest'
+import { storageOf } from '../../kernel/dist/storage.js'
 import { sandbox, tempDir, type Sandbox } from './helpers.js'
 
 function viewer(sb: Sandbox, library: string) {
@@ -106,7 +107,11 @@ it('the open library collects a Skills work, revises the same copy, and retains 
     writeFileSync(join(fixture.set, 'index.html'), 'third')
     const movedPage = join(lib, moved, 'content/index.html')
     await expect.poll(() => readFileSync(movedPage, 'utf8'), { timeout: 8_000 }).toBe('third')
-    expect(sb.run(['--library', lib, 'archive', moved]).code).toBe(0)
+    // The new bytes are visible while put still holds the bundle to finish its plugin records.
+    const store = storageOf(lib)
+    await expect.poll(async () => (await store.look([{ place: moved, token: 'empty' }])).held, { timeout: 8_000 }).toEqual([])
+    const archive = sb.run(['--library', lib, 'archive', moved, '--json'])
+    expect(archive.json()).toMatchObject({ outcome: 'accepted', moved: true })
     writeFileSync(join(fixture.set, 'index.html'), 'fourth')
     await new Promise((resolve) => setTimeout(resolve, 700))
     expect(readFileSync(join(lib, '_archive', moved, 'content/index.html'), 'utf8')).toBe('third')
