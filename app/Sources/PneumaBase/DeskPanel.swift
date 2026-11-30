@@ -259,14 +259,14 @@ enum DeskSize: String, CaseIterable, Codable {
     case .large: L("大")
     }
   }
-  /// How many tiles stand in it, and how many columns they make.
-  var tiles: Int { self == .small ? 3 : self == .medium ? 4 : 6 }
+  /// How many tiles stand in it: rows of three in every size, so between sizes a tile only grows or
+  /// shrinks where it stands and a row comes or goes; none moves to another place.
+  var tiles: Int { self == .small ? 3 : 6 }
   /// How many stay while what was copied shows: it takes their room, and they flow back after.
-  var tilesBesideClip: Int { self == .small ? 0 : self == .medium ? 2 : 3 }
-  var columns: Int { self == .medium ? 2 : 3 }
+  var tilesBesideClip: Int { self == .small ? 0 : 3 }
   /// How many lines of what happened it has.
   var lines: Int { self == .small ? 1 : self == .medium ? 4 : 5 }
-  var thumbnail: CGFloat { self == .small ? 62 : self == .medium ? 92 : 116 }
+  var thumbnail: CGFloat { self == .small ? 62 : self == .medium ? 76 : 116 }
   /// The height of the zone at its foot that takes files.
   var zone: CGFloat { self == .small ? 44 : self == .medium ? 50 : 54 }
 }
@@ -1156,12 +1156,17 @@ struct DeskView: View {
   @State private var hovering = false
   /// How much the glass has swollen: a little, and back, each time the panel glints.
   @State private var swell: CGFloat = 1
+  /// The size the panel is drawn at, and how many of its tiles show. They follow the size chosen in two
+  /// steps, so a row of tiles never crosses the pane under it: growing, the room opens and then the row
+  /// forms in it; shrinking, the row goes and then the room closes.
+  @State private var drawn: DeskSize?
+  @State private var tileCount: Int?
 
   /// The head's buttons: always in the menu bar panel; on the desktop while the pointer is on the panel or it has the keyboard.
   private var controlsShown: Bool { place == .tray || hovering || model.keyed }
 
   var body: some View {
-    let size = model.size
+    let size = drawn ?? model.size
     ZStack(alignment: .topTrailing) {
       Color.clear
       TimelineView(.everyMinute) { _ in
@@ -1201,7 +1206,27 @@ struct DeskView: View {
         .onHover { on in withAnimation(.easeOut(duration: 0.18)) { hovering = on } }
       }
     }
-    .animation(flow, value: model.size)
+    .onAppear { drawn = model.size }
+    .onChange(of: model.size) { old, new in
+      let grows = new.tiles > old.tiles, shrinks = new.tiles < old.tiles
+      if shrinks {
+        withAnimation(.easeOut(duration: 0.12)) { tileCount = new.tiles }
+      } else {
+        withAnimation(flow) {
+          drawn = new
+          if grows { tileCount = old.tiles }
+        }
+      }
+      guard grows || shrinks else { return }
+      Task {
+        try? await Task.sleep(for: .seconds(shrinks ? 0.12 : 0.2))
+        guard model.size.tiles == new.tiles else { return }
+        withAnimation(shrinks ? flow : .smooth(duration: 0.26)) {
+          drawn = model.size
+          tileCount = nil
+        }
+      }
+    }
     .animation(flow, value: model.opened?.id)
     .animation(flow, value: model.incoming?.phase)
     .animation(flow, value: model.clip?.change)
@@ -1289,19 +1314,26 @@ struct DeskView: View {
   }
 
   @ViewBuilder private func tilesPart(_ size: DeskSize) -> some View {
-    let shown = Array(model.tiles.prefix(model.clip == nil ? size.tiles : size.tilesBesideClip))
-    if model.clip != nil && shown.isEmpty {
+    let room = Array(model.tiles.prefix(model.clip == nil ? size.tiles : size.tilesBesideClip))
+    let shown = tileCount ?? room.count
+    if model.clip != nil && room.isEmpty {
       EmptyView()
-    } else if shown.isEmpty {
+    } else if room.isEmpty {
       Text(model.tilesEmpty).font(.system(size: 12)).foregroundStyle(.secondary)
         .frame(maxWidth: .infinity, minHeight: 80)
         .pane(in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .glassEffectID("empty", in: glass)
     } else {
-      LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: spacing), count: size.columns), spacing: spacing) {
-        ForEach(shown) { tile in
-          TileView(model: model, tile: tile, thumbnail: size.thumbnail, compact: size == .small)
-            .glassEffectID(tile.id, in: glass)
+      TileRows(gap: spacing) {
+        ForEach(Array(room.enumerated()), id: \.element.id) { i, tile in
+          let view = TileView(model: model, tile: tile, thumbnail: size.thumbnail, compact: size != .large)
+          if i < shown {
+            // A tile that comes or goes with a row forms where it stands, not out of the pane beside it.
+            view.glassEffectID(tile.id, in: glass).glassEffectTransition(.materialize)
+          } else {
+            // The room of a tile whose row is coming or has just gone.
+            view.hidden()
+          }
         }
       }
     }
@@ -1913,6 +1945,38 @@ private struct MarkdownView: View {
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
+  }
+}
+
+/// Rows of three tiles of one width, the last from the left. Laid out at once, unlike a lazy grid, so
+/// while the panel changes size the rows and what stands under them move together.
+private struct TileRows: Layout {
+  let gap: CGFloat
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let width = proposal.width ?? 0
+    let heights = rows(subviews, width)
+    let gaps = gap * CGFloat(max(heights.count - 1, 0))
+    return CGSize(width: width, height: heights.reduce(0, +) + gaps)
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    let side = cell(bounds.width)
+    var y = bounds.minY
+    for (row, height) in rows(subviews, bounds.width).enumerated() {
+      for (column, view) in subviews.dropFirst(row * 3).prefix(3).enumerated() {
+        view.place(at: CGPoint(x: bounds.minX + CGFloat(column) * (side + gap), y: y), proposal: ProposedViewSize(width: side, height: height))
+      }
+      y += height + gap
+    }
+  }
+
+  private func cell(_ width: CGFloat) -> CGFloat { (width - 2 * gap) / 3 }
+
+  private func rows(_ subviews: Subviews, _ width: CGFloat) -> [CGFloat] {
+    stride(from: 0, to: subviews.count, by: 3).map { start in
+      subviews.dropFirst(start).prefix(3).map { $0.sizeThatFits(ProposedViewSize(width: cell(width), height: nil)).height }.max() ?? 0
+    }
   }
 }
 
