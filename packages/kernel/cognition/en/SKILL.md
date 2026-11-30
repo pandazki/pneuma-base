@@ -20,3 +20,5 @@ Three steps. Run them from any directory; there is no need to `cd` into the libr
 ```
 
 Do not overwrite or delete existing items in the library; archive items no longer in use with `archive`. Do not add secrets or credentials to the library.
+
+When creating or revising an item, include the originating tool’s exact work ID if available. For example, add `--origin-ref '{"namespace":"drawing/job","id":"actual-work-id"}'` to `put --generated`. Omit the flag when the ID is unknown. Read provenance with `inspect <library-path> --json`. To look up a recorded version, pass its `pv-` creation ID to `inspect`.
