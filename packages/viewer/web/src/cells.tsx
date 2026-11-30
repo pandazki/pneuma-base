@@ -4,6 +4,7 @@ import { Check, Copy, FolderSearch, Info } from 'lucide-react'
 import { useEffect, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { outsideUrl } from './api'
 import { ActorBadge } from './pieces/actor'
+import { useOwner } from './owner'
 import { useEnv } from './env'
 import { ViewIcon } from './icons'
 import { cellFont, fitMiddle } from './measure'
@@ -117,6 +118,7 @@ function LocalPath({ cell }: { cell: Cell }) {
  */
 export function CellView({ cell, line = false, first = false, room }: { cell: Cell; line?: boolean; first?: boolean; room?: number }) {
   const { onLink } = useEnv()
+  const me = useOwner()
   if (cell.local) return <LocalPath cell={cell} />
   const style = `${cell.mono ? 'font-mono text-[12.5px]' : ''} ${cell.muted ? (line ? 'text-ink-3' : 'text-ink-2') : ''}`
   const href = outsideUrl(cell.href)
@@ -125,7 +127,9 @@ export function CellView({ cell, line = false, first = false, room }: { cell: Ce
   const fitted = fit(cell.text)
   // In a table a cell that says who is the mark alone, its name in the tooltip: the marks tell the agents apart.
   const markOnly = line && cell.actor !== undefined
-  const words = markOnly ? '' : cell.text === '' && cell.actor ? cell.actor.name : cell.text
+  // A cell that names the owner names them as this machine's pages do.
+  const named = cell.actor?.kind === 'owner' && (cell.text === '' || cell.text === cell.actor.name) ? (me.name ?? cell.actor.name) : null
+  const words = markOnly ? '' : (named ?? (cell.text === '' && cell.actor ? cell.actor.name : cell.text))
   // On one line, a path-like text is cut in its folders, so its last part stays readable, unless it is cut in the middle.
   const cut = line && cell.mono && !middle ? words.lastIndexOf('/') : -1
   const text = cell.at ? (

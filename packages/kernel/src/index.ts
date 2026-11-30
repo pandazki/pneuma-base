@@ -1,6 +1,7 @@
 export * from '@pneuma-base/sdk'
 export { provenanceForPath, recordedProvenanceForPath, provenanceVersion, provenanceHistoryForPath } from './provenance.js'
 export { actWords, PLUGIN_ACTS } from './acts.js'
+export { ownerProfile, type OwnerProfile } from './owner-profile.js'
 export { agentFace } from './agent.js'
 export { CONTENT_LIMIT, libraryFile, outsideFile } from './content.js'
 export { rankHits, searchTerms, SENTENCE_HITS } from './terms.js'

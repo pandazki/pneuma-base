@@ -2,6 +2,7 @@
 import { hostname } from 'node:os'
 import {
   AGENT_MARKS,
+  ownerProfile,
   agentFace,
   changeStamp,
   identifySession,
@@ -57,14 +58,21 @@ function ownerContext(library: Library, served: Served, pass?: Pass): Context {
 
 const available = (table: PluginTable) => [...table.values()].filter((plugin) => !isLaunchOnlyPlugin(plugin)).map((p) => ({ name: p.name, title: p.cognition?.title ?? null }))
 
+/** The owner as this machine's pages show them: a name, or null for 我; the picture's version, for its address, or null. */
+async function ownerShown(served: Served) {
+  const { name, avatar } = await ownerProfile(served.home)
+  return { name, avatar: avatar?.version ?? null }
+}
+
 export async function state(served: Served): Promise<Reply> {
   const table = await tableOf(served)
   const library = await openLibrary(served.dir, table)
-  if (!library) return reply({ dir: served.dir, library: null, views: [], problems: [], available: available(table), agentMarks: AGENT_MARKS })
+  const owner = await ownerShown(served)
+  if (!library) return reply({ dir: served.dir, library: null, views: [], problems: [], available: available(table), agentMarks: AGENT_MARKS, owner })
   const { views, problems } = viewerFace.views(library)
   // `shown`: the root as people read it, the home directory as ~; the page cuts it to its room.
   const shown = shortDir(library.root, Number.POSITIVE_INFINITY)
-  return reply({ dir: served.dir, library: { root: library.root, shown, id: library.config.id }, views, problems, available: available(table), agentMarks: AGENT_MARKS })
+  return reply({ dir: served.dir, library: { root: library.root, shown, id: library.config.id }, views, problems, available: available(table), agentMarks: AGENT_MARKS, owner })
 }
 
 /**

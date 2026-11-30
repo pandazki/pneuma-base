@@ -1,11 +1,13 @@
 // The mark of who did something. The owner is a button drawn with what they did where the row says it
-// (feed.tsx), else a person drawn in a line. An agent of a known product is that
+// (feed.tsx), else their picture (owner.ts), else a person drawn in a line; their name is the one set
+// for this machine's pages. An agent of a known product is that
 // product's icon in one colour, any other agent a face (agents/agent.svg), a plugin's name a puzzle
 // piece: each a glyph with nothing under it, so they never look like the owner's buttons.
 import type { ActorMark } from '@pneuma-base/kernel'
 import { CircleUserRound, Puzzle, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { AGENT_GLYPH, useAgentIcon, useAgentTitle } from '../agents'
+import { useOwner } from '../owner'
 import { tr } from '../tr'
 
 type Size = 18 | 24
@@ -36,7 +38,8 @@ export function ActorBadge({ actor, size = 18, label = false, titled = false, ac
   const owner = typeof actor !== 'string' && actor.kind === 'owner'
   const product = useAgentTitle(agent ? name : '')
   const svg = useAgentIcon(agent ? name : '')
-  const shown = product ?? name
+  const me = useOwner()
+  const shown = (owner ? me.name : product) ?? name
   const words = owner && act ? `${shown} · ${act.word}` : markWords(shown, actor)
   const tip = titled || shown !== name || (owner && act) ? words : undefined
   const mark = owner && act ? (
@@ -45,7 +48,7 @@ export function ActorBadge({ actor, size = 18, label = false, titled = false, ac
     </Mark>
   ) : owner ? (
     <Mark kind="person" size={size} tip={tip}>
-      <CircleUserRound strokeWidth={1.5} aria-hidden />
+      {me.avatar ? <img src={me.avatar} alt="" draggable={false} /> : <CircleUserRound strokeWidth={1.5} aria-hidden />}
     </Mark>
   ) : agent ? (
     <Mark kind="agent" size={size} tip={tip} svg={svg ?? AGENT_GLYPH} />

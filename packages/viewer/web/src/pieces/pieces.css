@@ -27,6 +27,14 @@
   height: 100%;
   pointer-events: none;
 }
+.actor[data-kind='person'] > img {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  box-shadow: 0 0 0 0.5px var(--line-strong);
+  object-fit: cover;
+  pointer-events: none;
+}
 .actor[data-kind='owner'] {
   border-radius: 5px;
   background: var(--surface);

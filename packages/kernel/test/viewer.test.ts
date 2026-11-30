@@ -194,14 +194,16 @@ describe('the kernel’s pages', () => {
     writeFileSync(join(f.home, 'plugins', 'meter', 'index.js'), "export default { contract: 2, name: 'meter', version: '0.2.0', summary: '量一量', cognition: null, storage: [], statements: [], ownerCommands: [] }\n")
     const table = await loadPlugins(f.home, new Map([['ledger', ledger], ['bare', plugin('bare', { cognition: { title: '光秃秃的', text: '' } })]]))
     const r = shown(await viewerFace.show({ view: 'settings', params: {} }, { ctx, table, env: {}, viaGrant: false }))
-    // Plugins, where the library is kept, the record, and local session adapters.
-    expect(kinds(r.blocks)).toEqual(['section', 'section', 'section', 'section'])
+    // The owner's name and avatar, plugins, where the library is kept, the record, and local session adapters.
+    expect(kinds(r.blocks)).toEqual(['section', 'section', 'section', 'section', 'section'])
     expect(flat(r.blocks).filter((b) => b.kind === 'table')).toEqual([])
     const itemsOf = (b: Block | undefined) => (b?.kind === 'section' && b.blocks[0]?.kind === 'list' ? b.blocks[0].items : [])
+    // First, the owner as this machine's pages show them: 我 and the line avatar until a name and a picture are set.
+    expect(itemsOf(r.blocks[0]).map((i) => [i.cell.text, i.cell.actor?.kind])).toEqual([['我', 'owner']])
 
     // In a stable order, whether enabled or not: the display name, opening its page; a short line; the long
     // text with the identifier; a switch that turns it the other way. A built-in plugin has no version.
-    const plugins = itemsOf(r.blocks[0])
+    const plugins = itemsOf(r.blocks[1])
     expect(plugins.map((i) => [i.cell.text, i.toggle?.on])).toEqual([['记账', true], ['光秃秃的', false], ['meter', false], ['gone', true]])
     expect(plugins[0]).toMatchObject({
       cell: { text: '记账', icon: 'layers', link: { view: 'ledger.items', target: 'main' } },
@@ -217,18 +219,18 @@ describe('the kernel’s pages', () => {
     // Installed on this machine: its version said quietly, and it can leave the machine from its 「···」.
     expect(plugins[2]).toMatchObject({ note: expect.stringContaining('0.2.0'), actions: [{ tone: 'danger', confirm: expect.any(String), call: { command: 'plugin uninstall' } }] })
     expect(plugins[3]).toMatchObject({ cell: { text: 'gone', tag: { tone: 'warn' } }, toggle: { on: true } })
-    expect(r.blocks[0]).toMatchObject({ actions: [{ as: 'icon', call: { command: 'plugin install' } }] })
+    expect(r.blocks[1]).toMatchObject({ actions: [{ as: 'icon', call: { command: 'plugin install' } }] })
 
     // Where the library is kept: one row, its folder on this machine and the provider in use; the other
     // providers and installing another behind its 「···」; the ignore rules folded inside, as a list.
-    const storage = r.blocks[1]
+    const storage = r.blocks[2]
     if (storage?.kind !== 'section') throw new Error('no storage section')
     expect(itemsOf(storage)).toMatchObject([{ cell: { text: f.root, local: true, icon: 'folder' }, note: '本机文件夹', actions: [{ call: { command: 'storage install' } }] }])
     expect(storage.actions).toEqual([])
     expect(storage.blocks[1]).toMatchObject({ kind: 'section', collapse: 'closed', count: expect.any(Number), actions: [{ call: { command: 'ignore add' } }] })
     expect(itemsOf(storage.blocks[1])[0]).toMatchObject({ actions: [{ call: { command: 'ignore remove' } }] })
-    expect(r.blocks[2]).toMatchObject({ collapse: 'closed', blocks: [{ kind: 'fields', fields: [{ value: { text: f.library.config.id } }, {}] }] })
-    const adapters = itemsOf(r.blocks[3])
+    expect(r.blocks[3]).toMatchObject({ collapse: 'closed', blocks: [{ kind: 'fields', fields: [{ value: { text: f.library.config.id } }, {}] }] })
+    const adapters = itemsOf(r.blocks[4])
     expect(adapters.map((entry) => [entry.cell.text, entry.toggle?.on])).toEqual([['Claude Code', undefined], ['Codex', undefined], ['Cursor CLI', undefined], ['Orca', undefined]])
     expect(adapters[1]?.actions.map((action) => action.call)).toMatchObject([{ command: 'plugin update' }, { command: 'plugin pin' }])
     expect(adapters[3]?.actions).toMatchObject([{ call: { command: 'plugin install', args: { positional: ['orca'] } } }])
