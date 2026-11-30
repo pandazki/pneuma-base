@@ -3,10 +3,11 @@
 # signed with <identity> ("-" for ad hoc). Apple-silicon Macs only, as the app is.
 #   mac/build.sh <ui directory> [<identity>]
 set -eu
-cd "$(dirname "$0")"
 [ $# -ge 1 ] || { echo "usage: mac/build.sh <ui directory> [<identity>]" >&2; exit 1; }
-ui=$1
+mkdir -p "$1"
+ui=$(cd "$1" && pwd)
 sign=${2:--}
+cd "$(dirname "$0")"
 swift build -c release --product SkillsDesk >/dev/null
 lib="$(swift build -c release --show-bin-path)/libSkillsDesk.dylib"
 bundle="$ui/SkillsDesk.bundle"
