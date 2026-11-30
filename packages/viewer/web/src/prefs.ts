@@ -6,7 +6,8 @@ import { useCallback, useState } from 'react'
 type Prefs = { side: number; panel: number; rail: boolean }
 
 export const SIDE = { min: 200, max: 360, initial: 240 }
-export const PANEL = { min: 320, max: 640, initial: 384 }
+/** The panel's width as kept; the window decides how wide it can be shown, two thirds of it at most (App.tsx). */
+export const PANEL = { min: 320, max: 2400, initial: 384 }
 const NAME = 'pneuma-ui'
 
 const clamp = (n: unknown, { min, max, initial }: { min: number; max: number; initial: number }) =>

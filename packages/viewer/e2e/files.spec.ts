@@ -67,7 +67,7 @@ test('a folder by mouse and keys: selection, Space, sorting, folders in and out,
   await expect(image).toBeVisible()
   await expect.poll(() => image.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([64, 40])
   await page.keyboard.press('ArrowUp')
-  await expect(page.getByRole('dialog', { name: 'b-notes.md' })).toContainText('# notes')
+  await expect(page.getByRole('dialog', { name: 'b-notes.md' }).getByRole('heading', { name: 'notes' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
 

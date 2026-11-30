@@ -99,6 +99,9 @@ const keyOf = (req: ViewRequest | null) => (req === null ? null : JSON.stringify
 
 /** The main panel never gets narrower than this while the sidebar can step aside. */
 const MAIN_MIN = 520
+/** The panel is at most this share of the window, and the main panel beside it no narrower than `MAIN_BESIDE`. */
+const PANEL_SHARE = 2 / 3
+const MAIN_BESIDE = 360
 /** The folded sidebar; inside the Mac app it leaves room for the window's buttons above it. */
 const RAIL = IN_SHELL ? 76 : 48
 
@@ -321,7 +324,8 @@ export function App() {
   const tight = width < prefs.side + (hasTabs ? prefs.panel : 0) + MAIN_MIN + 24
   const crowded = tight && !keepSide
   const rail = prefs.rail || crowded
-  const panelWidth = Math.max(PANEL.min, Math.min(prefs.panel, width - (rail ? RAIL : prefs.side) - MAIN_MIN))
+  const panelMax = Math.max(PANEL.min, Math.min(Math.round(width * PANEL_SHARE), width - (rail ? RAIL : prefs.side) - MAIN_BESIDE))
+  const panelWidth = Math.max(PANEL.min, Math.min(prefs.panel, panelMax))
   const toggleSide = useCallback(() => {
     if (prefs.rail) {
       setPrefs({ rail: false })
@@ -556,7 +560,7 @@ export function App() {
           </main>
           {hasTabs ? (
             <div className="detail-col">
-              <Resizer label={tr`详情面板宽度`} className="resizer-panel" value={panelWidth} min={PANEL.min} max={PANEL.max} initial={PANEL.initial} grows="left" onChange={(panel) => setPrefs({ panel })} onDrag={setResizing} />
+              <Resizer label={tr`详情面板宽度`} className="resizer-panel" value={panelWidth} min={PANEL.min} max={panelMax} initial={PANEL.initial} grows="left" onChange={(panel) => setPrefs({ panel })} onDrag={setResizing} />
               <DetailPanel
                 tabs={route.tabs}
                 active={route.active}
