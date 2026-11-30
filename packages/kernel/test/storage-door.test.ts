@@ -101,8 +101,10 @@ describe('the storage door', () => {
       // The provider's input.
       ['Watcher.swift', /input\.write\(contentsOf:/],
       // Opening a conversation again: its .command file in the app's temporary folder, whether the
-      // session's directory and its transcript are there; the applications 打开方式 names.
-      ['Files.swift', /contentsOf: commandFile|atPath: run\.cwd|atPath: reveal|fm\.(createDirectory|contentsOfDirectory)\(at: dir|fm\.removeItem\(at: old\)|ofItemAtPath: file\.path|displayName\(atPath: \$0\.path\)/],
+      // session's directory and its transcript are there; the applications 打开方式 names; whether a
+      // path a page shows in Finder is there; whether the folder a presented item points at, outside
+      // the library, is there and no package.
+      ['Files.swift', /contentsOf: commandFile|atPath: run\.cwd|atPath: reveal|fm\.(createDirectory|contentsOfDirectory)\(at: dir|fm\.removeItem\(at: old\)|ofItemAtPath: file\.path|displayName\(atPath: \$0\.path\)|atPath: asked\.path|atPath: folder\.path/],
       // The app's catalogs in its bundle, and the machine's language file under $PNEUMA_BASE_HOME.
       ['Language.swift', /Data\(contentsOf: \$0\)|createDirectory\(at: config\.home/],
       // The agents' icons in the app's bundle, which the desktop panel draws.
