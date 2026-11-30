@@ -5,11 +5,11 @@
 // through the outside route, with nothing that hands it to Finder or an application by a library path.
 import type { Link } from '@pneuma-base/kernel'
 import { ChevronLeft, FileQuestion, FolderSearch, Info, Maximize2, SquareArrowOutUpRight } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { api } from './api'
 import { useEnv } from './env'
 import { baseName, folderOf } from './paths'
-import { IN_SHELL, tellShell } from './shell'
+import { IN_SHELL, tellShell, type ShellFileEvent } from './shell'
 import { tr } from './tr'
 
 type Kind = 'image' | 'video' | 'audio' | 'pdf' | 'markdown' | 'text'
@@ -111,7 +111,7 @@ function Content({ source, kind }: { source: Source; kind: Kind }) {
     case 'image':
       return <img className="preview-media" src={url} alt={source.path} />
     case 'video':
-      return <video className="preview-media" src={url} controls playsInline />
+      return <Video source={source} />
     case 'audio':
       return <audio src={url} controls />
     case 'pdf':
@@ -119,6 +119,50 @@ function Content({ source, kind }: { source: Source; kind: Kind }) {
     default:
       return <TextContent source={source} markdown={kind === 'markdown'} />
   }
+}
+
+/** The largest thumbnail the app makes. */
+const POSTER_PX = 1024
+
+/** In the app, the system's thumbnail of the library file at `path`, as Quick Look draws it; null until it comes, and in a browser. */
+function useSystemThumbnail(path: string | null): string | null {
+  const [src, setSrc] = useState<string | null>(null)
+  useEffect(() => {
+    if (!IN_SHELL || path === null) return
+    const onShell = (e: Event) => {
+      const d = (e as CustomEvent<ShellFileEvent | undefined>).detail
+      if (typeof d === 'object' && d !== null && 'thumbnail' in d && d.thumbnail.path === path && d.thumbnail.token === null) setSrc(d.thumbnail.src)
+    }
+    window.addEventListener('pneuma-shell', onShell)
+    tellShell({ type: 'thumbnails', items: [{ path, token: null }], px: POSTER_PX })
+    return () => window.removeEventListener('pneuma-shell', onShell)
+  }, [path])
+  return src
+}
+
+/**
+ * A video shown at a frame before it plays: in the app, a library file by the system's thumbnail, as
+ * Quick Look shows it; elsewhere by its first frame, which WebKit decodes before playing only when
+ * asked to seek, as the start time in the address does. The controls come with the metadata: before
+ * it, an engine's controls spin.
+ */
+function Video({ source }: { source: Source }) {
+  const thumbnailed = IN_SHELL && source.item === null
+  const poster = useSystemThumbnail(thumbnailed ? source.path : null)
+  const [loaded, setLoaded] = useState(false)
+  const url = source.urlOf(source.path)
+  return (
+    <video
+      className="preview-media"
+      src={thumbnailed ? url : `${url}#t=0.001`}
+      poster={poster ?? undefined}
+      preload="metadata"
+      controls={loaded}
+      playsInline
+      onLoadedMetadata={() => setLoaded(true)}
+      onError={() => setLoaded(true)}
+    />
+  )
 }
 
 type Read = string | 'binary' | 'missing' | null
@@ -238,6 +282,22 @@ function MarkdownDoc({ source, dir, urlOf, onFile }: { source: string; dir: stri
     const el = ref.current
     if (html === null || el === null) return
     void loadMarkdown().then((m) => m.drawDiagrams(el, document.documentElement.dataset.scheme === 'dark'))
+  }, [html])
+  // A picture out of the library or one that does not load leaves its alt text where WebKit draws a
+  // broken box. Watched before the pictures can fail: their errors come in later tasks.
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (html === null || el === null) return
+    const unshown = (img: HTMLImageElement) => {
+      const alt = document.createElement('span')
+      alt.className = 'md-alt'
+      alt.textContent = img.alt
+      img.replaceWith(alt)
+    }
+    for (const img of el.querySelectorAll<HTMLImageElement>('img:not([src])')) unshown(img)
+    const onError = (e: Event) => e.target instanceof HTMLImageElement && unshown(e.target)
+    el.addEventListener('error', onError, true)
+    return () => el.removeEventListener('error', onError, true)
   }, [html])
   const onClick = (e: MouseEvent) => {
     const a = (e.target as HTMLElement).closest('a')

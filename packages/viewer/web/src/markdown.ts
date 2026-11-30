@@ -36,12 +36,12 @@ const marked = new Marked(
   }),
 )
 
-/** The folder the Markdown being sanitized is in, for its relative links and pictures, and how a picture beside it is read. */
+/** The folder the Markdown being sanitized is in, for its relative links and pictures, and how a file beside it is read. */
 let folder = ''
-let pictureUrl: (path: string) => string = api.fileUrl
+let fileUrl: (path: string) => string = api.fileUrl
 
-// A link out of the library opens outside the page; one into it names the library file it points at.
-// A picture in the library is read through the file route.
+// A link out of the library opens outside the page; one into it names the library file it points at,
+// and its address reads that file through the file route, as a picture in the library is read.
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
   if (node instanceof HTMLAnchorElement) {
     const href = node.getAttribute('href') ?? ''
@@ -51,27 +51,30 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
     } else if (!href.startsWith('#')) {
       const path = resolvePath(folder, href)
       if (path === null) node.removeAttribute('href')
-      else node.setAttribute('data-path', path)
+      else {
+        node.setAttribute('data-path', path)
+        node.setAttribute('href', fileUrl(path))
+      }
     }
   } else if (node instanceof HTMLImageElement) {
     const src = node.getAttribute('src') ?? ''
     if (/^(https?|data):/i.test(src)) return
     const path = resolvePath(folder, src)
     if (path === null) node.removeAttribute('src')
-    else node.setAttribute('src', pictureUrl(path))
+    else node.setAttribute('src', fileUrl(path))
   }
 })
 
-/** The Markdown of a file in `dir` as sanitized HTML; `urlOf` reads a picture it names, by its path beside the file. */
+/** The Markdown of a file in `dir` as sanitized HTML; `urlOf` reads a file it names, by its path beside the file. */
 export function render(source: string, dir: string, urlOf: (path: string) => string = api.fileUrl): string {
   folder = dir
-  pictureUrl = urlOf
+  fileUrl = urlOf
   try {
     const html = marked.parse(source, { async: false })
     return DOMPurify.sanitize(html, { USE_PROFILES: { html: true, svg: true, mathMl: true }, ADD_ATTR: ['target'] })
   } finally {
     folder = ''
-    pictureUrl = api.fileUrl
+    fileUrl = api.fileUrl
   }
 }
 
