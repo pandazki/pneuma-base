@@ -1,3 +1,4 @@
+import type { WorkContext, WorkSubject } from './work-context.js'
 // The plugin contract's shapes, which a plugin and the kernel exchange. ARCHITECTURE.md「动词」 and 「插件机制」.
 import type { IconName } from './icons.js'
 import type { Description, PluginStorage, StorageFailure, Written } from './storage.js'
@@ -624,6 +625,8 @@ export interface Plugin {
   readonly onFind?: (req: FindRequest, ctx: PluginContext) => Promise<PluginFindAnswer>
   /** What it knows about paths that others found and it did not: each hit is about one of `paths`. */
   readonly onFound?: (paths: readonly LibraryPath[], req: FindRequest, ctx: PluginContext) => Promise<PluginHit[]>
+  /** Selected item or scene evidence held by this library plugin. */
+  readonly onWorkContext?: (subject: WorkSubject, ctx: PluginContext) => Promise<WorkContext | null>
   readonly onInspect?: (req: InspectRequest, ctx: PluginContext) => Promise<PluginSection[]>
   readonly onSay?: (req: SayRequest, ctx: PluginContext) => Promise<SayAnswer>
   readonly onCheck?: (req: CheckRequest, ctx: PluginContext) => Promise<PluginSection[]>

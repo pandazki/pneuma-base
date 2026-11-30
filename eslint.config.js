@@ -138,6 +138,7 @@ const pluginBoundary = {
 // record area, and say what: machine state under $PNEUMA_BASE_HOME, paths outside the library that a
 // person or a plugin names, and the files of other programs.
 const MAY_TOUCH_FILES = {
+  'packages/kernel/src/session-handoff.ts': 'private machine-local handoff copies and launch receipts under $PNEUMA_BASE_HOME',
   'packages/kernel/src/storage.ts': 'the door itself: it starts the storage program and finds its binary',
   'packages/kernel/src/address.ts': "a library's address: the real path of the folder a caller names, and the folder init makes, before storage can answer for it",
   'packages/kernel/src/paths.ts': 'an absolute path a caller wrote, resolved through links to the library path it names; a path already under the root is taken as written',

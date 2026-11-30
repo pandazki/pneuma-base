@@ -413,7 +413,7 @@ export function useFiles(block: Table): Files | null {
       const fromEach = (each?.actions ?? []).filter((a) => a.inputs.length === 0 || on.length === 1).map((a) => ({ label: a.inputs.length > 0 ? `${a.label}…` : a.label, danger: a.tone === 'danger', run: () => void runEach(a, on) }))
       const renameIt = each?.rename && on.length === 1 ? [{ label: each.rename.label, danger: false, run: () => startRename(on[0] as Placed) }] : []
       const own = on.length === 1 ? (on[0] as Placed).actions.map((a) => ({ label: a.inputs.length > 0 || a.confirm !== null ? `${a.label}…` : a.label, danger: a.tone === 'danger', run: () => void onAction(a) })) : []
-      const session = on.length > 0 && on.every(isItem) ? [{ label: `Start new session with ${on.length} files…`, danger: false, run: () => setSessionSelection({ paths: on.map((r) => r.place.path), ...(on.every((r) => r.place.token !== null) ? { tokens: on.map((r) => r.place.token ?? '') } : {}) }) }] : []
+      const session = on.length > 0 && on.every(isItem) ? [{ label: tr`用选中的 ${on.length} 个条目新建会话…`, danger: false, run: () => setSessionSelection({ paths: on.map((r) => r.place.path), ...(on.every((r) => r.place.token !== null) ? { tokens: on.map((r) => r.place.token ?? '') } : {}) }) }] : []
       const all = [...session, ...fromEach, ...renameIt, ...own]
       return [...all.filter((a) => !a.danger), ...all.filter((a) => a.danger)]
     },

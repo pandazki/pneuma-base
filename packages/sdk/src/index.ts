@@ -5,6 +5,7 @@ import type { Instant, Plugin, PluginName } from './types.js'
 
 export * from './types.js'
 export * from './storage.js'
+export type { WorkContext, WorkSubject } from './work-context.js'
 export { ICON_NAMES, type IconName } from './icons.js'
 export { defineCommand, formOf, placeholder, usageOf, type FixedValue } from './params.js'
 export { PAGE_ROWS, TEXT_ROWS, pageAt, pageOfList, pagingOf, rowsOf, type PageAt, type PageOf } from './paging.js'
@@ -33,6 +34,10 @@ export const PLUGIN_NAME = /^[a-z][a-z0-9-]{0,40}$/
 
 /** The kernel's own owner commands. No plugin command takes one of these names. */
 export const KERNEL_COMMAND_NAMES = [
+  'session options',
+  'session resume',
+  'session new',
+  'session default',
   'grant create',
   'grant revoke',
   'plugin enable',
@@ -77,6 +82,7 @@ export const RESERVED_PLUGIN_NAMES: readonly string[] = [
   'kernel',
   'trash',
   'holds',
+  'session',
   'ask',
   'request',
   'start',
