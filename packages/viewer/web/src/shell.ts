@@ -31,7 +31,8 @@ export type MenuItem = { id: string; label: string; danger?: true }
  * places, each answered by itself; the system's drag of these files out of the window, from the
  * pointer, giving copies; how many places are selected, for the app's menus. A conversation opened
  * again: `url` when an application handles it, else `run` in the default terminal, else `reveal`.
- * A question before an act that cannot be undone, as the system's sheet (`confirmInShell`). A path of
+ * A question before an act that cannot be undone, as the system's sheet (`confirmInShell`). A folder or
+ * file of this machine an input names, picked with the system's open panel (`pickInShell`). A path of
  * this machine a cell names (`Cell.local`, such as the library's folder), shown selected in Finder.
  */
 type ShellMessage =
@@ -55,6 +56,7 @@ type ShellMessage =
   | { type: 'selection'; count: number }
   | { type: 'reopen'; url: string | null; run: { command: string; cwd: string } | null; reveal: string }
   | { type: 'confirm'; id: number; text: string; act: string; danger: boolean }
+  | { type: 'pick-local'; id: number; folders: boolean }
   | { type: 'reveal-local'; path: string }
 
 /** What the app's menus ask of the page's selection, and what the context menu's 打开 and 快速查看 hand back. */
@@ -92,6 +94,21 @@ export function confirmInShell(text: string, act: string, danger: boolean): Prom
     }
     window.addEventListener('pneuma-shell', answer)
     tellShell({ type: 'confirm', id, text, act, danger })
+  })
+}
+
+/** A folder (or else a file) of this machine, picked with the system's open panel on the window: its path, or null when none was. */
+export function pickInShell(folders: boolean): Promise<string | null> {
+  const id = ++asked
+  return new Promise((resolve) => {
+    const answer = (e: Event) => {
+      const picked = (e as CustomEvent<{ picked?: { id?: unknown; path?: unknown } }>).detail?.picked
+      if (picked?.id !== id) return
+      window.removeEventListener('pneuma-shell', answer)
+      resolve(typeof picked.path === 'string' && picked.path !== '' ? picked.path : null)
+    }
+    window.addEventListener('pneuma-shell', answer)
+    tellShell({ type: 'pick-local', id, folders })
   })
 }
 

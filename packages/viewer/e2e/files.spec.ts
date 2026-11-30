@@ -194,9 +194,11 @@ test('the context menu: the library’s archive, move and rename in place; a tim
   await expect(menu.getByRole('menuitem')).toHaveText(['快速查看空格', '复制路径', '归档'])
   await page.keyboard.press('Escape')
 
-  // 移动… asks where, starting from where it is.
+  // 移动… asks where from the library's folders, starting from where it is: its folder chosen, its name kept.
   await row(/c-picture\.png/).click()
   await row(/c-picture\.png/).click({ button: 'right' })
   await menu.getByRole('menuitem', { name: '移动…' }).click()
-  await expect(page.getByRole('dialog').getByRole('textbox', { name: '新路径' })).toHaveValue('inbox/c-picture.png')
+  const move = page.getByRole('dialog')
+  await expect(move.getByRole('tree', { name: '新路径' }).getByRole('treeitem', { name: 'inbox', selected: true })).toBeVisible()
+  await expect(move.getByRole('textbox', { name: '名称' })).toHaveValue('c-picture.png')
 })

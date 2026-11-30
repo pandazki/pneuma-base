@@ -139,8 +139,8 @@ export const LEDGER_EXPORT = defineCommand({
   params: {
     flags: [
       { name: 'to', hint: tr`外部文件`, kind: 'value', required: true },
-      { name: 'since', hint: tr`开始时间`, kind: 'value' },
-      { name: 'until', hint: tr`结束时间`, kind: 'value' },
+      { name: 'since', hint: tr`开始时间`, kind: 'value', pick: 'date' },
+      { name: 'until', hint: tr`结束时间`, kind: 'value', pick: 'date' },
       { name: 'format', hint: tr`格式`, kind: 'value', options: FORMATS },
     ],
   },

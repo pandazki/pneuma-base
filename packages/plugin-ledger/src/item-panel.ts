@@ -36,7 +36,7 @@ const basisAction = (path: string): Action => ({
   icon: 'link-2',
   confirm: null,
   inputs: [
-    input('from', tr`依据的条目`, { placeholder: tr`路径，每行一个`, multiple: true }),
+    input('from', tr`依据的条目`, { multiple: true, pick: 'item' }),
     input('outside', tr`外部依据`, { placeholder: tr`每行一条，例如：对话中确认的需求`, multiple: true }),
   ],
   call: { face: 'agent', verb: 'say', request: { kind: 'basis', about: path, text: null, args: { from: ['{from}'], 'from-external': ['{outside}'] } } },

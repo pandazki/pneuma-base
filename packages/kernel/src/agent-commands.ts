@@ -274,7 +274,7 @@ export function agentCommands({ grantCreate, grantRevoke, skillInstall }: Base):
         positional: [{ name: 'product', hint: tr`产品`, required: true, pattern: GRANT_NAME.source }],
         flags: [
           { name: 'name', hint: tr`授权名称，默认为产品名称`, kind: 'value', pattern: GRANT_NAME.source },
-          { name: 'area', hint: tr`子文件夹`, kind: 'value' },
+          { name: 'area', hint: tr`子文件夹`, kind: 'value', pick: 'folder' },
           { name: 'read-only', hint: tr`只读`, kind: 'boolean' },
           { name: 'via', hint: tr`连接方式`, kind: 'value', options: (Object.keys(WAY_WORD) as Way[]).map((value) => ({ value, label: WAY_WORD[value] })) },
         ],

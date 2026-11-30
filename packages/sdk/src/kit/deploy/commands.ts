@@ -22,7 +22,7 @@ function doneText(path: string, d: Done): string {
 
 /** `<plugin> publish` switches an item on, `<plugin> unpublish` off. */
 export const switchName = (plugin: string, publish: boolean) => `${plugin} ${publish ? 'publish' : 'unpublish'}`
-export const SWITCH_PARAMS = { positional: [{ name: 'path', hint: tr`库内路径`, required: true }] } as const
+export const SWITCH_PARAMS = { positional: [{ name: 'path', hint: tr`库内路径`, required: true, pick: 'item' }] } as const
 
 /** The item an input names, as one that can be declared deployable: in the content, there now. `then`: what may follow once it is unarchived. */
 export async function declarable(tools: PluginTools, input: string, then: 'publish' | 'declare'): Promise<{ path: LibraryPath } | { refused: string }> {

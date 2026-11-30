@@ -131,8 +131,8 @@ export const placeAction = (dir: string | null): Action => ({
   tone: 'default',
   confirm: null,
   inputs: [
-    field('from', tr`本机文件`, { placeholder: tr`绝对路径，例如 /Users/me/Downloads/a.pdf` }),
-    field('to', tr`路径`, { placeholder: tr`例如 sources/a.pdf`, value: dir === null ? '' : `${dir}/` }),
+    field('from', tr`本机文件`, { placeholder: tr`绝对路径，例如 /Users/me/Downloads/a.pdf`, pick: 'local-file' }),
+    field('to', tr`路径`, { value: dir === null ? '' : `${dir}/`, pick: 'place' }),
     field('source', tr`原始来源`, { placeholder: tr`URL、书名或其他来源；未知时留空` }),
   ],
   call: { face: 'agent', verb: 'put', request: { kind: 'place', from: { kind: 'file', path: '{from}' }, to: '{to}', origin: { kind: 'imported', source: '{source}', by: null } } },

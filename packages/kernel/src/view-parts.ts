@@ -4,7 +4,7 @@ import { isObject } from './call.js'
 import type { KernelCommandName } from './claims.js'
 import { KERNEL_COMMANDS } from './owner-commands.js'
 import { when } from './requests.js'
-import { formOf, type Action, type ActionInput, type Cell, type Description, type FixedValue, type Instant, type LibraryPath, type Link } from '@pneuma-base/sdk'
+import { formOf, type Action, type ActionInput, type Cell, type InputPick, type Description, type FixedValue, type Instant, type LibraryPath, type Link } from '@pneuma-base/sdk'
 import { tr } from './tr.js'
 
 // A moment in words is requests.ts's: that module cannot import this one, which reaches it.
@@ -29,7 +29,14 @@ export const nameOf = (place: string) => place.slice(place.lastIndexOf('/') + 1)
 export const IMAGE = /\.(png|jpe?g|gif|webp|avif|svg)$/i
 export const modified = (at: string | undefined): Cell => (at ? { text: when(at), muted: true, at: at as Instant } : { text: '' })
 
-export const field = (name: string, label: string, opts: { placeholder?: string; value?: string } = {}): ActionInput => ({ name, label, placeholder: opts.placeholder ?? null, value: opts.value ?? null, options: null })
+export const field = (name: string, label: string, opts: { placeholder?: string; value?: string; pick?: InputPick } = {}): ActionInput => ({
+  name,
+  label,
+  placeholder: opts.placeholder ?? null,
+  value: opts.value ?? null,
+  options: null,
+  ...(opts.pick === undefined ? {} : { pick: opts.pick }),
+})
 
 type FormOptions = { fixed?: Record<string, FixedValue>; values?: Record<string, string> }
 
@@ -78,7 +85,7 @@ export function elsewhereWords(provider: string | null, size: number | null): st
 export const placeActions = (): { actions: Action[]; rename: Action } => ({
   actions: [
     { label: tr`归档`, tone: 'default', confirm: null, inputs: [], call: { face: 'agent', verb: 'archive', request: { kind: 'archive', path: '{path}' } }, as: 'icon', icon: 'archive', key: 'e' },
-    { label: tr`移动`, tone: 'default', confirm: null, inputs: [field('to', tr`新路径`, { value: '{path}' })], call: { face: 'agent', verb: 'put', request: { kind: 'move', from: '{path}', to: '{to}' } }, as: 'icon', icon: 'folder-input', key: 'm' },
+    { label: tr`移动`, tone: 'default', confirm: null, inputs: [field('to', tr`新路径`, { value: '{path}', pick: 'place' })], call: { face: 'agent', verb: 'put', request: { kind: 'move', from: '{path}', to: '{to}' } }, as: 'icon', icon: 'folder-input', key: 'm' },
   ],
   rename: { label: tr`重命名`, tone: 'default', confirm: null, inputs: [field('name', tr`新名称`)], call: { face: 'agent', verb: 'put', request: { kind: 'move', from: '{path}', to: '{in}{name}' } }, as: 'icon', icon: 'pencil' },
 })

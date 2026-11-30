@@ -7,7 +7,7 @@ import { storageOf } from './storage.js'
 import { formOf, sentences, type Action, type Block, type FixedValue, type LibraryPath, type ListItem } from '@pneuma-base/sdk'
 import { tr } from './tr.js'
 
-const PATH = { name: 'path', hint: tr`库内路径：该目录或文件及其中的全部内容` } as const
+const PATH = { name: 'path', hint: tr`库内路径：该目录或文件及其中的全部内容`, pick: 'item' } as const
 const NAME = { name: 'name', hint: tr`名称：匹配任意层级中的同名文件或目录，例如 node_modules`, kind: 'value' } as const
 
 /** The names and the paths of the rules, each a list in words, for the sentences that say the rules. */

@@ -228,6 +228,9 @@ final class MainWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDe
     case "confirm":
       guard let id = body["id"] as? Int, let text = body["text"] as? String, let act = body["act"] as? String else { return }
       confirm(id: id, text: text, act: act, danger: body["danger"] as? Bool ?? false)
+    case "pick-local":
+      guard let id = body["id"] as? Int else { return }
+      pickLocal(id: id, folders: body["folders"] as? Bool ?? false)
     default:
       onPageMessage?(body)
     }
@@ -249,6 +252,26 @@ final class MainWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDe
     alert.beginSheetModal(for: window) { [weak self] response in
       self?.tell(["confirmed": ["id": id, "ok": response == .alertFirstButtonReturn]])
     }
+  }
+
+  /// With hooks the open panel is not shown: a pick is answered with this path, set by `pick-answer:`.
+  var pickAnswerForTest: String?
+
+  /// A folder, or else a file, of this machine for an input that names one, with the system's open panel
+  /// as a sheet on the window. The page hears `{ picked: { id, path } }`, the path empty when none was picked.
+  private func pickLocal(id: Int, folders: Bool) {
+    let answer = { [weak self] (path: String) -> Void in self?.tell(["picked": ["id": id, "path": path]]) }
+    if Config.hooksName != nil {
+      Log.line("pick: \(folders ? "folder" : "file") → \(pickAnswerForTest ?? "")")
+      return answer(pickAnswerForTest ?? "")
+    }
+    guard let window else { return answer("") }
+    let panel = NSOpenPanel()
+    panel.canChooseDirectories = folders
+    panel.canChooseFiles = !folders
+    panel.canCreateDirectories = folders
+    panel.allowsMultipleSelection = false
+    panel.beginSheetModal(for: window) { response in answer(response == .OK ? panel.url?.path ?? "" : "") }
   }
 
   /// The test hooks' click on the sheet's `n`-th button, from 0.

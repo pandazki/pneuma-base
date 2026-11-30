@@ -475,8 +475,9 @@ export type ParamOption = { value: string; label: string }
  * One argument by position. `hint`: a few Chinese words for what to write, shown as `<hint>` in the
  * usage line and as the form's label. `many`: it takes the rest, one or more when `required`, else
  * none or more; only the last may. `pattern`: a regular expression each value matches whole (`u` flag).
+ * `pick`: what the value names, so the form offers a way to pick it (`ActionInput.pick`).
  */
-export type PositionalParam = { readonly name: string; readonly hint: string; readonly required?: boolean; readonly many?: boolean; readonly pattern?: string }
+export type PositionalParam = { readonly name: string; readonly hint: string; readonly required?: boolean; readonly many?: boolean; readonly pattern?: string; readonly pick?: InputPick }
 
 /**
  * One flag, `--<name>`. `value` takes exactly one value, `list` one or more up to the next flag,
@@ -489,6 +490,7 @@ export type FlagParam = {
   readonly required?: boolean
   readonly pattern?: string
   readonly options?: readonly ParamOption[]
+  readonly pick?: InputPick
 }
 
 /**
@@ -755,7 +757,16 @@ export type ActionInput = {
   hint?: string
   secret?: true
   when?: readonly InputShown[]
+  pick?: InputPick
 }
+/**
+ * What an input's value names, so the page offers a way to pick it rather than type it. In the library:
+ * `folder`, a folder, `''` its root; `place`, where an item goes, a folder and a name, `<folder>/<name>`;
+ * `item`, an item or a folder, one per line when `multiple`. On this machine, by its absolute path:
+ * `local-folder`, `local-file`; the app picks it with the system's panel, a browser types it. `date`, a
+ * day, `YYYY-MM-DD`. The text form and the command line take the same value typed.
+ */
+export type InputPick = 'folder' | 'place' | 'item' | 'local-folder' | 'local-file' | 'date'
 /** A condition on another input of the same action: its value is one of `is`. */
 export type InputShown = { readonly input: string; readonly is: readonly string[] }
 /**

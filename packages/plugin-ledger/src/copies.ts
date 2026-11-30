@@ -74,7 +74,7 @@ export const COPIES_RESTORE = defineCommand({
     positional: [{ name: 'item', hint: tr`库内路径或条目编号`, required: true }],
     flags: [
       { name: 'fingerprint', hint: tr`内容哈希`, kind: 'value' },
-      { name: 'to', hint: tr`新路径`, kind: 'value', required: true },
+      { name: 'to', hint: tr`新路径`, kind: 'value', required: true, pick: 'place' },
     ],
   },
   destructive: false,
