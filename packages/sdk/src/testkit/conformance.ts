@@ -334,7 +334,9 @@ async function checkLibrary(p: Plugin, install: Install, options: ConformanceOpt
       { what: 'put 移动', touches: ['conformance/note.md', 'conformance/moved.md'], run: () => agent(['put', 'conformance/note.md', '--to', 'conformance/moved.md']) },
       { what: 'archive', touches: ['conformance/moved.md', '_archive/conformance/moved.md'], run: () => agent(['archive', 'conformance/moved.md']) },
       { what: 'unarchive', touches: ['conformance/moved.md', '_archive/conformance/moved.md'], run: () => agent(['unarchive', 'conformance/moved.md']) },
-      { what: 'delete（onPurged）', touches: ['conformance/moved.md'], run: () => remove('conformance/moved.md') },
+      // A file of its own to delete: conformance/moved.md stays for the remove check, which looks at what is left.
+      { what: 'put 待删除的文件', touches: ['conformance/deleted.md'], run: () => agent(['put', '-', '--to', 'conformance/deleted.md', '--generated'], '# 待删除\n') },
+      { what: 'delete（onPurged）', touches: ['conformance/deleted.md'], run: () => remove('conformance/deleted.md') },
       { what: '归档目录', touches: ['conformance/site', '_archive/conformance/site'], run: () => agent(['archive', 'conformance/site']) },
       { what: 'archive purge（onPurged）', touches: ['_archive'], run: purge },
       ...p.ownerCommands.filter((c) => c.readOnly === true && callable(c)).map((c): Step => ({ what: `所有者命令 ${c.name}`, touches: [], run: () => owner(c.name.split(' ')) })),
