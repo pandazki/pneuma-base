@@ -113,7 +113,13 @@ export const defaultLaunchAdapters: ReadonlyMap<string, Plugin> = new Map([
   ])],
 ])
 
-const optionalLaunchAdapters: ReadonlyMap<string, Plugin> = new Map([
+export function isLaunchOnlyPlugin(plugin: Plugin): boolean {
+  return plugin.provenance !== undefined && plugin.cognition === null && plugin.storage.length === 0
+    && plugin.statements.length === 0 && plugin.ownerCommands.length === 0 && !plugin.views?.length
+    && !plugin.secrets?.length && Object.values(plugin).every((value) => typeof value !== 'function')
+}
+
+export const optionalLaunchAdapters: ReadonlyMap<string, Plugin> = new Map([
   ['cursor', adapter('cursor', 'Cursor CLI', [
     { schema: 1, target: 'cli', label: 'Cursor CLI', namespace: 'cursor/chat', operation: 'resume-exact', idFormat: 'uuid',
       launch: { kind: 'cli', program: 'agent', args: [{ slot: 'native-id', prefix: '--resume=' }], start: FRESH } },

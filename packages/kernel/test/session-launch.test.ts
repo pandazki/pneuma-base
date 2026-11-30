@@ -1,4 +1,5 @@
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { execFile } from 'node:child_process'
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -107,17 +108,18 @@ describe('owner session launcher', () => {
   it('uses an opted-in Orca local workspace and preserves the explicit ID', async () => {
     const { ctx, resume, calls } = setup({ plugins: await bundled('orca') })
     expect((await launchOptions(resume, ctx)).selected).toBe('codex-cli')
-    await setLaunchDefault(ctx, 'orca')
+    await setLaunchDefault(ctx, 'orca-codex')
     expect((await launchOptions(resume, ctx)).selected).toBe('orca-codex')
+    expect((await launchOptions({ kind: 'resume', cwd, ref: { namespace: 'claude-code/session', id: ID } }, ctx)).selected).toBe('orca-claude-code')
+    expect((await launchOptions({ kind: 'start', cwd, prompt: 'Start' }, ctx)).selected).toBe('orca-codex')
     ctx.system!.run = async (command) => {
       calls.push(command)
       return { ...success, stdout: '{"ok":true,"result":{"terminalId":"test-terminal"}}' }
     }
     expect(await dispatchLaunch(resume, ctx)).toEqual({ status: 'dispatched', target: 'orca-codex' })
-    expect(calls[0]?.args.slice(0, -2)).toEqual(['terminal', 'create', '--environment', 'local', '--worktree', 'folder:project', '--focus', '--json'])
+    expect(calls[0]?.args.slice(0, -2)).toEqual(['terminal', 'create', '--keep-open', '--environment', 'local', '--worktree', 'folder:project', '--focus', '--json'])
     expect(calls[0]?.args.at(-1)).toMatch(/^\/bin\/sh /)
-    const path = (await import('node:fs/promises')).readdir
-    const blockers = await path(join(home, 'launch', 'terminal'))
+    const blockers = await readdir(join(home, 'launch', 'terminal'))
     expect(await readFile(join(home, 'launch', 'terminal', blockers[0] ?? '', 'launch.command'), 'utf8')).toContain(`'resume' '${ID}'`)
     const remote = setup({ plugins: ctx.plugins, local: false })
     expect(await dispatchLaunch(remote.resume, remote.ctx, 'orca-codex')).toMatchObject({ status: 'unavailable' })
@@ -127,12 +129,17 @@ describe('owner session launcher', () => {
   it('starts a fresh Orca agent once and carries an out-of-workspace handoff in a local terminal', async () => {
     const { ctx, calls } = setup({ plugins: await bundled('orca'), run: async () => ({ ...success, stdout: '{"ok":true,"result":{"outcome":{"kind":"terminal"}}}' }) })
     expect(await dispatchLaunch({ kind: 'start', cwd, prompt: 'Draft an outline' }, ctx, 'orca-codex')).toEqual({ status: 'confirmed', target: 'orca-codex' })
-    expect(calls[0]?.args.slice(0, 6)).toEqual(['agent', 'launch', '--agent', 'codex', '--prompt', 'Draft an outline'])
+    expect(calls[0]?.args.slice(0, 5)).toEqual(['agent', 'launch', '--agent', 'codex', '--prompt=Draft an outline'])
     expect(calls[0]?.env.PNEUMA_BASE_SESSION).toBeUndefined()
     const staged = join(root, 'staged')
-    await mkdir(staged)
+    await mkdir(join(staged, 'context'), { recursive: true })
+    await writeFile(join(staged, 'context', 'manifest.json'), '{"files":2}')
+    await writeFile(join(root, 'codex'), '#!/bin/sh\ncat context/manifest.json\n', { mode: 0o755 })
     expect(await dispatchLaunch({ kind: 'start', cwd: staged, workspace: cwd, prompt: 'Read the handoff' }, ctx, 'orca-codex')).toEqual({ status: 'dispatched', target: 'orca-codex' })
     expect(calls[1]?.args.slice(0, 2)).toEqual(['terminal', 'create'])
+    const launchedWith = calls[1]?.args.at(-1)
+    expect(launchedWith).toBeDefined()
+    await expect(runLocal({ program: SHELL, args: ['-c', launchedWith ?? 'exit 1'], cwd, env: { PATH: '/bin:/usr/bin' } })).resolves.toEqual({ outcome: 'ok', stdout: '{"files":2}' })
   })
 
   it('passes one literal prompt to one fake program and consumes the helper', async () => {
@@ -146,6 +153,15 @@ describe('owner session launcher', () => {
     expect(await readFile(output, 'utf8')).toBe(`${prompt}|unset`)
     await expect(readFile(sentinel)).rejects.toThrow()
     await expect(readFile(helper)).rejects.toThrow()
+  })
+
+  it('reports an early CLI exit in the terminal without retrying it', async () => {
+    const helper = await terminalHelper(home, { program: SHELL, args: ['-c', 'exit 12'], cwd, env: {} }, {})
+    const result = await new Promise<{ code: string | number | undefined; stderr: string }>((resolve) => {
+      execFile(SHELL, [helper], (error, _stdout, stderr) => resolve({ code: error?.code, stderr }))
+    })
+    expect(result.code).toBe(12)
+    expect(result.stderr).toContain('会话客户端退出。请查看上方输出。 (12)')
   })
 })
 
@@ -178,11 +194,11 @@ describe('independently installed adapter rules', () => {
     const write = (launch: unknown) => writeFile(join(dir, 'index.js'), `export default ${JSON.stringify({ ...plugin, provenance: [{ ...rule, launch }] })}\n`)
     await write({ kind: 'cli', program: 'bash', args: ['-c', { slot: 'native-id' }] })
     expect(await loadDir(dir, 'studio')).toHaveProperty('failed')
-    await write({ kind: 'url', bundle: 'dev.art.Studio', prefix: 'studio://jobs/open/' })
+    await write({ kind: 'url', bundle: 'dev.art.Studio', prefix: 'studio://jobs/open/', scopeQuery: 'project' })
     const loaded = await loadDir(dir, 'studio')
     if ('failed' in loaded) throw new Error(loaded.failed)
     const { ctx, calls } = setup({ plugins: new Map([['studio', loaded]]) })
-    expect(await dispatchLaunch({ kind: 'resume', ref: { namespace: 'studio/job', id: 'job:42' }, cwd }, ctx, 'studio.job')).toEqual({ status: 'dispatched', target: 'studio.job' })
-    expect(calls[0]?.args).toEqual(['-b', 'dev.art.Studio', 'studio://jobs/open/job%3A42'])
+    expect(await dispatchLaunch({ kind: 'resume', ref: { namespace: 'studio/job', id: 'job:42', scope: 'team A & B' }, cwd }, ctx, 'studio.job')).toEqual({ status: 'dispatched', target: 'studio.job' })
+    expect(calls[0]?.args).toEqual(['-b', 'dev.art.Studio', 'studio://jobs/open/job%3A42?project=team+A+%26+B'])
   })
 })

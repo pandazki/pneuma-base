@@ -375,6 +375,8 @@ export default {
   // launch-preferences.ts
   "未知的启动目标。": "Unknown launch target.",
   "来源命名空间无效。": "Invalid provenance namespace.",
+  // launch-system.ts
+  "会话客户端退出。请查看上方输出。": "The session client exited. See the output above.",
   // launcher.ts
   "# 本机的 pneuma-base。已连接的 Agent 按此路径运行它；路径不变，内容由提供命令行的一方保持最新：": "# pneuma-base on this machine. Connected agents run it at this path. The path stays the same; whoever provides the command line keeps the content current:",
   "# Pneuma Base 应用每次启动时，或运行 pneuma-base launcher install 时。": "# each time the Pneuma Base app starts, or when pneuma-base launcher install runs.",
@@ -899,6 +901,10 @@ export default {
   "启用插件后，资料库获得该插件的功能和页面；停用后，插件的数据目录保留不变。": "Enabling a plugin gives the library its features and pages; disabling it keeps the plugin's data folder.",
   "此 pneuma-base 中没有可用插件。资料库仍可添加、搜索、查看和归档条目。": "No plugins are available in this pneuma-base. The library can still add, search, view, and archive items.",
   "从目录安装插件": "Install plugin from folder",
+  "从发布目录更新": "Update from release folder",
+  "固定版本": "Pin version",
+  "恢复上一版本": "Restore previous version",
+  "会话打开方式": "Session clients",
   "记录": "Records",
   "资料库 ID": "Library ID",
   "说明": "Description",

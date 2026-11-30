@@ -117,7 +117,7 @@ export const PLUGIN_MACHINE_COMMANDS: readonly KernelCommand[] = [
     async run({ dir }, call) {
       const bundled = await bundledAdapter(call.ctx.home, dir)
       try {
-        return await installPlugin(bundled ?? typedDir(dir, call.ctx.session.cwd), call)
+        return await installPlugin(bundled ?? typedDir(dir, call.ctx.session.cwd), call, { bundled: bundled !== null })
       } finally {
         if (bundled !== null) await rm(bundled, { recursive: true, force: true })
       }
@@ -134,7 +134,7 @@ export const PLUGIN_MACHINE_COMMANDS: readonly KernelCommand[] = [
     scope: 'machine',
     async run({ plugin: name, dir }, call) {
       if (!defaultLaunchAdapters.has(name) && await adapterState(call.ctx.home, name) === null) return refused('not-an-adapter', tr`${name} 不是已安装的打开规则插件。`)
-      return installPlugin(typedDir(dir, call.ctx.session.cwd), call, name)
+      return installPlugin(typedDir(dir, call.ctx.session.cwd), call, { expected: name })
     },
   }),
   command({
@@ -216,7 +216,7 @@ export const PLUGIN_MACHINE_COMMANDS: readonly KernelCommand[] = [
   }),
 ]
 
-async function installPlugin(from: string, call: OwnerCall, expected?: string) {
+async function installPlugin(from: string, call: OwnerCall, { expected, bundled }: { expected?: string; bundled?: boolean }) {
   const home = call.ctx.home
   const loaded = await loadDir(from, expected ?? null)
   if ('failed' in loaded) return refused('plugin-failed-to-load', tr`安装失败：${loaded.failed}`)
@@ -229,7 +229,7 @@ async function installPlugin(from: string, call: OwnerCall, expected?: string) {
     if (!builtInAdapter && oldAdapter === null && await exists(join(machinePluginsDir(home), name))) return refused('name-taken', tr`已安装的插件 ${name} 占用了该名称。`)
     const baseline = await ensureDefaultAdapter(home, name)
     if (baseline !== null) return refused('adapter-install-failed', tr`安装失败：${baseline}`)
-    const problem = loaded.version === defaultLaunchAdapters.get(name)?.version && oldAdapter === null
+    const problem = bundled && loaded.version === defaultLaunchAdapters.get(name)?.version && oldAdapter === null
       ? null : await installLaunchAdapter(home, name, loaded.version, from, async (dir) => {
       const staged = await loadDir(dir, name)
       if ('failed' in staged) return staged.failed

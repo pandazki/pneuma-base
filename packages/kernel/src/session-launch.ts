@@ -200,7 +200,9 @@ async function candidates(input: LaunchIntent, ctx: LaunchContext, only?: string
     const overrides = { ...cleared, ...(profile === null ? {} : { [profile.key]: profile.active }) }
     const command = { program, cwd, args: planArgs(args, input.kind === 'resume' ? input.ref.id : input.prompt), env: { ...env, ...overrides } }
     if (target.kind === 'cli') {
-      if (system.platform !== 'darwin' && (system.platform !== 'linux' || await system.program('x-terminal-emulator', env) === null)) return no(tr`本机缺少支持的终端。`)
+      const available = system.platform === 'darwin' ? await system.bundle('com.apple.Terminal', env)
+        : system.platform === 'linux' && await system.program('x-terminal-emulator', env) !== null
+      if (!available) return no(tr`本机缺少支持的终端。`)
       return ready({ kind: 'terminal', command, overrides })
     }
     const orcaEnv = { ...env, ...unset(ORCA_KEYS) }
@@ -214,9 +216,9 @@ async function candidates(input: LaunchIntent, ctx: LaunchContext, only?: string
     if (found === null) return no(tr`Orca 需要可确认的本机工作区。`)
     const base = ['--environment', 'local', '--worktree', found.selector, '--focus', '--json']
     if (input.kind === 'start' && found.root === cwd) {
-      return ready({ kind: 'orca-native', command: { program: found.program, cwd: found.root, args: ['agent', 'launch', '--agent', target.agent, '--prompt', input.prompt, ...base], env: orcaEnv } })
+      return ready({ kind: 'orca-native', command: { program: found.program, cwd: found.root, args: ['agent', 'launch', '--agent', target.agent, `--prompt=${input.prompt}`, ...base], env: orcaEnv } })
     }
-    const carrier = { program: found.program, cwd: found.root, args: ['terminal', 'create', ...base], env: orcaEnv }
+    const carrier = { program: found.program, cwd: found.root, args: ['terminal', 'create', '--keep-open', ...base], env: orcaEnv }
     return ready({ kind: 'orca-terminal', command, carrier, overrides })
   }))
 }
@@ -225,7 +227,8 @@ async function ordered(input: LaunchIntent, ctx: LaunchContext, only?: string): 
   const [list, prefs] = await Promise.all([candidates(input, ctx, only), launchPreferences(ctx.home)])
   const rank = ({ target }: Candidate) => {
     if (prefs.harnesses[target.namespace] === target.id && input.kind === 'resume') return 0
-    if (prefs.global === target.id || (prefs.global === 'orca' && target.kind === 'orca')) return 1
+    const globalOrca = prefs.global === 'orca' || (input.kind === 'resume' && (prefs.global === 'orca-codex' || prefs.global === 'orca-claude-code'))
+    if (prefs.global === target.id || (globalOrca && target.kind === 'orca')) return 1
     return target.kind === 'cli' && target.official ? 2 : 3
   }
   return list.sort((left, right) => rank(left) - rank(right))

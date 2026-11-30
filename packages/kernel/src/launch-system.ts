@@ -4,6 +4,7 @@ import { access, mkdir, mkdtemp, readdir, realpath, rm, stat, writeFile } from '
 import { hostname } from 'node:os'
 import { delimiter, dirname, isAbsolute, join } from 'node:path'
 import { homeOf, type Env } from './products.js'
+import { tr } from './tr.js'
 
 export type Command = { program: string; args: readonly string[]; cwd?: string; env: Env }
 type Result = { outcome: 'ok' | 'not-started' | 'unknown'; stdout: string }
@@ -93,11 +94,19 @@ export const localLaunchSystem: LaunchSystem = {
   detach: detached,
 }
 
+const REQUEST_SECONDS = 300
 const quote = (value: string) => "'" + value.replaceAll("'", "'\\''") + "'"
 
 export async function terminalHelper(home: string, command: Command, overrides: Env): Promise<string> {
   const root = join(home, 'launch', 'terminal')
   await mkdir(root, { recursive: true, mode: 0o700 })
+  const deadline = Date.now() - REQUEST_SECONDS * 1_000
+  const entries = await readdir(root, { withFileTypes: true })
+  await Promise.all(entries.filter((entry) => entry.isDirectory() && entry.name.startsWith('request-')).map(async ({ name }) => {
+    const old = join(root, name)
+    const created = await stat(old).catch(() => null)
+    if (created !== null && created.mtimeMs <= deadline) await rm(old, { recursive: true, force: true }).catch(() => undefined)
+  }))
   const dir = await mkdtemp(join(root, 'request-'))
   const path = join(dir, 'launch.command')
   try {
@@ -105,7 +114,19 @@ export async function terminalHelper(home: string, command: Command, overrides: 
     const cwd = command.cwd === undefined ? [] : [`cd ${quote(command.cwd)} || exit 1`]
     const argv = [command.program, ...command.args].map(quote).join(' ')
     const claim = quote(join(dir, 'started'))
-    const lines = ['#!/bin/sh', `/bin/mkdir -- ${claim} 2>/dev/null || exit 1`, `/bin/rm -f -- ${quote(path)} || exit 1`, `/bin/rmdir -- ${claim} ${quote(dir)} 2>/dev/null`, ...exports, ...cwd, `exec ${argv}`, '']
+    const timeout = Math.floor(Date.now() / 1_000) + REQUEST_SECONDS
+    const failure = quote(tr`会话客户端退出。请查看上方输出。`)
+    const lines = [
+      '#!/bin/sh',
+      `/bin/mkdir -- ${claim} 2>/dev/null || exit 1`,
+      `/bin/rm -f -- ${quote(path)} || exit 1`,
+      `/bin/rmdir -- ${claim} ${quote(dir)} 2>/dev/null`,
+      `[ "$(/bin/date +%s)" -le ${timeout} ] || exit 1`,
+      ...exports, ...cwd, argv,
+      'status=$?',
+      `if [ "$status" -ne 0 ]; then printf '%s (%s)\\n' ${failure} "$status" >&2; fi`,
+      'exit "$status"', '',
+    ]
     await writeFile(path, lines.join('\n'), { mode: 0o700, flag: 'wx' })
     return path
   } catch (error) {

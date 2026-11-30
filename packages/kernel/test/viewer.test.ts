@@ -194,8 +194,8 @@ describe('the kernel’s pages', () => {
     writeFileSync(join(f.home, 'plugins', 'meter', 'index.js'), "export default { contract: 2, name: 'meter', version: '0.2.0', summary: '量一量', cognition: null, storage: [], statements: [], ownerCommands: [] }\n")
     const table = await loadPlugins(f.home, new Map([['ledger', ledger], ['bare', plugin('bare', { cognition: { title: '光秃秃的', text: '' } })]]))
     const r = shown(await viewerFace.show({ view: 'settings', params: {} }, { ctx, table, env: {}, viaGrant: false }))
-    // Plugins, where the library is kept, the record.
-    expect(kinds(r.blocks)).toEqual(['section', 'section', 'section'])
+    // Plugins, where the library is kept, the record, and local session adapters.
+    expect(kinds(r.blocks)).toEqual(['section', 'section', 'section', 'section'])
     expect(flat(r.blocks).filter((b) => b.kind === 'table')).toEqual([])
     const itemsOf = (b: Block | undefined) => (b?.kind === 'section' && b.blocks[0]?.kind === 'list' ? b.blocks[0].items : [])
 
@@ -228,6 +228,10 @@ describe('the kernel’s pages', () => {
     expect(storage.blocks[1]).toMatchObject({ kind: 'section', collapse: 'closed', count: expect.any(Number), actions: [{ call: { command: 'ignore add' } }] })
     expect(itemsOf(storage.blocks[1])[0]).toMatchObject({ actions: [{ call: { command: 'ignore remove' } }] })
     expect(r.blocks[2]).toMatchObject({ collapse: 'closed', blocks: [{ kind: 'fields', fields: [{ value: { text: f.library.config.id } }, {}] }] })
+    const adapters = itemsOf(r.blocks[3])
+    expect(adapters.map((entry) => [entry.cell.text, entry.toggle?.on])).toEqual([['Claude Code', undefined], ['Codex', undefined], ['Cursor CLI', undefined], ['Orca', undefined]])
+    expect(adapters[1]?.actions.map((action) => action.call)).toMatchObject([{ command: 'plugin update' }, { command: 'plugin pin' }])
+    expect(adapters[3]?.actions).toMatchObject([{ call: { command: 'plugin install', args: { positional: ['orca'] } } }])
   })
 })
 
