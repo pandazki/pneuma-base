@@ -1,36 +1,29 @@
-// The mark of who did something. An agent of a known product is that product's own icon (agents/);
-// any other agent is its letters (marks.ts) on a tint of the hue its name gives, so the same name looks
-// the same on every page; the owner is 「我」 in a grey circle; a name given as a plain string, such as a
-// plugin's, is its letters on grey, since only agents have colour.
+// The mark of who did something. The owner is their picture (owner.ts), else a person's outline on a grey
+// disc, by the name set for this machine's pages. An agent of a known product is that product's icon in
+// one colour, any other agent a face (agents/agent.svg), each sized in its square to look as large as
+// the others; a plugin's name is a puzzle piece.
 import type { ActorMark } from '@pneuma-base/kernel'
-import type { CSSProperties } from 'react'
-import { useAgentIcon, useAgentTitle } from '../agents'
-import { useMarkLetters } from '../marks'
+import { Puzzle, User } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { AGENT_GLYPH, useAgentIcon, useAgentTitle } from '../agents'
+import { useOwner } from '../owner'
 import { tr } from '../tr'
 
 type Size = 18 | 24
 
-/** A hue from 0 to 359 for a name: a hash of its characters, the same everywhere. */
-function hueOf(name: string): number {
-  let hash = 0x811c9dc5
-  for (let i = 0; i < name.length; i++) hash = Math.imul(hash ^ name.charCodeAt(i), 0x01000193)
-  return (hash >>> 0) % 360
-}
-
 /** What a mark stands for, in words: the name it is shown by, and the grant an agent acted by where it is another name. */
 const markWords = (shown: string, actor: ActorMark | string) => (typeof actor === 'string' || !actor.grant || actor.grant === shown ? shown : tr`${shown} · 授权 ${actor.grant}`)
 
-function Mark({ kind, letters, icon, size, style, tip }: { kind: 'agent' | 'owner' | 'named' | 'product'; letters: string; icon?: string; size: Size; style?: CSSProperties; tip?: string }) {
+function Mark({ kind, size, tip, children, svg }: { kind: 'person' | 'agent' | 'plugin'; size: Size; tip: string | undefined; children?: ReactNode; svg?: string }) {
   const named = tip ? { role: 'img' as const, 'aria-label': tip, 'data-tip': tip } : { 'aria-hidden': true }
-  const inside = icon === undefined ? { children: letters } : { dangerouslySetInnerHTML: { __html: icon } }
-  return <span className="actor" data-kind={kind} data-size={size} data-one={(icon === undefined && [...letters].length === 1) || undefined} style={style} {...named} {...inside} />
+  const inside = svg === undefined ? { children } : { dangerouslySetInnerHTML: { __html: svg } }
+  return <span className="actor" data-kind={kind} data-size={size} {...named} {...inside} />
 }
 
-function NameMark({ name, kind, size, tip }: { name: string; kind: 'agent' | 'named'; size: Size; tip?: string }) {
-  const letters = useMarkLetters(name)
-  const icon = useAgentIcon(kind === 'agent' ? name : '')
-  if (icon !== null) return <Mark kind="product" letters={letters} icon={icon} size={size} tip={tip} />
-  return <Mark kind={kind} letters={letters} size={size} tip={tip} style={kind === 'agent' ? ({ '--hue': hueOf(name) } as CSSProperties) : undefined} />
+/** The owner's picture over their outline, shown once it has loaded: the outline stays while it loads and when it fails. */
+function Picture({ src }: { src: string }) {
+  const [shown, setShown] = useState<string | null>(null)
+  return <img src={src} alt="" draggable={false} decoding="async" data-shown={shown === src || undefined} onLoad={() => setShown(src)} ref={(el) => { if (el?.complete && el.naturalWidth > 0 && shown !== src) setShown(src) }} />
 }
 
 /**
@@ -40,15 +33,25 @@ function NameMark({ name, kind, size, tip }: { name: string; kind: 'agent' | 'na
  */
 export function ActorBadge({ actor, size = 18, label = false, titled = false }: { actor: ActorMark | string; size?: Size; label?: boolean; titled?: boolean }) {
   const name = typeof actor === 'string' ? actor : actor.name
-  const product = useAgentTitle(typeof actor !== 'string' && actor.kind === 'agent' ? name : '')
-  const shown = product ?? name
+  const agent = typeof actor !== 'string' && actor.kind === 'agent'
+  const owner = typeof actor !== 'string' && actor.kind === 'owner'
+  const product = useAgentTitle(agent ? name : '')
+  const svg = useAgentIcon(agent ? name : '')
+  const me = useOwner()
+  const shown = (owner ? me.name : product) ?? name
   const tip = titled || shown !== name ? markWords(shown, actor) : undefined
-  const mark =
-    typeof actor !== 'string' && actor.kind === 'owner' ? (
-      <Mark kind="owner" letters={tr`我`} size={size} tip={tip} />
-    ) : (
-      <NameMark name={name} kind={typeof actor === 'string' ? 'named' : 'agent'} size={size} tip={tip} />
-    )
+  const mark = owner ? (
+    <Mark kind="person" size={size} tip={tip}>
+      <User strokeWidth={1.8} aria-hidden />
+      {me.avatar ? <Picture src={me.avatar} /> : null}
+    </Mark>
+  ) : agent ? (
+    <Mark kind="agent" size={size} tip={tip} svg={svg ?? AGENT_GLYPH} />
+  ) : (
+    <Mark kind="plugin" size={size} tip={tip}>
+      <Puzzle strokeWidth={1.75} aria-hidden />
+    </Mark>
+  )
   if (!label) return mark
   return (
     <span className="actor-named">

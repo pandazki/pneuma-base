@@ -1,8 +1,9 @@
 /*! Agent product icons from @lobehub/icons-static-svg 1.106.0 (https://github.com/lobehub/lobe-icons), MIT License, Copyright (c) 2023 LobeHub; see NOTICE.md beside them. The product names and marks are trademarks of their owners. */
-// Which agents are drawn as their product's own icon: the table comes from the kernel with the page's
-// state (AGENT_MARKS beside the products table), the icons live here. A name the table does not know
-// is drawn as its letters (marks.ts).
+// Which agents are drawn as their product's own icon, in one colour: the table comes from the kernel
+// with the page's state (AGENT_MARKS beside the products table), the icons live here. A name the table
+// does not know is drawn as a face (agent.svg).
 import { useSyncExternalStore } from 'react'
+import agent from './agent.svg?raw'
 import antigravity from './antigravity.svg?raw'
 import claudeCode from './claude-code.svg?raw'
 import claudeDesktop from './claude-desktop.svg?raw'
@@ -39,6 +40,9 @@ const ICONS: Readonly<Record<string, string>> = Object.fromEntries(
     windsurf,
   }).map(([product, svg]) => [product, quiet(svg)]),
 )
+
+/** The mark of an agent of no known product. */
+export const AGENT_GLYPH = quiet(agent)
 
 type Mark = { product: string; title: string }
 let byName = new Map<string, Mark>()

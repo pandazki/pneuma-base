@@ -113,6 +113,8 @@ function useVisible(): [(el: Element | null) => void, boolean] {
 }
 
 const IMAGE = /\.(png|jpe?g|gif|webp|avif|svg|bmp)$/i
+/** The videos a browser draws. */
+const VIDEO = /\.(mp4|m4v|mov|webm)$/i
 const KINDS: [RegExp, typeof File][] = [
   [IMAGE, FileImage],
   [/\.(mp4|mov|m4v|webm|avi|mkv)$/i, FileVideo],
@@ -130,14 +132,20 @@ function TypeIcon({ place, icon }: { place: RowPlace; icon?: string | undefined 
   return <Icon className="tile-icon" strokeWidth={1.25} aria-hidden />
 }
 
-/** A picture of a library file for a tile: the system's thumbnail in the Mac app, asked once it is wanted; in a browser an image itself. */
+/** A picture of a library file for a tile: the system's thumbnail in the Mac app, asked once it is wanted; in a browser an image or a video itself. */
 function usePicture(path: string | null, token: string | null, wanted: boolean): string | null {
   const key = path === null ? '' : thumbKey(path, token)
   const src = useSyncExternalStore(subscribe, () => (path === null ? null : (thumbs.get(key) ?? null)))
   useEffect(() => {
     if (IN_SHELL && wanted && path !== null) askThumbnail(path, token)
   }, [wanted, path, token])
-  return IN_SHELL ? src : wanted && path !== null && IMAGE.test(path) ? api.fileUrl(path) : null
+  return IN_SHELL ? src : wanted && path !== null && (IMAGE.test(path) || VIDEO.test(path)) ? api.fileUrl(path) : null
+}
+
+/** A tile's picture of the file at `path`; a video's, in a browser, its first frame, which WebKit decodes only when asked to seek. */
+function Picture({ path, src }: { path: string; src: string }) {
+  if (!IN_SHELL && VIDEO.test(path)) return <video src={`${src}#t=0.001`} preload="metadata" muted playsInline disablePictureInPicture aria-hidden />
+  return <img src={src} alt="" draggable={false} decoding="async" />
 }
 
 const flatBlocks = (blocks: readonly Block[]): Block[] => blocks.flatMap((b) => (b.kind === 'section' ? flatBlocks(b.blocks) : [b]))
@@ -165,7 +173,7 @@ function insideOf(place: RowPlace): Promise<RowPlace[]> {
 /** One of a folder's entries inside its tile: its picture, else the icon of its type. */
 function InsideCell({ place, wanted }: { place: RowPlace; wanted: boolean }) {
   const src = usePicture(place.kind === 'file' || IN_SHELL ? place.path : null, place.token, wanted)
-  return <span className="inside-cell">{src ? <img src={src} alt="" draggable={false} decoding="async" /> : <TypeIcon place={place} />}</span>
+  return <span className="inside-cell">{src ? <Picture path={place.path} src={src} /> : <TypeIcon place={place} />}</span>
 }
 
 /** A folder's tile: its first entries side by side, a look inside it; the folder's icon until they come, or when it is empty. */
@@ -195,7 +203,7 @@ function CardArt({ place, icon, visible }: { place: RowPlace; icon?: string | un
   const picture = usePicture(place.card?.picture ?? null, place.token, visible)
   const mark = usePicture(place.card?.picture === undefined ? (place.card?.icon ?? null) : null, place.token, visible)
   const clear = useClearCorner(place.card?.icon ?? null, mark)
-  if (picture) return <img src={picture} alt="" draggable={false} decoding="async" />
+  if (picture && place.card?.picture) return <Picture path={place.card.picture} src={picture} />
   if (mark)
     return (
       <span className="icon-wash" style={{ '--icon': `url("${mark}")` } as CSSProperties}>
@@ -231,17 +239,17 @@ function useClearCorner(path: string | null, src: string | null): boolean {
 
 /**
  * A tile's art: in the Mac app the system's thumbnail or the icon of its type, asked once the tile is
- * in view; in a browser an image itself, through the file route, and an icon by type for the rest. A
- * presented item shows its card's picture or icon, a folder or another directory item its first
- * entries; a placeholder never has its content read.
+ * in view; in a browser an image or a video's first frame itself, through the file route, and an icon
+ * by type for the rest. A presented item shows its card's picture or icon, a folder or another
+ * directory item its first entries; a placeholder never has its content read.
  */
-function TileArt({ place, icon }: { place: RowPlace; icon?: string | undefined }) {
+export function TileArt({ place, icon }: { place: RowPlace; icon?: string | undefined }) {
   const [ref, visible] = useVisible()
   const file = place.kind === 'file'
   const own = usePicture(file && (IN_SHELL || !place.elsewhere) ? place.path : null, place.token, visible)
   return (
     <span ref={ref} className="tile-art" data-kind={place.kind}>
-      {place.card ? <CardArt place={place} icon={icon} visible={visible} /> : file ? own ? <img src={own} alt="" draggable={false} decoding="async" /> : <TypeIcon place={place} icon={icon} /> : <InsideArt place={place} icon={icon} visible={visible} />}
+      {place.card ? <CardArt place={place} icon={icon} visible={visible} /> : file ? own ? <Picture path={place.path} src={own} /> : <TypeIcon place={place} icon={icon} /> : <InsideArt place={place} icon={icon} visible={visible} />}
     </span>
   )
 }

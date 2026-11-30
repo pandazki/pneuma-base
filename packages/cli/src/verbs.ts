@@ -7,6 +7,7 @@ import {
   agentFace,
   isOriginRef,
   ownerFace,
+  OWNER_VIAS,
   parseLibraryPath,
   quote,
   TEXT_ROWS,
@@ -17,6 +18,7 @@ import {
   type Instant,
   type Library,
   type Origin,
+  type OwnerVia,
   type ParamValues,
   type PluginProblem,
   type PluginTable,
@@ -95,13 +97,14 @@ const ORIGIN_HELP =
 
 const OBSERVED_HELP = tr`--observed 仅用于登记资料库中已有的条目，需与 --imported --by owner 同时使用：表示由所有者一侧自动检测到、未声明来源的条目，例如应用登记所有者拷入资料库的文件。`
 
-type OriginValues = { imported: boolean; generated: boolean; source: string | null; by: string | null; from: readonly string[]; 'from-external': readonly string[] }
+type OriginValues = { imported: boolean; generated: boolean; source: string | null; by: string | null; via: string | null; from: readonly string[]; 'from-external': readonly string[] }
 
 function originOf(v: OriginValues): Origin<string> | null {
   if (v.imported && v.generated) throw new UsageError(ORIGIN_HELP)
   if (!v.imported && (v.source !== null || v.by !== null)) throw new UsageError(tr`--source 和 --by 只能与 --imported 同时使用。`)
   if (!v.generated && (v.from.length > 0 || v['from-external'].length > 0)) throw new UsageError(tr`--from 和 --from-external 只能与 --generated 同时使用。`)
-  if (v.imported) return { kind: 'imported', source: v.source, by: v.by }
+  if (v.via !== null && (!v.imported || v.by !== 'owner' || !OWNER_VIAS.includes(v.via as OwnerVia))) throw new UsageError(tr`--via 需与 --imported --by owner 同时使用，取值为 upload、paste 或 clipboard。`)
+  if (v.imported) return { kind: 'imported', source: v.source, by: v.by, ...(v.via === null ? {} : { via: v.via as OwnerVia }) }
   if (v.generated) return { kind: 'generated', from: [...v.from], outside: [...v['from-external']] }
   return null
 }
@@ -244,6 +247,7 @@ export const VERBS: readonly Verb[] = [
         { name: 'generated', hint: tr`生成：基于其他条目或资料生成的成果`, kind: 'boolean' },
         { name: 'source', hint: tr`原始来源，需与 imported 同时使用`, kind: 'value' },
         { name: 'by', hint: tr`导入者，仅可为 owner，需与 imported 同时使用`, kind: 'value' },
+        { name: 'via', hint: tr`所有者导入的方式：upload（拖入或选择的文件）、paste（粘贴的文件）、clipboard（剪贴板中的文字或图片）；需与 imported 和 by owner 同时使用`, kind: 'value' },
         { name: 'from', hint: tr`依据的条目（库内路径），需与 generated 同时使用`, kind: 'list' },
         { name: 'origin-ref', hint: tr`外部来源引用，每项为含 namespace、id 和可选 scope 的 JSON 对象`, kind: 'list' },
         { name: 'from-external', hint: tr`外部依据，每项一条说明，需与 generated 同时使用`, kind: 'list' },

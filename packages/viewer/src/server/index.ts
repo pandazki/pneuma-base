@@ -6,7 +6,7 @@ import { readFile, realpath, stat } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { extname, isAbsolute, join, normalize, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { dropEndpoint, libraryFile, LOCALE, openLibrary, PREFERRED_PORT, recordEndpoint, stopListening, stopProbes, type Env, type Instant, type PluginTable } from '@pneuma-base/kernel'
+import { dropEndpoint, libraryFile, LOCALE, openLibrary, ownerProfile, PREFERRED_PORT, recordEndpoint, stopListening, stopProbes, type Env, type Instant, type PluginTable } from '@pneuma-base/kernel'
 import { agentRoutes, type McpEndpoint } from './agent.js'
 import { call, changes, init, outside, passOf, save, state, stop, tableOf, view, type Served } from './api.js'
 import { addedStamp, pluginUiFile } from './files.js'
@@ -129,6 +129,15 @@ async function sendLibraryFile(req: IncomingMessage, res: ServerResponse, served
   return sendFile(req, res, file)
 }
 
+/** The owner's picture of this machine (settings 名称和头像); its address carries its version, so it may be kept. */
+async function sendOwnerAvatar(res: ServerResponse, served: Served): Promise<void> {
+  const avatar = (await ownerProfile(served.home)).avatar
+  const bytes = avatar === null ? null : await readFile(avatar.file).catch(() => null)
+  if (avatar === null || bytes === null) return sendJson(res, { status: 404, json: { error: 'no avatar' } })
+  res.writeHead(200, { 'content-type': avatar.type, 'content-length': bytes.length, 'cache-control': 'private, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' })
+  res.end(bytes)
+}
+
 /** A file an item points at outside the library, only as the plugin presenting the item resolves it. */
 async function sendOutsideFile(req: IncomingMessage, res: ServerResponse, served: Served, query: URLSearchParams): Promise<void> {
   const file = await outside(served, query)
@@ -177,6 +186,8 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL, served: 
       return sendJson(res, stop(served, await readJson(req)))
     case 'GET /api/file':
       return sendLibraryFile(req, res, served, url.searchParams)
+    case 'GET /api/owner-avatar':
+      return sendOwnerAvatar(res, served)
     case 'GET /api/outside':
       return sendOutsideFile(req, res, served, url.searchParams)
     case 'GET /api/rev':

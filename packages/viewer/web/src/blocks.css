@@ -694,20 +694,60 @@ tr:is(:hover, :focus-within, [aria-selected='true']) .row-actions,
   color: var(--good);
 }
 
-/* ---- opening a conversation again: an icon after what names the scene ---- */
+/* ---- going back into the conversation that made it: a small pill after what names the scene, its client chosen at its right ---- */
 
-.reopen.icon-btn {
-  width: 22px;
-  height: 22px;
-  margin: -3px 0 -3px 2px;
+.reopen {
+  display: inline-flex;
+  flex: none;
+  align-items: stretch;
+  height: 20px;
+  margin: -1px 0 -1px 6px;
+  overflow: hidden;
   vertical-align: middle;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  transition: transform 120ms ease;
 }
-.reopen.icon-btn > svg {
-  width: 14px;
-  height: 14px;
+.reopen > button {
+  display: inline-flex;
+  align-items: center;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.reopen > button:hover {
+  background: var(--wash);
+  color: var(--ink);
+}
+.reopen:has(> button:active) {
+  transform: scale(0.97);
+}
+.reopen > button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.reopen-main {
+  gap: 5px;
+  padding: 0 8px 0 8px;
+}
+.reopen-main > svg {
+  width: 13px;
+  height: 13px;
+}
+.reopen-more {
+  padding: 0 6px 0 5px;
+  box-shadow: inset 1px 0 0 var(--line);
+}
+.reopen-more > svg {
+  width: 12px;
+  height: 12px;
 }
 .feed-row .reopen {
   opacity: 0;
+  transition: opacity 120ms ease;
 }
 .feed-row:is(:hover, :focus-within) .reopen {
   opacity: 1;

@@ -5,11 +5,11 @@
 // through the outside route, with nothing that hands it to Finder or an application by a library path.
 import type { Link } from '@pneuma-base/kernel'
 import { ChevronLeft, FileQuestion, FolderSearch, Info, Maximize2, SquareArrowOutUpRight } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { api } from './api'
 import { useEnv } from './env'
 import { baseName, folderOf } from './paths'
-import { IN_SHELL, tellShell } from './shell'
+import { IN_SHELL, tellShell, type ShellFileEvent } from './shell'
 import { tr } from './tr'
 
 type Kind = 'image' | 'video' | 'audio' | 'pdf' | 'markdown' | 'text'
@@ -111,7 +111,7 @@ function Content({ source, kind }: { source: Source; kind: Kind }) {
     case 'image':
       return <img className="preview-media" src={url} alt={source.path} />
     case 'video':
-      return <video className="preview-media" src={url} controls playsInline />
+      return <Video source={source} />
     case 'audio':
       return <audio src={url} controls />
     case 'pdf':
@@ -121,11 +121,55 @@ function Content({ source, kind }: { source: Source; kind: Kind }) {
   }
 }
 
+/** The largest thumbnail the app makes. */
+const POSTER_PX = 1024
+
+/** In the app, the system's thumbnail of the library file at `path`, as Quick Look draws it; null until it comes, and in a browser. */
+function useSystemThumbnail(path: string | null): string | null {
+  const [src, setSrc] = useState<string | null>(null)
+  useEffect(() => {
+    if (!IN_SHELL || path === null) return
+    const onShell = (e: Event) => {
+      const d = (e as CustomEvent<ShellFileEvent | undefined>).detail
+      if (typeof d === 'object' && d !== null && 'thumbnail' in d && d.thumbnail.path === path && d.thumbnail.token === null) setSrc(d.thumbnail.src)
+    }
+    window.addEventListener('pneuma-shell', onShell)
+    tellShell({ type: 'thumbnails', items: [{ path, token: null }], px: POSTER_PX })
+    return () => window.removeEventListener('pneuma-shell', onShell)
+  }, [path])
+  return src
+}
+
+/**
+ * A video shown at a frame before it plays: in the app, a library file by the system's thumbnail, as
+ * Quick Look shows it; elsewhere by its first frame, which WebKit decodes before playing only when
+ * asked to seek, as the start time in the address does. The controls come with the metadata: before
+ * it, an engine's controls spin.
+ */
+function Video({ source }: { source: Source }) {
+  const thumbnailed = IN_SHELL && source.item === null
+  const poster = useSystemThumbnail(thumbnailed ? source.path : null)
+  const [loaded, setLoaded] = useState(false)
+  const url = source.urlOf(source.path)
+  return (
+    <video
+      className="preview-media"
+      src={thumbnailed ? url : `${url}#t=0.001`}
+      poster={poster ?? undefined}
+      preload="metadata"
+      controls={loaded}
+      playsInline
+      onLoadedMetadata={() => setLoaded(true)}
+      onError={() => setLoaded(true)}
+    />
+  )
+}
+
 type Read = string | 'binary' | 'missing' | null
 
 /** A file as text: Markdown drawn, anything else as it is; a file that is no text says so. */
 function TextContent({ source, markdown }: { source: Source; markdown: boolean }) {
-  const { tick, preview } = useEnv()
+  const { tick, preview, root } = useEnv()
   const [text, setText] = useState<Read>(null)
   const { path } = source
   useEffect(() => {
@@ -146,7 +190,7 @@ function TextContent({ source, markdown }: { source: Source; markdown: boolean }
   if (text === 'missing') return <Unshown source={source} text={tr`无法读取文件。`} />
   if (text === 'binary') return <Unshown source={source} text={tr`无法在页面中预览此文件。`} />
   // A link in a file outside the library names no file of the library: it is left as text.
-  if (markdown) return <MarkdownDoc source={text} dir={folderOf(path)} urlOf={source.urlOf} onFile={source.item === null ? preview : null} />
+  if (markdown) return <MarkdownDoc source={text} dir={folderOf(path)} urlOf={source.urlOf} library={source.item === null ? root : null} onFile={source.item === null ? preview : null} />
   return (
     <figure className="preview-text-full">
       <pre>{text.slice(0, TEXT_LIMIT)}</pre>
@@ -224,20 +268,44 @@ const loadMarkdown = () => import('./markdown')
  * Markdown drawn as the page's own: a link to another file of the library shows that file here, one to
  * a heading or a footnote scrolls to it, one out of the library opens outside the page.
  */
-function MarkdownDoc({ source, dir, urlOf, onFile }: { source: string; dir: string; urlOf(path: string): string; onFile: ((path: string) => void) | null }) {
+function MarkdownDoc({ source, dir, urlOf, library, onFile }: { source: string; dir: string; urlOf(path: string): string; library: string | null; onFile: ((path: string) => void) | null }) {
   const ref = useRef<HTMLElement | null>(null)
   const [html, setHtml] = useState<string | null>(null)
   useEffect(() => {
     let live = true
-    void loadMarkdown().then((m) => live && setHtml(m.render(source, dir, urlOf)))
+    void loadMarkdown().then((m) => live && setHtml(m.render(source, dir, urlOf, library)))
     return () => {
       live = false
     }
-  }, [source, dir, urlOf])
+  }, [source, dir, urlOf, library])
   useEffect(() => {
     const el = ref.current
     if (html === null || el === null) return
     void loadMarkdown().then((m) => m.drawDiagrams(el, document.documentElement.dataset.scheme === 'dark'))
+  }, [html])
+  // A picture that does not load tries its next place; out of places, or out of the library, it leaves
+  // its alt text where WebKit draws a broken box. Watched before the pictures can fail: their errors
+  // come in later tasks.
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (html === null || el === null) return
+    const unshown = (img: HTMLImageElement) => {
+      const alt = document.createElement('span')
+      alt.className = 'md-alt'
+      alt.textContent = img.alt
+      img.replaceWith(alt)
+    }
+    for (const img of el.querySelectorAll<HTMLImageElement>('img:not([src])')) unshown(img)
+    const onError = (e: Event) => {
+      if (!(e.target instanceof HTMLImageElement)) return
+      const img = e.target
+      const [next, ...rest] = (img.dataset.next ?? '').split('\n').filter((u) => u !== '')
+      if (next === undefined) return unshown(img)
+      img.dataset.next = rest.join('\n')
+      img.src = next
+    }
+    el.addEventListener('error', onError, true)
+    return () => el.removeEventListener('error', onError, true)
   }, [html])
   const onClick = (e: MouseEvent) => {
     const a = (e.target as HTMLElement).closest('a')

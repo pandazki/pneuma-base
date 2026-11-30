@@ -4,7 +4,7 @@ import type { OriginRef } from '@pneuma-base/kernel'
 // state token, which storage gave when the fact was written; its fingerprint is there only when its
 // content passed through the kernel or somebody read it. Facts written before tokens existed have none.
 import { randomBytes } from 'node:crypto'
-import type { Actor, Context, FeedAct, Fingerprint, Instant, LibraryPath, PluginContext, Transcript } from '@pneuma-base/kernel'
+import type { Actor, Context, FeedAct, Fingerprint, Instant, LibraryPath, OwnerVia, PluginContext, Transcript } from '@pneuma-base/kernel'
 import { commandNow } from './words.js'
 
 export type ItemId = string & { readonly __brand: 'ItemId' }
@@ -15,7 +15,7 @@ export type BasisRow = { item: ItemId; fingerprint: Fingerprint | null; token?: 
 export type Basis = { items: BasisRow[]; outside: string[] }
 
 export type LedgerOrigin =
-  | { kind: 'brought'; source: string | null; by: string | null }
+  | { kind: 'brought'; source: string | null; by: string | null; via?: OwnerVia } // via: how the owner brought it, as the Mac app says
   | { kind: 'made'; basis: Basis }
   | { kind: 'adopted' } // nobody knew where it came from when it was entered
 

@@ -9,7 +9,7 @@
 // opens the grey line instead. `dense`, for the menu bar panel: one line a row, the moment at its
 // right. A row with a link opens it on a click or Enter, in a tab of its own with ⌘. At its right, one
 // quiet action, or a grey word saying how it ended.
-import type { Block, FeedAct, FeedGroup, FeedRow, Link } from '@pneuma-base/kernel'
+import type { Block, FeedAct, FeedGroup, FeedRow, Link, OwnerVia } from '@pneuma-base/kernel'
 import {
   Archive,
   ArchiveRestore,
@@ -18,6 +18,7 @@ import {
   Ban,
   ChevronRight,
   CircleX,
+  ClipboardPaste,
   Eye,
   EyeOff,
   Flag,
@@ -40,14 +41,17 @@ import {
   ToggleRight,
   Trash2,
   Unplug,
+  Upload,
   type LucideIcon,
 } from 'lucide-react'
-import type { KeyboardEvent, MouseEvent } from 'react'
+import { createContext, useContext, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { ActionButton } from '../actions'
 import { CellView, wantsTab } from '../cells'
 import { SessionButton } from '../session'
 import { useEnv } from '../env'
 import { feedMoments, fullTime, useNow } from '../time'
+import { TileArt } from '../files'
+import { ViewIcon } from '../icons'
 import { ActorBadge } from './actor'
 import { Pager, turns } from './pager'
 import { tr } from '../tr'
@@ -88,6 +92,34 @@ const ACTS: Record<FeedAct, { icon: LucideIcon; word: string }> = {
   command: { icon: Terminal, word: tr`执行` },
   request: { icon: MessageCircleQuestion, word: tr`请求` },
 }
+
+/** How the owner brought an item, as their button draws it. */
+const VIAS: Record<OwnerVia, { icon: LucideIcon; word: string }> = {
+  upload: { icon: Upload, word: tr`上传` },
+  paste: { icon: ClipboardPaste, word: tr`粘贴` },
+  clipboard: { icon: ClipboardPaste, word: tr`粘贴` },
+}
+
+/**
+ * The icon of a row's act: what the owner did, for their imports how they brought the item (an item of a
+ * kind a plugin presents, such as a link, by that kind's icon); any other act by its own.
+ */
+function actIcon(row: FeedRow, act: { icon: LucideIcon; word: string }): ReactNode {
+  const drawn = (Icon: LucideIcon, word: string) => <Icon className="feed-act" strokeWidth={1.75} role="img" aria-label={word} />
+  const owner = typeof row.actor !== 'string' && row.actor.kind === 'owner'
+  if (!owner || row.act !== 'imported') return drawn(act.icon, act.word)
+  if (row.via) return drawn(VIAS[row.via].icon, VIAS[row.via].word)
+  if (row.icon)
+    return (
+      <span className="feed-act" role="img" aria-label={act.word}>
+        <ViewIcon name={row.icon} />
+      </span>
+    )
+  return drawn(Upload, act.word)
+}
+
+/** The row of the feed shown as the one open in the panel: the one last opened from it, else the first whose link is open. */
+const Current = createContext<{ key: string | null; choose(key: string): void }>({ key: null, choose: () => {} })
 
 /** What following a link takes from a click or a key: a tab of its own with ⌘ or Ctrl, or the middle button. */
 function useOpen(link: Link | null | undefined) {
@@ -149,12 +181,11 @@ const SPOKEN: ReadonlySet<FeedAct> = new Set(['note', 'decision'])
 function Line({ row, folder, dense }: { row: FeedRow; folder: string | null; dense: boolean }) {
   const act = row.act ? ACTS[row.act] : null
   if (!act) return <>{row.text}</>
-  const Icon = act.icon
   const item = row.path !== undefined ? { ...split(row.path), ...(row.title === undefined ? {} : { name: row.title }) } : row.name !== undefined ? { folder: '', name: row.name } : null
   const grey = noteInPlace(row, dense) ? row.note : folder
   return (
     <>
-      <Icon className="feed-act" strokeWidth={1.75} role="img" aria-label={act.word} />
+      {actIcon(row, act)}
       {item ? (
         <>
           <span className="feed-name">{item.name}</span>
@@ -198,10 +229,21 @@ const When = ({ row, text }: { row: FeedRow; text: string }) => (
 )
 
 function Row({ row, folder, moment, dense }: { row: FeedRow; folder: string | null; moment: string | null; dense: boolean }) {
-  const { selected } = useEnv()
-  const open = useOpen(row.link)
+  const shown = useContext(Current)
+  const followed = useOpen(row.link)
+  const open = followed && {
+    ...followed,
+    onClick: (e: MouseEvent) => {
+      shown.choose(row.key)
+      followed.onClick(e)
+    },
+    onKeyDown: (e: KeyboardEvent) => {
+      if (e.key === 'Enter') shown.choose(row.key)
+      followed.onKeyDown(e)
+    },
+  }
   const whose = row.whose ? WHOSE[row.whose] : null
-  const current = selected(row.link)
+  const current = shown.key === row.key
   const parts = row.act !== undefined
   const about = row.path !== undefined || row.name !== undefined
   // With parts, the note is the second line in place of the cells, which stay in the tooltip; a note that is the first line is not said twice.
@@ -231,6 +273,9 @@ function Row({ row, folder, moment, dense }: { row: FeedRow; folder: string | nu
     <li className="feed-row" data-link={open ? '' : undefined} data-current={current || undefined} onClick={open?.onClick} onAuxClick={open?.onAuxClick}>
       <span className="feed-time">{moment !== null ? <When row={row} text={moment} /> : null}</span>
       <ActorBadge actor={row.actor} size={24} titled />
+      <span className="feed-thumb" aria-hidden>
+        {row.place ? <TileArt place={row.place} icon={row.icon} /> : null}
+      </span>
       <div className="feed-main">
         {line}
         <span className="feed-meta">
@@ -301,20 +346,26 @@ function Group({ group, moments, dense }: { group: FeedGroup; moments: Moments; 
 
 export function FeedView({ block, dense = false }: { block: Feed; dense?: boolean }) {
   const now = useNow()
+  const { selected } = useEnv()
+  const [chosen, choose] = useState<string | null>(null)
   if (block.groups.every((g) => rowsIn(g) === 0)) return <p className="feed-empty">{block.empty}</p>
   const rows = ordered(block.groups)
   const texts = feedMoments(rows.map(({ row, day }) => ({ at: row.at, day })), now)
   const moments: Moments = new Map(rows.map(({ row }, i) => [row, texts[i] ?? row.at]))
+  const open = rows.filter(({ row }) => selected(row.link)).map(({ row }) => row.key)
+  const current = open.find((key) => key === chosen) ?? open[0] ?? null
   return (
-    <div className="feed" data-dense={dense || undefined}>
-      {block.groups.map((group, i) => (
-        <Group key={`${group.title}-${i}`} group={group} moments={moments} dense={dense} />
-      ))}
-      {turns(block.page) ? (
-        <div className="feed-pager">
-          <Pager page={block.page} />
-        </div>
-      ) : null}
-    </div>
+    <Current.Provider value={{ key: current, choose }}>
+      <div className="feed" data-dense={dense || undefined}>
+        {block.groups.map((group, i) => (
+          <Group key={`${group.title}-${i}`} group={group} moments={moments} dense={dense} />
+        ))}
+        {turns(block.page) ? (
+          <div className="feed-pager">
+            <Pager page={block.page} />
+          </div>
+        ) : null}
+      </div>
+    </Current.Provider>
   )
 }

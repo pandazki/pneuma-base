@@ -120,13 +120,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     desk.model.onPlace = { [weak self] place in
       guard let self else { return }
       self.machine?.desk = place == .desktop
-      // Either way the panel opens where it went and ripples, so the owner sees where that is.
+      // Either way the panel opens where it went and glints, so the owner sees where that is.
       if place == .desktop {
         self.deskTray.close()
         self.desk.summon()
       } else if let button = self.statusItem?.button {
         if !self.deskTray.isShown { self.deskTray.show(at: button) }
-        self.desk.model.ripple += 1
+        self.desk.model.glint += 1
       }
     }
     welcome.onChoose = { [weak self] choice in self?.chooseFolder(in: choice) }
@@ -629,8 +629,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   }
 
   /// How files came to be brought: dropped or chosen; copied and pasted; or written by the desktop panel
-  /// from the clipboard's text or picture, which came from no file.
-  enum Brought { case dropped, pasted, written }
+  /// from the clipboard's text or picture, which came from no file. The raw value is put's `--via`.
+  enum Brought: String { case dropped = "upload", pasted = "paste", written = "clipboard" }
 
   private func bringArgs(_ url: URL, to path: String, in library: URL, how: Brought = .dropped) -> [String] {
     let source = how == .written ? L("剪贴板") : downloadAddress(of: url) ?? url.deletingLastPathComponent().lastPathComponent
@@ -640,7 +640,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     case .written: L("粘贴的内容")
     }
     return ["--library", library.path, "--session", config.session, "put", url.path, "--to", path,
-            "--imported", "--by", "owner", "--source", source, "--note", note, "--json"]
+            "--imported", "--by", "owner", "--via", how.rawValue, "--source", source, "--note", note, "--json"]
   }
 
   /// A web address or a folder of this machine, copied and saved on the desktop panel: a link in

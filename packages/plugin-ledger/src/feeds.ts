@@ -9,7 +9,7 @@ import { counters, lookupOf } from './queries.js'
 import type { Records } from './rows.js'
 import { statusCounts } from './status-page.js'
 import { ACTIVITY_VIEW, actorMark, grantCell, itemLink, ME, SCENE_VIEW, SCENES_VIEW, sceneCell, sceneSource, sceneTask, sceneLink, STATUS_VIEW, WHO_OPTIONS } from './ui.js'
-import { actorNames, factLine, shortScene, when, whereConversation, type Lookup, type StatusList } from './views.js'
+import { actorNames, factLine, itemsOf, shortScene, when, whereConversation, type Lookup, type StatusList } from './views.js'
 import { actNow, commandNow, objectNow, saidKind } from './words.js'
 import { tr } from './tr.js'
 
@@ -87,6 +87,14 @@ function askedBy(f: Fact, grants: readonly Grant[]): Cell[] {
 
 const where = (lookup: Lookup, id: Fact & { item: unknown }) => lookup.items.get(id.item as never)?.path ?? null
 
+/** Where the item a fact is about is now, for its thumbnail; none once it is deleted. */
+function placeOf(lookup: Lookup, f: Fact): Pick<FeedRow, 'place'> {
+  const [id] = itemsOf(f)
+  const item = id === undefined ? undefined : lookup.items.get(id)
+  if (item === undefined || item.removed) return {}
+  return { place: { path: item.path, kind: item.bundle ? 'bundle' : 'file', token: item.now?.token ?? item.token } }
+}
+
 /**
  * The fact in parts, for a page that says less than its sentence: the kind of act, the path of the
  * item (where it is now; for an archive or a move, where the act left it or took it from), and the
@@ -95,14 +103,14 @@ const where = (lookup: Lookup, id: Fact & { item: unknown }) => lookup.items.get
  * product's words, and its reason. A fact a sentence says better, such as a request an older ledger
  * recorded, a request taken back or a command refused, has no parts.
  */
-function partsOf(lookup: Lookup, f: Fact): Pick<FeedRow, 'act' | 'path' | 'name' | 'note'> {
+function partsOf(lookup: Lookup, f: Fact): Pick<FeedRow, 'act' | 'path' | 'name' | 'note' | 'via'> {
   const note = (text: string | undefined) => (text ? { note: text } : {})
   const at = (path: string | null) => (path === null ? {} : { path: path as LibraryPath })
   switch (f.kind) {
     case 'said':
       return { act: saidKind(f.flavor), ...at(f.about === null ? null : (lookup.items.get(f.about)?.path ?? null)), note: f.text }
     case 'item.enter':
-      return { act: f.origin.kind === 'made' ? 'generated' : 'imported', ...at(where(lookup, f) ?? f.path), ...note(f.note) }
+      return { act: f.origin.kind === 'made' ? 'generated' : 'imported', ...at(where(lookup, f) ?? f.path), ...note(f.note), ...(f.origin.kind === 'brought' && f.origin.via !== undefined ? { via: f.origin.via } : {}) }
     case 'item.revise':
       return { act: 'changed', ...at(where(lookup, f)), ...note(f.note) }
     case 'item.move':
@@ -129,7 +137,7 @@ function partsOf(lookup: Lookup, f: Fact): Pick<FeedRow, 'act' | 'path' | 'name'
 function factRow(lookup: Lookup, f: Fact, grants: readonly Grant[], withScene: boolean): FeedRow {
   const grant = grantCell(f.actor, grants)
   const meta: Cell[] = [...askedBy(f, grants), ...(withScene ? [sceneCell(lookup, f.scene)] : []), ...(grant ? [grant] : [])]
-  return { key: f.id, at: f.at, actor: actorMark(f.actor, grants), text: factLine(lookup, f), meta, whose: whoseOf(f), link: factLink(lookup, f), ...partsOf(lookup, f), ...endOf(lookup, f) }
+  return { key: f.id, at: f.at, actor: actorMark(f.actor, grants), text: factLine(lookup, f), meta, whose: whoseOf(f), link: factLink(lookup, f), ...partsOf(lookup, f), ...placeOf(lookup, f), ...endOf(lookup, f) }
 }
 
 /**
@@ -164,17 +172,27 @@ const sceneTitle = (lookup: Lookup, id: SceneId) => {
 /** Checking, as the owner does it from the home page: since this look, nothing is news. */
 const SEEN_ALL: Action = { label: tr`全部标为已读`, tone: 'default', confirm: null, inputs: [], call: { face: 'agent', verb: 'check', request: { since: 'last', includeArchived: false } } }
 
-/** Gives each feed row about an item a plugin presents that item's title, as its card says it, asked once a path. */
+/**
+ * Gives each feed row about an item a plugin presents what that plugin says of it: its card's title in
+ * place of the name; for the thumbnail its card, where opening it goes and the icon of its kind. Asked once a path.
+ */
 export async function titled(answer: ViewAnswer, presented: PluginTools['presented']): Promise<ViewAnswer> {
   const rowsOf = (g: FeedGroup): FeedRow[] => [...g.rows, ...(g.groups ?? []).flatMap(rowsOf)]
   const feedRows = (blocks: readonly Block[]): FeedRow[] => blocks.flatMap((b) => (b.kind === 'feed' ? b.groups.flatMap(rowsOf) : b.kind === 'section' ? feedRows(b.blocks) : []))
-  const titles = new Map<LibraryPath, Promise<string | undefined>>()
+  const asked = new Map<LibraryPath, ReturnType<PluginTools['presented']>>()
+  const shownAt = (path: LibraryPath) => {
+    if (!asked.has(path)) asked.set(path, presented(path))
+    return asked.get(path) as ReturnType<PluginTools['presented']>
+  }
   await Promise.all(
     feedRows(answer.blocks).map(async (row) => {
-      if (row.path === undefined) return
-      if (!titles.has(row.path)) titles.set(row.path, presented(row.path).then((shown) => shown?.card?.title))
-      const title = await titles.get(row.path)
+      const title = row.path === undefined ? undefined : (await shownAt(row.path))?.card?.title
       if (title !== undefined) row.title = title
+      const shown = row.place?.kind === 'bundle' ? await shownAt(row.place.path) : null
+      if (shown === null || row.place === undefined) return
+      row.place.opens = shown.link
+      row.icon = shown.icon
+      if (shown.card !== null) row.place.card = shown.card
     }),
   )
   return answer

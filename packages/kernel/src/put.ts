@@ -396,7 +396,7 @@ const given = (text: string | null) => (text === null || text.trim() === '' ? nu
  * inside a bundle names the bundle, which is the item. Empty fields count as not given.
  */
 async function parseOrigin(ctx: Context, store: Storage, origin: Origin<string>): Promise<Origin | Refused> {
-  if (origin.kind === 'imported') return { kind: 'imported', source: given(origin.source), by: given(origin.by) }
+  if (origin.kind === 'imported') return { kind: 'imported', source: given(origin.source), by: given(origin.by), ...(origin.via === undefined ? {} : { via: origin.via }) }
   const { root } = ctx.library
   const from: LibraryPath[] = []
   for (const input of origin.from.flatMap((f) => given(f) ?? [])) {

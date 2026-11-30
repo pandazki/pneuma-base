@@ -39,6 +39,8 @@ export const KERNEL_COMMAND_NAMES = [
   'session resume',
   'session new',
   'session default',
+  'profile set',
+  'profile reset',
   'grant create',
   'grant revoke',
   'plugin enable',

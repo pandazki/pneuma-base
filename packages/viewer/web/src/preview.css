@@ -273,6 +273,10 @@
   max-width: 100%;
   border-radius: var(--radius-control);
 }
+/* A picture that cannot be shown: its alt text. */
+.md .md-alt {
+  color: var(--ink-3);
+}
 .md details > summary {
   cursor: pointer;
 }

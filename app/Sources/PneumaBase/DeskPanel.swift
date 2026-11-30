@@ -150,7 +150,7 @@ final class DeskPanel: NSObject, NSWindowDelegate {
   }
 
   /// The panel called up from the menu bar or just pinned: over the windows while it has the keyboard,
-  /// its head's buttons shown, and a ripple across it to say where it is.
+  /// its head's buttons shown, and a glint across it to say where it is.
   func summon() {
     guard let panel, panel.isVisible else { return }
     panel.level = .floating
@@ -158,7 +158,7 @@ final class DeskPanel: NSObject, NSWindowDelegate {
     panel.orderFrontRegardless()
     NSApp.activate()
     panel.makeKey()
-    model.ripple += 1
+    model.glint += 1
     Log.line("desk: summoned")
   }
 
@@ -271,10 +271,11 @@ enum DeskSize: String, CaseIterable, Codable {
   var zone: CGFloat { self == .small ? 44 : self == .medium ? 50 : 54 }
 }
 
-/// Who did something, as the panel draws them: an agent's product icon, its letters, or the owner.
+/// Who did something, as the panel draws them: the owner, an agent (by its product when known), or a plugin.
 struct DeskMark {
   let name: String
   let owner: Bool
+  let agent: Bool
   let product: String?
 }
 
@@ -323,6 +324,8 @@ enum DeskContent {
   case preview(URL)
   /// A presented item with no file to show: its kind, its title and where it points.
   case card(DeskCard)
+  /// A folder: its first level.
+  case folder([DeskEntry])
   case missing
 
   var word: String {
@@ -334,9 +337,19 @@ enum DeskContent {
     case .text: "text"
     case .preview: "preview"
     case .card: "card"
+    case .folder: "folder"
     case .missing: "missing"
     }
   }
+}
+
+/// One entry of a folder opened in the panel, and its file on this machine when there is one.
+struct DeskEntry: Identifiable {
+  let path: String
+  let file: Bool
+  let local: LocalFile?
+  var id: String { path }
+  var name: String { (path as NSString).lastPathComponent }
 }
 
 /// Things coming into the library through the panel: files over it, or files or a link on their way
@@ -379,6 +392,9 @@ struct DeskLine: Identifiable {
   let id: String
   let mark: DeskMark
   let act: String?
+  /// How the owner brought the item (`FeedRow.via`), and the icon of its kind when a plugin presents it.
+  let via: String?
+  let kind: String?
   /// The item's name, or what the row is about, or its whole sentence.
   let title: String
   /// The item's path, when the row is about one.
@@ -403,6 +419,8 @@ final class DeskModel: ObservableObject {
   @Published private(set) var icons: [String: NSImage] = [:]
   /// A folder tile's newest entries, as their thumbnails.
   @Published private(set) var insides: [String: [NSImage]] = [:]
+  /// The thumbnails of the entries of the folder open in the panel, by path.
+  @Published private(set) var entryImages: [String: NSImage] = [:]
   /// Files over the panel or being added through it: while there are, they fill it.
   @Published private(set) var incoming: DeskIncoming?
   /// What was copied last, while it is shown, and what is learnt of it.
@@ -438,8 +456,8 @@ final class DeskModel: ObservableObject {
   @Published var keyed = false
   /// The pin in the head: to the desktop, or off it and back to the menu bar.
   var onPlace: ((DeskPlace) -> Void)?
-  /// Counts the times the panel asked to be looked at: each one ripples across it.
-  @Published var ripple = 0
+  /// Counts the times the panel asked to be looked at: each one glints across it.
+  @Published var glint = 0
   /// Called up over the windows: its glass is frosted there, as text behind clear glass would show through.
   @Published var raised = false
 
@@ -449,6 +467,9 @@ final class DeskModel: ObservableObject {
   private var files: [String: URL] = [:]
   /// The agent products and the names they go by, from the server's state.
   private var products: [(product: String, names: [String])] = []
+  /// The owner's picture as this machine's pages show it (设置 › 名称和头像), by its version; nil for the outline.
+  @Published var ownerPicture: NSImage?
+  private var ownerVersion: String?
   private var loading = false
   private var again = false
   /// Where the pointer holds the panel while it is moved, from its bottom-left corner.
@@ -491,8 +512,17 @@ final class DeskModel: ObservableObject {
   private func load() async {
     guard let address else { return }
     name = library?()?.lastPathComponent ?? ""
-    if products.isEmpty, let state = await get(address, "/api/state"), let marks = state["agentMarks"] as? [[String: Any]] {
-      products = marks.compactMap { m in (m["product"] as? String).map { ($0, (m["names"] as? [String]) ?? []) } }
+    if let state = await get(address, "/api/state") {
+      if products.isEmpty, let marks = state["agentMarks"] as? [[String: Any]] {
+        products = marks.compactMap { m in (m["product"] as? String).map { ($0, (m["names"] as? [String]) ?? []) } }
+      }
+      let version = (state["owner"] as? [String: Any])?["avatar"] as? String
+      if version != ownerVersion {
+        ownerVersion = version
+        var picture: NSImage?
+        if let version { picture = await fetch(address, "/api/owner-avatar", ["v": version]).flatMap(NSImage.init(data:)) }
+        ownerPicture = picture
+      }
     }
     guard let page = await get(address, "/api/view", ["view": "desk"]), page["outcome"] as? String == "shown" else { return }
     let blocks = Self.flat(page["blocks"] as? [[String: Any]] ?? [])
@@ -587,10 +617,16 @@ final class DeskModel: ObservableObject {
     if case .video(let player) = content { player.pause() }
     opened = nil
     content = nil
+    entryImages = [:]
   }
 
   /// The tile in the main window, on its item's panel.
   func openInWindow(_ tile: DeskTile) { open(tile.link) }
+
+  /// An entry of the open folder in its default application: the panel opens one level and no deeper.
+  func launch(_ entry: DeskEntry) {
+    onMessage?(["type": "launch", "paths": [entry.path]])
+  }
 
   /// The tile's file in its default application, as the window's 打开 opens it; a card's, the place it points at.
   func launch(_ tile: DeskTile) {
@@ -608,8 +644,30 @@ final class DeskModel: ObservableObject {
       return await read(file: shows)
     }
     if tile.bundle, let index = await local("\(tile.path)/index.html") { return .preview(index) }
+    if tile.folder, let entries = await entries(of: tile) { return .folder(entries) }
     if tile.bundle { return await local(tile.path).map(DeskContent.preview) ?? .missing }
     return await read(file: tile.path)
+  }
+
+  /// A folder's first level, as the first page of the files page lists it; the thumbnails come after, one by one.
+  private func entries(of tile: DeskTile) async -> [DeskEntry]? {
+    guard let address, let resolve, let page = await get(address, "/api/view", ["view": "files", "dir": tile.path]) else { return nil }
+    let rows = Self.flat(page["blocks"] as? [[String: Any]] ?? []).first { $0["kind"] as? String == "table" }?["rows"] as? [[String: Any]] ?? []
+    let places = rows.compactMap { $0["place"] as? [String: Any] }.compactMap { p -> (path: String, file: Bool)? in
+      (p["path"] as? String).map { ($0, p["kind"] as? String == "file") }
+    }
+    let found = Dictionary(await resolve(places.map(\.path)).map { ($0.place, $0) }) { a, _ in a }
+    let entries = places.map { DeskEntry(path: $0.path, file: $0.file, local: found[$0.path]) }
+    let opening = openings
+    Task {
+      guard let library = library?() else { return }
+      let jobs = entries.compactMap { e in e.local.map { Thumbnails.Job(path: e.path, token: $0.token, file: $0) } }
+      _ = await thumbnails.make(jobs, library: realPath(library), px: 240) { [weak self] job, src in
+        guard let self, self.openings == opening else { return }
+        self.entryImages[job.path] = Self.image(src)
+      }
+    }
+    return entries
   }
 
   /// An image, Markdown or text is read through the server and drawn; a video plays from the file on this
@@ -947,16 +1005,17 @@ final class DeskModel: ObservableObject {
     let sentence = row["text"] as? String ?? ""
     let title = row["title"] as? String ?? (row["path"] as? String).map { ($0 as NSString).lastPathComponent } ?? row["name"] as? String ?? sentence
     return DeskLine(
-      id: key, mark: mark(row["actor"], text: nil), act: row["act"] as? String, title: title, path: row["path"] as? String, sentence: sentence, at: Self.date(row["at"]),
+      id: key, mark: mark(row["actor"], text: nil), act: row["act"] as? String, via: row["via"] as? String, kind: row["icon"] as? String, title: title,
+      path: row["path"] as? String, sentence: sentence, at: Self.date(row["at"]),
       link: row["link"] as? [String: Any])
   }
 
   /// An actor as the page marks it: the owner, an agent by its product when its name names one, or a plugin by its name.
   private func mark(_ actor: Any?, text: String?) -> DeskMark {
-    guard let actor = actor as? [String: Any] else { return DeskMark(name: (actor as? String) ?? text ?? "", owner: false, product: nil) }
+    guard let actor = actor as? [String: Any] else { return DeskMark(name: (actor as? String) ?? text ?? "", owner: false, agent: false, product: nil) }
     let name = actor["name"] as? String ?? text ?? ""
-    if actor["kind"] as? String == "owner" { return DeskMark(name: name, owner: true, product: nil) }
-    return DeskMark(name: text ?? name, owner: false, product: product(of: name))
+    if actor["kind"] as? String == "owner" { return DeskMark(name: name, owner: true, agent: false, product: nil) }
+    return DeskMark(name: text ?? name, owner: false, agent: true, product: product(of: name))
   }
 
   /// The product a name goes by, matched whole, then by its first word, as the page matches it.
@@ -1060,6 +1119,8 @@ struct DeskView: View {
   let place: DeskPlace
   @Namespace private var glass
   @State private var hovering = false
+  /// How much the glass has swollen: a little, and back, each time the panel glints.
+  @State private var swell: CGFloat = 1
 
   /// The head's buttons: always in the menu bar panel; on the desktop while the pointer is on the panel or it has the keyboard.
   private var controlsShown: Bool { place == .tray || hovering || model.keyed }
@@ -1085,18 +1146,17 @@ struct DeskView: View {
           }
           .padding(pad)
           .frame(width: size.width, height: size.height, alignment: .top)
-          .environment(\.wave, Wave(count: model.ripple, middle: CGPoint(x: size.width / 2, y: size.height / 2), reach: hypot(size.width, size.height) * 0.55))
-          .coordinateSpace(.named(Wave.space))
+          .environment(\.glint, Glint(count: model.glint, size: CGSize(width: size.width, height: size.height)))
+          .coordinateSpace(.named(Glint.space))
           .environment(\.raised, place == .desktop && model.raised)
           .animation(.easeInOut(duration: 0.3), value: model.raised)
         }
-        // Asked to be looked at: the glass swells a little and settles, as a ring of light spreads across it.
-        .keyframeAnimator(initialValue: 1.0, trigger: model.ripple) { content, scale in
-          content.scaleEffect(scale)
-        } keyframes: { _ in
-          KeyframeTrack {
-            SpringKeyframe(1.018, duration: 0.22, spring: .smooth)
-            SpringKeyframe(1.0, duration: 0.7, spring: .bouncy(duration: 0.7, extraBounce: 0.1))
+        // Asked to be looked at: the glass swells a little and settles, as a glint crosses it. A plain
+        // scale, so what the drag below covers is the same view as without it.
+        .scaleEffect(swell)
+        .onChange(of: model.glint) {
+          withAnimation(.smooth(duration: 0.22)) { swell = 1.018 } completion: {
+            withAnimation(.bouncy(duration: 0.7, extraBounce: 0.1)) { swell = 1 }
           }
         }
         .background(Color.white.opacity(0.001))
@@ -1168,7 +1228,7 @@ struct DeskView: View {
       controls.transition(.opacity)
     } else {
       HStack(spacing: -6) {
-        ForEach(agents, id: \.name) { Avatar(mark: $0, size: 24).overlay(Circle().stroke(.white.opacity(0.45), lineWidth: 1)) }
+        ForEach(agents, id: \.name) { Avatar(mark: $0, size: 24, grounded: true).overlay(Circle().stroke(.white.opacity(0.45), lineWidth: 1)) }
       }
       .transition(.opacity)
     }
@@ -1300,7 +1360,7 @@ private struct IncomingView: View {
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .padding(14)
-    .rippling(in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+    .glinting(in: RoundedRectangle(cornerRadius: 26, style: .continuous))
     .glassEffect(.regular.tint(.accentColor.opacity(incoming.phase == .done ? 0.32 : 0.18)).interactive(), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
   }
 
@@ -1372,30 +1432,32 @@ private struct IncomingView: View {
   }
 }
 
-/// A ripple across the panel each time it asks to be looked at: two rings of light from its middle, the second
-/// fainter and a little later, spreading past its edges as they fade. Each piece of glass shows the part of the
-/// rings that crosses it, so the light runs through the glass and not over the desktop between the pieces.
-struct Wave: Equatable {
+/// A glint across the panel each time it asks to be looked at: one soft band of light, slanted, crossing
+/// from its top left to its bottom right as light runs over glass, brightest where it catches the edges.
+/// Every piece of glass shows the part of the band that crosses it, measured in the panel's space, so the
+/// pieces light up together and nothing is drawn on the desktop between them.
+struct Glint: Equatable {
   static let space = "desk"
-  static let duration: TimeInterval = 1.25
+  static let duration: TimeInterval = 1.1
+  /// The band's slant: it runs along this direction, 25 degrees below the horizontal.
+  static let along = CGVector(dx: cos(25 * Double.pi / 180), dy: sin(25 * Double.pi / 180))
   var count = 0
-  var middle = CGPoint.zero
-  var reach: CGFloat = 0
+  var size = CGSize.zero
 }
 
 extension EnvironmentValues {
-  @Entry var wave = Wave()
+  @Entry var glint = Glint()
   /// The panel is over the windows (`DeskModel.raised`).
   @Entry var raised = false
 }
 
 extension View {
-  /// The panel's ripple, on a piece of glass of this shape.
-  func rippling<S: Shape>(in shape: S) -> some View {
-    overlay { WaveLight().clipShape(shape).allowsHitTesting(false) }
+  /// The panel's glint, on a piece of glass of this shape.
+  func glinting<S: Shape>(in shape: S) -> some View {
+    overlay { GlintLight(shape: shape).clipShape(shape).allowsHitTesting(false) }
   }
 
-  /// One of the panel's pieces of glass, rippling with it: clear on the desktop, where the wallpaper is behind
+  /// One of the panel's pieces of glass, glinting with it: clear on the desktop, where the wallpaper is behind
   /// it; the system's regular, frosted glass over the windows, so their text does not show through its own.
   @available(macOS 26.0, *)
   func pane<S: Shape>(in shape: S, interactive: Bool = false) -> some View {
@@ -1411,40 +1473,50 @@ private struct Pane<S: Shape>: ViewModifier {
 
   func body(content: Content) -> some View {
     let glass: Glass = raised ? .regular : .clear
-    content.rippling(in: shape).glassEffect(interactive ? glass.interactive() : glass, in: shape)
+    content.glinting(in: shape).glassEffect(interactive ? glass.interactive() : glass, in: shape)
   }
 }
 
-private struct WaveLight: View {
-  @Environment(\.wave) private var wave
+private struct GlintLight<S: Shape>: View {
+  let shape: S
+  @Environment(\.glint) private var glint
+  @Environment(\.colorScheme) private var scheme
   @State private var start: Date?
 
   var body: some View {
     TimelineView(.animation(paused: start == nil)) { context in
       GeometryReader { geo in
-        let frame = geo.frame(in: .named(Wave.space))
-        Canvas { g, _ in
+        let frame = geo.frame(in: .named(Glint.space))
+        Canvas { g, size in
           guard let start else { return }
-          let t = context.date.timeIntervalSince(start)
-          let middle = CGPoint(x: wave.middle.x - frame.minX, y: wave.middle.y - frame.minY)
-          for (delay, strength) in [(0.0, 1.0), (0.2, 0.55)] {
-            let p = (t - delay) / Wave.duration
-            guard p > 0, p < 1 else { continue }
-            let r = wave.reach * (0.06 + 0.94 * (1 - pow(1 - p, 2)))
-            let ring = Path(ellipseIn: CGRect(x: middle.x - r, y: middle.y - r, width: 2 * r, height: 2 * r))
-            let fade = (1 - p) * strength
-            var glow = g
-            glow.addFilter(.blur(radius: 6))
-            glow.stroke(ring, with: .color(.white.opacity(0.35 * fade)), lineWidth: 10 * (1 - p) + 2)
-            g.stroke(ring, with: .color(.accentColor.opacity(0.55 * fade)), lineWidth: 1.2)
+          let p = min(1, context.date.timeIntervalSince(start) / Glint.duration)
+          let eased = p * p * (3 - 2 * p)
+          let along = Glint.along
+          // How far the panel reaches along the slant, and the band's half width on it.
+          let span = glint.size.width * along.dx + glint.size.height * along.dy
+          let half = max(56, span * 0.15)
+          let at = -half + (span + 2 * half) * eased
+          let mid = CGPoint(x: along.dx * at - frame.minX, y: along.dy * at - frame.minY)
+          let from = CGPoint(x: mid.x - along.dx * half, y: mid.y - along.dy * half)
+          let to = CGPoint(x: mid.x + along.dx * half, y: mid.y + along.dy * half)
+          let strength = sin(Double.pi * p)
+          let dark = scheme == .dark
+          let band = { (peak: Double) in
+            GraphicsContext.Shading.linearGradient(
+              Gradient(stops: [.init(color: .white.opacity(0), location: 0), .init(color: .white.opacity(peak * strength), location: 0.5), .init(color: .white.opacity(0), location: 1)]),
+              startPoint: from, endPoint: to)
           }
+          var light = g
+          if dark { light.blendMode = .plusLighter }
+          light.fill(Path(CGRect(origin: .zero, size: size)), with: band(dark ? 0.10 : 0.22))
+          light.stroke(shape.path(in: CGRect(origin: .zero, size: size).insetBy(dx: 0.75, dy: 0.75)), with: band(dark ? 0.75 : 0.95), lineWidth: 1.5)
         }
       }
     }
-    .onChange(of: wave.count) {
+    .onChange(of: glint.count) {
       let now = Date.now
       start = now
-      DispatchQueue.main.asyncAfter(deadline: .now() + Wave.duration + 0.3) { if start == now { start = nil } }
+      DispatchQueue.main.asyncAfter(deadline: .now() + Glint.duration + 0.3) { if start == now { start = nil } }
     }
   }
 }
@@ -1513,7 +1585,7 @@ private struct OpenedView: View {
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .padding(8)
-    .rippling(in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+    .glinting(in: RoundedRectangle(cornerRadius: 26, style: .continuous))
     .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
     .animation(.easeOut(duration: 0.16), value: model.content?.word)
   }
@@ -1521,10 +1593,12 @@ private struct OpenedView: View {
   @ViewBuilder private var shown: some View {
     switch model.content {
     case nil:
-      if let image = model.images[model.key(tile)] { picture(image).opacity(0.6) } else { ProgressView().controlSize(.small) }
+      // Until it is read: its thumbnail, else its kind; never a spinner.
+      if let image = model.images[model.key(tile)] { picture(image).opacity(0.6) } else { Image(systemName: kindSymbol(tile)).font(.system(size: 34, weight: .light)).foregroundStyle(.tertiary) }
     case .image(let image): picture(image)
     case .pdf(let document): PDFPages(document: document).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-    case .video(let player): PlayerView(player: player).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    case .video(let player): VideoView(player: player, poster: model.images[model.key(tile)]).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    case .folder(let entries): FolderGrid(model: model, entries: entries)
     case .markdown(let blocks): paper(ScrollView { MarkdownView(blocks: blocks).padding(14) }.scrollIndicators(.automatic))
     case .text(let lines):
       paper(
@@ -1606,6 +1680,88 @@ private struct PDFPages: NSViewRepresentable {
 
 /// A video with the system's controls. AppKit's player view: SwiftUI's VideoPlayer does not load in an
 /// app built without Xcode.
+/// A video and its first frame: the system's thumbnail of it stands in until the player can draw the frame
+/// itself, so nothing spins and nothing is black while it loads.
+private struct VideoView: View {
+  let player: AVPlayer
+  let poster: NSImage?
+  @State private var ready = false
+
+  var body: some View {
+    PlayerView(player: player)
+      .overlay {
+        if !ready, let poster { Image(nsImage: poster).resizable().scaledToFit().transition(.opacity) }
+      }
+      .onReceive(player.publisher(for: \.currentItem?.status).filter { $0 == .readyToPlay }.first().delay(for: .milliseconds(150), scheduler: RunLoop.main)) { _ in
+        withAnimation(.easeOut(duration: 0.2)) { ready = true }
+      }
+      // As wide and tall as the video, so no black bars fill the rest of the glass.
+      .aspectRatio(poster.map { $0.size.width / max($0.size.height, 1) }, contentMode: .fit)
+  }
+}
+
+/// A folder opened in the panel: its first level as the files page lists it, each entry its thumbnail by
+/// the system (its icon until that comes) over its name, as Finder's icon view shows a folder; a few
+/// entries are drawn large, two to a row, many small. A click opens an entry in its default application.
+private struct FolderGrid: View {
+  @ObservedObject var model: DeskModel
+  let entries: [DeskEntry]
+
+  var body: some View {
+    let few = entries.count <= 4
+    if entries.isEmpty {
+      Text(L("文件夹为空。")).font(.system(size: 12)).foregroundStyle(.secondary)
+    } else {
+      ScrollView {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: few ? 140 : 88, maximum: few ? 220 : 124), spacing: 6)], spacing: 10) {
+          ForEach(entries) { entry in
+            EntryCell(entry: entry, image: model.entryImages[entry.path], side: few ? 120 : 64) { model.launch(entry) }
+          }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 12)
+      }
+      .scrollIndicators(.automatic)
+    }
+  }
+}
+
+private struct EntryCell: View {
+  let entry: DeskEntry
+  let image: NSImage?
+  let side: CGFloat
+  let open: () -> Void
+  @State private var hovering = false
+
+  var body: some View {
+    Button(action: open) {
+      VStack(spacing: 6) {
+        Group {
+          if let image {
+            Image(nsImage: image).resizable().scaledToFit()
+              .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+              .shadow(color: .black.opacity(0.2), radius: 2, y: 1)
+          } else if let url = entry.local?.url {
+            Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().scaledToFit()
+          } else {
+            Image(systemName: entry.file ? "doc" : "folder").font(.system(size: side * 0.44, weight: .light)).foregroundStyle(.secondary)
+          }
+        }
+        .frame(width: side, height: side)
+        Text(entry.name).font(.system(size: 11)).lineLimit(2).multilineTextAlignment(.center).truncationMode(.middle)
+          .frame(maxWidth: .infinity)
+      }
+      .padding(.vertical, 8)
+      .padding(.horizontal, 4)
+      .background(Color.primary.opacity(hovering ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+      .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+    .buttonStyle(.plain)
+    .help(entry.name)
+    .onHover { on in withAnimation(.easeOut(duration: 0.12)) { hovering = on } }
+  }
+}
+
 private struct PlayerView: NSViewRepresentable {
   let player: AVPlayer
 
@@ -1740,7 +1896,8 @@ private struct TileView: View {
         .frame(height: thumbnail)
         .overlay { picture }
         .clipShape(RoundedRectangle(cornerRadius: compact ? 11 : 14, style: .continuous))
-        .overlay(alignment: .bottomTrailing) { Avatar(mark: tile.mark, size: compact ? 18 : 22).padding(compact ? 4 : 6) }
+        // Whose it is where an agent's or a plugin's: the owner's own need no mark.
+        .overlay(alignment: .bottomTrailing) { if !tile.mark.owner { Avatar(mark: tile.mark, size: compact ? 18 : 22, grounded: true).padding(compact ? 4 : 6) } }
       Text(tile.name).font(.system(size: compact ? 11 : 12.5, weight: .semibold)).lineLimit(1)
       if !compact {
         Text([tile.origin, tile.at.map(ago)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
@@ -1787,8 +1944,8 @@ private struct LineView: View {
 
   var body: some View {
     HStack(spacing: 8) {
-      Avatar(mark: line.mark, size: 20)
-      Image(systemName: ACT_ICONS[line.act ?? ""] ?? "circle.fill").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
+      Avatar(mark: line.mark, size: 20, picture: line.mark.owner ? model.ownerPicture : nil)
+      Image(systemName: line.mark.owner ? ownerSymbol(line) : ACT_ICONS[line.act ?? ""] ?? "circle.fill").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
       if let icon = model.icon(of: line) { SiteIcon(icon: icon, side: 15) }
       Text(line.title).font(.system(size: 12, weight: .medium)).lineLimit(1)
       Spacer(minLength: 4)
@@ -1800,38 +1957,67 @@ private struct LineView: View {
   }
 }
 
-/// A mark: the agent's product icon on white, the owner's word, or the first letters of a name.
+/// Who did something, as the pages draw them: the owner their picture, else a person's outline on a grey
+/// disc; an agent its product's glyph, else a face, each drawn to look as large as the others; a plugin a
+/// puzzle piece; all in one colour on nothing. `grounded`: on a light round ground, where it stands over
+/// a picture or over other marks.
 private struct Avatar: View {
   let mark: DeskMark
   let size: CGFloat
+  var picture: NSImage? = nil
+  var grounded = false
 
   var body: some View {
     // Flattened: on glass the system blends what is drawn toward the glass's own tone, and a mark over a
     // white thumbnail would fade into it in the dark appearance.
-    picture.drawingGroup().help(mark.name)
+    face.frame(width: size, height: size).drawingGroup(opaque: false, colorMode: .nonLinear).help(mark.name)
   }
 
-  /// Each product's icon, read once: a mark is drawn again whenever the panel is.
-  @MainActor private static var icons: [String: NSImage] = [:]
-
-  private static func icon(_ product: String) -> NSImage? {
-    if let icon = icons[product] { return icon }
-    guard let url = Bundle.main.url(forResource: product, withExtension: "svg", subdirectory: "agents"), let icon = NSImage(contentsOf: url) else { return nil }
-    icons[product] = icon
-    return icon
-  }
-
-  @ViewBuilder private var picture: some View {
-    if let product = mark.product, let icon = Self.icon(product) {
-      Image(nsImage: icon).resizable().scaledToFit().padding(size * 0.15)
-        .frame(width: size, height: size).background(Circle().fill(.white)).clipShape(Circle())
+  @ViewBuilder private var face: some View {
+    if mark.owner {
+      if let picture {
+        Image(nsImage: picture).resizable().scaledToFill().clipShape(Circle()).overlay(Circle().strokeBorder(.secondary.opacity(0.35), lineWidth: 0.5))
+      } else {
+        Image(systemName: "person").font(.system(size: size * 0.5, weight: .medium)).foregroundStyle(.secondary)
+          .frame(width: size, height: size).background(Circle().fill(.secondary.opacity(0.18)))
+      }
     } else {
-      Text(mark.owner ? mark.name : String(mark.name.prefix(2)).uppercased())
-        .font(.system(size: size * (mark.owner && mark.name.count > 1 ? 0.36 : 0.45), weight: .semibold))
-        .foregroundStyle(.white)
-        .frame(width: size, height: size)
-        .background(Circle().fill(mark.owner ? Color.indigo : Color.teal))
+      glyph
+        .foregroundStyle(grounded ? Color.black.opacity(0.72) : Color.secondary)
+        .padding(grounded ? size * 0.16 : 0)
+        .background { if grounded { Circle().fill(.white) } }
     }
+  }
+
+  /// Each glyph, read once: a mark is drawn again whenever the panel is.
+  @MainActor private static var images: [String: NSImage] = [:]
+
+  /// A glyph of the pages' icons (`agent` is the face of any other agent), drawn in the mark's colour.
+  private static func image(_ name: String) -> NSImage? {
+    if let image = images[name] { return image }
+    guard let url = Bundle.main.url(forResource: name, withExtension: "svg", subdirectory: "agents"), let image = NSImage(contentsOf: url) else { return nil }
+    image.isTemplate = true
+    images[name] = image
+    return image
+  }
+
+  @ViewBuilder private var glyph: some View {
+    if let image = mark.product.flatMap(Self.image) ?? (mark.agent ? Self.image("agent") : nil) {
+      Image(nsImage: image).renderingMode(.template).resizable().scaledToFit()
+    } else {
+      Image(systemName: "puzzlepiece.extension").resizable().scaledToFit().fontWeight(.medium).padding(size * 0.08)
+    }
+  }
+}
+
+/// The icon of what the owner did in a line: an import by how they brought it (an item of a kind a plugin
+/// presents, such as a link, by that kind), any other act by its icon, a line without one as a command.
+private func ownerSymbol(_ line: DeskLine) -> String {
+  guard line.act == "imported" else { return ACT_ICONS[line.act ?? "command"] ?? "terminal" }
+  switch line.via {
+  case "paste", "clipboard": return "document.on.clipboard"
+  case "upload": return "tray.and.arrow.up"
+  default: return line.kind.flatMap { KIND_SYMBOLS[$0] } ?? "tray.and.arrow.up"
   }
 }
 
