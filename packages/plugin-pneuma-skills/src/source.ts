@@ -530,7 +530,10 @@ export async function stageSkillsSession(session: SkillsSession, temporaryRoot: 
     if (!rootFiles.size) groups.delete('')
   }
   const thumbnail = await presentFile(join(state, 'thumbnail.png'))
-  const works: StagedWork[] = []
+  const pending: Array<{
+    key: string; source: string; set: string; prefix: string; contentRoot?: string; entryFile?: string
+    files: string[]; hashes: { path: string; fingerprint: Fingerprint }[]
+  }> = []
   const sets = sorted(groups.keys())
   if (siteBriefs.size && sets[0] === '') { sets.shift(); sets.push('') }
   let briefAttached = false
@@ -553,8 +556,8 @@ export async function stageSkillsSession(session: SkillsSession, temporaryRoot: 
     const sourcePrefix = fullLayout ? '' : prefix
     const key = sha256(JSON.stringify([session.sessionKey, birth, set]))
     const source = join(temporaryRoot, key)
-    let files = sorted([...originals].map(file => fullLayout ? posix.join(prefix, file) : file))
-    let hashes: { path: string; fingerprint: Fingerprint }[] = []
+    const files = sorted([...originals].map(file => fullLayout ? posix.join(prefix, file) : file))
+    const hashes: { path: string; fingerprint: Fingerprint }[] = []
     // An untouched seed is the initial checkpoint. A human may edit a known file before
     // the next agent turn, so compare its bytes to the recorded blob as they are copied.
     // A changed brief can accompany an authored site, but cannot turn an untouched site seed into one.
@@ -570,8 +573,17 @@ export async function stageSkillsSession(session: SkillsSession, temporaryRoot: 
     }
     if (!hasWork) continue
     briefAttached ||= attachBriefs
+    pending.push({ key, source, set, prefix, contentRoot, entryFile, files, hashes })
+  }
+  // A session cover identifies its work when exactly one actual item survived seed and brief filtering.
+  const cover = thumbnail && pending.length === 1
+  const works: StagedWork[] = []
+  for (const work of pending) {
+    options.signal?.throwIfAborted()
+    const { key, source, set, prefix, contentRoot, entryFile } = work
+    let { files, hashes } = work
     let archive: WorkManifest['archive']
-    if (files.length + 1 + Number(thumbnail && groups.size === 1) > ITEM_FILES) {
+    if (files.length + 1 + Number(cover) > ITEM_FILES) {
       const packed = await archiveLargeWork(source, files, hashes, entryFile, options.signal)
       files = packed.files
       hashes = packed.hashes
@@ -585,7 +597,7 @@ export async function stageSkillsSession(session: SkillsSession, temporaryRoot: 
       description, sourceSessionId: field(info, 'sourceSessionId') ?? (handoff && field(h, 'source_session_id')),
       createdAt: birth === null ? undefined : new Date(birth).toISOString(),
       handoff, files, archive, slideWidth: dimension(cfg.slideWidth), slideHeight: dimension(cfg.slideHeight),
-      thumbnail: thumbnail && groups.size === 1 ? 'thumbnail.png' : undefined,
+      thumbnail: cover ? 'thumbnail.png' : undefined,
     }
     if (metadata.thumbnail) hashes.push({ path: 'thumbnail.png', fingerprint: (await copyAndHash(join(state, 'thumbnail.png'), join(source, 'thumbnail.png'), options.signal)).fingerprint })
     const data = JSON.stringify(metadata, null, 2) + '\n'

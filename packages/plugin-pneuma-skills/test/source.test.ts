@@ -311,7 +311,10 @@ it.each(['webcraft', 'kami'])('attaches recorded product and design briefs to au
   git('commit', '-qm', 'brief')
   const [session] = await listSkillsSessions(home)
   const capture = async () => stageSkillsSession(session!, await stage())
+  await writeFile(join(workspace, '.pneuma/thumbnail.png'), 'native-cover')
   const before = await capture()
+  expect(before[0]!.metadata.thumbnail).toBe('thumbnail.png')
+  expect(await readFile(join(before[0]!.source, 'thumbnail.png'), 'utf8')).toBe('native-cover')
   expect(before.map(work => work.metadata.files)).toEqual([['PRODUCT.md', 'manifest.json']])
 
   const sites = ['catalog', 'exhibition-site']
