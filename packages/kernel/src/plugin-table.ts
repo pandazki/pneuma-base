@@ -277,6 +277,13 @@ function whatIsWrong(p: unknown, name: string | null): string[] {
         : tr`looks 的每一项须为 { name, title, accepts, look }，name 须以小写字母开头，仅含小写字母、数字和连字符，accepts 和 look 是函数`
     eachOf(p.looks, 'looks', wrong, lookWrong, (l) => (isObject(l) ? l.name : undefined))
   }
+  if (p.probes !== undefined) {
+    const probeWrong = (d: unknown) =>
+      isObject(d) && isText(d.name) && /^[a-z][a-z0-9-]*$/.test(d.name) && typeof d.applies === 'function' && typeof d.run === 'function' && optional(d.every, (v) => typeof v === 'number' && v >= 60) && optional(d.patience, (v) => typeof v === 'number' && v >= 0)
+        ? null
+        : tr`probes 的每一项须为 { name, applies, run }，name 须以小写字母开头，仅含小写字母、数字和连字符，applies 和 run 是函数；every 省略或为不小于 60 的秒数，patience 省略或为不小于 0 的天数`
+    eachOf(p.probes, 'probes', wrong, probeWrong, (d) => (isObject(d) ? d.name : undefined))
+  }
   if (p.secrets !== undefined) {
     const secretWrong = (s: unknown) =>
       isObject(s) && isText(s.name) && SECRET_NAME.test(s.name) && isText(s.description) && optional(s.title, isText) && (s.optional === undefined || typeof s.optional === 'boolean')

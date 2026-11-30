@@ -8,6 +8,7 @@ import {
   type LibraryPath,
   type Plugin,
   type PluginContext,
+  type ProbeResult,
   type SayAnswer,
   type SayRequest,
 } from '@pneuma-base/kernel'
@@ -17,7 +18,7 @@ import { LINK_COMMANDS } from './commands.js'
 import { localFile } from './look.js'
 import { isLinkPath, linkPath, SNAPSHOTS, SUFFIX, SUMMARY, summaryStale, type LinkRecord } from './model.js'
 import { recheck } from './recheck.js'
-import { kindTitle, lookAt, targetFor, titleFallback } from './targets.js'
+import { kindTitle, lookAt, reachable, targetFor, titleFallback } from './targets.js'
 import { tr } from './tr.js'
 import { addAction, itemSection, itemView, ITEM_VIEW } from './views.js'
 
@@ -97,6 +98,12 @@ async function snapshot(req: SayRequest, ctx: PluginContext): Promise<SayAnswer>
 
 const STATEMENTS = { link, summary, snapshot }
 
+/** The probe of a link: whether its target can be reached now. Nothing is written. */
+async function probeTarget(path: LibraryPath, ctx: PluginContext): Promise<ProbeResult> {
+  const record = await recordAt(ctx, path)
+  return record === null ? { ok: true } : reachable(ctx, { kind: record.kind, target: record.target })
+}
+
 /** 链接: items whose content stays where it is, a web page or a folder on this machine, with a summary and snapshots. */
 export const linkPlugin: Plugin = {
   contract: CONTRACT,
@@ -111,6 +118,7 @@ export const linkPlugin: Plugin = {
   ownerCommands: LINK_COMMANDS,
   views: [ITEM_VIEW],
   presents: [{ suffix: SUFFIX, icon: 'link', view: ITEM_VIEW.id, add: (dir) => [addAction(dir)] }],
+  probes: [{ name: 'target', applies: isLinkPath, every: 600, patience: 7, run: probeTarget }],
 
   /** The looks other enabled plugins offer, so an agent knows it can name one. */
   async onDescribe(ctx) {

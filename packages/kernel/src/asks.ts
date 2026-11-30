@@ -5,6 +5,7 @@ import { eachPlugin } from './pipeline.js'
 import { readRequests } from './requests.js'
 import type { Ask, Context, OwnerArgs, OwnerRequest, PluginAsk, PluginProblem } from '@pneuma-base/sdk'
 import { tr } from './tr.js'
+import { probeAsks } from './probes.js'
 
 const argsKey = (args: OwnerArgs) => JSON.stringify([args.positional, Object.entries(args.flags).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))])
 
@@ -41,6 +42,7 @@ export async function asksOf(ctx: Context, callable: Callable): Promise<{ asks: 
       else asks.push({ ...(raw as PluginAsk), by: plugin })
     }
   }
+  asks.push(...(await probeAsks(ctx)))
   if (asks.length === 0) return { asks, problems }
   const requests = await readRequests(ctx.library.root)
   return { asks: asks.filter((a) => !requests.some((r) => standsIn(r, a))), problems }

@@ -144,6 +144,7 @@ const MAY_TOUCH_FILES = {
   'packages/kernel/src/outside.ts': "a put's source outside the library: its kind, size and sha256",
   'packages/kernel/src/cognition.ts': "the package's own texts",
   'packages/kernel/src/tool-log.ts': 'the log of what plugins ask storage, at a path outside every library a test harness names in PNEUMA_BASE_TOOL_LOG',
+  'packages/kernel/src/probes.ts': "what plugins' probes found, a file per plugin in the library's cache under $PNEUMA_BASE_HOME",
   'packages/kernel/src/machine-files.ts': 'machine state under $PNEUMA_BASE_HOME, and the files of other programs an owner command writes',
   'packages/kernel/src/grants.ts': 'grant files under $PNEUMA_BASE_HOME',
   'packages/kernel/src/endpoint.ts': 'the local endpoint files under $PNEUMA_BASE_HOME',

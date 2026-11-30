@@ -1,7 +1,7 @@
 // What a link shows: its own page in the main panel (`link.item`), its section in the item panel, and
 // the action that adds one. Each is read from the link's record and its files; a folder link's target
 // is listed one level at a time, read only. Showing changes nothing: what the buttons do is `say link`.
-import { isFailure, sizeText, type Action, type Block, type Cell, type ItemSection, type LibraryPath, type Link, type PluginContext, type TableRow, type ViewAnswer, type ViewDecl } from '@pneuma-base/kernel'
+import { isFailure, sizeText, type Action, type Block, type Cell, type ItemSection, type LibraryPath, type Link, type PluginContext, type Probed, type TableRow, type ViewAnswer, type ViewDecl } from '@pneuma-base/kernel'
 import { posix } from 'node:path'
 import { recordAt } from './bundle.js'
 import { folderLevel, LISTED } from './look.js'
@@ -59,9 +59,22 @@ function seenText(r: LinkRecord): string {
 }
 
 /** The record as fields: the target, what it is, what the last look saw, and the summary's state. */
-function fields(ctx: PluginContext, r: LinkRecord): Block {
-  const seen = r.seen
-  const state: Cell = seen.state === null ? { text: tr`无法访问`, tag: { text: tr`无法访问`, tone: 'bad', tip: seen.problem ?? '' } } : { text: seenText(r) }
+/**
+ * Whether the target can be reached, as the kernel's probe last found it on this machine: when it was
+ * last reached, marked when the last try failed; a folder that is gone is said so. Where no probe
+ * reached it yet, the last look that saw the target stands in.
+ */
+function reachCell(r: LinkRecord, probed: Probed | undefined): Cell {
+  if (probed === undefined) return r.seen.state === null ? { text: tr`等待检查`, muted: true } : { text: r.seen.at, at: r.seen.at }
+  const lastOk = probed.lastOk ?? (r.seen.state === null ? null : r.seen.at)
+  const last: Cell = lastOk === null ? { text: tr`从未访问成功`, muted: true } : { text: lastOk, at: lastOk }
+  if (probed.ok) return last
+  const tag = probed.lasting ? { text: probed.problem ?? tr`无法访问`, tone: 'bad' as const } : { text: tr`最近一次访问失败`, tone: 'warn' as const, tip: probed.problem ?? '' }
+  return { ...last, tag }
+}
+
+/** The record as fields: the target, what it is, when it was last reached, what the last look saw, and the summary's state. */
+function fields(ctx: PluginContext, r: LinkRecord, probed: Probed | undefined): Block {
   const summary: Cell =
     r.summary === null
       ? { text: tr`暂无摘要`, muted: true }
@@ -73,12 +86,16 @@ function fields(ctx: PluginContext, r: LinkRecord): Block {
     fields: [
       { label: tr`目标`, value: targetCell(r) },
       { label: tr`类型`, value: { text: kindTitle(ctx, r.kind) } },
-      { label: tr`状态`, value: state },
-      { label: tr`状态更新于`, value: { text: seen.at, at: seen.at } },
+      { label: tr`最近一次访问成功`, value: reachCell(r, probed) },
+      { label: tr`状态`, value: r.seen.state === null ? { text: '—', muted: true } : { text: seenText(r) } },
+      { label: tr`状态更新于`, value: { text: r.seen.at, at: r.seen.at } },
       { label: tr`摘要写入于`, value: summary },
     ],
   }
 }
+
+/** What the link's probe last found, if it ran on this machine. */
+const probedOf = async (ctx: PluginContext, path: LibraryPath) => (await ctx.tools.probed(path)).find((p) => p.name === 'target')
 
 const section = (title: string, blocks: Block[], count: number | null = null): Block => ({ kind: 'section', title, note: null, count, blocks, actions: [], collapse: 'open' })
 
@@ -139,7 +156,7 @@ export async function itemView(ctx: PluginContext, input: string, sub: string): 
   const snapshots = await snapshotsBlock(ctx, path, PAGE_SNAPSHOTS)
   const blocks: Block[] = [
     ...(live ? [{ kind: 'actions' as const, head: true as const, actions: [lookAgain(path)] }] : []),
-    fields(ctx, record),
+    fields(ctx, record, await probedOf(ctx, path)),
     await summaryBlock(ctx, path),
     ...(snapshots === null ? [] : [snapshots]),
     ...(record.kind === 'folder' ? [await folderBlock(path, record, sub)] : []),
@@ -155,7 +172,7 @@ export async function itemSection(ctx: PluginContext, path: LibraryPath): Promis
   const opens: Block = { kind: 'list', items: [{ cell: { text: tr`在主面板中打开`, icon: 'link', link: itemLink(path) }, note: null, actions: [] }] }
   return {
     title: tr`链接`,
-    blocks: [fields(ctx, record), opens, await summaryBlock(ctx, path), ...(snapshots === null ? [] : [snapshots])],
+    blocks: [fields(ctx, record, await probedOf(ctx, path)), opens, await summaryBlock(ctx, path), ...(snapshots === null ? [] : [snapshots])],
     actions: ctx.tools.regionOf(path) === 'content' ? [lookAgain(path)] : [],
   }
 }

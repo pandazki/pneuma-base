@@ -8,7 +8,8 @@ import { deskPage } from './desk.js'
 import { homePage } from './home.js'
 import { itemPage } from './item-page.js'
 import { ignoreSection } from './ignore-commands.js'
-import { DESCRIPTION_FILE } from './paths.js'
+import { DESCRIPTION_FILE, parseLibraryPath } from './paths.js'
+import { lookedAt } from './probes.js'
 import { machineDirOf } from './plugin-table.js'
 import { pluginPage, pluginViews, shown, type KernelPage, type Shown } from './plugin-views.js'
 import { secretNames } from './secrets.js'
@@ -165,6 +166,9 @@ const KERNEL_VIEWS: readonly { decl: ViewDecl; page: KernelPage }[] = [
   { decl: { id: 'desk', title: tr`桌面面板`, icon: 'layout-grid', nav: false, filters: [] }, page: (params, call, rows) => deskPage(params, call, rows, filesPage) },
 ]
 
+/** How soon a page that started an item's probes asks again for what they found. */
+const PROBE_REFRESH_S = 5
+
 export const viewerFace = {
   /**
    * Every view of the library, each with who gives it: the plugins' first, in configuration order, then
@@ -190,7 +194,14 @@ export const viewerFace = {
     const sign = decl.ownerOnly === true ? agentSign(call.env, call.viaGrant, call.ctx.actor) : null
     if (sign !== null) return { outcome: 'refused', reason: 'agent-session', text: ownerOnlyRefusal(`show ${decl.id}`, false, sign), problems: [] }
     const params = { ...Object.fromEntries(decl.filters.map((f) => [f.name, f.default])), ...req.params }
-    if ('page' in found) return { outcome: 'shown', ...(await found.page(params, call, rowsOf(req))) }
-    return { outcome: 'shown', ...(await pluginPage(found.plugin, decl, { view: decl.id, params, ...(req.size === undefined ? {} : { size: req.size }) }, call.ctx)) }
+    const answer: ViewResult =
+      'page' in found
+        ? { outcome: 'shown', ...(await found.page(params, call, rowsOf(req))) }
+        : { outcome: 'shown', ...(await pluginPage(found.plugin, decl, { view: decl.id, params, ...(req.size === undefined ? {} : { size: req.size }) }, call.ctx)) }
+    // An item's panel, or the page a plugin presents it with, is the item being looked at: its probes run, and the page asks again for what they find.
+    const shows = decl.id === 'item' || ('plugin' in found && (found.plugin.presents ?? []).some((k) => k.view === decl.id))
+    const path = shows && params.path ? parseLibraryPath(call.ctx.library.root, params.path) : null
+    if (answer.outcome !== 'shown' || path === null || !(await lookedAt(call.ctx, path))) return answer
+    return { ...answer, refresh: Math.min(answer.refresh ?? PROBE_REFRESH_S, PROBE_REFRESH_S) }
   },
 }

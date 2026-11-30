@@ -1,8 +1,8 @@
 // Who looks at a link's target: the look another enabled plugin offers for it (`looks`), asked in
 // configuration order, else this plugin's own, a web page or a local folder.
 import { basename } from 'node:path'
-import { instant, pluginContext, type Plugin, type PluginContext, type TargetLook } from '@pneuma-base/kernel'
-import { failed, lookFolder, lookWeb, targetOf, type Look, type Target } from './look.js'
+import { instant, pluginContext, type Plugin, type PluginContext, type ProbeResult, type TargetLook } from '@pneuma-base/kernel'
+import { failed, lookFolder, lookWeb, reach, targetOf, type Look, type Target } from './look.js'
 import { tr } from './tr.js'
 
 type Offered = { plugin: Plugin; look: TargetLook; kind: string }
@@ -67,4 +67,11 @@ export function titleFallback(t: Target): string {
   } catch {
     return t.target
   }
+}
+
+/** Whether the target can be reached now: lightly for a web page or a folder; by its own look for another plugin's kind. */
+export async function reachable(ctx: PluginContext, t: Target): Promise<ProbeResult> {
+  if (t.kind === 'web' || t.kind === 'folder') return reach(t)
+  const look = await lookAt(ctx, t)
+  return look.seen.state === null ? { ok: false, problem: look.seen.problem ?? tr`无法访问` } : { ok: true }
 }

@@ -165,6 +165,8 @@ export interface PluginTools {
    * `registered`. With no such plugin the page is empty and `keeper` is null.
    */
   registered(opts?: { after?: string; limit?: number }): Promise<RegisteredPage & { keeper: PluginName | null }>
+  /** What its probes last found of the item at `path` on this machine, one per probe that has run; nothing runs for this. */
+  probed(path: LibraryPath): Promise<Probed[]>
   /** Storage, where the plugin's records point: looking at places, content when asked, writes with expectations, its own record place. */
   readonly storage: PluginStorage
 }
@@ -668,6 +670,8 @@ export interface Plugin {
   readonly presents?: readonly PresentedKind[]
   /** The ways it offers the link plugin to look at a link's target. */
   readonly looks?: readonly TargetLook[]
+  /** The checks of what its items stand for outside the library, which the kernel runs for it. */
+  readonly probes?: readonly ProbeDecl[]
   readonly onView?: (req: ViewRequest, ctx: PluginContext) => Promise<ViewAnswer>
   /**
    * What it knows about one library path, as one section of the kernel's item panel: onInspect's
@@ -687,6 +691,37 @@ export type PluginTable = ReadonlyMap<string, Plugin>
  * panel puts the plugin's own section first, in place of the bundle's first level. `add`: the actions
  * that add one in the folder `dir` (null: the root), beside the files page's own.
  */
+/**
+ * What one run of a probe found: the thing the item stands for can be reached, or it cannot and
+ * `problem` says why. `lasting`: the failure stays until someone acts, such as a folder that is gone;
+ * not a passing one, such as a network error.
+ */
+export type ProbeResult = { ok: true } | { ok: false; problem: string; lasting?: boolean }
+
+/**
+ * A check of what an item stands for outside the library, such as whether a link's target can still be
+ * reached, which a plugin declares and the kernel runs for it (ARCHITECTURE.md「探针」). The kernel runs
+ * it in the background of a long-lived process (the management UI's server), for an item someone is
+ * looking at (its panel, or the page a plugin presents it with), at most once per `every` seconds (600
+ * when not given), a few at a time, each for at most 20 seconds; nothing waits for it. `applies`: which
+ * items it is for, by their path alone. `patience`: how many days a failure that is not lasting goes on
+ * before the home page asks the owner whether to archive the item (7 when not given); a lasting failure
+ * is asked about at once.
+ */
+export type ProbeDecl = {
+  readonly name: string
+  readonly applies: (path: LibraryPath) => boolean
+  readonly run: (path: LibraryPath, ctx: PluginContext) => Promise<ProbeResult>
+  readonly every?: number
+  readonly patience?: number
+}
+
+/**
+ * What the kernel keeps on this machine of one probe of one item: when it last ran and what it found,
+ * when it last found the item reachable, and since when and how many times in a row it has failed.
+ */
+export type Probed = { name: string; at: Instant; ok: boolean; problem: string | null; lasting: boolean; lastOk: Instant | null; failingSince: Instant | null; failures: number }
+
 /**
  * What one look at a link's target found: the state the next look is compared with, or null when the
  * look failed and `problem` says why; the target's title, when it has one; a few facts for people.
