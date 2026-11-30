@@ -14,6 +14,7 @@ import { FeedView } from './pieces/feed'
 import { ActionDialog, perform } from './chrome'
 import { usePresence } from './controls'
 import { BlockEnvContext, type BlockEnv, type Done } from './env'
+import { folderOf } from './paths'
 import { tellShell } from './shell'
 import { POLL_MS } from './sidebar'
 import { Toaster, useToasts } from './toasts'
@@ -140,6 +141,11 @@ export function Tray() {
       onParam: () => undefined,
       onPage: (link: Link) => tellShell({ type: 'open', link }),
       selected: () => false,
+      preview: (path: string) => {
+        const dir = folderOf(path)
+        tellShell({ type: 'open', link: { view: 'files', params: { ...(dir === '' ? {} : { dir }), preview: path }, target: 'main' } })
+      },
+      previewing: null,
       look: 'list' as const,
       root: null,
     }),

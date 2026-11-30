@@ -120,7 +120,11 @@ struct SystemOpener: Opener {
     }
   }
 
-  func reveal(_ files: [URL]) { NSWorkspace.shared.activateFileViewerSelecting(files) }
+  /// Finder comes forward only when the app gives way to it: since macOS 14 an app is activated only by the one that is active.
+  func reveal(_ files: [URL]) {
+    NSApp.yieldActivation(toApplicationWithBundleIdentifier: "com.apple.finder")
+    NSWorkspace.shared.activateFileViewerSelecting(files)
+  }
   func open(url: URL) { NSWorkspace.shared.open(url) }
   func run(_ commandFile: URL) { NSWorkspace.shared.open(commandFile) }
 

@@ -1,10 +1,10 @@
 // The rows of a table that stand for places of the library, handled as a file manager handles files:
 // selected by a click, ⌘-click and shift-click, a rectangle among the icons, ⌘A and a few typed
-// letters; previewed with Space; opened with a double-click, ⌘O or ⌘↓; a context menu; dragged out of
-// the window; renamed in place with F2. In the Mac app the system previews, opens, draws the menu and
-// the thumbnails and carries the drag (shell.ts); in a browser the page previews images and text
-// itself, and copies a path.
-import type { Action, Block, RowPlace, TableRow } from '@pneuma-base/kernel'
+// letters; previewed with Space; a double-click shows a file in the page and opens a folder or a
+// directory item in it; opened with ⌘O or ⌘↓; a context menu; dragged out of the window; renamed in
+// place with F2. In the Mac app the system previews, opens, draws the menu and the thumbnails and
+// carries the drag (shell.ts); in a browser the page previews images and text itself, and copies a path.
+import type { Action, Block, Link, RowPlace, TableRow } from '@pneuma-base/kernel'
 import { Cloud, File, FileArchive, FileAudio, FileCode, FileImage, FileSpreadsheet, FileText, FileVideo, Folder, Package, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -20,6 +20,12 @@ type Placed = TableRow & { place: RowPlace }
 export const placed = (r: TableRow): r is Placed => r.place !== undefined
 const isItem = (r: Placed) => r.place.kind === 'file' || r.place.kind === 'bundle'
 const isFolder = (r: Placed) => r.place.kind === 'open' || r.place.kind === 'closed'
+/** Where a folder, or a directory registered as one item, opens in the page: its own level, in the archive's page when it is archived; null for a file. */
+const inside = (r: Placed): Link | null => {
+  if (isFolder(r)) return r.link
+  if (r.place.kind !== 'bundle') return null
+  return { view: r.place.path.startsWith('_archive/') ? 'archive' : 'files', params: { dir: r.place.path }, target: 'main' }
+}
 const baseName = (path: string) => path.slice(path.lastIndexOf('/') + 1)
 /** The folder a path is in, with its slash; empty at the root. */
 const folderOf = (path: string) => path.slice(0, path.lastIndexOf('/') + 1)
@@ -245,10 +251,10 @@ const nameOfRow = (r: Placed) => baseName(r.place.path)
  * the context menu and the drag do with them. Null for a table whose rows stand for no place.
  */
 export function useFiles(block: Table): Files | null {
-  const { onLink, onAction, selected: inPanel, root } = useEnv()
+  const { onLink, onAction, selected: inPanel, preview: inPlace, previewing: shownInPlace, root } = useEnv()
   const rows = useMemo(() => block.rows.filter(placed), [block.rows])
   const keys = useMemo(() => rows.map((r) => r.key), [rows])
-  const shownInPanel = rows.find((r) => inPanel(r.link))?.key ?? null
+  const shownInPanel = (rows.find((r) => r.place.path === shownInPlace) ?? rows.find((r) => inPanel(r.link)))?.key ?? null
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set(shownInPanel === null ? [] : [shownInPanel]))
   const [focus, setFocus] = useState<string | null>(shownInPanel)
   const anchor = useRef<string | null>(shownInPanel)
@@ -327,17 +333,29 @@ export function useFiles(block: Table): Files | null {
     [focus],
   )
 
-  /** Opens what is selected: one folder in the page; files and directory items with their applications in the Mac app, else the panel. */
+  /** Opens what is selected: one folder or directory item in the page; files and directory items with their applications in the Mac app, else a file in the page. */
   const open = useCallback(
     (on: Placed[]) => {
-      const folder = on.find(isFolder)
-      if (on.length === 1 && folder?.link) return onLink(folder.link)
+      const into = on.length === 1 ? inside(on[0] as Placed) : null
+      if (into) return onLink(into)
       const items = on.filter(isItem)
-      if (items.length === 0) return
-      if (IN_SHELL) tellShell({ type: 'launch', paths: items.map((r) => r.place.path) })
-      else if (items[0]?.link) onLink(items[0].link)
+      if (IN_SHELL && items.length > 0) tellShell({ type: 'launch', paths: items.map((r) => r.place.path) })
+      else {
+        const file = items.find((r) => r.place.kind === 'file')
+        if (file) inPlace(file.place.path)
+      }
     },
-    [onLink],
+    [onLink, inPlace],
+  )
+
+  /** A double-click: a folder or a directory item opens in the page, a file is shown in it. */
+  const look = useCallback(
+    (row: Placed) => {
+      const into = inside(row)
+      if (into) onLink(into)
+      else if (row.place.kind === 'file') inPlace(row.place.path)
+    },
+    [onLink, inPlace],
   )
 
   const startRename = useCallback(
@@ -487,7 +505,7 @@ export function useFiles(block: Table): Files | null {
     },
     onDoubleClick: (e) => {
       if (e.metaKey || e.ctrlKey || e.shiftKey) return
-      open([row])
+      look(row)
     },
     onAuxClick: (e) => {
       if (e.button === 1 && row.link?.target === 'panel') onLink(row.link, true)

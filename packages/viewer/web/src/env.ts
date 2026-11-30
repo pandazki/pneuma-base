@@ -20,6 +20,10 @@ export type BlockEnv = {
   /** Turns a long list to the page `link` names, in place of the one shown: in the main panel, or in the panel's front tab. */
   onPage(link: Link): void
   selected(link: Link | null): boolean
+  /** Shows a file of the library in the main panel, in place of its page; the page's back comes back to it. */
+  preview(path: string): void
+  /** The file shown in the main panel in place of its page, if one is. */
+  previewing: string | null
   /** Changes whenever the library changed, so blocks that load on their own load again. */
   tick: number
   /** How a table of files shows them here: a list, or icons; the panel always lists. */

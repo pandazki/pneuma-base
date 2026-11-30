@@ -13,13 +13,15 @@
 
 ## 各套测试，什么时候跑
 
+新做的东西先在它真正的地方看一次（页面、应用里），这是第一次的检查；回归只在改到相关的代码时跑，用盖得住它的最小的一套。引进来的库（Markdown 的扩展、渲染器）照它自己的样子工作，不为它写一片测试。
+
 | 套 | 命令 | 在哪 | 什么时候跑 |
 | --- | --- | --- | --- |
 | 单元 | `pnpm test:changed`（改动的）、`pnpm test`（全部） | `packages/*/test/*.test.ts`（vitest） | 改动时和 CI 的 Check 跑改动的（`scripts/affected-tests.mjs` 选：改了的包的测试；改动在命令行之下时加几个穿过各层的测试；改了界面的服务时加经过它的几个；改了工作区的依赖或测试配置时全跑；`node scripts/affected-tests.mjs` 不加 `--run` 只印出选了什么）。发版跑全部 |
-| 浏览器 | `pnpm test:e2e` | `packages/viewer/e2e/*.spec.ts`（Playwright，本机的 Chrome） | 改了人看见的东西时，CI 上是 Check 旁边的另一个任务。等时间的地方用页面的假时钟 |
+| 浏览器 | `pnpm test:e2e` | `packages/viewer/e2e/*.spec.ts`（Playwright，本机的 Chrome） | 升版本时本机跑全部；平时改了人看见的东西由 CI 跑（Check 旁边的另一个任务），本机只看改了的那一处。等时间的地方用页面的假时钟 |
 | 慢 | `pnpm test:slow` | `packages/*/test/*.slow.test.ts` | 发版。要建包、从 registry 装依赖、建整个项目的（包文件、脚手架、`PLUGINS.md` 的例子、外面写的插件、真的安装存储提供者），和每个自带插件的符合性检查 |
 | 存储的契约 | `cargo test`（`core/`） | `core/contract` | `core/` 改了时（Core 工作流）。`STORAGE.md` 一句一个检查；`storage install` 对每个要装的提供者跑 |
-| 应用 | `app/verify.sh` | `app/` | 改了 Mac 应用时。建好的应用沿新所有者走的路，不要人 |
+| 应用 | `app/verify.sh` | `app/` | 升版本时。建好的应用沿新所有者走的路，不要人，等于把应用从头点一遍；平时改了应用，用测试钩子和窗口的截图看改了的那一处 |
 
 发版（打 `v*` 标签）或手动时，Full 工作流在三个 Node 版本上跑全部，并在 Apple 芯片的 macOS 上打包：应用的 zip、命令行和 sdk 的包文件、它们的 sha256。手动跑时包留在工作流的产物里；标签的各个任务都通过后，这些包挂上以标签为名的 GitHub Release，说明是 `CHANGELOG.md` 里这个版本的那一节。
 

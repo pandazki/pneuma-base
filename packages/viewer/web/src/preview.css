@@ -1,0 +1,347 @@
+/* A file shown in the main panel in place of its page (preview.tsx), and Markdown as the page draws it (markdown.ts). */
+
+.page-head[hidden],
+.page-body[hidden] {
+  display: none;
+}
+/* The preview's body scrolls under a head that stays. */
+.main[data-previewing] {
+  overflow: hidden;
+}
+.inline-preview {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  animation: preview-in 220ms var(--ease-glide) both;
+}
+@keyframes preview-in {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+}
+.preview-head {
+  flex: none;
+  flex-wrap: nowrap;
+}
+.preview-head > h1 {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.preview-head > p {
+  flex: 0 2 auto;
+}
+.preview-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.preview-body:is([data-kind='image'], [data-kind='video'], [data-kind='audio']) {
+  display: grid;
+  overflow: hidden;
+  padding: 4px 16px 16px;
+  place-items: center;
+}
+.preview-media {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: var(--radius-card);
+  object-fit: contain;
+}
+.pdf {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 4px 24px 24px;
+}
+.pdf-page {
+  width: min(100%, 880px);
+  height: auto;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow:
+    var(--shadow-card),
+    0 0 0 0.5px var(--line);
+}
+/* Which page is in view, over the pages, at the foot of the view. */
+.pdf-at {
+  position: sticky;
+  bottom: 16px;
+  width: fit-content;
+  margin: 0 auto 16px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--tip-bg);
+  color: var(--tip-ink);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.preview-text-full {
+  padding: 8px 20px 48px;
+}
+.preview-text-full > pre {
+  color: var(--ink);
+  font: 12.5px/1.65 var(--font-mono);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.preview-none {
+  display: grid;
+  height: 100%;
+  align-content: center;
+  gap: 12px;
+  color: var(--ink-3);
+  font-size: 13px;
+  place-items: center;
+  text-align: center;
+}
+.preview-none > svg {
+  width: 56px;
+  height: 56px;
+}
+.preview-none-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* ---- Markdown ---- */
+
+.md {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 8px 28px 72px;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.75;
+  overflow-wrap: break-word;
+}
+.md > :first-child {
+  margin-top: 0;
+}
+.md :is(h1, h2, h3, h4, h5, h6) {
+  margin: 1.7em 0 0.6em;
+  color: var(--ink-strong);
+  font-weight: 600;
+  line-height: 1.35;
+  scroll-margin-top: 12px;
+}
+.md h1 {
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--line);
+  font-size: 1.75em;
+}
+.md h2 {
+  padding-bottom: 0.25em;
+  border-bottom: 1px solid var(--line);
+  font-size: 1.4em;
+}
+.md h3 {
+  font-size: 1.2em;
+}
+.md h4 {
+  font-size: 1.05em;
+}
+.md :is(h5, h6) {
+  color: var(--ink-2);
+  font-size: 0.95em;
+}
+.md :is(p, ul, ol, blockquote, pre, table, details, .md-diagram, .markdown-alert, .katex-display) {
+  margin: 0 0 1em;
+}
+.md ul {
+  padding-left: 1.6em;
+  list-style: disc;
+}
+.md ol {
+  padding-left: 1.8em;
+  list-style: decimal;
+}
+.md li + li {
+  margin-top: 0.25em;
+}
+.md li > :is(ul, ol) {
+  margin: 0.25em 0 0;
+}
+.md li:has(> input[type='checkbox']) {
+  list-style: none;
+}
+.md li > input[type='checkbox'] {
+  margin: 0 0.45em 0 -1.4em;
+  vertical-align: -1px;
+}
+.md a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-decoration-thickness: from-font;
+  text-underline-offset: 2px;
+}
+.md a:not([href]) {
+  color: inherit;
+  text-decoration: none;
+}
+.md strong {
+  color: var(--ink-strong);
+  font-weight: 600;
+}
+.md code {
+  padding: 0.15em 0.35em;
+  border-radius: 5px;
+  background: var(--chip);
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+}
+.md pre {
+  overflow: auto;
+  padding: 12px 14px;
+  border-radius: var(--radius-card);
+  background: var(--tray);
+  box-shadow: inset 0 0 0 0.5px var(--line);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+.md pre code {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+}
+.md pre[data-failed] {
+  box-shadow: inset 0 0 0 1px var(--warn);
+}
+.md blockquote {
+  padding: 0 1em;
+  border-left: 3px solid var(--line-strong);
+  color: var(--ink-2);
+}
+.md hr {
+  margin: 2em 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.md table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.md :is(th, td) {
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+}
+.md th {
+  background: var(--tray);
+  font-weight: 600;
+}
+.md img {
+  max-width: 100%;
+  border-radius: var(--radius-control);
+}
+.md details > summary {
+  cursor: pointer;
+}
+.md .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.2em 0;
+}
+.md .md-diagram {
+  display: flex;
+  justify-content: center;
+  overflow-x: auto;
+}
+.md .md-diagram > svg {
+  max-width: 100%;
+  height: auto;
+}
+.md .markdown-alert {
+  --alert: var(--info);
+  padding: 0.55em 1em;
+  border-left: 3px solid var(--alert);
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  background: color-mix(in oklab, var(--alert) 9%, transparent);
+}
+.md .markdown-alert > :last-child {
+  margin-bottom: 0;
+}
+.md .markdown-alert-title {
+  margin-bottom: 0.25em;
+  color: var(--alert);
+  font-weight: 600;
+}
+.md .markdown-alert-tip {
+  --alert: var(--good);
+}
+.md .markdown-alert-important {
+  --alert: var(--primary);
+}
+.md .markdown-alert-warning {
+  --alert: var(--warn);
+}
+.md .markdown-alert-caution {
+  --alert: var(--bad);
+}
+.md .footnotes {
+  margin-top: 2.5em;
+  padding-top: 1em;
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: 0.9em;
+}
+.md .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Highlighted code, in the page's two schemes. */
+.md {
+  --code-keyword: #8250df;
+  --code-string: #0a7a3a;
+  --code-number: #b35900;
+  --code-title: #1f5fbf;
+  --code-attr: #0b6e79;
+  --code-type: #9a6700;
+}
+:root:where([data-scheme='dark']) .md {
+  --code-keyword: #c49cff;
+  --code-string: #7ee2a0;
+  --code-number: #ffb070;
+  --code-title: #8cb8ff;
+  --code-attr: #6fd6dc;
+  --code-type: #e8c46a;
+}
+.md :is(.hljs-keyword, .hljs-selector-tag, .hljs-built_in, .hljs-doctag) {
+  color: var(--code-keyword);
+}
+.md :is(.hljs-string, .hljs-regexp, .hljs-addition, .hljs-symbol) {
+  color: var(--code-string);
+}
+.md :is(.hljs-number, .hljs-literal, .hljs-bullet) {
+  color: var(--code-number);
+}
+.md :is(.hljs-title, .hljs-section, .hljs-name, .hljs-selector-id, .hljs-selector-class) {
+  color: var(--code-title);
+}
+.md :is(.hljs-attr, .hljs-attribute, .hljs-variable, .hljs-template-variable, .hljs-property, .hljs-params) {
+  color: var(--code-attr);
+}
+.md :is(.hljs-type, .hljs-class, .hljs-meta) {
+  color: var(--code-type);
+}
+.md :is(.hljs-comment, .hljs-quote) {
+  color: var(--ink-3);
+  font-style: italic;
+}
+.md .hljs-deletion {
+  color: var(--bad);
+}
+.md .hljs-emphasis {
+  font-style: italic;
+}
+.md .hljs-strong {
+  font-weight: 600;
+}

@@ -5,7 +5,7 @@ import type { How, ItemId } from './facts.js'
 import { archived, stateOfRow, type ItemRow, type OriginLike } from './model.js'
 import { counters, getAll, statusList } from './queries.js'
 import { pagesOf } from './rows.js'
-import { actorCell, counted, ITEMS_VIEW, itemLink, MARK_TONE, moment, originCell, pathCell, SHOWS, shownPath, STATE_TONE, STATUS_VIEW } from './ui.js'
+import { actorCell, counted, folderLink, ITEMS_VIEW, itemLink, MARK_TONE, moment, originCell, pathCell, SHOWS, shownPath, STATE_TONE, STATUS_VIEW } from './ui.js'
 import { closedActions, closedLooks } from './unowned.js'
 import { MARK_LABEL, originLabel, STATE_LABEL, type ItemView } from './views.js'
 import { storedOrigin } from './words.js'
@@ -117,11 +117,11 @@ export function itemsAnswer(page: ItemsPage, grants: readonly Grant[]): ViewAnsw
   return { title: tr`资料库`, subtitle: null, blocks: [tree, table, ...closedBlocks(page.closed)], filters: [{ name: 'show', options: SHOWS.map((o) => ({ ...o, count: page.counts[o.value] ?? 0 })) }] }
 }
 
-/** The closed directories of a folder: each one row with what a look into it found and its three answers, opening its panel. */
+/** The closed directories of a folder: each one row with what a look into it found and its three answers, opening to its first level. */
 function closedBlocks(closed: ItemsPage['closed']): Block[] {
   if (closed.count === 0) return []
   const items = closed.rows.map(({ path, look }) => ({
-    cell: { text: `${path.slice(path.lastIndexOf('/') + 1)}/`, mono: true, icon: 'folder-dot' as const, link: itemLink(path) },
+    cell: { text: `${path.slice(path.lastIndexOf('/') + 1)}/`, mono: true, icon: 'folder-dot' as const, link: folderLink(path) },
     note: look === null ? null : probeWords(look),
     actions: closedActions(path, look),
   }))
