@@ -27,7 +27,7 @@ struct PluginPreview {
   }
 
   /// What a bundle's `previewView:` is given: the item, what it draws from, its web root, the language
-  /// spoken and where it is drawn. PLUGINS.md「预览组件」.
+  /// spoken and where it is drawn. PLUGINS.md 4.6.
   func context(path: String) -> [String: Any] {
     var context: [String: Any] = ["path": path, "data": data, "lang": Speech.spoken.rawValue, "where": "desk", "text": text]
     if let webRoot { context["webRoot"] = webRoot.absoluteString }

@@ -72,7 +72,7 @@ mv .build/app-stage/package "$contents/Resources/cli"
 kbin="$contents/Resources/cli/node_modules/@pneuma-base/kernel/bin"
 for program in pneuma-base-core pneuma-base-contract; do [ -x "$kbin/$program" ] || { echo "$kbin/$program is missing" >&2; exit 1; }; done
 [ "$(cat "$kbin/platform")" = darwin-arm64 ] || { echo "storage's programs are built for $(cat "$kbin/platform"); the app is for darwin-arm64: build it on an Apple-silicon Mac" >&2; exit 1; }
-# Built-in plugins' previews for the desktop panel (PLUGINS.md「预览组件」), built on this Mac into their
+# Built-in plugins' previews for the desktop panel (PLUGINS.md 4.6), built on this Mac into their
 # ui directories and signed as the app is.
 for plugin in ../packages/plugin-*/mac/build.sh; do
   [ -f "$plugin" ] || continue

@@ -9,10 +9,10 @@
 插件丰富的预览由插件自己画，主项目不再画幻灯片、网站和画廊。
 
 - 用户看到的一样：Pneuma Skills 的幻灯片照样一页一页翻（上一页、下一页、选择页面，组件有焦点时 ← → 也翻页），网站照样按页签切换页面、在框架里跟着链接走，画廊照样在完成的动作之间切换、只有选中的那个在动。这些现在是 Pneuma Skills 插件自己的组件画的，画在页面里，不经框架。
-- 桌面面板原处打开插件认领的条目时，也可以用插件自己的组件画它。服务这一半已经有了（`GET /api/item-preview`、`/plugin-kit/preview.html`）；Mac 应用的桌面面板那一半另外发布。在那之前，桌面面板照旧画条目的卡。幻灯片和网站的卡不再拿它里面的一个文件（比如设计大纲）代表它，没有缩略图时画卡本身。
+- 桌面面板原处打开插件认领的条目时，用插件自己的组件画它：插件带着给桌面面板的原生组件（编译好的 `.bundle`）时载入它，没有时在一个透明的网页视图里用插件的网页组件画，插件没给预览时照旧画卡。Pneuma Skills 的幻灯片在桌面面板里一页一页翻（下面是这一页的标题和翻页，← → 也翻），网站照它运行的样子显示、页面多时在底下选页，画廊和主窗口里一样。幻灯片和网站不再打开它里面的一个文件（比如设计大纲）代表它。
 - 写插件的：
   - 新的块 `component`：`{ module, text, data?, path?, height? }`，`module` 是插件 `ui` 目录里的一个 ES 模块，导出 `mount(root, host)`，画在页面里的一个 shadow root 里，用页面的设计变量。`host` 带 `data`、`text`、`path`、`where`（`page`、`panel`、`desk`）、`lang`、`scheme`、条目的 `webRoot` 和 `fileUrl`。类型在 `@pneuma-base/sdk/component`，规范在 `PLUGINS.md` 第 4.6 节。
-  - `presents` 的一项可以带 `preview: { web, mac?, data(path, ctx) }`：宿主自己显示这种条目（桌面面板）时用插件的组件画它；`mac` 是给桌面面板的编译好的 `.bundle`，可以不写。
+  - `presents` 的一项可以带 `preview: { web, mac?, data(path, ctx) }`：宿主自己显示这种条目（桌面面板）时用插件的组件画它；`mac` 是给桌面面板的编译好的 `.bundle`，主类答 `previewView:`，可以不写，不写或它不画时用 `web`。规范在 `PLUGINS.md` 第 4.6 节「桌面面板的原生组件」。
   - 去掉了 0.10.0 加的两种块 `web-preview` 和 `media-gallery`，用它们的插件改写成自己的组件（`component` 块；条目的网页根经 `host.webRoot` 拿到）。内核不认识它们了，还答这两种块的视图在那里显示一段出错的文字。
   - 符合性检查 `blocks` 多查一样：`component` 块和 `presents` 的 `preview` 指向的模块在插件的 `ui` 目录里，取得到，导出 `mount`。
 

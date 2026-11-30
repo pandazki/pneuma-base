@@ -5,7 +5,7 @@ import WebKit
 /// Pneuma Skills' works in the Pneuma Base desktop panel, drawn natively: a slide deck one slide at a
 /// time, its canvas scaled to the panel, with the slide's title and a pager under it (the arrow keys turn
 /// it too); a site as it runs, with its pages to choose from. Anything else is left to the plugin's web
-/// module, `ui/preview.js`. What it is given and what it answers: PLUGINS.md「预览组件」.
+/// module, `ui/preview.js`. What it is given and what it answers: PLUGINS.md 4.6.
 @objc(PneumaSkillsDeskPreview)
 public final class DeskPreview: NSObject {
   @MainActor @objc public func previewView(_ context: NSDictionary) -> NSView? {
@@ -112,11 +112,12 @@ struct DeckView: View {
 
   var body: some View {
     GeometryReader { room in
-      let foot: CGFloat = site.pages.count > 1 ? 66 : 26
+      // The title and the pager under the slide, and a margin above and below.
+      let foot: CGFloat = site.pages.count > 1 ? 84 : 40
       let width = max(1, min(room.size.width, (room.size.height - foot) * canvas.width / canvas.height))
       VStack(spacing: 10) {
         Spacer(minLength: 0)
-        WebPage(url: site.url(pager.page), zoom: width / canvas.width, base: site.base)
+        WebPage(url: site.url(pager.page), canvas: canvas, base: site.base)
           .frame(width: width, height: width * canvas.height / canvas.width)
           .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         Text(site.pages[pager.page].title)
@@ -147,11 +148,11 @@ struct SiteView: View {
   let labels: [String: String]
 
   var body: some View {
-    WebPage(url: site.url(pager.page), zoom: 1, base: site.base)
+    WebPage(url: site.url(pager.page), canvas: nil, base: site.base)
       .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
       .overlay(alignment: .bottom) {
         if site.pages.count > 1 {
-          PageMenu(pager: pager, site: site, help: labels["choose"] ?? "") {
+          PageMenu(pager: pager, site: site, help: labels["pages"] ?? "") {
             HStack(spacing: 6) {
               Text(site.pages[pager.page].title).lineLimit(1).truncationMode(.middle)
               Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(.secondary)
@@ -214,34 +215,58 @@ struct Arrow: View {
 /// is followed in place; one that leaves it opens in the browser.
 struct WebPage: NSViewRepresentable {
   let url: URL?
-  let zoom: CGFloat
+  /// A slide's canvas: the page is laid out at its size and drawn at the size it is given.
+  let canvas: CGSize?
   let base: URL
 
   func makeCoordinator() -> Guard { Guard(base: base) }
 
-  func makeNSView(context: Context) -> WKWebView {
+  func makeNSView(context: Context) -> NSView {
     let config = WKWebViewConfiguration()
     config.websiteDataStore = .nonPersistent()
-    let view = WKWebView(frame: .zero, configuration: config)
-    view.navigationDelegate = context.coordinator
-    view.uiDelegate = context.coordinator
-    view.setValue(false, forKey: "drawsBackground")
-    view.allowsMagnification = false
-    view.alphaValue = 0
-    return view
+    let web = WKWebView(frame: .zero, configuration: config)
+    web.navigationDelegate = context.coordinator
+    web.uiDelegate = context.coordinator
+    web.setValue(false, forKey: "drawsBackground")
+    web.allowsMagnification = false
+    web.alphaValue = 0
+    context.coordinator.web = web
+    return canvas.map { Scaled(web, at: $0) } ?? web
   }
 
-  func updateNSView(_ view: WKWebView, context: Context) {
-    if view.pageZoom != zoom { view.pageZoom = zoom }
-    if let url, context.coordinator.shown != url {
+  func updateNSView(_ view: NSView, context: Context) {
+    if let url, let web = context.coordinator.web, context.coordinator.shown != url {
       context.coordinator.shown = url
-      view.load(URLRequest(url: url))
+      web.load(URLRequest(url: url))
+    }
+  }
+
+  /// A web view laid out at the canvas's size and drawn at its own: the slide shrinks as a picture does.
+  /// A zoomed page would not: WebKit keeps text it zooms out from shrinking under 9 points, and a small
+  /// slide's text would grow out of its places.
+  final class Scaled: NSView {
+    private let canvas: CGSize
+    init(_ web: WKWebView, at canvas: CGSize) {
+      self.canvas = canvas
+      super.init(frame: .zero)
+      web.frame = CGRect(origin: .zero, size: canvas)
+      addSubview(web)
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    override var isFlipped: Bool { true }
+
+    override func setFrameSize(_ size: NSSize) {
+      super.setFrameSize(size)
+      setBoundsSize(canvas)
     }
   }
 
   @MainActor final class Guard: NSObject, WKNavigationDelegate, WKUIDelegate {
     let base: URL
     var shown: URL?
+    weak var web: WKWebView?
     init(base: URL) { self.base = base }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {

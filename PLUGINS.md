@@ -1068,7 +1068,25 @@ export function mount(root, host) {
 
 `@pneuma-base/sdk/component` 是这些的类型：`ComponentMount`、`ComponentHost`、`ComponentHandle`、`ComponentWhere`。
 
-桌面面板在 Mac 应用的一个网页视图里打开 `/plugin-kit/preview.html?token=<令牌>#path=<库内路径>&lang=<语言>&scheme=<配色>`。这一页问 `GET /api/item-preview?path=<库内路径>`，按答复载入 `web`，以 `where: 'desk'` 挂载；地址的片段变了就 `update`，换了路径就画那个条目。插件给了 `mac` 时，桌面面板载入那个 `.bundle`，不开这一页。
+桌面面板在 Mac 应用的一个网页视图里打开 `/plugin-kit/preview.html?token=<令牌>#path=<库内路径>&lang=<语言>&scheme=<配色>`。这一页问 `GET /api/item-preview?path=<库内路径>`，按答复载入 `web`，以 `where: 'desk'` 挂载；地址的片段变了就 `update`，换了路径就画那个条目。组件画好了，或换成了 `text`，这一页告诉网页视图，网页视图在那之前显示条目的缩略图。插件给了 `mac` 时，桌面面板先试那个 `.bundle`。
+
+**桌面面板的原生组件。** `preview.mac` 是插件 `ui` 目录里一个编译好的 `.bundle`（Apple 芯片，最低 macOS 26，桌面面板从这一版开始有）。桌面面板第一次打开这种条目时，把它载入 Mac 应用自己的进程（`Bundle.load()`），不经网页视图。bundle 的 `Info.plist` 用 `NSPrincipalClass` 写出主类：一个 `NSObject` 的子类，应用造一个，之后每次打开这种条目都问它的 `previewView:`，带一个字典：
+
+| 键 | 是什么 |
+| --- | --- |
+| `path` | 条目的库内路径 |
+| `data` | `preview.data` 答的，照 JSON 读出来：字典、数组、字符串、数 |
+| `webRoot` | 条目 `webRoot` 的只读地址（以 `/` 结尾），这种条目没有 `webRoot` 时没有这个键 |
+| `lang` | `zh`、`ja` 或 `en` |
+| `where` | `desk` |
+| `text` | 同 `/api/item-preview` 的 `text` |
+
+它答一个 `NSView`，铺满面板给它的地方，跟着面板的尺寸变，深浅色跟着视图的 `effectiveAppearance`；或者答 nil，这一项交给 `web`。bundle 不在、载不进、主类不答 `previewView:` 时也交给 `web`，这个 bundle 在应用这次运行里不再试。视图的 `accessibilityValue` 是一句话时，桌面面板的检查把它写在打开的条目后面。和网页组件一样，字都从 `data` 来；`webRoot` 下的网页放进 `WKWebView`，离开它的链接在浏览器里打开。
+
+- 主类的名字在 Objective-C 里是整个应用共用的，用带插件自己前缀的名字，比如 Swift 里写 `@objc(PneumaSkillsDeskPreview)`。
+- 载入了就一直在应用里，卸不掉：插件更新了，应用重新打开才用新的。
+- 它和 `index.js` 一样以所有者的身份在本机跑，而且在应用的进程里：它崩了，应用一起崩。只做画这一项的事，不调 `/api/*`。
+- 第三方插件把编译好的 bundle 放进 `ui`，至少要有 ad hoc 签名（链接器默认签）。内置插件的 bundle 由 `app/build.sh` 构建、和应用用同一个身份签名，源码在插件的 `mac/` 目录里，比如 Pneuma Skills 的 `packages/plugin-pneuma-skills/mac`。
 
 ## 5. 开发包里的库
 

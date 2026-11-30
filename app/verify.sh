@@ -394,6 +394,23 @@ page_shows desk.txt "^sites/shop · " 10 text-desk && [ "$(sed -n 1p "$work/desk
 hook "desk-open:notes/desk-read.md"
 page_shows desk.txt "^opened: notes/desk-read.md · markdown$" 5 text-desk && hook "desk-open:sites/shop" && page_shows desk.txt "^opened: sites/shop · preview$" 5 text-desk && hook desk-back && page_shows desk.txt "^sites/shop · " 5 text-desk && ! grep -q "^opened:" "$work/desk.txt" \
   && ok "a tile opens in the panel: a note as Markdown, a site by Quick Look; back to the tiles" || fail "a tile opened in the panel: $(head -c 300 "$work/desk.txt")"
+# A plugin draws its items in the panel itself: Pneuma Skills' deck by its bundle, the arrows turning it;
+# its gallery, which the bundle leaves, by its web module.
+pb --library "$lib" plugin enable pneuma-skills >/dev/null
+key=$(printf '%064d' 7)
+mkdir -p "$work/deck/content" "$work/moves/content/motions"
+printf '{"version":1,"sessionKey":"%s","title":"Desk deck","mode":"slide","files":["manifest.json","a.html","b.html"]}' "$key" > "$work/deck/work.json"
+printf '{"slides":["a.html","b.html"]}' > "$work/deck/content/manifest.json"
+printf '<h1>One</h1>' > "$work/deck/content/a.html"; printf '<h1>Two</h1>' > "$work/deck/content/b.html"
+printf '{"version":1,"sessionKey":"%s","title":"Desk moves","mode":"sprite","files":["project.json","motions/wave.gif","motions/jump.gif"]}' "$key" > "$work/moves/work.json"
+printf '{"assets":[{"id":"w","type":"image","uri":"motions/wave.gif"},{"id":"j","type":"image","uri":"motions/jump.gif"}],"sprite":{"motions":[{"id":"wave","label":"Wave","gif":"w","status":"ready"},{"id":"jump","label":"Jump","gif":"j","status":"ready"}]}}' > "$work/moves/content/project.json"
+for m in wave jump; do echo R0lGODlhAQABAPAAAP+lAAAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw== | base64 -D > "$work/moves/content/motions/$m.gif"; done
+pb --library "$lib" put "$work/deck" --to skills/deck.pneuma-skills --generated >/dev/null
+pb --library "$lib" put "$work/moves" --to skills/moves.pneuma-skills --generated >/dev/null
+page_shows desk.txt "^skills/moves.pneuma-skills · " 10 text-desk && hook "desk-open:skills/deck.pneuma-skills" && page_shows desk.txt "^opened: skills/deck.pneuma-skills · native · 1 / 2$" 8 text-desk \
+  && hook "desk-key:right" && page_shows desk.txt "^opened: skills/deck.pneuma-skills · native · 2 / 2$" 5 text-desk \
+  && hook "desk-open:skills/moves.pneuma-skills" && page_shows desk.txt "^opened: skills/moves.pneuma-skills · web$" 8 text-desk && hook desk-back \
+  && ok "Pneuma Skills draws its deck in the panel with its bundle, → turning it, and its gallery with its web module" || fail "a plugin's items in the panel: $(grep '^opened:' "$work/desk.txt") $(since_mark | grep 'desk: ' | tail -3)"
 mark; hook "desk-size:small"
 logged "desk: size small" 5 && page_shows desk.txt "^small$" 5 text-desk && grep -q '"deskSize" : "small"' "$pb_home/app/libraries.json" && ok "the size its menu chooses is kept" || fail "the desktop panel's size: $(since_mark | grep desk) $(grep deskSize "$pb_home/app/libraries.json")"
 hook "desk-size:medium"

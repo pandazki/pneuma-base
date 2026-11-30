@@ -10,7 +10,9 @@
       It asks /api/item-preview how the plugin presenting the item draws it, imports that module, and
       mounts it in a shadow root with where: 'desk', on a transparent ground so the glass shows through.
       A change of the address's hash updates it; another path draws that item. When anything fails it
-      shows the item's text in the secondary ink, or nothing. The design tokens are written in at build.
+      shows the item's text in the secondary ink, or nothing. Once it has drawn, it tells the app's web view
+      (`webkit.messageHandlers.preview`), which shows the item's thumbnail until then. The design tokens are
+      written in at build.
     -->
     <style>
       /* tokens */
@@ -74,6 +76,9 @@
         fileUrl: (file) => `/api/file?${new URLSearchParams({ path: file, token })}`,
       })
 
+      /** Tells the Mac app's web view the page has drawn what it draws: it shows the item's thumbnail until then. */
+      const drawn = () => window.webkit?.messageHandlers?.preview?.postMessage('drawn')
+
       const fallback = (text) => {
         host.hidden = true
         words.textContent = text
@@ -103,6 +108,7 @@
           console.warn(error)
           fallback(preview.text)
         }
+        drawn()
       }
 
       async function draw(at) {
@@ -110,7 +116,8 @@
         words.hidden = true
         const answer = await fetch(`/api/item-preview?${new URLSearchParams({ path: at.path })}`, { headers: { 'x-pneuma-token': token } })
         const preview = answer.ok ? await answer.json() : null
-        if (preview !== null && address().path === at.path) await mount(preview, at)
+        if (preview === null) return drawn()
+        if (address().path === at.path) await mount(preview, at)
       }
 
       function moved() {
