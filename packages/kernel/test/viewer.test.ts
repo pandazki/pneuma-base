@@ -317,7 +317,7 @@ describe('the item panel', () => {
     site(g)
     const known = shown(await show(g, 'item', { path: 'site/css/main.css' }))
     expect(asked).toEqual(['site/css/main.css'])
-    expect(known.blocks.map((b) => (b.kind === 'section' ? b.title : b.kind))).toEqual(['知道的', expect.any(String), expect.any(String)])
+    expect(known.blocks.map((b) => (b.kind === 'section' ? b.title : b.kind))).toEqual(['预览', '知道的', expect.any(String)])
   })
 })
 
@@ -345,8 +345,8 @@ describe('the view slot', () => {
 
     f.write('a.md', 'a')
     const item = shown(await show(f, 'item', { path: 'a.md' }))
-    expect(item.blocks.map((b) => (b.kind === 'section' ? b.title : b.kind))).toEqual(['actions', expect.stringContaining('thrower'), '测试插件知道的', expect.any(String), expect.any(String)])
-    expect(item.blocks[2]).toMatchObject({ blocks: [{ text: 'pager knows a.md' }] })
+    expect(item.blocks.map((b) => (b.kind === 'section' ? b.title : b.kind))).toEqual(['actions', '预览', expect.stringContaining('thrower'), '测试插件知道的', expect.any(String)])
+    expect(item.blocks[3]).toMatchObject({ blocks: [{ text: 'pager knows a.md' }] })
     expect(item.problems).toEqual([{ plugin: 'thrower', message: 'thrower failed in onItemView' }])
     const gone = shown(await show(f, 'item', { path: 'gone.md' }))
     expect(gone.blocks).toMatchObject([{ kind: 'text', tone: 'warn' }, { kind: 'section', title: expect.stringContaining('thrower') }, { kind: 'section', title: '测试插件知道的', blocks: [{ text: 'pager knows gone.md' }] }])
@@ -438,7 +438,7 @@ describe('what a plugin’s view answers is checked (D7)', () => {
     const g = await fixture([answering('odd', page([{ kind: 'embed', url: 'file:///etc/passwd', title: '本机文件', height: 200 }]))])
     g.write('a.md', 'a')
     const panel = shown(await show(g, 'item', { path: 'a.md' }))
-    expect(panel.blocks[1]).toMatchObject({ kind: 'section', title: '它知道的', blocks: [{ kind: 'text', tone: 'bad', text: expect.stringContaining('http') }] })
+    expect(panel.blocks[2]).toMatchObject({ kind: 'section', title: '它知道的', blocks: [{ kind: 'text', tone: 'bad', text: expect.stringContaining('http') }] })
     expect(panel.problems).toMatchObject([{ plugin: 'odd' }])
 
     // A table's each actions take {path} and {in} and no other input they do not ask for; a row's place and a cell's reopen must have their shape.
