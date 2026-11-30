@@ -542,6 +542,7 @@ export default {
   "statements 的每一项须为非空字符串": "Each entry of statements must be a non-empty string",
   "presents 的每一项须为 { suffix, icon, view }，可带函数 add；suffix 须以点开头、不含 /，view 须是它自己的一个视图": "Each item of presents must be { suffix, icon, view }, with an optional function add; suffix must start with a dot and contain no /, and view must be one of its own views",
   "looks 的每一项须为 { name, title, accepts, look }，name 须以小写字母开头，仅含小写字母、数字和连字符，accepts 和 look 是函数": "Each item of looks must be { name, title, accepts, look }; name must start with a lowercase letter and contain only lowercase letters, digits and hyphens; accepts and look are functions",
+  "probes 的每一项须为 { name, applies, run }，name 须以小写字母开头，仅含小写字母、数字和连字符，applies 和 run 是函数；every 省略或为不小于 60 的秒数，patience 省略或为不小于 0 的天数": "Each item of probes must be { name, applies, run }; name must start with a lowercase letter and contain only lowercase letters, digits and hyphens; applies and run are functions; every is omitted or a number of seconds of at least 60; patience is omitted or a number of days of at least 0",
   "secrets 的每一项须为 { name, description }，可带字符串 title 和 optional: true 或 false；name 须以小写字母开头，仅含小写字母、数字和连字符": "Each entry of secrets must be { name, description }, optionally with a string title and optional: true or false; name must start with a lowercase letter and contain only lowercase letters, digits, and hyphens",
   "{0} 不是函数": "{0} is not a function",
   "onDescribe 的段落接在认知段之后，cognition 为 null 时不得声明 onDescribe": "The onDescribe paragraph follows the cognition section; when cognition is null, onDescribe cannot be declared",
@@ -573,6 +574,11 @@ export default {
   // plugin-views.ts
   "继续": "Continue",
   "插件 {0} 出错，无法显示此页": "Plugin {0} failed and cannot show this page",
+  // probes.ts
+  "{0} 秒内未完成": "not finished within {0} seconds",
+  "已连续 {0} 天无法访问：{1}": "Unreachable for {0} {0|day|days}: {1}",
+  "最近一次访问成功：{0}": "Last reached: {0}",
+  "失效": "Broken",
   // products.ts
   "查看我的 Pneuma Base 资料库中有哪些内容。": "Look at what is in my Pneuma Base library.",
   "Codex 在沙箱中运行，此资料库须为其可写目录之一，例如：codex --add-dir {0}": "Codex runs in a sandbox, so this library must be one of its writable folders, such as: codex --add-dir {0}",

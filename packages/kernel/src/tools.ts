@@ -6,6 +6,7 @@ import { changesWithin } from './changes.js'
 import { archivedPath, originalPath, parseLibraryPath, regionOf } from './paths.js'
 import { PLACE as REQUESTS } from './requests.js'
 import { storageOf, type Area, type Source, type Storage, type StorageProgress } from './storage.js'
+import { probedOf } from './probes.js'
 import { loggedStorage } from './tool-log.js'
 import { rankHits, searchTerms, SENTENCE_HITS } from './terms.js'
 import { enclosingBundle, markBundle, ITEM_FILES, ITEM_RULE, whatIs } from './items.js'
@@ -107,6 +108,7 @@ export function pluginTools(ctx: Context, name: PluginName, heard?: StorageHeard
   const root = ctx.library.root
   const store = storageOf(root)
   return {
+    probed: (path) => probedOf(ctx, name, path),
     async resolve(input) {
       const path = parseLibraryPath(root, input)
       return path === null ? null : { path, region: regionOf(path), bundle: regionOf(path) === 'kernel' ? null : await enclosingBundle(store, path) }

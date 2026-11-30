@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto'
 import { readdir, realpath, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { instant, PNEUMA_BASE_VERSION, type Instant } from '@pneuma-base/kernel'
+import { instant, PNEUMA_BASE_VERSION, type Instant, type ProbeResult } from '@pneuma-base/kernel'
 import type { Seen } from './model.js'
 import { tr } from './tr.js'
 
@@ -164,4 +164,37 @@ export async function folderLevel(target: string, sub: string): Promise<{ entrie
     }),
   )
   return { entries, total: sorted.length }
+}
+
+/** How long a probe waits for a web page. */
+const REACH_WAIT_MS = 10_000
+
+/**
+ * Whether a link's target can be reached now, as lightly as it can be told: a web page by one request
+ * whose body is not read (HEAD, or GET where HEAD is refused); a folder by the system's answer for it.
+ * Only a folder that is gone is gone for good; one on a disk that is not connected, and every web
+ * failure, may pass.
+ */
+export async function reach(t: Target): Promise<ProbeResult> {
+  if (t.kind === 'folder') {
+    const s = await stat(t.target).catch((e: NodeJS.ErrnoException) => e)
+    if (!(s instanceof Error)) return s.isDirectory() ? { ok: true } : { ok: false, problem: tr`目标不是文件夹`, lasting: true }
+    if (s.code !== 'ENOENT') return { ok: false, problem: tr`无法读取该文件夹` }
+    const volume = /^\/Volumes\/[^/]+/.exec(t.target)?.[0]
+    if (volume !== undefined && (await stat(volume).catch(() => null)) === null) return { ok: false, problem: tr`所在的磁盘未连接` }
+    return { ok: false, problem: tr`目标不存在`, lasting: true }
+  }
+  const ask = async (method: 'HEAD' | 'GET') => {
+    const res = await fetch(t.target, { method, redirect: 'follow', signal: AbortSignal.timeout(REACH_WAIT_MS), headers: { 'user-agent': `PneumaBase/${PNEUMA_BASE_VERSION}` } })
+    await res.body?.cancel().catch(() => undefined)
+    return res.status
+  }
+  try {
+    let status = await ask('HEAD')
+    if (status === 405 || status === 501) status = await ask('GET')
+    return status < 400 ? { ok: true } : { ok: false, problem: `HTTP ${status}` }
+  } catch (e) {
+    const cause = (e as { cause?: { code?: string } }).cause?.code
+    return { ok: false, problem: (e as Error).name === 'TimeoutError' ? tr`${REACH_WAIT_MS / 1000} 秒内未响应` : cause ? tr`无法连接（${cause}）` : tr`无法连接` }
+  }
 }

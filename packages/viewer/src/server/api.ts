@@ -7,6 +7,7 @@ import {
   identifySession,
   initLibrary,
   listenTo,
+  serveProbes,
   loadPlugins,
   makeContext,
   openLibrary,
@@ -65,13 +66,15 @@ export async function state(served: Served): Promise<Reply> {
 }
 
 /**
- * The server stays, so it listens to the library's changes: its polls and views, and any command meanwhile, read what it heard.
+ * The server stays, so it listens to the library's changes: its polls and views, and any command meanwhile, read what it heard;
+ * and it runs the probes of the items its pages show (ARCHITECTURE.md「探针」).
  * Once, when it begins: the description at the root is brought to what this version of the product and the
  * library's plugins say now, so an agent reads today's commands in a library last set up by an earlier version.
  */
 function listened(served: Served, library: Library): Library {
   if (!served.listened.has(library.root)) {
     listenTo(library.root)
+    serveProbes(library.root)
     served.listened.add(library.root)
     void writeDescription(ownerContext(library, served)).catch(() => undefined)
   }

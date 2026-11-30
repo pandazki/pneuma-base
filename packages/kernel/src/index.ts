@@ -29,3 +29,4 @@ export { dropEndpoint, endpointOf, guideUrl, PREFERRED_PORT, recordEndpoint, sen
 export { guideText } from './guide.js'
 export { pairingAnswer, requestPairing, type PairRequest, type PairRequested } from './pairing.js'
 export { sizeText } from './view-parts.js'
+export { serveProbes, stopProbes } from './probes.js'

@@ -12,6 +12,7 @@ import { messageOf, pluginContext } from './pipeline.js'
 import { installDir, loadDir, machineDirOf, machinePlugins, machinePluginsDir, uninstallDir, whyNotLoaded } from './plugin-table.js'
 import { formOf, sentences, type Action, type Context, type Library, type Plugin, type PluginContext, type PluginName, type PluginProblem, type PluginTable } from '@pneuma-base/sdk'
 import { tr } from './tr.js'
+import { forgetProbes } from './probes.js'
 
 export const PLUGIN = { name: 'plugin', hint: tr`插件名称`, required: true } as const
 const DISABLE = { positional: [PLUGIN], flags: [{ name: 'force', hint: tr`强制停用`, kind: 'boolean' }] } as const
@@ -74,6 +75,7 @@ export const PLUGIN_LIBRARY_COMMANDS: readonly KernelCommand[] = [
         return { answer: { outcome: 'refused', reason: 'plugin-refused', text, offer }, problems: heard.problems }
       }
       const { library: updated, problems: described } = await saveConfig(library.root, { ...library.config, plugins: library.config.plugins.filter((p) => p !== name) }, call.table, call.ctx)
+      await forgetProbes(call.ctx, name)
       const disabled = library.plugins.find((p) => p.name === name)
       const said = tr`已停用插件「${disabled === undefined ? name : pluginTitle(disabled)}」，资料库说明已重新生成。插件的数据目录 .pneuma-base/${name}/ 保留不变。`
       const text = warning === null ? said : `${said}\n${tr`停用前的插件提示：${warning}`}`

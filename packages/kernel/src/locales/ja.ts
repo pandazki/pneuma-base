@@ -542,6 +542,7 @@ export default {
   "statements 的每一项须为非空字符串": "statements の各項目は空でない文字列である必要があります",
   "presents 的每一项须为 { suffix, icon, view }，可带函数 add；suffix 须以点开头、不含 /，view 须是它自己的一个视图": "presents の各項目は { suffix, icon, view } でなければなりません（関数 add は任意）。suffix はドットで始まり / を含まず、view は自分のビューのいずれかでなければなりません",
   "looks 的每一项须为 { name, title, accepts, look }，name 须以小写字母开头，仅含小写字母、数字和连字符，accepts 和 look 是函数": "looks の各項目は { name, title, accepts, look } でなければなりません。name は小文字で始まり、小文字・数字・ハイフンのみを含み、accepts と look は関数です",
+  "probes 的每一项须为 { name, applies, run }，name 须以小写字母开头，仅含小写字母、数字和连字符，applies 和 run 是函数；every 省略或为不小于 60 的秒数，patience 省略或为不小于 0 的天数": "probes の各項目は { name, applies, run } でなければなりません。name は小文字で始まり、小文字・数字・ハイフンのみを含みます。applies と run は関数です。every は省略するか 60 以上の秒数、patience は省略するか 0 以上の日数です",
   "secrets 的每一项须为 { name, description }，可带字符串 title 和 optional: true 或 false；name 须以小写字母开头，仅含小写字母、数字和连字符": "secrets の各項目は { name, description } である必要があり、文字列の title と optional: true または false を付けられます。name は小文字の英字で始まり、小文字の英字、数字、ハイフンのみを含む必要があります",
   "{0} 不是函数": "{0} は関数ではありません",
   "onDescribe 的段落接在认知段之后，cognition 为 null 时不得声明 onDescribe": "onDescribe の段落は認知セクションの後に続くため、cognition が null の場合は onDescribe を宣言できません",
@@ -573,6 +574,11 @@ export default {
   // plugin-views.ts
   "继续": "続行",
   "插件 {0} 出错，无法显示此页": "プラグイン {0} でエラーが発生したため、このページを表示できません",
+  // probes.ts
+  "{0} 秒内未完成": "{0} 秒以内に完了しませんでした",
+  "已连续 {0} 天无法访问：{1}": "{0} 日間続けてアクセスできません：{1}",
+  "最近一次访问成功：{0}": "最後にアクセスできた日：{0}",
+  "失效": "失効",
   // products.ts
   "查看我的 Pneuma Base 资料库中有哪些内容。": "私の Pneuma Base ライブラリに何があるか確認してください。",
   "Codex 在沙箱中运行，此资料库须为其可写目录之一，例如：codex --add-dir {0}": "Codex はサンドボックス内で実行されるため、このライブラリを書き込み可能なディレクトリの一つにする必要があります（例：codex --add-dir {0}）",

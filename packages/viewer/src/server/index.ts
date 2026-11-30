@@ -6,7 +6,7 @@ import { readFile, realpath, stat } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { extname, isAbsolute, join, normalize, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { dropEndpoint, libraryFile, LOCALE, openLibrary, PREFERRED_PORT, recordEndpoint, stopListening, type Env, type Instant, type PluginTable } from '@pneuma-base/kernel'
+import { dropEndpoint, libraryFile, LOCALE, openLibrary, PREFERRED_PORT, recordEndpoint, stopListening, stopProbes, type Env, type Instant, type PluginTable } from '@pneuma-base/kernel'
 import { agentRoutes, type McpEndpoint } from './agent.js'
 import { call, changes, init, passOf, save, state, stop, tableOf, view, type Served } from './api.js'
 import { addedStamp, pluginUiFile } from './files.js'
@@ -315,7 +315,10 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     port,
     token,
     close: async () => {
-      for (const root of served.listened) stopListening(root)
+      for (const root of served.listened) {
+        stopListening(root)
+        stopProbes(root)
+      }
       await dropEndpoint(opts.home, port, process.pid)
       await opts.mcp?.close()
       await stop()
