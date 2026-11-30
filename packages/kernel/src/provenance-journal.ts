@@ -2,15 +2,30 @@ import { createHash } from 'node:crypto'
 import { isFailure, type Context, type Fingerprint, type LibraryPath } from '@pneuma-base/sdk'
 import { isObject } from './call.js'
 import { mayRead, mayWrite } from './access.js'
-import { fingerprintOf, whatIsOne, markBundle, ITEM_RULE, ITEM_FILES } from './items.js'
+import { fingerprintOf, whatIsOne, markBundle, BUNDLE_MARKER, ITEM_RULE, ITEM_FILES } from './items.js'
 import { bindings, isFact, recordsOf, type Fact } from './provenance-store.js'
 import { storageOf } from './storage.js'
 
 /** The kernel's private write-ahead receipt. Only completed facts enter the portable stream. */
-type Intent = { target: LibraryPath; from?: LibraryPath; bundle?: true; fingerprint: Fingerprint; facts: Fact[] }
+type Intent = { target: LibraryPath; facts: Fact[] } & (
+  | { fingerprint: Fingerprint; from?: LibraryPath; bundle?: true; marker?: never }
+  | { marker: string; from?: never; bundle?: never; fingerprint?: never }
+)
 export type Prepared = { finish(token: string): Promise<void>; cancel(): Promise<void> }
 const pendingPath = (path: LibraryPath) => 'pending-provenance/' + createHash('sha256').update(path).digest('hex')
 const journal = (ctx: Context) => storageOf(ctx.library.root).own('kernel')
+
+/** Only while holding the target. A retry can discard an interrupted writer's private staging copy. */
+export async function clearStagedBundle(ctx: Context, path: LibraryPath): Promise<string> {
+  const group = 'provenance-stage/' + createHash('sha256').update(path).digest('hex')
+  const own = journal(ctx)
+  const [at] = await own.glance([group])
+  if (at && 'token' in at && at.token) {
+    const cleared = await own.remove(group, at.token)
+    if (isFailure(cleared)) throw new Error('Could not clear abandoned staging for ' + path)
+  }
+  return group
+}
 export const noop: Prepared = { finish: async () => {}, cancel: async () => {} }
 
 async function finish(ctx: Context, intent: Intent, token: string): Promise<void> {
@@ -63,7 +78,7 @@ export async function recoverProvenance(ctx: Context, path: LibraryPath): Promis
     !isObject(value) ||
     typeof value.target !== 'string' ||
     (value.target !== path && value.from !== path) ||
-    typeof value.fingerprint !== 'string' ||
+    (typeof value.fingerprint !== 'string' && typeof value.marker !== 'string') ||
     !Array.isArray(value.facts) ||
     !value.facts.length ||
     !value.facts.every(isFact) ||
@@ -98,13 +113,18 @@ export async function recoverProvenance(ctx: Context, path: LibraryPath): Promis
     const dest = intent.facts.find((f) => f.path === target)
     if (!dest) return true
     if (head?.id !== dest.binding.id) {
-      if ((await fingerprintOf(store, target, at.kind))?.fingerprint !== intent.fingerprint) return true
+      if (intent.marker) {
+        const marker = await store.read(target + '/' + BUNDLE_MARKER, { length: 512 })
+        if (isFailure(marker) || !marker.data || marker.size !== marker.length) return true
+        if (new TextDecoder().decode(marker.data).trim() !== JSON.stringify({ format: 1, registration: intent.marker })) return true
+      } else if ((await fingerprintOf(store, target, at.kind))?.fingerprint !== intent.fingerprint) return true
       await finish(ctx, intent, at.entry.token)
     }
     for (const pending of paths.map(pendingPath)) {
       const [g] = await own.glance([pending])
       if (g && 'token' in g && g.token) await own.remove(pending, g.token)
     }
+    if (intent.bundle) await clearStagedBundle(ctx, target)
     return false
   } finally {
     await store.release(held.hold)

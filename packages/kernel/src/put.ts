@@ -1,7 +1,8 @@
 // put: placing content in the library, registering what is already there, moving an item. ARCHITECTURE.md
 // 「放」. Every change goes through storage with its expectation, under a hold from the write until every
 // plugin's records are in; a register reads no content: a glance for a file, the marker for a directory.
-import { preparePlacedProvenance, prepareMovedProvenance, recordRegistration, recoverProvenance } from './provenance.js'
+import { clearStagedBundle } from './provenance-journal.js'
+import { prepareBundleRegistration, preparePlacedProvenance, prepareMovedProvenance, recordRegistration, recoverProvenance } from './provenance.js'
 import { createHash, randomUUID } from 'node:crypto'
 import { isAbsolute, relative, sep } from 'node:path'
 import { writableContent } from './access.js'
@@ -159,21 +160,30 @@ async function register(req: Extract<PutRequest, { kind: 'register' }>, ctx: Con
   const action = PUT_TABLE.register[s === 'file' || s === 'bundle' ? 'same' : s]
   if (typeof action === 'object') return refuse(action.refuse, req.path)
   const open = action === 'mark' ? await openDirectories(ctx) : { dirs: [], problems: [] }
-  const step = open.dirs.includes(target.path) ? await registerFiles(req, store, holds, target.path, origin) : await registerOne(req, store, holds, at, action === 'mark', origin)
+  const step = open.dirs.includes(target.path) ? await registerFiles(req, store, holds, target.path, origin) : await registerOne(req, ctx, store, holds, at, action === 'mark', origin)
   return { ...step, problems: [...open.problems, ...step.problems] }
 }
 
 /** A register of one item at `at`: a file as it is, or a directory marked as one item first (`mark`). */
-async function registerOne(req: Extract<PutRequest, { kind: 'register' }>, store: Storage, holds: string[], at: At, mark: boolean, origin: Origin): Promise<Accepted | Refused> {
+async function registerOne(req: Extract<PutRequest, { kind: 'register' }>, ctx: Context, store: Storage, holds: string[], at: At, mark: boolean, origin: Origin): Promise<Accepted | Refused> {
   const hold = await holdFor(store, holds, [at.path], at.kind === 'file' ? HOLD_FILE_MS : HOLD_DIR_MS)
   if (typeof hold !== 'string') return hold
+  const current = await whatIsOne(store, at.path)
+  if (!current.entry || current.entry.token !== at.entry?.token) return refuse('busy', req.path)
+  const put: Extract<AcceptedPut, {kind:'register'}> = { kind: 'register', path: at.path, fingerprint: null, now: nowOf(current.entry, mark ? 'bundle' : current.kind),
+    origin, note: given(req.note ?? null), ...(req.observed ? { observed: true } : {}) }
   if (mark) {
-    const marked = await markBundle(store, at.path, hold)
-    if (isFailure(marked)) return refusalOf(marked, req.path)
+    const prepared = await prepareBundleRegistration(ctx, put, req.references ?? [])
+    const marked = await markBundle(store, at.path, hold, prepared.marker)
+    if (isFailure(marked)) {
+      await prepared.receipt.cancel()
+      return refusalOf(marked, req.path)
+    }
+    const now = await whatIsOne(store, at.path)
+    if (!now.entry) return refuse('busy', req.path)
+    put.now = nowOf(now.entry, now.kind)
+    await prepared.receipt.finish(put.now.token)
   }
-  const now = mark ? await whatIsOne(store, at.path) : at
-  if (now.entry === null) return refuse('busy', req.path)
-  const put: AcceptedPut = { kind: 'register', path: at.path, fingerprint: null, now: nowOf(now.entry, now.kind), origin, note: given(req.note ?? null), ...(req.observed ? { observed: true } : {}) }
   return { put, copied: false, notes: [], problems: [] }
 }
 
@@ -299,7 +309,7 @@ async function place(req: Extract<PutRequest, { kind: 'place' }>, ctx: Context, 
   }
   const expect = action === 'copy' ? 'empty' : (at.entry?.token ?? 'empty')
   const stage = store.own('kernel')
-  const stagePath = 'provenance-stage/' + randomUUID()
+  const stagePath = incoming.kind === 'bundle' ? (await clearStagedBundle(ctx, target.path)) + '/' + randomUUID() : ''
   let stageToken: string | undefined
   try {
     // A directory has no digest before storage copies it. Keep that copy private until

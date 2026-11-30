@@ -140,3 +140,32 @@ it('can report a new reference for an already registered version without changin
   })
   expect(await provenanceHistoryForPath(f.ctx, parseLibraryPath(f.root, 'drawing')!)).toHaveLength(1)
 })
+
+it('recovers the provenance of an existing directory from its registration marker after the writer exits', async () => {
+  const { storageOf } = await import('../src/storage.js')
+  const { markBundle, nowOf, whatIsOne } = await import('../src/items.js')
+  const { prepareBundleRegistration } = await import('../src/provenance.js')
+  const f = await fixture()
+  const author = makeContext(f.library, { kind: 'agent', name: 'maker', grant: null }, session, f.home)
+  f.write('design/page', 'content')
+  const target = parseLibraryPath(f.root, 'design')!
+  const store = storageOf(f.root)
+  const at = await whatIsOne(store, target)
+  const ready = await prepareBundleRegistration(
+    author,
+    {
+      kind: 'register',
+      path: target,
+      now: nowOf(at.entry!, 'bundle'),
+      origin: { kind: 'generated', from: [], outside: [] },
+      note: null,
+      fingerprint: null,
+    },
+    [job],
+  )
+  await markBundle(store, target, undefined, ready.marker)
+  // The first writer never runs receipt.finish.
+  const result = await agentFace.inspect({ target }, f.ctx)
+  expect(result.provenance).toMatchObject({ kind: 'agent-generated', creationId: ready.marker, references: [job] })
+  expect(result.provenancePending).toBeUndefined()
+})

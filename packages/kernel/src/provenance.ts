@@ -159,8 +159,8 @@ export async function provenanceForPath(ctx: Context, path: LibraryPath, token?:
   return known.provenance
 }
 
-function publicVersion({id, at, token, fingerprint, provenance}: Version): ProvenanceVersion {
-  return {id, at, token, fingerprint, provenance}
+function publicVersion({ id, at, token, fingerprint, provenance }: Version): ProvenanceVersion {
+  return { id, at, token, fingerprint, provenance }
 }
 
 /** A creation id continues to name that version after another version is written or the file is moved. */
@@ -187,6 +187,12 @@ export async function provenanceHistoryForPath(ctx: Context, path: LibraryPath):
     id = v.previous
   }
   return history
+}
+
+export async function prepareBundleRegistration(ctx: Context, put: Extract<AcceptedPut, { kind: 'register' }>, supplied: readonly OriginRef[]) {
+  const facts = await versionsForPut(ctx, put, supplied)
+  const marker = facts[0]?.version?.id
+  return { marker, receipt: marker ? await prepare(ctx, { target: put.path, marker, facts }) : noop }
 }
 
 export async function preparePlacedProvenance(ctx: Context, put: Extract<AcceptedPut, { kind: 'place' }>, supplied: readonly OriginRef[]): Promise<Prepared> {
