@@ -86,7 +86,7 @@ const basisNote = (basis: Basis) => tr`，依据 ${basis.items.length} 个条目
 
 /** The origin a put said, in the records' words; a generated item's sources as basis rows, its own old content no basis of itself. */
 async function originOf(w: Writing, origin: Extract<AcceptedPut, { origin: unknown }>['origin'], self: ItemId | undefined): Promise<LedgerOrigin> {
-  if (origin.kind === 'imported') return { kind: 'brought', source: origin.source, by: origin.by }
+  if (origin.kind === 'imported') return { kind: 'brought', source: origin.source, by: origin.by, ...(origin.via === undefined ? {} : { via: origin.via }) }
   const basis = await basisOf(w, origin.from, origin.outside)
   // The kernel accepted the put only when every --from file was there; one gone since is a failure to record.
   if ('missing' in basis) throw new Error(tr`依据的文件已缺失，无法记录来源：${basis.missing}`)

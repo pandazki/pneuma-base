@@ -271,10 +271,11 @@ enum DeskSize: String, CaseIterable, Codable {
   var zone: CGFloat { self == .small ? 44 : self == .medium ? 50 : 54 }
 }
 
-/// Who did something, as the panel draws them: an agent's product icon, its letters, or the owner.
+/// Who did something, as the panel draws them: the owner, an agent (by its product when known), or a plugin.
 struct DeskMark {
   let name: String
   let owner: Bool
+  let agent: Bool
   let product: String?
 }
 
@@ -391,6 +392,9 @@ struct DeskLine: Identifiable {
   let id: String
   let mark: DeskMark
   let act: String?
+  /// How the owner brought the item (`FeedRow.via`), and the icon of its kind when a plugin presents it.
+  let via: String?
+  let kind: String?
   /// The item's name, or what the row is about, or its whole sentence.
   let title: String
   /// The item's path, when the row is about one.
@@ -989,16 +993,17 @@ final class DeskModel: ObservableObject {
     let sentence = row["text"] as? String ?? ""
     let title = row["title"] as? String ?? (row["path"] as? String).map { ($0 as NSString).lastPathComponent } ?? row["name"] as? String ?? sentence
     return DeskLine(
-      id: key, mark: mark(row["actor"], text: nil), act: row["act"] as? String, title: title, path: row["path"] as? String, sentence: sentence, at: Self.date(row["at"]),
+      id: key, mark: mark(row["actor"], text: nil), act: row["act"] as? String, via: row["via"] as? String, kind: row["icon"] as? String, title: title,
+      path: row["path"] as? String, sentence: sentence, at: Self.date(row["at"]),
       link: row["link"] as? [String: Any])
   }
 
   /// An actor as the page marks it: the owner, an agent by its product when its name names one, or a plugin by its name.
   private func mark(_ actor: Any?, text: String?) -> DeskMark {
-    guard let actor = actor as? [String: Any] else { return DeskMark(name: (actor as? String) ?? text ?? "", owner: false, product: nil) }
+    guard let actor = actor as? [String: Any] else { return DeskMark(name: (actor as? String) ?? text ?? "", owner: false, agent: false, product: nil) }
     let name = actor["name"] as? String ?? text ?? ""
-    if actor["kind"] as? String == "owner" { return DeskMark(name: name, owner: true, product: nil) }
-    return DeskMark(name: text ?? name, owner: false, product: product(of: name))
+    if actor["kind"] as? String == "owner" { return DeskMark(name: name, owner: true, agent: false, product: nil) }
+    return DeskMark(name: text ?? name, owner: false, agent: true, product: product(of: name))
   }
 
   /// The product a name goes by, matched whole, then by its first word, as the page matches it.
@@ -1211,7 +1216,7 @@ struct DeskView: View {
       controls.transition(.opacity)
     } else {
       HStack(spacing: -6) {
-        ForEach(agents, id: \.name) { Avatar(mark: $0, size: 24).overlay(Circle().stroke(.white.opacity(0.45), lineWidth: 1)) }
+        ForEach(agents, id: \.name) { Avatar(mark: $0, size: 24, grounded: true).overlay(Circle().stroke(.white.opacity(0.45), lineWidth: 1)) }
       }
       .transition(.opacity)
     }
@@ -1879,7 +1884,8 @@ private struct TileView: View {
         .frame(height: thumbnail)
         .overlay { picture }
         .clipShape(RoundedRectangle(cornerRadius: compact ? 11 : 14, style: .continuous))
-        .overlay(alignment: .bottomTrailing) { Avatar(mark: tile.mark, size: compact ? 18 : 22).padding(compact ? 4 : 6) }
+        // Whose it is where an agent's or a plugin's: the owner's own need no mark.
+        .overlay(alignment: .bottomTrailing) { if !tile.mark.owner { Avatar(mark: tile.mark, size: compact ? 18 : 22, grounded: true).padding(compact ? 4 : 6) } }
       Text(tile.name).font(.system(size: compact ? 11 : 12.5, weight: .semibold)).lineLimit(1)
       if !compact {
         Text([tile.origin, tile.at.map(ago)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
@@ -1926,8 +1932,12 @@ private struct LineView: View {
 
   var body: some View {
     HStack(spacing: 8) {
-      Avatar(mark: line.mark, size: 20)
-      Image(systemName: ACT_ICONS[line.act ?? ""] ?? "circle.fill").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
+      if line.mark.owner {
+        OwnerAct(symbol: ownerSymbol(line), size: 20)
+      } else {
+        Avatar(mark: line.mark, size: 20)
+        Image(systemName: ACT_ICONS[line.act ?? ""] ?? "circle.fill").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
+      }
       if let icon = model.icon(of: line) { SiteIcon(icon: icon, side: 15) }
       Text(line.title).font(.system(size: 12, weight: .medium)).lineLimit(1)
       Spacer(minLength: 4)
@@ -1939,38 +1949,69 @@ private struct LineView: View {
   }
 }
 
-/// A mark: the agent's product icon on white, the owner's word, or the first letters of a name.
+/// The mark of an agent or a plugin: an agent's product glyph, else a face, a plugin a puzzle piece, in one
+/// colour on nothing, as the pages draw them, so it never looks like the owner's buttons. `grounded`: on a
+/// light round ground, where it stands over a picture or over other marks.
 private struct Avatar: View {
   let mark: DeskMark
   let size: CGFloat
+  var grounded = false
 
   var body: some View {
-    // Flattened: on glass the system blends what is drawn toward the glass's own tone, and a mark over a
-    // white thumbnail would fade into it in the dark appearance.
-    picture.drawingGroup().help(mark.name)
+    glyph
+      .foregroundStyle(grounded ? Color.black.opacity(0.72) : Color.secondary)
+      .padding(size * (grounded ? 0.2 : 0.1))
+      .frame(width: size, height: size)
+      .background { if grounded { Circle().fill(.white) } }
+      // Flattened when grounded: on glass the system blends what is drawn toward the glass's own tone,
+      // and a mark over a white thumbnail would fade into it in the dark appearance.
+      .drawingGroup(opaque: false, colorMode: .nonLinear)
+      .help(mark.name)
   }
 
-  /// Each product's icon, read once: a mark is drawn again whenever the panel is.
-  @MainActor private static var icons: [String: NSImage] = [:]
+  /// Each glyph, read once: a mark is drawn again whenever the panel is.
+  @MainActor private static var images: [String: NSImage] = [:]
 
-  private static func icon(_ product: String) -> NSImage? {
-    if let icon = icons[product] { return icon }
-    guard let url = Bundle.main.url(forResource: product, withExtension: "svg", subdirectory: "agents"), let icon = NSImage(contentsOf: url) else { return nil }
-    icons[product] = icon
-    return icon
+  /// A glyph of the pages' icons (`agent` is the face of any other agent), drawn in the mark's colour.
+  private static func image(_ name: String) -> NSImage? {
+    if let image = images[name] { return image }
+    guard let url = Bundle.main.url(forResource: name, withExtension: "svg", subdirectory: "agents"), let image = NSImage(contentsOf: url) else { return nil }
+    image.isTemplate = true
+    images[name] = image
+    return image
   }
 
-  @ViewBuilder private var picture: some View {
-    if let product = mark.product, let icon = Self.icon(product) {
-      Image(nsImage: icon).resizable().scaledToFit().padding(size * 0.15)
-        .frame(width: size, height: size).background(Circle().fill(.white)).clipShape(Circle())
+  @ViewBuilder private var glyph: some View {
+    if let image = mark.product.flatMap(Self.image) ?? (mark.agent ? Self.image("agent") : nil) {
+      Image(nsImage: image).renderingMode(.template).resizable().scaledToFit()
     } else {
-      Text(mark.owner ? mark.name : String(mark.name.prefix(2)).uppercased())
-        .font(.system(size: size * (mark.owner && mark.name.count > 1 ? 0.36 : 0.45), weight: .semibold))
-        .foregroundStyle(.white)
-        .frame(width: size, height: size)
-        .background(Circle().fill(mark.owner ? Color.indigo : Color.teal))
+      Image(systemName: "puzzlepiece.extension").resizable().scaledToFit().fontWeight(.medium)
     }
+  }
+}
+
+/// The owner's mark on a line: a button, drawn with what they did, as the pages draw it.
+private struct OwnerAct: View {
+  let symbol: String
+  let size: CGFloat
+
+  var body: some View {
+    Image(systemName: symbol)
+      .font(.system(size: size * 0.48, weight: .medium))
+      .foregroundStyle(.secondary)
+      .frame(width: size, height: size)
+      .overlay(RoundedRectangle(cornerRadius: size * 0.3, style: .continuous).strokeBorder(.secondary.opacity(0.55), lineWidth: 1))
+  }
+}
+
+/// What the owner did in a line, as their button draws it: an import by how they brought it (an item of a
+/// kind a plugin presents, such as a link, by that kind), any other act by its icon, a line without one as a command.
+private func ownerSymbol(_ line: DeskLine) -> String {
+  guard line.act == "imported" else { return ACT_ICONS[line.act ?? "command"] ?? "terminal" }
+  switch line.via {
+  case "paste", "clipboard": return "document.on.clipboard"
+  case "upload": return "tray.and.arrow.up"
+  default: return line.kind.flatMap { KIND_SYMBOLS[$0] } ?? "tray.and.arrow.up"
   }
 }
 

@@ -109,7 +109,7 @@ describe('the storage door', () => {
       ['Language.swift', /Data\(contentsOf: \$0\)|createDirectory\(at: config\.home/],
       // The agents' icons in the app's bundle, which the desktop panel draws; the folder under the
       // system's temporary folder where it writes the clipboard's text or picture before it comes in.
-      ['DeskPanel.swift', /Bundle\.main\.url\(forResource: product|createDirectory\(at: folder, withIntermediateDirectories/],
+      ['DeskPanel.swift', /Bundle\.main\.url\(forResource: name, withExtension: "svg", subdirectory: "agents"\)|createDirectory\(at: folder, withIntermediateDirectories/],
       // A folder copied, outside the library: its first entries, for the desktop panel's card of it.
       ['DeskClip.swift', /enumerator\(at: folder,/],
       // The thumbnails' cache under $PNEUMA_BASE_HOME/app/cache; the library's files reach the system's thumbnail service by their fs.path.

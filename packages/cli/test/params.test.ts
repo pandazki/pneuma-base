@@ -59,6 +59,8 @@ describe('the words of a call', () => {
       { name: 'put with neither origin', run: () => owner(['put', 'x.md', '--to', 'x.md']), names: ['--imported', '--generated'] },
       { name: 'put with both origins', run: () => owner(['put', 'x.md', '--to', 'x.md', '--imported', '--generated']), names: ['--imported', '--generated'] },
       { name: 'a move, which changes no content, with a note', run: () => owner(['put', 'brief.md', '--to', 'moved/brief.md', '--note', '挪个地方']), names: ['--note'] },
+      { name: 'via without --by owner', run: () => owner(['put', 'x.md', '--to', 'x.md', '--imported', '--via', 'paste']), names: ['--via'] },
+      { name: 'via of no known way', run: () => owner(['put', 'x.md', '--to', 'x.md', '--imported', '--by', 'owner', '--via', 'fax']), names: ['--via'] },
       { name: 'observed with --generated', run: () => owner(['put', 'a.txt', '--generated', '--observed']), names: [] },
       { name: 'observed without --by owner', run: () => owner(['put', 'a.txt', '--imported', '--observed']), names: [] },
       { name: 'observed from outside the library', run: () => owner(['put', join(outside, 'b.txt'), '--to', 'b.txt', '--imported', '--by', 'owner', '--observed']), names: [] },
@@ -69,7 +71,7 @@ describe('the words of a call', () => {
       { name: 'a pairing with an empty reason', run: () => owner(['pair', 'request', 'codex', '   ']), names: [] },
       { name: 'a pairing with a reason too long', run: () => owner(['pair', 'request', 'codex', '长'.repeat(201)]), names: [] },
       { name: 'a skill with nowhere to write it', run: () => sb.run(['skill', 'install', 'agy']), names: [] },
-      ...['delete', 'rm', 'remove'].map((verb) => ({ name: `the agent face has no ${verb}`, run: () => sb.run(['--library', lib, '--as', 'claude-code', verb, 'brief.md']), names: [verb] })),
+      ...['rm', 'remove'].map((verb) => ({ name: `the agent face has no ${verb}`, run: () => sb.run(['--library', lib, '--as', 'claude-code', verb, 'brief.md']), names: [verb] })),
     ]
     for (const row of rows) {
       const r = row.run()

@@ -203,10 +203,15 @@ export type PluginNoteAnswer = PluginNote | { note: PluginNote | null; problems:
 /**
  * `P` is `string` in a request (as the caller wrote it) and `LibraryPath` once the kernel parsed it.
  * `imported`: taken in from outside the library (`put --imported`); `generated`: derived from other items (`put --generated`).
+ * `via`: how the owner brought it (`put --by owner --via`), as the Mac app says it.
  */
 export type Origin<P = LibraryPath> =
-  | { kind: 'imported'; source: string | null; by: string | null }
+  | { kind: 'imported'; source: string | null; by: string | null; via?: OwnerVia }
   | { kind: 'generated'; from: P[]; outside: string[] }
+
+/** How the owner brought an item: dropped or chosen (`upload`), a file pasted (`paste`), the clipboard's text or picture saved (`clipboard`). */
+export const OWNER_VIAS = ['upload', 'paste', 'clipboard'] as const
+export type OwnerVia = (typeof OWNER_VIAS)[number]
 
 /** `directory`: a directory outside the library, placed as one item (a bundle). */
 export type PlaceSource = { kind: 'file'; path: string } | { kind: 'directory'; path: string } | { kind: 'stdin'; content: Uint8Array }
@@ -990,7 +995,9 @@ export type FeedAct = (typeof FEED_ACTS)[number]
  * row's second line in place of `meta`; with no `path` the note is the row's line. `name`: in place of
  * `path`, what the row is about when that is no library path, said whole, such as what a request asks
  * for (启用插件 · 同步). `title`: the title of the item at `path` when a plugin presents it, drawn in
- * place of its file name. `text` stays the whole sentence: in the row's tooltip, in the text form and
+ * place of its file name. `place`: where that item is now, as a table row's, so the page can draw its
+ * thumbnail beside the row; `icon`: the icon of its kind, when a plugin presents it. `via`: how the
+ * owner brought the item, for the row of its import, so the page can draw the owner's act. `text` stays the whole sentence: in the row's tooltip, in the text form and
  * wherever the parts are not drawn.
  */
 export type FeedRow = {
@@ -1008,6 +1015,9 @@ export type FeedRow = {
   name?: string
   title?: string
   note?: string
+  place?: RowPlace
+  icon?: IconName
+  via?: OwnerVia
 }
 /**
  * Rows under a heading, such as a day or a scene; `link` opens what the heading names; `reopen`, the
