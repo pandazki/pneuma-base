@@ -6,7 +6,7 @@
 // carries the drag (shell.ts); in a browser the page previews images and text itself, and copies a path.
 import type { Action, Block, Link, RowPlace, TableRow } from '@pneuma-base/kernel'
 import { Cloud, File, FileArchive, FileAudio, FileCode, FileImage, FileSpreadsheet, FileText, FileVideo, Folder, Package, X } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type DragEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from './api'
 import { BlockView } from './blocks'
@@ -129,23 +129,118 @@ function TypeIcon({ place, icon }: { place: RowPlace; icon?: string | undefined 
   return <Icon className="tile-icon" strokeWidth={1.25} aria-hidden />
 }
 
+/** A picture of a library file for a tile: the system's thumbnail in the Mac app, asked once it is wanted; in a browser an image itself. */
+function usePicture(path: string | null, token: string | null, wanted: boolean): string | null {
+  const key = path === null ? '' : thumbKey(path, token)
+  const src = useSyncExternalStore(subscribe, () => (path === null ? null : (thumbs.get(key) ?? null)))
+  useEffect(() => {
+    if (IN_SHELL && wanted && path !== null) askThumbnail(path, token)
+  }, [wanted, path, token])
+  return IN_SHELL ? src : wanted && path !== null && IMAGE.test(path) ? api.fileUrl(path) : null
+}
+
+const flatBlocks = (blocks: readonly Block[]): Block[] => blocks.flatMap((b) => (b.kind === 'section' ? flatBlocks(b.blocks) : [b]))
+
+/** How many of a folder's entries its tile shows. */
+const INSIDE = 4
+/** A folder's first entries by name, files before folders, asked once a folder and state. */
+const insides = new Map<string, Promise<RowPlace[]>>()
+function insideOf(place: RowPlace): Promise<RowPlace[]> {
+  const key = thumbKey(place.path, place.token)
+  const known = insides.get(key)
+  if (known) return known
+  const found = api.view({ view: 'files', params: { dir: place.path } }).then(
+    (result) => {
+      const table = result.outcome === 'shown' ? flatBlocks(result.blocks).find((b): b is Extract<Block, { kind: 'table' }> => b.kind === 'table') : undefined
+      const places = (table?.rows ?? []).flatMap((row) => (row.place && !row.place.elsewhere ? [row.place] : []))
+      return [...places.filter((p) => p.kind === 'file'), ...places.filter((p) => p.kind !== 'file')].slice(0, INSIDE)
+    },
+    () => [],
+  )
+  insides.set(key, found)
+  return found
+}
+
+/** One of a folder's entries inside its tile: its picture, else the icon of its type. */
+function InsideCell({ place, wanted }: { place: RowPlace; wanted: boolean }) {
+  const src = usePicture(place.kind === 'file' || IN_SHELL ? place.path : null, place.token, wanted)
+  return <span className="inside-cell">{src ? <img src={src} alt="" draggable={false} decoding="async" /> : <TypeIcon place={place} />}</span>
+}
+
+/** A folder's tile: its first entries side by side, a look inside it; the folder's icon until they come, or when it is empty. */
+function InsideArt({ place, icon, visible }: { place: RowPlace; icon?: string | undefined; visible: boolean }) {
+  const folder = usePicture(IN_SHELL && place.kind !== 'bundle' ? place.path : null, place.token, visible)
+  const [inside, setInside] = useState<RowPlace[] | null>(null)
+  useEffect(() => {
+    if (!visible) return
+    let live = true
+    void insideOf(place).then((found) => live && setInside(found))
+    return () => {
+      live = false
+    }
+  }, [visible, place])
+  if (inside === null || inside.length === 0) return folder ? <img src={folder} alt="" draggable={false} decoding="async" /> : <TypeIcon place={place} icon={icon} />
+  return (
+    <span className="inside" data-count={inside.length}>
+      {inside.map((p) => (
+        <InsideCell key={p.path} place={p} wanted={visible} />
+      ))}
+    </span>
+  )
+}
+
+/** A presented item's tile by its card: its picture, else its icon large over a wash of its own colours. */
+function CardArt({ place, icon, visible }: { place: RowPlace; icon?: string | undefined; visible: boolean }) {
+  const picture = usePicture(place.card?.picture ?? null, place.token, visible)
+  const mark = usePicture(place.card?.picture === undefined ? (place.card?.icon ?? null) : null, place.token, visible)
+  const clear = useClearCorner(place.card?.icon ?? null, mark)
+  if (picture) return <img src={picture} alt="" draggable={false} decoding="async" />
+  if (mark)
+    return (
+      <span className="icon-wash" style={{ '--icon': `url("${mark}")` } as CSSProperties}>
+        <img src={mark} alt="" draggable={false} decoding="async" data-clear={clear || undefined} />
+      </span>
+    )
+  return <TypeIcon place={place} icon={icon} />
+}
+
+/** Whether an icon's top-left corner is see-through, by its path: such an icon sits on white, so a dark mark is not lost on a dark page. */
+const clearCorners = new Map<string, boolean>()
+function useClearCorner(path: string | null, src: string | null): boolean {
+  const [clear, setClear] = useState(path !== null && clearCorners.get(path) === true)
+  useEffect(() => {
+    if (path === null || src === null) return
+    const known = clearCorners.get(path)
+    if (known !== undefined) return setClear(known)
+    const image = new Image()
+    image.onload = () => {
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 8
+      const g = canvas.getContext('2d')
+      if (!g) return
+      g.drawImage(image, 0, 0, 8, 8)
+      const seeThrough = (g.getImageData(0, 0, 1, 1).data[3] ?? 255) < 128
+      clearCorners.set(path, seeThrough)
+      setClear(seeThrough)
+    }
+    image.src = src
+  }, [path, src])
+  return clear
+}
+
 /**
  * A tile's art: in the Mac app the system's thumbnail or the icon of its type, asked once the tile is
  * in view; in a browser an image itself, through the file route, and an icon by type for the rest. A
- * directory item shows its mark; a placeholder never has its content read.
+ * presented item shows its card's picture or icon, a folder or another directory item its first
+ * entries; a placeholder never has its content read.
  */
 function TileArt({ place, icon }: { place: RowPlace; icon?: string | undefined }) {
   const [ref, visible] = useVisible()
-  const key = thumbKey(place.path, place.token)
-  const src = useSyncExternalStore(subscribe, () => thumbs.get(key) ?? null)
-  useEffect(() => {
-    if (IN_SHELL && visible && place.kind !== 'bundle') askThumbnail(place.path, place.token)
-  }, [visible, place.kind, place.path, place.token])
-  const image = !IN_SHELL && visible && place.kind === 'file' && !place.elsewhere && IMAGE.test(place.path) ? api.fileUrl(place.path) : null
-  const shown = IN_SHELL ? src : image
+  const file = place.kind === 'file'
+  const own = usePicture(file && (IN_SHELL || !place.elsewhere) ? place.path : null, place.token, visible)
   return (
     <span ref={ref} className="tile-art" data-kind={place.kind}>
-      {shown ? <img src={shown} alt="" draggable={false} decoding="async" /> : <TypeIcon place={place} icon={icon} />}
+      {place.card ? <CardArt place={place} icon={icon} visible={visible} /> : file ? own ? <img src={own} alt="" draggable={false} decoding="async" /> : <TypeIcon place={place} icon={icon} /> : <InsideArt place={place} icon={icon} visible={visible} />}
     </span>
   )
 }

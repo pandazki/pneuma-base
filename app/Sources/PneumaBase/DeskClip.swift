@@ -390,6 +390,41 @@ private enum PageLook {
   }
 }
 
+/// A site's icon, large, over a wash of its own colours: a web page with no picture of its own.
+struct IconWash: View {
+  let icon: NSImage
+  let side: CGFloat
+
+  var body: some View {
+    Color.primary.opacity(0.05)
+      .overlay { Image(nsImage: icon).resizable().scaledToFill().blur(radius: side * 0.6).opacity(0.35) }
+      .overlay { SiteIcon(icon: icon, side: side).shadow(color: .black.opacity(0.25), radius: side * 0.15, y: side * 0.06) }
+  }
+}
+
+/// A site's icon at a size: on white when its own ground is clear, as a dark mark would be lost on the panel.
+struct SiteIcon: View {
+  let icon: NSImage
+  let side: CGFloat
+
+  var body: some View {
+    let clear = icon.clearCorner
+    Image(nsImage: icon).resizable().interpolation(.high).scaledToFit()
+      .padding(clear ? side * 0.14 : 0)
+      .frame(width: side, height: side)
+      .background(clear ? Color.white : Color.clear)
+      .clipShape(RoundedRectangle(cornerRadius: side * 0.22, style: .continuous))
+  }
+}
+
+extension NSImage {
+  /// Whether its top-left corner is see-through: an icon drawn on no ground of its own.
+  var clearCorner: Bool {
+    guard let image = cgImage(forProposedRect: nil, context: nil, hints: nil) else { return false }
+    return (NSBitmapImageRep(cgImage: image).colorAt(x: 0, y: 0)?.alphaComponent ?? 1) < 0.5
+  }
+}
+
 /// What was copied last, across the panel's foot until it is added: a card of what it is and what it
 /// becomes. A picture of it (a page's preview or its site's icon, a file's thumbnail, a folder's first
 /// entries, the text itself) fills what room there is; under it its icon, its name and its facts (text
@@ -452,17 +487,8 @@ struct ClipView: View {
   @ViewBuilder private var picture: some View {
     switch clip.content {
     case .web where meta.image == nil:
-      // A page with no picture of its own: its site's icon, large, over a wash of its colours.
       if let icon = meta.icon {
-        let side: CGFloat = DeskClipMeta.pixels(icon) >= 96 ? 64 : 40
-        Color.primary.opacity(0.05)
-          .overlay { Image(nsImage: icon).resizable().scaledToFill().blur(radius: 40).opacity(0.35) }
-          .overlay {
-            Image(nsImage: icon).resizable().interpolation(.high).scaledToFit().frame(width: side, height: side)
-              .clipShape(RoundedRectangle(cornerRadius: side * 0.22, style: .continuous))
-              .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
-          }
-          .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        IconWash(icon: icon, side: DeskClipMeta.pixels(icon) >= 96 ? 64 : 40).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
       }
     case .web, .picture:
       if let image = meta.image {
@@ -550,8 +576,10 @@ struct ClipView: View {
   private var tile: some View {
     ZStack {
       RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.07))
-      if let icon = meta.icon {
-        Image(nsImage: icon).resizable().interpolation(.high).scaledToFit().padding(clip.content.word == "web" ? 6 : 2)
+      if let icon = meta.icon, clip.content.word == "web" {
+        SiteIcon(icon: icon, side: 34)
+      } else if let icon = meta.icon {
+        Image(nsImage: icon).resizable().interpolation(.high).scaledToFit().padding(2)
       } else if case .unread(let type?, _) = clip.content {
         Image(nsImage: NSWorkspace.shared.icon(for: type)).resizable().scaledToFit().padding(2)
       } else {

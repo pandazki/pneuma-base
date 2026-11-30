@@ -5,7 +5,7 @@ import { isFailure, sizeText, type Action, type Block, type Cell, type ItemCard,
 import { posix } from 'node:path'
 import { recordAt } from './bundle.js'
 import { folderLevel, insideTarget, LISTED } from './look.js'
-import { SNAPSHOTS, SUMMARY, summaryStale, type LinkRecord } from './model.js'
+import { PAGE, SNAPSHOTS, SUMMARY, summaryStale, type LinkRecord } from './model.js'
 import { kindTitle } from './targets.js'
 import { tr } from './tr.js'
 
@@ -73,7 +73,7 @@ function reachCell(r: LinkRecord, probed: Probed | undefined): Cell {
   return { ...last, tag }
 }
 
-/** The record as fields: the target, what it is, when it was last reached, what the last look saw, and the summary's state. */
+/** The record as fields: the target, what it is (and the site a web page names), when it was last reached, what the last look saw, and the summary's state. */
 function fields(ctx: PluginContext, r: LinkRecord, probed: Probed | undefined): Block {
   const summary: Cell =
     r.summary === null
@@ -86,6 +86,7 @@ function fields(ctx: PluginContext, r: LinkRecord, probed: Probed | undefined): 
     fields: [
       { label: tr`目标`, value: targetCell(r) },
       { label: tr`类型`, value: { text: kindTitle(ctx, r.kind) } },
+      ...(r.seen.site === undefined ? [] : [{ label: tr`网站`, value: { text: r.seen.site } }]),
       { label: tr`最近一次访问成功`, value: reachCell(r, probed) },
       { label: tr`状态`, value: r.seen.state === null ? { text: '—', muted: true } : { text: seenText(r) } },
       { label: tr`状态更新于`, value: { text: r.seen.at, at: r.seen.at } },
@@ -168,8 +169,12 @@ export async function itemView(ctx: PluginContext, input: string, sub: string, f
   if (record.kind === 'folder' && file !== '') return filePage(path, record, file)
   const live = ctx.tools.regionOf(path) === 'content'
   const snapshots = await snapshotsBlock(ctx, path, PAGE_SNAPSHOTS)
+  const { picture } = await pageFiles(ctx, path)
   const blocks: Block[] = [
     ...(live ? [{ kind: 'actions' as const, head: true as const, actions: [lookAgain(path)] }] : []),
+    // The page as it presents itself: its preview picture and its description.
+    ...(picture === undefined ? [] : [{ kind: 'preview' as const, path: picture }]),
+    ...(record.seen.about === undefined ? [] : [{ kind: 'text' as const, tone: 'neutral' as const, text: record.seen.about }]),
     fields(ctx, record, await probedOf(ctx, path)),
     await summaryBlock(ctx, path),
     ...(snapshots === null ? [] : [snapshots]),
@@ -188,7 +193,18 @@ export async function linkCard(path: LibraryPath, ctx: PluginContext): Promise<I
   const snapshot = level === null || isFailure(level) ? undefined : level.entries.find((e) => e.kind === 'file')
   const shows = at?.kind === 'file' ? summary : ((snapshot?.place as LibraryPath | undefined) ?? null)
   const opens = record.kind === 'folder' || /^https?:\/\//i.test(record.target) ? record.target : null
-  return { title: record.title, shows, opens }
+  const page = await pageFiles(ctx, path)
+  return { title: record.title, shows, opens, ...page, ...(record.seen.about === undefined ? {} : { about: record.seen.about }) }
+}
+
+/** The web page's own preview picture and icon the link holds. */
+async function pageFiles(ctx: PluginContext, path: LibraryPath): Promise<{ picture?: LibraryPath; icon?: LibraryPath }> {
+  const level = await ctx.tools.storage.overview(posix.join(path, PAGE), { limit: 10 })
+  const files = isFailure(level) ? [] : level.entries.filter((e) => e.kind === 'file').map((e) => e.place as LibraryPath)
+  const named = (name: string) => files.find((f) => posix.basename(f).startsWith(`${name}.`))
+  const picture = named('picture')
+  const icon = named('icon')
+  return { ...(picture === undefined ? {} : { picture }), ...(icon === undefined ? {} : { icon }) }
 }
 
 /** The link's part of the item panel: its record, its summary, its first snapshots, and where its own page is. */

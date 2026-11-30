@@ -786,9 +786,11 @@ export type PresentedKind = {
 /**
  * A presented item as one small card: `title` names it; `shows`, a file inside it, is drawn in its place;
  * `opens`, the place outside the library it points at (an http or https address, or a folder of this
- * machine), is what its default application opens instead of the item.
+ * machine), is what its default application opens instead of the item. `picture` and `icon`, image
+ * files inside it, stand for it where it is drawn small (a tile's picture, a row's icon); `about` says
+ * in a sentence or two what it is.
  */
-export type ItemCard = { title: string; shows: LibraryPath | null; opens: string | null }
+export type ItemCard = { title: string; shows: LibraryPath | null; opens: string | null; picture?: LibraryPath; icon?: LibraryPath; about?: string }
 
 // ---- the viewer face: read-only, sends no event ----
 // A view is a page the management UI shows: typed blocks, rendered without knowing which plugin
@@ -981,7 +983,8 @@ export type FeedAct = (typeof FEED_ACTS)[number]
  * icon and the item as its name, its folder grey beside it, and the note, when there is one, as the
  * row's second line in place of `meta`; with no `path` the note is the row's line. `name`: in place of
  * `path`, what the row is about when that is no library path, said whole, such as what a request asks
- * for (启用插件 · 同步). `text` stays the whole sentence: in the row's tooltip, in the text form and
+ * for (启用插件 · 同步). `title`: the title of the item at `path` when a plugin presents it, drawn in
+ * place of its file name. `text` stays the whole sentence: in the row's tooltip, in the text form and
  * wherever the parts are not drawn.
  */
 export type FeedRow = {
@@ -997,6 +1000,7 @@ export type FeedRow = {
   act?: FeedAct
   path?: LibraryPath
   name?: string
+  title?: string
   note?: string
 }
 /**

@@ -66,7 +66,7 @@ async function link(said: SayRequest, ctx: PluginContext): Promise<SayAnswer> {
     if (given === null) return refused(tr`缺少链接的目标：${usage.link()}`)
     const look = await lookAt(ctx, given)
     const made: LinkRecord = { format: 1, kind: given.kind, target: given.target, title: look.title ?? titleFallback(given), seen: look.seen, summary: null }
-    const put = await putLink(ctx, path, made, {}, tr`添加链接`, false)
+    const put = await putLink(ctx, path, made, look.page === undefined ? {} : { page: look.page }, tr`添加链接`, false)
     return written(path, put, [tr`已添加链接 ${path}：${made.title}（${kindTitle(ctx, made.kind)}，${made.target}）。`, seenLine(made.seen), nextSteps(path)].join('\n'))
   }
   const again = await recheck(ctx, path, record, given)

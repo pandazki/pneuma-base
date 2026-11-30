@@ -15,9 +15,17 @@ const WEB_BYTES = 2_000_000
 /** How many entries of a folder's first level its state counts by name, size and time; the rest only by number. */
 const FOLDER_ENTRIES = 200
 
+/** How long a web look waits for the page's preview picture and its icon, and how large each may be. */
+const PAGE_FILE_WAIT_MS = 8_000
+const PICTURE_BYTES = 5_000_000
+const ICON_BYTES = 512_000
+
 /** A link's target: what is looked at, and whose look: `web`, `folder`, or another plugin's (`<plugin>.<name>`). */
 export type Target = { kind: string; target: string }
-export type Look = { seen: Seen; title: string | null }
+/** A file a web page names for itself, fetched: its bytes and the extension its media type takes. */
+export type PageFile = { data: Uint8Array; ext: string }
+/** `page`: a web page's own preview picture and icon, when it names them and they could be fetched. */
+export type Look = { seen: Seen; title: string | null; page?: { picture?: PageFile; icon?: PageFile } }
 
 /**
  * What a target the caller wrote names: an http or https address, or a folder on this machine
@@ -81,13 +89,71 @@ const decoded = (s: string) =>
     return ENTITIES[e.toLowerCase()] ?? m
   })
 
+const clean = (text: string | undefined) => {
+  const out = text === undefined ? '' : decoded(text).replace(/\s+/g, ' ').trim()
+  return out === '' ? null : out
+}
+
+/** The tags of one name in a page's head, each as its attributes by lower-case name. */
+function tagsOf(html: string, name: 'meta' | 'link'): Record<string, string>[] {
+  const head = html.slice(0, (/<\/head>/i.exec(html)?.index ?? html.length) + 7)
+  return [...head.matchAll(new RegExp(`<${name}\\s[^>]*>`, 'gi'))].map((m) => Object.fromEntries([...m[0].matchAll(/([a-z:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)].map((a) => [a[1]!.toLowerCase(), a[2] ?? a[3] ?? ''])))
+}
+
+/** A `<meta>` tag's content, by its property or its name. */
+const metaOf = (metas: Record<string, string>[], key: string) => clean(metas.find((m) => (m.property ?? m.name)?.toLowerCase() === key)?.content)
+
 /** A page's title: its og:title, else its <title>; null when it has neither. */
 function titleOf(html: string): string | null {
-  const og = /<meta[^>]+property=["']og:title["'][^>]*>/i.exec(html)?.[0]
-  const content = og === undefined ? undefined : /content=["']([^"']*)["']/i.exec(og)?.[1]
-  const title = content ?? /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1]
-  const clean = title === undefined ? '' : decoded(title).replace(/\s+/g, ' ').trim()
-  return clean === '' ? null : clean
+  return metaOf(tagsOf(html, 'meta'), 'og:title') ?? clean(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1])
+}
+
+/**
+ * What a page says of itself besides its title: a description, its site's name, the address of its
+ * preview picture (og:image, else twitter:image), and of its icon: the one for a home screen, else the
+ * largest it names, else the site's /favicon.ico.
+ */
+function pageOf(html: string, base: string): { about: string | null; site: string | null; picture: string | null; icon: string } {
+  const metas = tagsOf(html, 'meta')
+  const links = tagsOf(html, 'link')
+  const address = (href: string | null | undefined) => {
+    if (href === null || href === undefined) return null
+    try {
+      const url = new URL(decoded(href.trim()), base)
+      return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null
+    } catch {
+      return null
+    }
+  }
+  const rel = (l: Record<string, string>) => (l.rel ?? '').toLowerCase().split(/\s+/)
+  const side = (l: Record<string, string>) => Math.max(0, ...(l.sizes ?? '').split(/\s+/).map((s) => parseInt(s, 10) || 0))
+  const touch = links.find((l) => rel(l).includes('apple-touch-icon') || rel(l).includes('apple-touch-icon-precomposed'))
+  const icons = links.filter((l) => rel(l).includes('icon')).sort((a, b) => side(b) - side(a))
+  return {
+    about: metaOf(metas, 'og:description') ?? metaOf(metas, 'description') ?? metaOf(metas, 'twitter:description'),
+    site: metaOf(metas, 'og:site_name'),
+    picture: address(metaOf(metas, 'og:image') ?? metaOf(metas, 'og:image:url') ?? metaOf(metas, 'twitter:image')),
+    icon: address(touch?.href) ?? address(icons[0]?.href) ?? new URL('/favicon.ico', base).href,
+  }
+}
+
+const IMAGE_EXTS: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/svg+xml': 'svg', 'image/x-icon': 'ico', 'image/vnd.microsoft.icon': 'ico', 'image/avif': 'avif' }
+
+/** A picture a page names, fetched; none when it is not an image of a kind pages draw, or is larger than `limit`. */
+async function pageFile(url: string | null, limit: number): Promise<PageFile | undefined> {
+  if (url === null) return undefined
+  try {
+    const res = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(PAGE_FILE_WAIT_MS), headers: { 'user-agent': `PneumaBase/${PNEUMA_BASE_VERSION}`, accept: 'image/*' } })
+    const ext = IMAGE_EXTS[res.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() ?? '']
+    if (!res.ok || ext === undefined || Number(res.headers.get('content-length') ?? 0) > limit) {
+      await res.body?.cancel().catch(() => undefined)
+      return undefined
+    }
+    const data = await bodyOf(res, limit + 1)
+    return data.byteLength === 0 || data.byteLength > limit ? undefined : { data, ext }
+  } catch {
+    return undefined
+  }
 }
 
 /** The text a page shows: its markup, scripts and styles left out, its spaces made one. What changes on every request (scripts, tokens in markup) does not count. */
@@ -117,7 +183,15 @@ export async function lookWeb(url: string): Promise<Look> {
   const etag = res.headers.get('etag')
   const modified = res.headers.get('last-modified')
   const state = etag ? `etag:${etag}` : modified ? `modified:${modified}` : `text:${sha256(html === null ? body : textOf(html))}`
-  return { seen: { at: instant(Date.now()), state, ...base }, title: html === null ? null : titleOf(html) }
+  if (html === null) return { seen: { at: instant(Date.now()), state, ...base }, title: null }
+  const page = pageOf(html, res.url || url)
+  const [picture, icon] = await Promise.all([pageFile(page.picture, PICTURE_BYTES), pageFile(page.icon, ICON_BYTES)])
+  const said = { ...(page.about === null ? {} : { about: page.about }), ...(page.site === null ? {} : { site: page.site }) }
+  return {
+    seen: { at: instant(Date.now()), state, ...base, ...said },
+    title: titleOf(html),
+    page: { ...(picture === undefined ? {} : { picture }), ...(icon === undefined ? {} : { icon }) },
+  }
 }
 
 /**

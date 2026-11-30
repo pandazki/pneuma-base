@@ -261,6 +261,10 @@ struct DeskCard {
   let title: String
   let shows: String?
   let opens: String?
+  /// Image files inside it that stand for it where it is drawn small, and what it is in a sentence or two.
+  let picture: String?
+  let icon: String?
+  let about: String?
 }
 
 struct DeskTile: Identifiable {
@@ -276,10 +280,12 @@ struct DeskTile: Identifiable {
   let icon: String?
   let card: DeskCard?
   var name: String { card?.title ?? (path as NSString).lastPathComponent }
-  /// The picture a card shows, its thumbnail.
+  /// The picture a card shows, its thumbnail: its own picture, else what it shows when that is an image.
   var picture: String? {
-    card?.shows.flatMap { UTType(filenameExtension: ($0 as NSString).pathExtension)?.conforms(to: .image) == true ? $0 : nil }
+    card?.picture ?? card?.shows.flatMap { UTType(filenameExtension: ($0 as NSString).pathExtension)?.conforms(to: .image) == true ? $0 : nil }
   }
+  /// A directory item no plugin presents and no site: a look inside stands for it.
+  var folder: Bool { bundle && card == nil }
 }
 
 /// What a tile opened in the panel shows: drawn by the panel itself when it can be, else by Quick Look.
@@ -352,6 +358,8 @@ struct DeskLine: Identifiable {
   let act: String?
   /// The item's name, or what the row is about, or its whole sentence.
   let title: String
+  /// The item's path, when the row is about one.
+  let path: String?
   let sentence: String
   let at: Date?
   let link: [String: Any]?
@@ -368,6 +376,10 @@ final class DeskModel: ObservableObject {
   @Published private(set) var tilesEmpty = ""
   @Published private(set) var linesEmpty = ""
   @Published private(set) var images: [String: NSImage] = [:]
+  /// A card's icon, by tile: its picture when it has none, and beside its name.
+  @Published private(set) var icons: [String: NSImage] = [:]
+  /// A folder tile's newest entries, as their thumbnails.
+  @Published private(set) var insides: [String: [NSImage]] = [:]
   /// Files over the panel or being added through it: while there are, they fill it.
   @Published private(set) var incoming: DeskIncoming?
   /// What was copied last, while it is shown, and what is learnt of it.
@@ -418,6 +430,8 @@ final class DeskModel: ObservableObject {
     tiles = []
     lines = []
     images = [:]
+    icons = [:]
+    insides = [:]
     files = [:]
     products = []
   }
@@ -455,25 +469,59 @@ final class DeskModel: ObservableObject {
   }
 
   /// The tiles' files on this machine, and their thumbnails: a site's from its index.html when it has one,
-  /// a card's from its picture; a card without one has its kind's icon.
+  /// a card's from its picture, else its icon; a card without either has its kind's symbol. A folder's
+  /// own thumbnail is the system's folder; its newest entries are looked at too.
   private func look() async {
     guard let resolve, let library = library?() else { return }
-    let sites = tiles.filter { $0.bundle && $0.card == nil }.map { "\($0.path)/index.html" }
-    let found = Dictionary(await resolve(tiles.map(\.path) + sites + tiles.compactMap(\.picture)).map { ($0.place, $0) }) { a, _ in a }
+    let sites = tiles.filter(\.folder).map { "\($0.path)/index.html" }
+    let found = Dictionary(await resolve(tiles.map(\.path) + sites + tiles.compactMap(\.picture) + tiles.compactMap(\.card?.icon)).map { ($0.place, $0) }) { a, _ in a }
     files = Dictionary(uniqueKeysWithValues: tiles.compactMap { t in found[t.path].map { (t.path, $0.url) } })
     let jobs = tiles.compactMap { t -> Thumbnails.Job? in
       let pictured = t.card != nil ? t.picture.flatMap { found[$0] } : (t.bundle ? found["\(t.path)/index.html"] : nil) ?? found[t.path]
       guard images[key(t)] == nil, let file = pictured else { return nil }
       return Thumbnails.Job(path: key(t), token: t.token, file: file)
     }
-    guard !jobs.isEmpty else { return }
-    _ = await thumbnails.make(jobs, library: realPath(library), px: 480) { [weak self] job, src in
-      guard let comma = src.firstIndex(of: ","), let data = Data(base64Encoded: String(src[src.index(after: comma)...])), let image = NSImage(data: data) else { return }
-      self?.images[job.path] = image
+    let iconJobs = tiles.compactMap { t -> Thumbnails.Job? in
+      guard icons[key(t)] == nil, let file = t.card?.icon.flatMap({ found[$0] }) else { return nil }
+      return Thumbnails.Job(path: key(t), token: t.token, file: file)
+    }
+    let root = realPath(library)
+    _ = await thumbnails.make(jobs, library: root, px: 480) { [weak self] job, src in self?.images[job.path] = Self.image(src) }
+    _ = await thumbnails.make(iconJobs, library: root, px: 256) { [weak self] job, src in self?.icons[job.path] = Self.image(src) }
+    for tile in tiles where tile.folder && found["\(tile.path)/index.html"] == nil && insides[key(tile)] == nil {
+      await lookInside(tile, root: root)
     }
   }
 
+  /// How many of a folder tile's entries it shows.
+  private static let insideCount = 4
+
+  /// A folder tile's newest entries, files before folders, as the files page lists them; their thumbnails by the system.
+  private func lookInside(_ tile: DeskTile, root: String) async {
+    guard let address, let resolve, let page = await get(address, "/api/view", ["view": "files", "dir": tile.path, "sort": "-modified"]) else { return }
+    let rows = Self.flat(page["blocks"] as? [[String: Any]] ?? []).first { $0["kind"] as? String == "table" }?["rows"] as? [[String: Any]] ?? []
+    let places = rows.compactMap { $0["place"] as? [String: Any] }.compactMap { p -> (path: String, file: Bool)? in
+      (p["path"] as? String).map { ($0, p["kind"] as? String == "file") }
+    }
+    let chosen = (places.filter(\.file) + places.filter { !$0.file }).prefix(Self.insideCount).map(\.path)
+    let found = Dictionary(await resolve(Array(chosen)).map { ($0.place, $0) }) { a, _ in a }
+    let jobs = chosen.enumerated().compactMap { i, path in found[path].map { Thumbnails.Job(path: "\(i)", token: $0.token, file: $0) } }
+    var made: [Int: NSImage] = [:]
+    _ = await thumbnails.make(jobs, library: root, px: 240) { job, src in made[Int(job.path) ?? 0] = Self.image(src) }
+    insides[key(tile)] = made.keys.sorted().compactMap { made[$0] }
+  }
+
+  private static func image(_ src: String) -> NSImage? {
+    guard let comma = src.firstIndex(of: ","), let data = Data(base64Encoded: String(src[src.index(after: comma)...])) else { return nil }
+    return NSImage(data: data)
+  }
+
   func key(_ tile: DeskTile) -> String { "\(tile.path)\u{0}\(tile.token ?? "")" }
+
+  /// The icon of the item a line is about, when it is a tile's with one.
+  func icon(of line: DeskLine) -> NSImage? {
+    tiles.first { $0.path == line.path }.flatMap { icons[key($0)] }
+  }
 
   // MARK: A tile open in the panel
 
@@ -847,7 +895,9 @@ final class DeskModel: ObservableObject {
     guard let place = row["place"] as? [String: Any], let path = place["path"] as? String else { return nil }
     let cells = row["cells"] as? [String: [String: Any]] ?? [:]
     let card = (place["card"] as? [String: Any]).flatMap { c in
-      (c["title"] as? String).map { DeskCard(title: $0, shows: c["shows"] as? String, opens: c["opens"] as? String) }
+      (c["title"] as? String).map {
+        DeskCard(title: $0, shows: c["shows"] as? String, opens: c["opens"] as? String, picture: c["picture"] as? String, icon: c["icon"] as? String, about: c["about"] as? String)
+      }
     }
     return DeskTile(
       id: row["key"] as? String ?? path, path: path, bundle: place["kind"] as? String == "bundle", token: place["token"] as? String,
@@ -858,8 +908,10 @@ final class DeskModel: ObservableObject {
   private func line(_ row: [String: Any]) -> DeskLine? {
     guard let key = row["key"] as? String else { return nil }
     let sentence = row["text"] as? String ?? ""
-    let title = (row["path"] as? String).map { ($0 as NSString).lastPathComponent } ?? row["name"] as? String ?? sentence
-    return DeskLine(id: key, mark: mark(row["actor"], text: nil), act: row["act"] as? String, title: title, sentence: sentence, at: Self.date(row["at"]), link: row["link"] as? [String: Any])
+    let title = row["title"] as? String ?? (row["path"] as? String).map { ($0 as NSString).lastPathComponent } ?? row["name"] as? String ?? sentence
+    return DeskLine(
+      id: key, mark: mark(row["actor"], text: nil), act: row["act"] as? String, title: title, path: row["path"] as? String, sentence: sentence, at: Self.date(row["at"]),
+      link: row["link"] as? [String: Any])
   }
 
   /// An actor as the page marks it: the owner, an agent by its product when its name names one, or a plugin by its name.
@@ -1281,16 +1333,38 @@ private struct OpenedView: View {
         })
     case .preview(let url): QuickLookView(url: url).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     case .card(let card):
+      // What the item says of itself: its picture, its icon and title, where it points, and its description.
+      let key = model.key(tile)
       paper(
-        VStack(spacing: 10) {
-          Image(systemName: kindSymbol(tile)).font(.system(size: 30)).foregroundStyle(.secondary)
-          Text(card.title).font(.system(size: 14, weight: .semibold)).multilineTextAlignment(.center)
-          if let opens = card.opens {
-            Text(opens).font(.system(size: 11)).foregroundStyle(.secondary).multilineTextAlignment(.center).lineLimit(3).truncationMode(.middle).textSelection(.enabled)
+        VStack(alignment: .leading, spacing: 14) {
+          if let image = model.images[key] {
+            Color.clear.aspectRatio(1.91, contentMode: .fit)
+              .overlay { Image(nsImage: image).resizable().scaledToFill() }
+              .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+          } else if let icon = model.icons[key] {
+            IconWash(icon: icon, side: 72).aspectRatio(1.91, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
           }
+          HStack(spacing: 12) {
+            if let icon = model.icons[key] {
+              SiteIcon(icon: icon, side: 40)
+            } else {
+              Image(systemName: kindSymbol(tile)).font(.system(size: 18)).foregroundStyle(.secondary)
+                .frame(width: 40, height: 40).background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+            VStack(alignment: .leading, spacing: 3) {
+              Text(card.title).font(.system(size: 14, weight: .semibold)).lineLimit(3)
+              if let opens = card.opens {
+                Text(opens).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+              }
+            }
+          }
+          if let about = card.about {
+            Text(about).font(.system(size: 12.5)).foregroundStyle(.secondary).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+          }
+          Spacer(minLength: 0)
         }
-        .padding(20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity))
+        .padding(18)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading))
     case .missing: Text(L("无法在面板中显示此条目")).font(.system(size: 12)).foregroundStyle(.secondary)
     }
   }
@@ -1488,8 +1562,13 @@ private struct TileView: View {
   }
 
   @ViewBuilder private var picture: some View {
-    if let image = model.images[model.key(tile)] {
+    let key = model.key(tile)
+    if let inside = model.insides[key], !inside.isEmpty {
+      InsideGrid(images: inside)
+    } else if let image = model.images[key] {
       Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
+    } else if let icon = model.icons[key] {
+      IconWash(icon: icon, side: thumbnail * 0.42)
     } else {
       Image(systemName: kindSymbol(tile)).font(.system(size: 26)).foregroundStyle(.secondary)
     }
@@ -1505,6 +1584,7 @@ private struct LineView: View {
     HStack(spacing: 8) {
       Avatar(mark: line.mark, size: 20)
       Image(systemName: ACT_ICONS[line.act ?? ""] ?? "circle.fill").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
+      if let icon = model.icon(of: line) { SiteIcon(icon: icon, side: 15) }
       Text(line.title).font(.system(size: 12, weight: .medium)).lineLimit(1)
       Spacer(minLength: 4)
       if let at = line.at { Text(ago(at)).font(.system(size: 10.5)).foregroundStyle(.secondary).lineLimit(1).fixedSize() }
@@ -1547,6 +1627,31 @@ private struct Avatar: View {
         .frame(width: size, height: size)
         .background(Circle().fill(mark.owner ? Color.indigo : Color.teal))
     }
+  }
+}
+
+/// A folder's newest entries side by side, a look inside it: one fills it, two share it, three are one
+/// beside two, four are two by two.
+struct InsideGrid: View {
+  let images: [NSImage]
+
+  var body: some View {
+    Group {
+      switch images.count {
+      case 1: cell(0)
+      case 2: HStack(spacing: 3) { cell(0); cell(1) }
+      case 3: HStack(spacing: 3) { cell(0); VStack(spacing: 3) { cell(1); cell(2) } }
+      default: VStack(spacing: 3) { HStack(spacing: 3) { cell(0); cell(1) }; HStack(spacing: 3) { cell(2); cell(3) } }
+      }
+    }
+    .padding(4)
+    .background(Color.primary.opacity(0.06))
+  }
+
+  private func cell(_ i: Int) -> some View {
+    Color.primary.opacity(0.04)
+      .overlay(alignment: .top) { Image(nsImage: images[i]).resizable().scaledToFill() }
+      .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
   }
 }
 

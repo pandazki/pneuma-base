@@ -150,7 +150,7 @@ function Line({ row, folder, dense }: { row: FeedRow; folder: string | null; den
   const act = row.act ? ACTS[row.act] : null
   if (!act) return <>{row.text}</>
   const Icon = act.icon
-  const item = row.path !== undefined ? split(row.path) : row.name !== undefined ? { folder: '', name: row.name } : null
+  const item = row.path !== undefined ? { ...split(row.path), ...(row.title === undefined ? {} : { name: row.title }) } : row.name !== undefined ? { folder: '', name: row.name } : null
   const grey = noteInPlace(row, dense) ? row.note : folder
   return (
     <>

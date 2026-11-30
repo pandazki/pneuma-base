@@ -1,7 +1,7 @@
 // The ledger's pages that tell what happened, each a feed of facts read from the log a page at a
 // time: the home page's part (since the owner last looked, and what needs looking at), the activity
 // page, the scenes and one scene.
-import { actWords, FIRST_WORDS, pageAt, pagingOf, PAGE_ROWS, PLUGIN_ACTS, shortDir, type Action, type Block, type Cell, type FeedGroup, type FeedRow, type Grant, type Instant, type LibraryPath, type Stat, type ViewAnswer } from '@pneuma-base/kernel'
+import { actWords, FIRST_WORDS, pageAt, pagingOf, PAGE_ROWS, PLUGIN_ACTS, shortDir, type Action, type Block, type Cell, type FeedGroup, type FeedRow, type Grant, type Instant, type LibraryPath, type PluginTools, type Stat, type ViewAnswer } from '@pneuma-base/kernel'
 import type { Conversation } from './conversation.js'
 import { isAct, type Fact, type FactActor, type SceneId } from './facts.js'
 import { archived, type SceneRow } from './model.js'
@@ -163,6 +163,22 @@ const sceneTitle = (lookup: Lookup, id: SceneId) => {
 
 /** Checking, as the owner does it from the home page: since this look, nothing is news. */
 const SEEN_ALL: Action = { label: tr`全部标为已读`, tone: 'default', confirm: null, inputs: [], call: { face: 'agent', verb: 'check', request: { since: 'last', includeArchived: false } } }
+
+/** Gives each feed row about an item a plugin presents that item's title, as its card says it, asked once a path. */
+export async function titled(answer: ViewAnswer, presented: PluginTools['presented']): Promise<ViewAnswer> {
+  const rowsOf = (g: FeedGroup): FeedRow[] => [...g.rows, ...(g.groups ?? []).flatMap(rowsOf)]
+  const feedRows = (blocks: readonly Block[]): FeedRow[] => blocks.flatMap((b) => (b.kind === 'feed' ? b.groups.flatMap(rowsOf) : b.kind === 'section' ? feedRows(b.blocks) : []))
+  const titles = new Map<LibraryPath, Promise<string | undefined>>()
+  await Promise.all(
+    feedRows(answer.blocks).map(async (row) => {
+      if (row.path === undefined) return
+      if (!titles.has(row.path)) titles.set(row.path, presented(row.path).then((shown) => shown?.card?.title))
+      const title = await titles.get(row.path)
+      if (title !== undefined) row.title = title
+    }),
+  )
+  return answer
+}
 
 /**
  * The ledger's part of the home page: what others did since `me` last looked, by scene, with 全部标为已读,

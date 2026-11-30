@@ -3,13 +3,15 @@
 // there, and the folder is put over the link, so every plugin hears it. A change that only replaces
 // the record and adds files loses nothing but the record, which this plugin keeps as a fact first and
 // then holds; one that replaces a summary or a snapshot needs a plugin that keeps replaced content (the
-// ledger's history copies). `node:fs` here touches only the temporary folder.
+// ledger's history copies). A web page's own files (`page/`) are fetched again with every look, so
+// replacing them loses nothing either. `node:fs` here touches only the temporary folder.
 import { createHash } from 'node:crypto'
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, posix } from 'node:path'
 import { isFailure, type LibraryPath, type PluginContext, type PutResult } from '@pneuma-base/kernel'
-import { parseRecord, RECORD, recordText, type LinkRecord } from './model.js'
+import type { Look } from './look.js'
+import { PAGE, parseRecord, RECORD, recordText, type LinkRecord } from './model.js'
 import { tr } from './tr.js'
 
 /** The record of the link at `path`; null when there is no link there. */
@@ -43,8 +45,8 @@ const keyOf = (ctx: PluginContext, path: LibraryPath) => `${ctx.library.root}\0$
 /** Whether the put over `path` is this plugin's change that only replaces the record, already kept. */
 export const keptAlready = (ctx: PluginContext, path: LibraryPath) => changing.has(keyOf(ctx, path))
 
-/** A change to a link's files in the temporary folder that holds them: write a file, copy one in. */
-export type Change = { write?: { name: string; text: string }[]; copy?: { name: string; from: string }[] }
+/** A change to a link's files in the temporary folder that holds them: write a file, copy one in; `page`, the web page's own files a look fetched, each in place of the one there. */
+export type Change = { write?: { name: string; text: string }[]; copy?: { name: string; from: string }[]; page?: Look['page'] }
 
 /**
  * Puts the link at `path` with `record` and the change: a new link when nothing is there, else the one
@@ -66,6 +68,12 @@ export async function putLink(ctx: PluginContext, path: LibraryPath, record: Lin
     for (const c of change.copy ?? []) {
       await mkdir(dirname(join(out, c.name)), { recursive: true })
       await copyFile(c.from, join(out, c.name))
+    }
+    // Each of the page's files the look fetched takes the place of the one there; one it could not fetch stays.
+    for (const [name, file] of Object.entries(change.page ?? {})) {
+      for (const old of names.filter((n) => n.startsWith(`${PAGE}/${name}.`))) await rm(join(out, old), { force: true })
+      await mkdir(join(out, PAGE), { recursive: true })
+      await writeFile(join(out, PAGE, `${name}.${file.ext}`), file.data)
     }
     const key = keyOf(ctx, path)
     if (old !== null && !replaces) {

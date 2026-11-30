@@ -72,6 +72,8 @@ export default {
   // recheck.ts
   "{0} 的目标暂时无法访问（{1}），记录未改变。": "The target of {0} cannot be reached now ({1}). The record is unchanged.",
   "{0} 的目标未变化（{1}）。": "The target of {0} has not changed ({1}).",
+  "补充网页的预览图和图标": "Add the page's preview picture and icon",
+  "{0} 的目标未变化，已补充网页的预览图和图标。": "The target of {0} has not changed. The page's preview picture and icon were added.",
   "{0} 的目标已改为 {1}。": "The target of {0} is now {1}.",
   "{0} 的目标已变化，已记录。": "The target of {0} changed. The change is recorded.",
   "摘要基于之前的状态，可能已过期。读过目标后重新写入：say summary {0} \"<Markdown>\"": "The summary was written against an earlier state and may be out of date. Read the target and write it again: say summary {0} \"<Markdown>\"",
@@ -100,6 +102,7 @@ export default {
   "可能已过期": "May be out of date",
   "摘要写入之后，目标有变化": "The target changed after the summary was written",
   "类型": "Kind",
+  "网站": "Site",
   "最近一次访问成功": "Last reached",
   "状态": "Status",
   "状态更新于": "Status since",

@@ -1,12 +1,15 @@
 // What a link is in the library: an item whose content stays where it is, a web page or a folder on
 // this machine. One directory item named `<名称>.link`, holding the record `link.json` that the plugin
-// writes, the summary an agent writes (`summary.md`) and the snapshots it picks (`snapshots/`).
+// writes, a web page's own preview picture and icon as it names them (`page/`, fetched with each look),
+// the summary an agent writes (`summary.md`) and the snapshots it picks (`snapshots/`).
 import type { Instant, LibraryPath } from '@pneuma-base/kernel'
 
 export const SUFFIX = '.link'
 export const RECORD = 'link.json'
 export const SUMMARY = 'summary.md'
 export const SNAPSHOTS = 'snapshots'
+/** A web page's own files: `picture.<ext>` and `icon.<ext>`. */
+export const PAGE = 'page'
 
 
 /**
@@ -18,10 +21,12 @@ export type Seen = {
   at: Instant
   state: string | null
   problem?: string
-  /** A web page: the status, the address after redirects, the media type. */
+  /** A web page: the status, the address after redirects, the media type; its description of itself and its site's name, when it gives them. */
   status?: number
   url?: string
   type?: string
+  about?: string
+  site?: string
   /** A folder: how many entries its first level holds. */
   entries?: number
   /** What another plugin's look saw, for people. */

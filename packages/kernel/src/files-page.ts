@@ -7,11 +7,12 @@ import { keepsRecords, openDirectories, placeIn, probeWords } from './places.js'
 import type { Shown } from './plugin-views.js'
 import { shown } from './plugin-views.js'
 import { storageOf } from './storage.js'
-import { presentedAt, presentedLink } from './presented.js'
+import { pluginContext } from './pipeline.js'
+import { presentedAt, presentedLink, presenterOf } from './presented.js'
 import { BUNDLE_MARKER, enclosingBundle, whatIsOne } from './items.js'
 import { asOneItem, elsewhereText, field, folderLink, IMAGE, itemLink, kernelAction, ignoreAction, modified, nameOf, placeActions, placeholderOf, sizeText } from './view-parts.js'
 import type { ViewerCall } from './viewer.js'
-import { isDescribed, isFailure, pageAt, pageOfList, pagingOf, type Action, type Block, type Cell, type Context, type Crumb, type Description, type LibraryPath, type Link, type Paging, type PresentedKind, type RowPlace, type SortKey, type TableRow } from '@pneuma-base/sdk'
+import { isDescribed, isFailure, pageAt, pageOfList, pagingOf, type Action, type Block, type Cell, type Context, type Crumb, type Description, type ItemCard, type LibraryPath, type Link, type Paging, type PresentedKind, type RowPlace, type SortKey, type TableRow } from '@pneuma-base/sdk'
 import { tr } from './tr.js'
 
 /**
@@ -108,8 +109,8 @@ export async function levelPage(root: string, dir: string, params: Record<string
   return { listed: shownEntries.map((entry) => ({ entry, kind: kindOf(entry) })), paging }
 }
 
-/** A listed entry as the place a row stands for; null for what is no file or directory. */
-export function rowPlace({ entry, kind }: Listed, open: boolean, presented: PresentedKind | null = null): RowPlace | null {
+/** A listed entry as the place a row stands for, with the card of the plugin that presents it; null for what is no file or directory. */
+export function rowPlace({ entry, kind }: Listed, open: boolean, presented: PresentedKind | null = null, card: ItemCard | null = null): RowPlace | null {
   if (kind === 'other') return null
   const placeKind = kind === 'folder' ? (open ? 'open' : 'closed') : kind
   const path = entry.place as LibraryPath
@@ -119,7 +120,20 @@ export function rowPlace({ entry, kind }: Listed, open: boolean, presented: Pres
     token: entry.token ?? null,
     ...(placeholderOf(entry) === null ? {} : { elsewhere: true as const }),
     ...(kind === 'bundle' && presented !== null ? { opens: presentedLink(presented, path) } : {}),
+    ...(card === null ? {} : { card }),
   }
+}
+
+/** The cards of the presented items listed, each asked of the plugin that presents it, with its own context. */
+async function cardsOf(ctx: Context, listed: readonly Listed[]): Promise<Map<string, ItemCard>> {
+  const asked = await Promise.all(
+    listed.map(async ({ entry, kind }) => {
+      const at = kind === 'bundle' ? presenterOf(ctx.library, entry.place) : null
+      const card = at?.kind.card === undefined ? null : await at.kind.card(entry.place as LibraryPath, pluginContext(ctx, at.plugin.name)).catch(() => null)
+      return card === null ? [] : [[entry.place, card] as const]
+    }),
+  )
+  return new Map(asked.flat())
 }
 
 /** The folders from the root of a view's listing to `dir`, each with the link that shows it; `root` names the first. */
@@ -182,13 +196,14 @@ export async function filesPage(params: Record<string, string>, { ctx }: ViewerC
   const closed = folders.filter((place) => !open.has(place)) as LibraryPath[]
   const [probes, answers] = await Promise.all([Promise.all(closed.map((place) => store.probe(place))), closedAnswers(ctx, closed)])
   const looked = new Map(closed.map((place, i) => [place, probes[i]]))
+  const cards = await cardsOf(ctx, level.listed)
   const tableRows: TableRow[] = []
   for (const listed of level.listed) {
     const { entry, kind } = listed
     const name = nameOf(entry.place)
     const path = entry.place as LibraryPath
     const presented = kind === 'bundle' ? presentedAt(ctx.library, path) : null
-    const place = rowPlace(listed, open.has(path), presented)
+    const place = rowPlace(listed, open.has(path), presented, cards.get(path) ?? null)
     const at = place === null ? {} : { place }
     if (kind === 'folder' && open.has(path)) {
       tableRows.push({ key: path, cells: { name: { text: `${name}/`, mono: true, icon: 'folder', link: folderLink(path) }, size: { text: '' }, modified: modified(entry.modified) }, link: folderLink(path), actions: [], ...at })
