@@ -467,6 +467,9 @@ final class DeskModel: ObservableObject {
   private var files: [String: URL] = [:]
   /// The agent products and the names they go by, from the server's state.
   private var products: [(product: String, names: [String])] = []
+  /// The owner's picture as this machine's pages show it (设置 › 名称和头像), by its version; nil for the outline.
+  @Published var ownerPicture: NSImage?
+  private var ownerVersion: String?
   private var loading = false
   private var again = false
   /// Where the pointer holds the panel while it is moved, from its bottom-left corner.
@@ -509,8 +512,17 @@ final class DeskModel: ObservableObject {
   private func load() async {
     guard let address else { return }
     name = library?()?.lastPathComponent ?? ""
-    if products.isEmpty, let state = await get(address, "/api/state"), let marks = state["agentMarks"] as? [[String: Any]] {
-      products = marks.compactMap { m in (m["product"] as? String).map { ($0, (m["names"] as? [String]) ?? []) } }
+    if let state = await get(address, "/api/state") {
+      if products.isEmpty, let marks = state["agentMarks"] as? [[String: Any]] {
+        products = marks.compactMap { m in (m["product"] as? String).map { ($0, (m["names"] as? [String]) ?? []) } }
+      }
+      let version = (state["owner"] as? [String: Any])?["avatar"] as? String
+      if version != ownerVersion {
+        ownerVersion = version
+        var picture: NSImage?
+        if let version { picture = await fetch(address, "/api/owner-avatar", ["v": version]).flatMap(NSImage.init(data:)) }
+        ownerPicture = picture
+      }
     }
     guard let page = await get(address, "/api/view", ["view": "desk"]), page["outcome"] as? String == "shown" else { return }
     let blocks = Self.flat(page["blocks"] as? [[String: Any]] ?? [])
@@ -1932,12 +1944,8 @@ private struct LineView: View {
 
   var body: some View {
     HStack(spacing: 8) {
-      if line.mark.owner {
-        OwnerAct(symbol: ownerSymbol(line), size: 20)
-      } else {
-        Avatar(mark: line.mark, size: 20)
-        Image(systemName: ACT_ICONS[line.act ?? ""] ?? "circle.fill").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
-      }
+      Avatar(mark: line.mark, size: 20, picture: line.mark.owner ? model.ownerPicture : nil)
+      Image(systemName: line.mark.owner ? ownerSymbol(line) : ACT_ICONS[line.act ?? ""] ?? "circle.fill").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
       if let icon = model.icon(of: line) { SiteIcon(icon: icon, side: 15) }
       Text(line.title).font(.system(size: 12, weight: .medium)).lineLimit(1)
       Spacer(minLength: 4)
@@ -1949,24 +1957,36 @@ private struct LineView: View {
   }
 }
 
-/// The mark of an agent or a plugin: an agent's product glyph, else a face, a plugin a puzzle piece, in one
-/// colour on nothing, as the pages draw them, so it never looks like the owner's buttons. `grounded`: on a
-/// light round ground, where it stands over a picture or over other marks.
+/// Who did something, as the pages draw them: the owner their picture, else a person's outline on a grey
+/// disc; an agent its product's glyph, else a face, each drawn to look as large as the others; a plugin a
+/// puzzle piece; all in one colour on nothing. `grounded`: on a light round ground, where it stands over
+/// a picture or over other marks.
 private struct Avatar: View {
   let mark: DeskMark
   let size: CGFloat
+  var picture: NSImage? = nil
   var grounded = false
 
   var body: some View {
-    glyph
-      .foregroundStyle(grounded ? Color.black.opacity(0.72) : Color.secondary)
-      .padding(size * (grounded ? 0.2 : 0.1))
-      .frame(width: size, height: size)
-      .background { if grounded { Circle().fill(.white) } }
-      // Flattened when grounded: on glass the system blends what is drawn toward the glass's own tone,
-      // and a mark over a white thumbnail would fade into it in the dark appearance.
-      .drawingGroup(opaque: false, colorMode: .nonLinear)
-      .help(mark.name)
+    // Flattened: on glass the system blends what is drawn toward the glass's own tone, and a mark over a
+    // white thumbnail would fade into it in the dark appearance.
+    face.frame(width: size, height: size).drawingGroup(opaque: false, colorMode: .nonLinear).help(mark.name)
+  }
+
+  @ViewBuilder private var face: some View {
+    if mark.owner {
+      if let picture {
+        Image(nsImage: picture).resizable().scaledToFill().clipShape(Circle()).overlay(Circle().strokeBorder(.secondary.opacity(0.35), lineWidth: 0.5))
+      } else {
+        Image(systemName: "person").font(.system(size: size * 0.5, weight: .medium)).foregroundStyle(.secondary)
+          .frame(width: size, height: size).background(Circle().fill(.secondary.opacity(0.18)))
+      }
+    } else {
+      glyph
+        .foregroundStyle(grounded ? Color.black.opacity(0.72) : Color.secondary)
+        .padding(grounded ? size * 0.16 : 0)
+        .background { if grounded { Circle().fill(.white) } }
+    }
   }
 
   /// Each glyph, read once: a mark is drawn again whenever the panel is.
@@ -1985,27 +2005,13 @@ private struct Avatar: View {
     if let image = mark.product.flatMap(Self.image) ?? (mark.agent ? Self.image("agent") : nil) {
       Image(nsImage: image).renderingMode(.template).resizable().scaledToFit()
     } else {
-      Image(systemName: "puzzlepiece.extension").resizable().scaledToFit().fontWeight(.medium)
+      Image(systemName: "puzzlepiece.extension").resizable().scaledToFit().fontWeight(.medium).padding(size * 0.08)
     }
   }
 }
 
-/// The owner's mark on a line: a button, drawn with what they did, as the pages draw it.
-private struct OwnerAct: View {
-  let symbol: String
-  let size: CGFloat
-
-  var body: some View {
-    Image(systemName: symbol)
-      .font(.system(size: size * 0.48, weight: .medium))
-      .foregroundStyle(.secondary)
-      .frame(width: size, height: size)
-      .overlay(RoundedRectangle(cornerRadius: size * 0.3, style: .continuous).strokeBorder(.secondary.opacity(0.55), lineWidth: 1))
-  }
-}
-
-/// What the owner did in a line, as their button draws it: an import by how they brought it (an item of a
-/// kind a plugin presents, such as a link, by that kind), any other act by its icon, a line without one as a command.
+/// The icon of what the owner did in a line: an import by how they brought it (an item of a kind a plugin
+/// presents, such as a link, by that kind), any other act by its icon, a line without one as a command.
 private func ownerSymbol(_ line: DeskLine) -> String {
   guard line.act == "imported" else { return ACT_ICONS[line.act ?? "command"] ?? "terminal" }
   switch line.via {

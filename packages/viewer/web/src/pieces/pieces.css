@@ -4,9 +4,8 @@
  */
 
 /*
- * ---- the mark of who did something: the owner a button drawn with what they did, else their picture or
- * a person's outline on a grey disc; an agent its product's glyph, else a face, a plugin a puzzle
- * piece, in one colour on nothing, so they never look like buttons ----
+ * ---- the mark of who did something: the owner their picture or a person's outline on a grey disc; an
+ * agent its product's glyph, else a face, a plugin a puzzle piece, in one colour on nothing ----
  */
 
 .actor {
@@ -69,33 +68,10 @@
     transition: none;
   }
 }
-.actor[data-kind='owner'] {
-  border-radius: 5px;
-  background: var(--surface);
-  box-shadow:
-    inset 0 0 0 1px var(--line-strong),
-    0 1px 0 var(--line);
-}
-.actor[data-kind='owner'][data-size='24'] {
-  border-radius: 7px;
-}
-.actor[data-kind='owner'] > svg {
-  width: 11px;
-  height: 11px;
-  stroke-width: 1.75;
-}
-.actor[data-kind='owner'][data-size='24'] > svg {
-  width: 13px;
-  height: 13px;
-}
-/* A product's glyph, or the face of any other agent, a little inside its square, so a solid one weighs no more than the owner's button; a plugin's puzzle piece as thin as the rest. */
-.actor[data-kind='agent'] > svg {
-  width: 80%;
-  height: 80%;
-}
-.actor[data-kind='agent'] > svg:not([fill]) {
-  width: 88%;
-  height: 88%;
+/* An agent's glyph fills its square: each was given room in its own drawing to look as large as the rest. A plugin's puzzle piece sits a little inside. */
+.actor[data-kind='plugin'] > svg {
+  width: 84%;
+  height: 84%;
 }
 .actor-named {
   display: inline-flex;
@@ -324,6 +300,16 @@
   width: 14px;
   height: 14px;
   color: var(--ink-3);
+}
+/* A kind's icon by name, in a span so it carries the act's word. */
+span.feed-act {
+  display: grid;
+  place-items: center;
+}
+span.feed-act > svg {
+  width: 100%;
+  height: 100%;
+  stroke-width: 1.75;
 }
 .feed-name {
   min-width: 0;
