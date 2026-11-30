@@ -153,7 +153,8 @@ final class MainWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDe
     window.collectionBehavior = [.fullScreenPrimary]
     window.delegate = self
     window.center()
-    window.setFrameAutosaveName("PneumaBaseMain")
+    // With hooks the window keeps no frame: a check run beside the owner's app shares its defaults.
+    if Config.hooksName == nil { window.setFrameAutosaveName("PneumaBaseMain") }
     self.window = window
     return window
   }
