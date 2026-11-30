@@ -191,8 +191,9 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL, served: 
     case 'GET /api/outside':
       return sendOutsideFile(req, res, served, url.searchParams)
     case 'GET /api/rev':
-      // Pairings are machine state, not the library's: the home page hears of one, and of the owner's decision, through the same stamp.
-      return sendJson(res, { status: 200, json: { rev: `${await changes(served)}-${await addedStamp(join(served.home, 'pairings'))}-${served.localRevision?.() ?? 0}` } })
+      // Pairings and the owner's name and picture are machine state, not the library's: the pages hear of a pairing, the
+      // owner's decision on it, and a new name or picture through the same stamp.
+      return sendJson(res, { status: 200, json: { rev: `${await changes(served)}-${await addedStamp(join(served.home, 'pairings'))}-${await addedStamp(join(served.home, 'owner'))}-${served.localRevision?.() ?? 0}` } })
     case 'POST /api/init':
       return sendJson(res, await init(served, await readJson(req)))
     default:

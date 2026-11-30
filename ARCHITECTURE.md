@@ -376,6 +376,7 @@ interface AgentFace {
 
 - 十八条要一个资料库：`grant create`、`grant revoke`、`plugin enable`、`plugin disable`、`plugin backfill`、`skill install`、`archive purge`、`delete`、`agent connect`、`request list`、`request approve`、`request decline`、`pair list`、`pair allow`、`pair decline`、`ignore list`、`ignore add`、`ignore remove`。`skill install` 的资料库由它的授权名经本机的授权副本定出。
 - 十四条只动这台机器，有没有资料库都能跑：`plugin install`、`plugin uninstall`、`plugin list`、`secret set`、`secret list`、`secret remove`、`agent detect`、`agent list`、`agent disconnect`、`launcher install`、`storage list`、`storage install`、`storage remove`、`storage update`。没有资料库时上下文的 `library` 是 null，没有插件可告诉，不发事件；带着资料库（比如从界面）时照常发事件。
+- `profile set`、`profile reset` 也只动这台机器，另标了 `personal`：名称和头像是这台机器前的人的，不是哪个资料库的事，所以带着资料库也照没有资料库时那样跑，不发事件，任何资料库里都不留它们的参数和答复。
 - `archive purge`、`delete` 是破坏性的；`skill install`、`plugin backfill`、`plugin list`、`ignore list` 谁都能跑；其余只给所有者。
 - `init <地址> [--bare] [--provider <存储提供者>]` 不在命令表里：它在资料库存在之前跑，由命令行直接调内核（第 11 节）。
 
@@ -1052,7 +1053,7 @@ Mac 应用放在桌面上的面板取的那一页（`desk.ts`）。面板最下�
 
 只给所有者（`viewer.ts` 的 `settingsPage`），是设置：一组一组的行，没有表头。每节一个短标题，说明在标题旁的 ⓘ 里。按钮的表单都由内核命令的参数表生成。授权在 Agent 页。
 
-- 「名称和头像」（`profile-commands.ts` 的 `profileSection`）：一个 `profile` 块，是这台机器的页面上所有者的样子，在原处改（`profile.tsx`）。两行，和别的设置行一样左边是名字和灰字、右边是控件：「头像」一行是 40 点的头像（没设时是灰色圆底上的线条人像），设了时角上一个小 ×（「移除头像」，`profile reset --avatar`），旁边是「上传」或「更换」按钮：Mac 应用里直接打开系统的面板，只能选图片（PNG、JPEG、GIF 或 WebP，最大 5 MB；矢量图可能带脚本，不收），选了就是 `profile set --avatar`；浏览器给不出本机的路径，按钮打开这条命令的表单。「名称」一行是一个输入框，空着时灰字「我」：离开或按 Return 时保存（`profile set --name`），清空是恢复默认（`profile reset --name`），Esc 放弃改动；答复是右下角的通知。名称和头像记在 `$PNEUMA_BASE_HOME/owner/`，只在这台机器上，不随资料库走；给 agent 读的文字照旧写「所有者」。页面的状态（`/api/state`）带 `owner`：名称和头像的版本，头像从 `/api/owner-avatar` 取；页面上所有者的记号画头像，说所有者的格和提示写名称（第 9 节「执行者的记号」）。
+- 「名称和头像」（`profile-commands.ts` 的 `profileSection`）：一个 `profile` 块，是这台机器的页面上所有者的样子，在原处改（`profile.tsx`）。两行，和别的设置行一样左边是名字和灰字、右边是控件：「头像」一行是 40 点的头像（没设时是灰色圆底上的线条人像），设了时角上一个小 ×（「移除头像」，`profile reset --avatar`），旁边是「上传」或「更换」按钮：Mac 应用里直接打开系统的面板，只能选图片（PNG、JPEG、GIF 或 WebP，最大 5 MB；矢量图可能带脚本，不收），选了就是 `profile set --avatar`；浏览器给不出本机的路径，按钮打开这条命令的表单。「名称」一行是一个输入框，空着时灰字「我」：离开或按 Return 时保存（`profile set --name`），清空是恢复默认（`profile reset --name`），Esc 放弃改动；输入法选字时按的 Return 和 Esc 归输入法，不保存也不放弃；最多 40 个字符，按码位数，和命令一样；答复是右下角的通知。名称和头像记在 `$PNEUMA_BASE_HOME/owner/`，只在这台机器上，不随资料库走：这两条命令不发事件，资料库的记录里没有它们（「命令表」）。`profile.json` 读不出或不是 JSON 时当作没设名称；换头像时先写好新的，再删掉旧的，超过 5 MB 的按文件大小拒绝，不读内容。给 agent 读的文字照旧写「所有者」。页面的状态（`/api/state`）带 `owner`：名称和头像的版本，头像从 `/api/owner-avatar` 取；页面上所有者的记号画头像，说所有者的格和提示写名称（第 9 节「执行者的记号」）。
 
 - 「插件」：这个 pneuma-base 认识的和资料库里启用了的每个插件一行，次序不随开关变。行是它第一页的图标（没有页的是 `package`）、给人看的名字（`title`，没有用 `name`；有自己的页的，名字就是去那页的链接）、一行短话（`summary`，没有用认知段的标题），名字旁的 ⓘ 是 `about` 加「命令行中的名称：x。」；行尾一个开关，开着是这个资料库启用了：拨它就是 `plugin disable`（插件的 `onRemove` 拒绝时，提示里给「仍然停用」），关着拨它就是 `plugin enable`。自带的不写版本，它就是应用的版本；安装到这台机器上的在短话后面写版本。「补录启用前已登记的条目」（已启用、有 `catchUp` 的）和「卸载」（未启用、安装到这台机器上的）只在用得上时有，在行的「···」里。资料库里启用了、这个 pneuma-base 不认识的标警示。节头的图标是「从目录安装插件」。
 - 「密钥」：已启用插件声明的每个密钥一行，名字下面写哪个插件，它做什么用在 ⓘ 里。设置过的是常态，不画，「更换」「删除」在行的「···」里；未设置的标「未设置」（可选的「未设置（可选）」），带「设置」。值经 `Call` 的 `stdin` 交给命令，不进事件。
@@ -1175,7 +1176,7 @@ Mac 应用放在桌面上的面板取的那一页（`desk.ts`）。面板最下�
 - `GET /plugin-kit/frame.js`、`/plugin-kit/frame.css`：开发包，同样带 CORS。
 - 其余路径是构建出的网页：`/` 是 `index.html`，不缓存；还没构建时答 503，说怎么构建。
 
-`/api/rev` 的摘要由两部分拼成。一部分是内核的 `changeStamp`（`places.ts`）：每个插件的事实现在到哪、展开的目录的令牌、存储报来的展开的目录那一层里的文件最近一次改动；最后这一样，服务在内存里为每个资料库留一个游标，每次轮询从它问一次（第 5 节「上下文里的工具」）。另一部分是本机 `$PNEUMA_BASE_HOME/pairings/` 这个文件夹自己的修改时刻：配对的文件只加不改，加一个就动它，所以新的配对和所有者的决定都让首页重取；只看一次，不随配对变多而变贵。摘要从不走资料库的文件夹：没人看过的目录里、一个条目里面的改动，以及存储说不出变化时在原处改了的文件，不改摘要，等页因为别的原因重取时才显示出来。
+`/api/rev` 的摘要由两部分拼成。一部分是内核的 `changeStamp`（`places.ts`）：每个插件的事实现在到哪、展开的目录的令牌、存储报来的展开的目录那一层里的文件最近一次改动；最后这一样，服务在内存里为每个资料库留一个游标，每次轮询从它问一次（第 5 节「上下文里的工具」）。另一部分是本机 `$PNEUMA_BASE_HOME/pairings/` 和 `owner/` 这两个文件夹自己的修改时刻：配对的文件只加不改，加一个就动它，所以新的配对和所有者的决定都让首页重取；所有者的名称和头像每次都先写到一个新名字再改名换上，也动它，所以在一页上改了，别的页和桌面面板都重取；各只看一次，不随文件变多而变贵。摘要从不走资料库的文件夹：没人看过的目录里、一个条目里面的改动，以及存储说不出变化时在原处改了的文件，不改摘要，等页因为别的原因重取时才显示出来。
 
 #### 服务不持有资料库的状态
 

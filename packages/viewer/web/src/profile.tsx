@@ -12,6 +12,8 @@ import { IN_SHELL, pickInShell } from './shell'
 import { tr } from './tr'
 
 const NAME_MAX = 40
+// Counted in code points, as the command counts it; an input's maxLength counts UTF-16 units.
+const clip = (name: string) => Array.from(name).slice(0, NAME_MAX).join('')
 
 export function ProfileView({ block }: { block: Extract<Block, { kind: 'profile' }> }) {
   const { onAction } = useEnv()
@@ -67,12 +69,14 @@ export function ProfileView({ block }: { block: Extract<Block, { kind: 'profile'
           className="field profile-name"
           value={draft}
           placeholder={tr`我`}
-          maxLength={NAME_MAX}
           spellCheck={false}
           autoComplete="off"
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => setDraft((e.nativeEvent as InputEvent).isComposing ? e.target.value : clip(e.target.value))}
+          onCompositionEnd={(e) => setDraft(clip(e.currentTarget.value))}
           onBlur={keep}
           onKeyDown={(e) => {
+            // The key that confirms an input method's candidate is not the field's; WebKit sends it after the composition ends, as key code 229.
+            if (e.nativeEvent.isComposing || e.keyCode === 229) return
             if (e.key === 'Enter') e.currentTarget.blur()
             if (e.key !== 'Escape') return
             dropped.current = true

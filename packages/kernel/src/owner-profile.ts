@@ -14,23 +14,29 @@ const PICTURES: Readonly<Record<string, string>> = { '.png': 'image/png', '.jpg'
 const AVATAR_BYTES = 5 * 1024 * 1024
 export const OWNER_NAME_MAX = 40
 
+/** A name's characters as people count them, code points, so a character beyond U+FFFF is never cut in two. */
+export const characters = (text: string): string[] => Array.from(text)
+
 const folder = (home: string) => join(home, 'owner')
 const profileFile = (home: string) => join(folder(home), 'profile.json')
 
+/** The newest picture: a replaced one is only removed once its successor is in place. */
 async function avatarOf(home: string): Promise<OwnerProfile['avatar']> {
   const names = await readdir(folder(home)).catch(() => [] as string[])
+  let newest: { avatar: NonNullable<OwnerProfile['avatar']>; at: number } | null = null
   for (const name of names) {
     const type = PICTURES[extname(name).toLowerCase()]
     if (!name.startsWith('avatar.') || type === undefined) continue
     const s = await stat(join(folder(home), name)).catch(() => null)
-    if (s?.isFile()) return { file: join(folder(home), name), type, version: `${Math.round(s.mtimeMs)}-${s.size}` }
+    if (s?.isFile() && (newest === null || s.mtimeMs > newest.at)) newest = { avatar: { file: join(folder(home), name), type, version: `${Math.round(s.mtimeMs)}-${s.size}` }, at: s.mtimeMs }
   }
-  return null
+  return newest?.avatar ?? null
 }
 
+/** The owner as this machine's pages show them; a profile that cannot be read or parsed is the default, so no page fails on it. */
 export async function ownerProfile(home: string): Promise<OwnerProfile> {
-  const data: unknown = await readFile(profileFile(home), 'utf8').then(JSON.parse, () => null)
-  const name = typeof data === 'object' && data !== null && 'name' in data && typeof data.name === 'string' && data.name.trim() !== '' ? data.name.trim().slice(0, OWNER_NAME_MAX) : null
+  const data: unknown = await readFile(profileFile(home), 'utf8').then(JSON.parse).catch(() => null)
+  const name = typeof data === 'object' && data !== null && 'name' in data && typeof data.name === 'string' && data.name.trim() !== '' ? characters(data.name.trim()).slice(0, OWNER_NAME_MAX).join('') : null
   return { name, avatar: await avatarOf(home) }
 }
 
@@ -45,10 +51,18 @@ export async function setOwnerAvatar(home: string, picture: string | null): Prom
   const dir = folder(home)
   const ext = picture === null ? null : extname(picture).toLowerCase()
   if (ext !== null && PICTURES[ext] === undefined) throw new Error(tr`头像须为 PNG、JPEG、GIF 或 WebP 图片。`)
-  const bytes = picture === null ? null : await readFile(picture)
-  if (bytes !== null && bytes.length > AVATAR_BYTES) throw new Error(tr`头像不能超过 5 MB。`)
+  const bytes = picture === null ? null : await pictureBytes(picture)
   await alone(join(dir, 'profile.lock'), async () => {
-    for (const name of await readdir(dir).catch(() => [] as string[])) if (name.startsWith('avatar.') && name !== `avatar${ext}`) await rm(join(dir, name), { force: true })
+    // The new picture first: a write that fails leaves the old one.
     if (bytes !== null) await writeAtomic(join(dir, `avatar${ext}`), bytes, dir)
+    for (const name of await readdir(dir).catch(() => [] as string[])) if (name.startsWith('avatar.') && name !== `avatar${ext}`) await rm(join(dir, name), { force: true })
   })
+}
+
+/** A picture's bytes, read only once its size is known to be within the limit. */
+async function pictureBytes(picture: string): Promise<Buffer> {
+  const s = await stat(picture)
+  if (!s.isFile()) throw new Error(tr`头像须为 PNG、JPEG、GIF 或 WebP 图片。`)
+  if (s.size > AVATAR_BYTES) throw new Error(tr`头像不能超过 5 MB。`)
+  return readFile(picture)
 }

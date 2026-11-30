@@ -1,10 +1,10 @@
 // How this machine's pages show the owner: a name and a picture, kept under $PNEUMA_BASE_HOME/owner/,
 // set and reset only by the owner; the settings page shows them.
-import { writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ownerProfile } from '@pneuma-base/kernel'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { sandbox, tempDir, type Sandbox } from './helpers.js'
+import { factsOf, sandbox, tempDir, type Sandbox } from './helpers.js'
 
 let sb: Sandbox
 let lib: string
@@ -31,6 +31,16 @@ describe('the owner’s name and picture', () => {
     expect(await ownerProfile(home())).toEqual({ name: '熊猫', avatar: null })
     expect(sb.run(['--library', lib, 'profile', 'reset']).code).toBe(0)
     expect(await ownerProfile(home())).toEqual({ name: null, avatar: null })
+  })
+
+  it('leave nothing in the library they were set from: no record, no row on the activity page', () => {
+    expect(sb.run(['--library', lib, 'profile', 'set', '--name', '熊猫', '--avatar', picture]).code).toBe(0)
+    expect(sb.run(['--library', lib, 'profile', 'reset']).code).toBe(0)
+    expect(factsOf(lib).filter((f) => f.kind === 'owner.op').map((f) => f.command)).toEqual(['init'])
+    const files = readdirSync(lib, { recursive: true, withFileTypes: true }).filter((e) => e.isFile())
+    const holding = files.filter((e) => ['熊猫', picture].some((s) => readFileSync(join(e.parentPath, e.name)).includes(s)))
+    expect(holding.map((e) => e.name)).toEqual([])
+    expect(sb.run(['--library', lib, 'show', 'ledger.activity']).stdout).not.toContain('profile')
   })
 
   it('takes no picture a page cannot draw safely, no name too long, and nothing from an agent', async () => {
