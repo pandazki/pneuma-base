@@ -30,8 +30,13 @@ export async function launchOnce(ctx: Context, request: string | null, intent: u
     return prior.receipt ?? uncertain()
   }
   const receipt = await operation()
-  await writeFile(claim + '.tmp', JSON.stringify({ digest, receipt }), { mode: 0o600 })
-  await rename(claim + '.tmp', claim)
+  try {
+    await writeFile(claim + '.tmp', JSON.stringify({ digest, receipt }), { mode: 0o600 })
+    await rename(claim + '.tmp', claim)
+  } catch {
+    // The original claim still prevents replay after a disk error.
+    return receipt.status === 'unavailable' ? receipt : uncertain()
+  }
   return receipt
 }
 
@@ -50,28 +55,34 @@ async function sha256(file: string) {
   return hash.digest('hex')
 }
 
-async function copyItem(ctx: Context, directory: string, index: number, selected: Selection, work: Work, budget: { bytes: number; files: number }) {
+async function copyItem(ctx: Context, directory: string, index: number, selected: Selection, work: Work, reconstruct: boolean, budget: { bytes: number; files: number }) {
   const store = storageOf(ctx.library.root)
   const path = selected.path
   const history = work.subject.kind === 'item' && work.subject.at
   const meta = { path, provenance: sharedOrigin(work.provenance), evidence: work.evidence, ...(history ? { revision: history, fingerprint: work.fingerprint ?? null } : {}) }
-  const absent = () => ({ ...meta, content: null, reason: tr`这次修订的文件内容不可用。` })
+  const absent = () => ({ ...meta, content: null, reason: history ? tr`这次修订的文件内容不可用。` : tr`此条目的文件内容不可用。` })
   if (history && !work.fingerprint) return absent()
   const held = history ? work.retained : undefined
-  const area = held ? store.own(held.plugin) : store
-  const place = held?.place ?? path
+  let area = held ? store.own(held.plugin) : store
+  let place = held?.place ?? path
   const changed = () => new Error(tr`条目已变更，请刷新后重新选择：${path}`)
   if (!held) {
     const item = await whatIsOne(store, path)
     if ((item.kind !== 'file' && item.kind !== 'bundle') || await enclosingBundle(store, path)) {
-      if (history) return absent()
+      if (history || reconstruct) return absent()
       throw new Error(tr`未找到可读取的条目：${path}`)
     }
     if (selected.token && selected.token !== item.entry?.token) throw changed()
   }
-  const content = await area.content(place, { limit: ITEM_FILES, rule: ITEM_RULE, manifest: { limit: ITEM_FILES } })
+  const spec = { limit: ITEM_FILES, rule: ITEM_RULE, manifest: { limit: ITEM_FILES } }
+  let content = await area.content(place, spec)
+  if (held && (isFailure(content) || content.fingerprint !== work.fingerprint)) {
+    area = store
+    place = path
+    content = await area.content(place, spec)
+  }
   if (isFailure(content)) {
-    if (history) return absent()
+    if (history || reconstruct) return absent()
     throw new Error(tr`无法读取 ${path}：${content.reason}`)
   }
   if (history && content.fingerprint !== work.fingerprint) return absent()
@@ -110,12 +121,12 @@ export async function withHandoff(
     const items = []
     const budget = { files: 0, bytes: 0 }
     const pinned = await storageOf(ctx.library.root).glance(chosen.map(row => row.path))
-    for (const [index, selection] of chosen.entries()) {
+    for (const [index, choice] of chosen.entries()) {
       const state = pinned[index]
-      const isRevision = source?.subject.kind === 'item' && source.subject.path === selection.path && source.subject.at
-      const selected = isRevision || 'token' in selection || !state || !('token' in state) ? selection : { ...selection, token: state.token }
+      const isRevision = source?.subject.kind === 'item' && source.subject.path === choice.path && source.subject.at
+      const selected = isRevision || 'token' in choice || !state || !('token' in state) ? choice : { ...choice, token: state.token }
       const work = source?.subject.kind === 'item' && source.subject.path === selected.path ? source : await workOf(ctx, { kind: 'item', path: selected.path })
-      items.push(await copyItem(ctx, directory, index, selected, work, budget))
+      items.push(await copyItem(ctx, directory, index, selected, work, selection.length === 0 && source !== null, budget))
     }
     const manifest = { format: 1, library: ctx.library.config.id, task, items, source: source ? { subject: source.subject, provenance: sharedOrigin(source.provenance), evidence: source.evidence } : null }
     await writeFile(join(directory, 'manifest.json'), JSON.stringify(manifest, null, 2), { mode: 0o400 })

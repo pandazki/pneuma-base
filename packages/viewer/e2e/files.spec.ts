@@ -191,7 +191,7 @@ test('the context menu: the library’s archive, move and rename in place; a tim
   await expect(row(/c-picture\.png/)).toBeVisible()
   await row(/notes\.md/).click({ modifiers: ['Meta'] })
   await row(/notes\.md/).click({ button: 'right' })
-  await expect(menu.getByRole('menuitem')).toHaveText(['快速查看空格', '复制路径', '归档'])
+  await expect(menu.getByRole('menuitem')).toHaveText(['快速查看空格', '复制路径', '用选中的 2 个条目新建会话…', '归档'])
   await page.keyboard.press('Escape')
 
   // 移动… asks where from the library's folders, starting from where it is: its folder chosen, its name kept.
@@ -235,7 +235,7 @@ test('missing external work leaves the file open; optional clients install on th
   await page.goto(`${url}#view=files`)
   await page.getByRole('main').getByRole('row', { name: /art\.md/ }).click()
   const detail = page.getByRole('complementary')
-  await detail.getByRole('button', { name: '恢复会话' }).first().click()
+  await detail.getByRole('button', { name: '恢复会话', exact: true }).first().click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByRole('status')).toContainText('无法打开会话')
   await dialog.getByRole('button', { name: '带着来源材料新建会话…' }).click()

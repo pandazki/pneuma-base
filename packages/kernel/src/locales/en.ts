@@ -772,6 +772,7 @@ export default {
   "请求标识无效。": "Invalid request ID.",
   "此请求标识已用于其他操作。": "This request ID was already used for a different action.",
   "这次修订的文件内容不可用。": "The file contents for this revision are unavailable.",
+  "此条目的文件内容不可用。": "The file contents for this item are unavailable.",
   "条目已变更，请刷新后重新选择：{0}": "Item changed. Refresh and select it again: {0}",
   "未找到可读取的条目：{0}": "Could not find a readable item at {0}.",
   "无法读取 {0}：{1}": "Could not read {0}: {1}",

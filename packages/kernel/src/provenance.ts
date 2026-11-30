@@ -146,7 +146,7 @@ export async function provenanceForPath(ctx: Context, path: LibraryPath, token?:
   const known = legacy.values.find(row => row.value.provenance && row.value.provenance.kind !== 'unknown')?.value
   if (!known?.provenance) return unknown
   if (token && known.token && token !== known.token) {
-    if (!known.fingerprint || (await fingerprintOf(storageOf(ctx.library.root), path))?.fingerprint !== known.fingerprint) return unknown
+    if (!mayRead(ctx, path) || !known.fingerprint || (await fingerprintOf(storageOf(ctx.library.root), path))?.fingerprint !== known.fingerprint) return unknown
   }
   return known.provenance
 }
@@ -158,8 +158,8 @@ export async function provenanceVersion(ctx: Context, id: string): Promise<Prove
   await bindings(records, [])
   const row = (await records.get<Version>('versions', [id])).rows[0]
   if (!row) return null
-  const { previous: _previous, ...version } = row.value
-  return version
+  const { id: versionId, at, token, fingerprint, provenance } = row.value
+  return { id: versionId, at, token, fingerprint, provenance }
 }
 
 export async function provenanceHistoryForPath(ctx: Context, path: LibraryPath): Promise<ProvenanceVersion[]> {

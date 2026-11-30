@@ -1574,7 +1574,9 @@ pneuma-base plugin uninstall marks
 Claude Code 和 Codex 的打开规则随主程序提供。Orca 和 Cursor 在本机选装。一个社区插件可声明多个 `Plugin.provenance` 规则。每个规则说明它能打开哪种来源、完整 ID 的格式和传给客户端的参数。宿主按本机偏好、可用程序和这一次的选择决定打开方式。下面是一条支持任务 ID 的规则。
 
 ```ts
-const rule: ProvenanceOpenRule = {
+import type { ProvenanceOpenRule } from '@pneuma-base/sdk'
+
+export const rule: ProvenanceOpenRule = {
   schema: 1,
   namespace: 'drawing/job',
   target: 'studio',
@@ -1592,13 +1594,11 @@ const rule: ProvenanceOpenRule = {
 
 将规则放入插件的 `provenance: [rule]`，沿用插件自己的 `name`、`version` 和 `contract`。安装到本机就可以打开匹配的来源。资料库里的插件若持有决定、任务或历史副本，可通过 `onWorkContext(subject, ctx)` 提供所选条目、修订或场景的证据。宿主在交接前核对存留文件的内容指纹。
 
-```sh
-pneuma-base plugin install orca
-pneuma-base plugin install cursor
-pneuma-base plugin update codex-opener ./releases/codex-opener
-pneuma-base plugin pin codex-opener
-pneuma-base plugin pin codex-opener --clear
-pneuma-base plugin rollback codex-opener
-```
+| 所有者命令 | 用途 |
+| --- | --- |
+| `plugin install orca`、`plugin install cursor` | 安装选配客户端的打开规则 |
+| `plugin update <插件> <发布目录>` | 校验并切换到本地发布目录中的版本 |
+| `plugin pin <插件>`、`plugin pin <插件> --clear` | 固定或解除固定当前版本 |
+| `plugin rollback <插件>` | 切换到上次使用的版本 |
 
-每次客户端更新，可用一次性工作区回放精确 ID、缺失 ID、新会话提示和结果未知这几个用例，再发布新版本的规则。规则的版本与资料库中的来源格式独立。[打开规则校验](packages/kernel/src/provenance-rules.ts) · [内置规则](packages/kernel/src/launch-adapters.ts) · [兼容性测试](packages/kernel/test/session-launch.test.ts)
+每次客户端更新，可用一次性工作区回放精确 ID、缺失 ID、新会话提示和结果未知这几个用例，再发布新版本的规则。规则的版本与资料库中的来源格式独立。

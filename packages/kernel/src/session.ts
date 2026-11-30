@@ -24,9 +24,9 @@ export function identifySession(input: { flag: string | null; env: Env; cwd: str
   const references = RECOGNISED.flatMap((product) => {
     const id = input.env[product.session]
     if (!id || !PLAIN_ID.test(id) || id.length > 512) return []
-    const namespace = product.name === 'claude-code' ? 'claude-code/session' : product.name === 'codex' ? 'codex/thread' : null
-    if (!namespace) return []
-    const scope = product.name === 'codex' ? input.env.CODEX_HOME : input.env.CLAUDE_CONFIG_DIR
+    if (!product.origin) return []
+    const { namespace, profileVariable } = product.origin
+    const scope = profileVariable ? input.env[profileVariable] : undefined
     return [{ namespace, id, ...(scope ? { scope } : {}) }]
   })
   const base = { cwd: input.cwd, machine: input.machine, transcript: null, ...(references.length ? { references } : {}) }

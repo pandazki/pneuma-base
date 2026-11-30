@@ -169,12 +169,12 @@ export function CellView({ cell, line = false, first = false, room }: { cell: Ce
       {text}
       {cell.copy ? <CopyButton value={href ?? cell.text} /> : null}
       {cell.tag ? <TagView tag={cell.tag} /> : null}
-      {cell.sessionSource ? <SessionButton source={cell.sessionSource} /> : null}
     </span>
   )
-  if (!cell.link || href) return content
+  const session = cell.sessionSource ? <SessionButton source={cell.sessionSource} /> : null
+  if (!cell.link || href) return session ? <span className="cell">{content}{session}</span> : content
   const link = cell.link
-  return (
+  const linked = (
     <button
       type="button"
       className={`link ${line ? 'block max-w-full' : ''}`}
@@ -191,4 +191,5 @@ export function CellView({ cell, line = false, first = false, room }: { cell: Ce
       {content}
     </button>
   )
+  return session ? <span className="cell">{linked}{session}</span> : linked
 }

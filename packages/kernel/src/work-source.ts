@@ -35,8 +35,10 @@ export type Work = {
 export async function workOf(ctx: Context, subject: WorkSubject): Promise<Work> {
   const heard = await eachPlugin(ctx, (plugin, pctx) => plugin.onWorkContext?.(subject, pctx))
   const rows = heard.values.map(row => row.value)
-  const version = subject.kind === 'item' && subject.at ? (await provenanceHistoryForPath(ctx, subject.path)).find(v => v.at === subject.at || v.id === subject.at) : undefined
   const current = subject.kind === 'item' && !subject.at ? await recordedProvenanceForPath(ctx, subject.path) : null
+  const history = subject.kind === 'item' && (subject.at || current === null && !rows.length) ? await provenanceHistoryForPath(ctx, subject.path) : []
+  const matches = subject.kind === 'item' && subject.at ? history.filter(v => v.at === subject.at || v.id === subject.at) : history.slice(0, 1)
+  const version = matches.length === 1 ? matches[0] : undefined
   const provenance = current ?? version?.provenance ?? rows.find(row => row.provenance && row.provenance.kind !== 'unknown')?.provenance ?? { kind: 'unknown' }
   const retained = heard.values.find(row => row.value.retained && row.value.fingerprint)
   const fingerprint = version?.fingerprint ?? retained?.value.fingerprint ?? rows.find(row => row.fingerprint)?.fingerprint

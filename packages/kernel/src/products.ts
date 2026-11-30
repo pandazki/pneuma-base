@@ -26,6 +26,7 @@ export type AgentProduct = {
   readonly name: string
   readonly title: string
   /** The variable that carries the product's session id, null when none is known, and variables that only show it is running. */
+  readonly origin?: { namespace: string; profileVariable?: string }
   readonly session: string | null
   readonly markers: readonly string[]
   /** How to find a session's conversation; null for a product whose layout was never seen. */
@@ -82,6 +83,7 @@ export const AGENT_PRODUCTS: readonly AgentProduct[] = [
     name: 'claude-code',
     title: 'Claude Code',
     session: 'CLAUDE_CODE_SESSION_ID',
+    origin: { namespace: 'claude-code/session', profileVariable: 'CLAUDE_CONFIG_DIR' },
     markers: ['CLAUDECODE'],
     transcript: claudeCodeTranscript,
     found: { program: 'claude', folder: '.claude' },
@@ -109,6 +111,7 @@ export const AGENT_PRODUCTS: readonly AgentProduct[] = [
     name: 'codex',
     title: 'Codex',
     session: 'CODEX_THREAD_ID',
+    origin: { namespace: 'codex/thread', profileVariable: 'CODEX_HOME' },
     markers: [],
     transcript: codexTranscript,
     found: { program: 'codex', folder: '.codex' },
@@ -162,7 +165,7 @@ export const AGENT_PRODUCTS: readonly AgentProduct[] = [
       tr`Cursor 的 MCP 配置支持 URL：所有者也可用 agent connect cursor --via mcp-http 通过本机地址连接。`,
     ],
   },
-  { name: 'antigravity', title: 'Antigravity', session: 'ANTIGRAVITY_CONVERSATION_ID', markers: ['ANTIGRAVITY_AGENT'], transcript: null },
+  { name: 'antigravity', title: 'Antigravity', session: 'ANTIGRAVITY_CONVERSATION_ID', origin: { namespace: 'antigravity/conversation' }, markers: ['ANTIGRAVITY_AGENT'], transcript: null },
 ]
 
 export const productNamed = (name: string): AgentProduct | undefined => AGENT_PRODUCTS.find((p) => p.name === name)
