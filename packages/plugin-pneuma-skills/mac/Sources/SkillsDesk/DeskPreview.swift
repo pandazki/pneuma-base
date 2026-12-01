@@ -224,6 +224,8 @@ struct WebPage: NSViewRepresentable {
   func makeNSView(context: Context) -> NSView {
     let config = WKWebViewConfiguration()
     config.websiteDataStore = .nonPersistent()
+    // Nothing is dragged out of the desktop panel: a press on a picture or a link stays in the page.
+    config.userContentController.addUserScript(WKUserScript(source: "addEventListener('dragstart', e => e.preventDefault(), true)", injectionTime: .atDocumentStart, forMainFrameOnly: false))
     let web = WKWebView(frame: .zero, configuration: config)
     web.navigationDelegate = context.coordinator
     web.uiDelegate = context.coordinator

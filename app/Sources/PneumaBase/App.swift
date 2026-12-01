@@ -860,7 +860,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   private func deskItem() -> NSMenuItem {
     let item = NSMenuItem(title: L("在桌面上显示面板"), action: #selector(toggleDesk), keyEquivalent: "")
     item.target = self
-    item.toolTip = L("桌面上显示最新条目和最近动态，位于所有窗口之下。拖到面板上的文件记为我导入；条目可拖出为副本。面板有大、中、小三种尺寸，在右键菜单中选择。")
+    item.toolTip = L("桌面上显示最新条目和最近动态，位于所有窗口之下。拖到面板上的文件记为我导入。面板有大、中、小三种尺寸，在右键菜单中选择。")
     return item
   }
 

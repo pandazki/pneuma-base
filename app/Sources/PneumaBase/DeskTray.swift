@@ -15,7 +15,6 @@ final class DeskTray: NSObject, NSWindowDelegate {
   private static let radius: CGFloat = 30
   private let model: DeskModel
   private var panel: TrayWindow?
-  private var host: DeskHost?
   /// Where the panel hangs from: the icon's frame on its screen.
   private var anchor: NSRect?
   private var closedAt = Date.distantPast
@@ -45,7 +44,6 @@ final class DeskTray: NSObject, NSWindowDelegate {
     panel.appearance = NSApp.appearance
     anchor = button.window.map { $0.convertToScreen(button.convert(button.bounds, to: nil)) }
     place(animate: false)
-    model.trayHost = host
     model.reload()
     model.watchClipboard()
     panel.alphaValue = 0
@@ -62,7 +60,6 @@ final class DeskTray: NSObject, NSWindowDelegate {
     guard let panel, panel.isVisible else { return }
     panel.orderOut(nil)
     closedAt = Date()
-    model.trayHost = nil
     if !deskShown() { model.stopWatching() }
     Log.line("tray: closed")
   }
@@ -108,7 +105,6 @@ final class DeskTray: NSObject, NSWindowDelegate {
     sizing = model.$drawn.compactMap { $0 }.dropFirst().removeDuplicates().sink { [weak self] _ in
       DispatchQueue.main.async { MainActor.assumeIsolated { self?.place(animate: true) } }
     }
-    self.host = host
     self.panel = panel
     return panel
   }
