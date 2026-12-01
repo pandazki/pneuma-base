@@ -415,6 +415,13 @@ span.feed-act > svg {
   }
   .feed-meta > .feed-meta-time {
     display: inline-flex;
+    flex: none;
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+  /* A note that wraps runs beside the time, which stays on its first line. */
+  .feed-meta:has(> .feed-note) {
+    align-items: flex-start;
   }
   .feed-meta:has(> .feed-meta-time) {
     display: flex;

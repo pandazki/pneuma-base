@@ -978,7 +978,7 @@ export default definePlugin({ contract: CONTRACT, name: pluginName('copy'), cogn
 | `Tag` | `{ text, tone }`，`tone` 是 `neutral`、`good`、`warn`、`bad`、`info`；可选 `tip`：为什么有这个标记，比如连不上哪里，界面是它的提示和读屏的说明，`show` 印在标签的字后面的（）里。正常的状态给 `normal: true`，不要给它标签；标签留给偏离正常的 |
 | `ActorMark` | `{ kind: 'agent' \| 'owner', name, grant?, id? }`：`id` 是它的键；页面上这台机器的人（`ME`）画在这台机器上设的名称和头像，别人画自己的名字。agent 画成它的产品的单色图标，认不出产品的画成一张脸；所有者画成一个线条的人像，设了头像时是头像；只给一个名字的（插件）画成拼图。名字在记号的提示里。`grant` 是它凭的授权名 |
 | `FilterOption` | `{ value, label, count? }`：筛选的一个选项，`count` 是选它时有几条。视图答复可以带 `filters: { name, options }[]`，给它声明了的筛选这一次的选项和数目（比如出现过的 agent），界面和 `show` 用它代替声明里的选项；只有一个选项的筛选界面不画 |
-| `Link` | `{ view, params, target, over? }`：打开一个视图，`target` 是 `main`（主区）或 `panel`（右侧面板）。条目面板是视图 `item`，参数 `path`。`over`（`{ view, params }`）只用在开在面板里的链接上：打开它时主区显示的那一页，就是列出它的那一页，于是那一页里链到它的一行是选中的，载入后滚到看得见的地方；给从页外打开的链接用，比如桌面面板的 |
+| `Link` | `{ view, params, target, over? }`：打开一个视图，`target` 是 `main`（主区）或 `panel`（右侧面板）。条目面板是视图 `item`，参数 `path`。`over`（`{ view, params, row? }`）只用在开在面板里的链接上：打开它时主区显示的那一页，就是列出它的那一页，于是那一页里链到它的一行是选中的，载入后滚到看得见的地方；那一页有几行链到同一个视图时，`row` 是要选中的那一行的 `key`。给从页外打开的链接用，比如桌面面板的 |
 | `Crumb` | `{ label, link }`：路径栏的一层，名字和打开它的 `Link` |
 | `RowPlace` | `{ path, kind, token, elsewhere? }`：表格的一行代表的地方。`kind` 是 `file`（文件）、`bundle`（带标记的目录）、`open`（有登记过的条目的文件夹）、`closed`（未登记的文件夹）；`token` 是存储的状态令牌，界面只拿它作缩略图这类东西的键；`elsewhere: true`：这台机器上只有占位，界面不读它的内容；`unseen: true`：未读，Agent 添加的、看这一页的人还没打开过的条目，界面在缩略图的左上角画一个小蓝点（列表里在名字前），溯源插件在它的页面上标 |
 | `SortKey` | `name`、`modified`、`kind`、`size`：带 `place` 的表能按什么排 |

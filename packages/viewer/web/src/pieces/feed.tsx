@@ -263,14 +263,14 @@ function Row({ row, folder, moment, dense }: { row: FeedRow; folder: string | nu
   )
   if (dense)
     return (
-      <li className="feed-row" data-dense="" data-link={open ? '' : undefined} onClick={open?.onClick} onAuxClick={open?.onAuxClick}>
+      <li className="feed-row" data-key={row.key} data-dense="" data-link={open ? '' : undefined} onClick={open?.onClick} onAuxClick={open?.onAuxClick}>
         <ActorBadge actor={row.actor} size={18} titled />
         <div className="feed-main">{line}</div>
         <span className="feed-time">{moment !== null ? <When row={row} text={moment} /> : null}</span>
       </li>
     )
   return (
-    <li className="feed-row" data-link={open ? '' : undefined} data-current={current || undefined} onClick={open?.onClick} onAuxClick={open?.onAuxClick}>
+    <li className="feed-row" data-key={row.key} data-link={open ? '' : undefined} data-current={current || undefined} onClick={open?.onClick} onAuxClick={open?.onAuxClick}>
       <span className="feed-time">{moment !== null ? <When row={row} text={moment} /> : null}</span>
       <ActorBadge actor={row.actor} size={24} titled />
       <span className="feed-thumb" aria-hidden>
@@ -346,14 +346,17 @@ function Group({ group, moments, dense }: { group: FeedGroup; moments: Moments; 
 
 export function FeedView({ block, dense = false }: { block: Feed; dense?: boolean }) {
   const now = useNow()
-  const { selected } = useEnv()
-  const [chosen, choose] = useState<string | null>(null)
+  const { selected, landed } = useEnv()
+  const [chosen, setChosen] = useState<{ key: string; at: number } | null>(null)
+  const choose = (key: string) => setChosen({ key, at: Date.now() })
   if (block.groups.every((g) => rowsIn(g) === 0)) return <p className="feed-empty">{block.empty}</p>
   const rows = ordered(block.groups)
   const texts = feedMoments(rows.map(({ row, day }) => ({ at: row.at, day })), now)
   const moments: Moments = new Map(rows.map(({ row }, i) => [row, texts[i] ?? row.at]))
   const open = rows.filter(({ row }) => selected(row.link)).map(({ row }) => row.key)
-  const current = open.find((key) => key === chosen) ?? open[0] ?? null
+  // The row chosen here, or the one a link from outside named, whichever came last; else the first open one.
+  const named = [chosen, landed].filter((n): n is { key: string; at: number } => n != null && open.includes(n.key)).sort((a, b) => b.at - a.at)[0]
+  const current = named?.key ?? open[0] ?? null
   return (
     <Current.Provider value={{ key: current, choose }}>
       <div className="feed" data-dense={dense || undefined}>

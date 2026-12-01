@@ -93,7 +93,7 @@ const entry: Check = (v, at) => {
 
 const tone = oneOf('neutral', 'good', 'warn', 'bad', 'info')
 const tag = shape({ text: string, tone, 'tip?': string })
-const link = shape({ view: string, params: recordOf(string), target: oneOf('main', 'panel'), 'over?': shape({ view: string, params: recordOf(string) }) })
+const link = shape({ view: string, params: recordOf(string), target: oneOf('main', 'panel'), 'over?': shape({ view: string, params: recordOf(string), 'row?': string }) })
 const actorMark = shape({ kind: oneOf('agent', 'owner'), name: string, 'grant?': string })
 /** Who, as a block says it: a name, or an actor whose mark the page draws. */
 const who: Check = (v, at) => (typeof v === 'string' ? null : actorMark(v, at))

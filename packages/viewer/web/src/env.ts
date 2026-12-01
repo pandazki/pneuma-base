@@ -34,6 +34,8 @@ export type BlockEnv = {
   where: 'page' | 'panel'
   /** The library's folder on the server's machine, for a path to copy; null when unknown. */
   root: string | null
+  /** The row a link followed from outside the page named (`Link.over.row`), and when: a list shows it as the open one until a row of its own is chosen after. */
+  landed?: { key: string; at: number } | null
 }
 
 export const BlockEnvContext = createContext<BlockEnv | null>(null)
