@@ -200,6 +200,13 @@ final class DeskPanel: NSObject, NSWindowDelegate {
   /// With hooks: the open tile's 在默认应用中打开.
   func launchForTest() { if let tile = model.opened { model.launch(tile) } else { Log.line("desk: nothing open") } }
 
+  /// With hooks: the open tile's 在主窗口中打开; a line clicked, counted from 1.
+  func inWindowForTest() { if let tile = model.opened { model.openInWindow(tile) } else { Log.line("desk: nothing open") } }
+  func lineForTest(_ n: String) {
+    guard let i = Int(n), model.lines.indices.contains(i - 1), let link = model.lines[i - 1].link else { return Log.line("desk: no line \(n)") }
+    model.open(link)
+  }
+
   /// With hooks: files dropped on the panel, through the same code as a drop; files held over it, or none.
   func dropForTest(_ files: [URL]) { model.take(files) }
   func hoverForTest(_ files: [URL]?) { model.hover(files) }

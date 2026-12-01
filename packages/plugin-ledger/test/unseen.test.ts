@@ -10,8 +10,10 @@ import { ledger } from '../src/index.js'
 const table = new Map([[ledger.name as string, ledger]])
 const session = (id: string): Session => ({ id, source: 'flag', cwd: '/work', machine: 'test', transcript: null })
 const text = (content: string) => ({ kind: 'stdin' as const, content: new TextEncoder().encode(content) })
+// The test's moments come after the library's init, which is stamped with the real clock.
+const start = Date.now() + 60_000
 let second = 0
-const next = () => `2026-12-01T02:00:${String(second++).padStart(2, '0')}.000Z` as Instant
+const next = () => new Date(start + second++ * 1_000).toISOString() as Instant
 
 const unseenIn = (blocks: Block[]): string[] => {
   const ofGroup = (g: FeedGroup): string[] => [...g.rows.flatMap((r) => (r.place?.unseen ? [r.place.path] : [])), ...(g.groups ?? []).flatMap(ofGroup)]

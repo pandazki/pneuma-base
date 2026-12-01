@@ -8,7 +8,7 @@ import { originColumnCell } from './items-page.js'
 import { itemPlace, type ItemRow } from './model.js'
 import { getAll } from './queries.js'
 import type { Records } from './rows.js'
-import { actorCell, counted, folderLink, moment, pathCell, previewLink, shownPath } from './ui.js'
+import { ACTIVITY_VIEW, actorCell, counted, ITEMS_VIEW, itemLink, moment, pathCell, shownPath } from './ui.js'
 import { tr } from './tr.js'
 
 /** How many items, and how many rows of what happened, the panel is given: its large size shows them all, the smaller ones the first. */
@@ -22,6 +22,10 @@ export async function latestItems(recs: Records): Promise<ItemRow[]> {
   return page.rows.flatMap((r) => rows.get(r.value.id) ?? [])
 }
 
+/** The pages the panel's rows open over: the library and the activity page, as they open, newest first. */
+const LIBRARY = { view: ITEMS_VIEW, params: {} }
+const ACTIVITY = { view: ACTIVITY_VIEW, params: {} }
+
 const COLUMNS = [
   { key: 'path', label: tr`路径` },
   { key: 'origin', label: tr`来源` },
@@ -30,8 +34,10 @@ const COLUMNS = [
 ]
 
 /**
- * The panel's two sections: the latest items, each a place the panel can drag out, and the latest rows
- * of the activity page. `presented`: how the plugin that presents a directory item shows it, if one does.
+ * The panel's two sections: the latest items and the latest rows of the activity page. In the main
+ * window each opens in the side panel over the page that lists it, the library or the activity page,
+ * where it is among the first rows. `presented`: how the plugin that presents a directory item shows
+ * it, if one does.
  */
 export async function deskAnswer(recs: Records, latest: readonly ItemRow[], grants: readonly Grant[], titles: ReadonlyMap<string, string>, now: Instant, presented: PluginTools['presented']): Promise<ViewAnswer> {
   const rows: TableRow[] = await Promise.all(
@@ -40,8 +46,7 @@ export async function deskAnswer(recs: Records, latest: readonly ItemRow[], gran
       return {
         key: item.id,
         cells: { path: { ...pathCell(item), text: shownPath(item), ...(shown === null ? {} : { icon: shown.icon }) }, origin: originColumnCell(item.origin, item.entered.how), who: actorCell(item.entered.actor, grants), at: moment(item.last.at) },
-        // In the main window a file is shown on the library page at its folder, and a directory item opens to its first level or its plugin's view.
-        link: shown?.link ?? (item.bundle ? folderLink(item.path) : previewLink(item.path)),
+        link: { ...itemLink(item.path), over: LIBRARY },
         actions: [],
         place: { ...itemPlace(item), ...(shown?.card ? { card: shown.card } : {}) },
       }
@@ -51,7 +56,10 @@ export async function deskAnswer(recs: Records, latest: readonly ItemRow[], gran
   // The first rows, one list, newest first: the days, scenes and paging stay on the activity page.
   const found = activity.blocks.find((b): b is Extract<Block, { kind: 'feed' }> => b.kind === 'feed')
   const rowsOf = (g: FeedGroup): FeedRow[] => [...g.rows, ...(g.groups ?? []).flatMap(rowsOf)]
-  const latestRows = (found?.groups ?? []).flatMap(rowsOf).sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))
+  const latestRows = (found?.groups ?? [])
+    .flatMap(rowsOf)
+    .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))
+    .map((row) => (row.link?.target === 'panel' ? { ...row, link: { ...row.link, over: ACTIVITY } } : row))
   const feed: Block = { kind: 'feed', groups: latestRows.length > 0 ? [{ title: '', count: null, rows: latestRows }] : [], empty: tr`暂无记录` }
   return {
     title: tr`桌面面板`,
