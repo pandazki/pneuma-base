@@ -850,8 +850,13 @@ export type ItemCard = { title: string; shows: LibraryPath | null; opens: string
 export type Tone = 'neutral' | 'good' | 'warn' | 'bad' | 'info'
 /** `tip`: why the mark is there, such as what could not be reached: the tag's tooltip and accessible description. */
 export type Tag = { text: string; tone: Tone; tip?: string }
-/** Where a click goes: another view, opened in the main area or the side panel. */
-export type Link = { view: string; params: Record<string, string>; target: 'main' | 'panel' }
+/**
+ * Where a click goes: another view, opened in the main area or the side panel. `over`, on a panel link:
+ * the page the main area shows while the panel opens the link, the one that lists what it opens, so
+ * that its row there is the selected one; for links followed from outside the page, such as the
+ * desktop panel's.
+ */
+export type Link = { view: string; params: Record<string, string>; target: 'main' | 'panel'; over?: { view: string; params: Record<string, string> } }
 /**
  * Who did something, where a block says who: an agent, with the name of the grant it used, or the
  * owner. `id`: their key (`ActorId`); the page draws the person at this machine (`ME`) with the name and

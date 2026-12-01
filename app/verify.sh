@@ -411,6 +411,11 @@ page_shows desk.txt "^skills/moves.pneuma-skills · " 10 text-desk && hook "desk
   && hook "desk-key:right" && page_shows desk.txt "^opened: skills/deck.pneuma-skills · native · 2 / 2$" 5 text-desk \
   && hook "desk-open:skills/moves.pneuma-skills" && page_shows desk.txt "^opened: skills/moves.pneuma-skills · web$" 8 text-desk && hook desk-back \
   && ok "Pneuma Skills draws its deck in the panel with its bundle, → turning it, and its gallery with its web module" || fail "a plugin's items in the panel: $(grep '^opened:' "$work/desk.txt") $(since_mark | grep 'desk: ' | tail -3)"
+hook "desk-open:skills/deck.pneuma-skills" && page_shows desk.txt "^opened: skills/deck.pneuma-skills · " 8 text-desk && hook desk-window \
+  && page_until 'location.hash.includes("view=ledger.items") && location.hash.includes("panel.path=skills%2Fdeck.pneuma-skills") && document.querySelector("main [data-key][aria-selected=true]") !== null' 10 \
+  && hook desk-back && hook "desk-line:1" \
+  && page_until 'location.hash.includes("view=ledger.activity") && location.hash.includes("panel=") && document.querySelector("main .feed-row[data-current]") !== null' 10 \
+  && ok "在主窗口中打开: an item on the library page, a line on the activity page, its row selected, its details in the panel" || fail "the panel's items in the main window: $(page_eval 'location.hash')"
 mark; hook "desk-size:small"
 logged "desk: size small" 5 && page_shows desk.txt "^small$" 5 text-desk && grep -q '"deskSize" : "small"' "$pb_home/app/libraries.json" && ok "the size its menu chooses is kept" || fail "the desktop panel's size: $(since_mark | grep desk) $(grep deskSize "$pb_home/app/libraries.json")"
 hook "desk-size:medium"

@@ -470,7 +470,7 @@ export default definePlugin({
 
 **首页。** 视图声明 `home: true`，它的块就放在首页上，在「待处理」之后，按配置次序，用每个筛选的默认值；它可以同时 `nav: false`，只在首页出现。首页是界面打开时的那一页，所以只放所有者一来就该看到的：发生了什么、哪里要留意，用 `feed`、`list`、`stats` 这些块。首页视图答复里的 `steps` 块例外：它不在原处画，它的步骤接在内核的「连接 Agent」「添加第一个条目」后面，并进首页最上面的「快速开始」；有一步没做，「快速开始」就在，都做完了就没了。一步做没做完由插件每次按资料库的状态算，不要记标记。溯源插件这样给出「向 Agent 发出第一条指令」。
 
-**桌面面板。** 视图声明 `desk: true`，它的块就放在 Mac 应用的桌面面板上，按配置次序，用每个筛选的默认值；通常同时 `nav: false`。面板放在桌面上一眼看的：最新的东西、刚发生的事。它是 Mac 应用自己画的，不照页面画，只画两样：第一个 `table` 的行是条目块，最多六个，要带 `place`（画它的缩略图），执行者取 `who` 列，来源取 `origin` 列，时刻取 `at` 列，`link` 点了在主窗口里打开；第一个 `feed` 的行是动态，最多六行，按给的次序。别的块和 `section` 的标题不画。几个插件都声明 `desk` 时，按配置次序取第一个表格和第一个动态。溯源插件这样给出「最新条目」和「最近动态」。`show desk` 印同一页。
+**桌面面板。** 视图声明 `desk: true`，它的块就放在 Mac 应用的桌面面板上，按配置次序，用每个筛选的默认值；通常同时 `nav: false`。面板放在桌面上一眼看的：最新的东西、刚发生的事。它是 Mac 应用自己画的，不照页面画，只画两样：第一个 `table` 的行是条目块，最多六个，要带 `place`（画它的缩略图），执行者取 `who` 列，来源取 `origin` 列，时刻取 `at` 列，`link` 点了在主窗口里打开；第一个 `feed` 的行是动态，最多六行，按给的次序，`link` 点了在主窗口里打开。开在面板里的链接带上 `over`，主窗口就落在列出它的那一页上（第 4.4 节的 `Link`）。别的块和 `section` 的标题不画。几个插件都声明 `desk` 时，按配置次序取第一个表格和第一个动态。溯源插件这样给出「最新条目」和「最近动态」。`show desk` 印同一页。
 
 **问所有者。** `onAsks(ctx)` 答此刻只有所有者能定的事，`PluginAsk[]`，每件 `{ key, text, about, actions, suggested?, command?, open? }`：`key` 在这个插件里不重复，`text` 是整件事的一句话，`about` 是关于的库内路径或 `null`，`actions` 是几个回答（只给所有者的命令也行），`suggested` 是推荐的那个回答在 `actions` 里的位置，`command` 是这件事说到的一条命令行。如果要在另一页完成选择，`open: { label, link }` 提供进入该页的主按钮；打开页面时，待处理事项仍保留。它们出现在首页的「待处理」里，也在 agent 的 `check` 里；`show` 和 `check` 印 `text`、`command` 和每个回答的命令。
 
@@ -978,7 +978,7 @@ export default definePlugin({ contract: CONTRACT, name: pluginName('copy'), cogn
 | `Tag` | `{ text, tone }`，`tone` 是 `neutral`、`good`、`warn`、`bad`、`info`；可选 `tip`：为什么有这个标记，比如连不上哪里，界面是它的提示和读屏的说明，`show` 印在标签的字后面的（）里。正常的状态给 `normal: true`，不要给它标签；标签留给偏离正常的 |
 | `ActorMark` | `{ kind: 'agent' \| 'owner', name, grant?, id? }`：`id` 是它的键；页面上这台机器的人（`ME`）画在这台机器上设的名称和头像，别人画自己的名字。agent 画成它的产品的单色图标，认不出产品的画成一张脸；所有者画成一个线条的人像，设了头像时是头像；只给一个名字的（插件）画成拼图。名字在记号的提示里。`grant` 是它凭的授权名 |
 | `FilterOption` | `{ value, label, count? }`：筛选的一个选项，`count` 是选它时有几条。视图答复可以带 `filters: { name, options }[]`，给它声明了的筛选这一次的选项和数目（比如出现过的 agent），界面和 `show` 用它代替声明里的选项；只有一个选项的筛选界面不画 |
-| `Link` | `{ view, params, target }`：打开一个视图，`target` 是 `main`（主区）或 `panel`（右侧面板）。条目面板是视图 `item`，参数 `path` |
+| `Link` | `{ view, params, target, over? }`：打开一个视图，`target` 是 `main`（主区）或 `panel`（右侧面板）。条目面板是视图 `item`，参数 `path`。`over`（`{ view, params }`）只用在开在面板里的链接上：打开它时主区显示的那一页，就是列出它的那一页，于是那一页里链到它的一行是选中的，载入后滚到看得见的地方；给从页外打开的链接用，比如桌面面板的 |
 | `Crumb` | `{ label, link }`：路径栏的一层，名字和打开它的 `Link` |
 | `RowPlace` | `{ path, kind, token, elsewhere? }`：表格的一行代表的地方。`kind` 是 `file`（文件）、`bundle`（带标记的目录）、`open`（有登记过的条目的文件夹）、`closed`（未登记的文件夹）；`token` 是存储的状态令牌，界面只拿它作缩略图这类东西的键；`elsewhere: true`：这台机器上只有占位，界面不读它的内容；`unseen: true`：未读，Agent 添加的、看这一页的人还没打开过的条目，界面在缩略图的左上角画一个小蓝点（列表里在名字前），溯源插件在它的页面上标 |
 | `SortKey` | `name`、`modified`、`kind`、`size`：带 `place` 的表能按什么排 |

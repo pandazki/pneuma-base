@@ -406,10 +406,27 @@ export function App() {
   )
 
   const mainRef = useRef<HTMLElement | null>(null)
+  // A panel link with the page under it lands on its row there: once the page shows the row selected, it scrolls into view.
+  const landing = useRef<string | null>(null)
+  useEffect(() => {
+    if (landing.current === null) return
+    if (keyOf(top) !== landing.current) {
+      landing.current = null
+      return
+    }
+    const row = mainRef.current?.querySelector('[data-key][aria-selected="true"], .feed-row[data-current]')
+    if (!row) return
+    row.scrollIntoView({ block: 'nearest' })
+    landing.current = null
+  }, [top, shown.data])
   const onLink = useCallback(
     (link: Link, newTab = false, counterpart: Link | null = null) => {
       const req = { view: link.view, params: link.params }
-      if (link.target === 'main') {
+      const over = link.target === 'panel' ? link.over : undefined
+      if (over) {
+        landing.current = keyOf(req)
+        go((r) => follow({ ...r, main: over }, req, newTab))
+      } else if (link.target === 'main') {
         if (counterpart?.target === 'panel') mainRef.current?.focus({ preventScroll: true })
         go((r) => {
           if (counterpart?.target !== 'panel' || !sameLink(counterpart, shownOf(r))) return { ...r, main: req }

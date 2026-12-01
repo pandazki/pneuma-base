@@ -112,6 +112,8 @@ describe('the storage door', () => {
       ['DeskPanel.swift', /Bundle\.main\.url\(forResource: name, withExtension: "svg", subdirectory: "agents"\)|createDirectory\(at: folder, withIntermediateDirectories/],
       // A folder copied, outside the library: its first entries, for the desktop panel's card of it.
       ['DeskClip.swift', /enumerator\(at: folder,/],
+      // Whether a plugin's compiled preview for the desktop panel is in its ui folder, under the app or $PNEUMA_BASE_HOME.
+      ['PluginPreview.swift', /fileExists\(atPath: \$0\)/],
       // The thumbnails' cache under $PNEUMA_BASE_HOME/app/cache; the library's files reach the system's thumbnail service by their fs.path.
       ['Thumbnails.swift', /at: root,|at: library,|removeItem\(at: entry\)|createDirectory\(at: dir|contentsOf: cached|ofItemAtPath: cached\.path/],
     ]
