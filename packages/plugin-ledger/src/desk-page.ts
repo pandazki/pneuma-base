@@ -46,7 +46,7 @@ export async function deskAnswer(recs: Records, latest: readonly ItemRow[], gran
       return {
         key: item.id,
         cells: { path: { ...pathCell(item), text: shownPath(item), ...(shown === null ? {} : { icon: shown.icon }) }, origin: originColumnCell(item.origin, item.entered.how), who: actorCell(item.entered.actor, grants), at: moment(item.last.at) },
-        link: { ...itemLink(item.path), over: LIBRARY },
+        link: { ...itemLink(item.path), over: { ...LIBRARY, row: item.id } },
         actions: [],
         place: { ...itemPlace(item), ...(shown?.card ? { card: shown.card } : {}) },
       }
@@ -59,7 +59,7 @@ export async function deskAnswer(recs: Records, latest: readonly ItemRow[], gran
   const latestRows = (found?.groups ?? [])
     .flatMap(rowsOf)
     .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))
-    .map((row) => (row.link?.target === 'panel' ? { ...row, link: { ...row.link, over: ACTIVITY } } : row))
+    .map((row) => (row.link?.target === 'panel' ? { ...row, link: { ...row.link, over: { ...ACTIVITY, row: row.key } } } : row))
   const feed: Block = { kind: 'feed', groups: latestRows.length > 0 ? [{ title: '', count: null, rows: latestRows }] : [], empty: tr`暂无记录` }
   return {
     title: tr`桌面面板`,

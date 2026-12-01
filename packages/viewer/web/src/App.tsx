@@ -406,26 +406,30 @@ export function App() {
   )
 
   const mainRef = useRef<HTMLElement | null>(null)
-  // A panel link with the page under it lands on its row there: once the page shows the row selected, it scrolls into view.
-  const landing = useRef<string | null>(null)
+  // A panel link with the page under it lands on its row there, the one it names, else the one shown
+  // selected: the row shows as the open one while the panel shows the link, and scrolls into view once.
+  const [landed, setLanded] = useState<{ top: string | null; row: string | null; at: number } | null>(null)
+  const toScroll = useRef(false)
+  const landedHere = landed !== null && landed.top === keyOf(top) ? landed : null
   useEffect(() => {
-    if (landing.current === null) return
-    if (keyOf(top) !== landing.current) {
-      landing.current = null
-      return
-    }
-    const row = mainRef.current?.querySelector('[data-key][aria-selected="true"], .feed-row[data-current]')
+    if (landed !== null && landedHere === null) setLanded(null)
+  }, [landed, landedHere])
+  useEffect(() => {
+    if (!toScroll.current || landedHere === null) return
+    const named = landedHere.row === null ? null : `[data-key="${CSS.escape(landedHere.row)}"]`
+    const row = mainRef.current?.querySelector(named ?? '[data-key][aria-selected="true"], .feed-row[data-current]')
     if (!row) return
     row.scrollIntoView({ block: 'nearest' })
-    landing.current = null
-  }, [top, shown.data])
+    toScroll.current = false
+  }, [landedHere, shown.data])
   const onLink = useCallback(
     (link: Link, newTab = false, counterpart: Link | null = null) => {
       const req = { view: link.view, params: link.params }
       const over = link.target === 'panel' ? link.over : undefined
       if (over) {
-        landing.current = keyOf(req)
-        go((r) => follow({ ...r, main: over }, req, newTab))
+        setLanded({ top: keyOf(req), row: over.row ?? null, at: Date.now() })
+        toScroll.current = true
+        go((r) => follow({ ...r, main: { view: over.view, params: over.params } }, req, newTab))
       } else if (link.target === 'main') {
         if (counterpart?.target === 'panel') mainRef.current?.focus({ preventScroll: true })
         go((r) => {
@@ -510,10 +514,13 @@ export function App() {
   )
   const root = state.data?.library?.root ?? null
   const env: BlockEnv = useMemo(
-    () => ({ tick, onLink, onAction, onParam: onMainParam, onPage, selected, preview, previewing, look: fileLook.look, where: 'page' as const, root }),
-    [tick, onLink, onAction, onMainParam, onPage, selected, preview, previewing, fileLook.look, root],
+    () => ({
+      tick, onLink, onAction, onParam: onMainParam, onPage, selected, preview, previewing, look: fileLook.look, where: 'page' as const, root,
+      landed: landedHere?.row ? { key: landedHere.row, at: landedHere.at } : null,
+    }),
+    [tick, onLink, onAction, onMainParam, onPage, selected, preview, previewing, fileLook.look, root, landedHere],
   )
-  const panelEnv: BlockEnv = useMemo(() => ({ ...env, onParam: onPanelParam, look: 'list' as const, where: 'panel' as const }), [env, onPanelParam])
+  const panelEnv: BlockEnv = useMemo(() => ({ ...env, onParam: onPanelParam, look: 'list' as const, where: 'panel' as const, landed: null }), [env, onPanelParam])
   const dialog = usePresence(pending, 200)
   const paletteShown = usePresence(palette ? true : null, 150)
 
