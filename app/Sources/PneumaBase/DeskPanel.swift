@@ -13,10 +13,9 @@ import UniformTypeIdentifiers
 /// library's server: a table's rows as item tiles (each its Quick Look thumbnail, a site its
 /// index.html's), a feed's rows as lines. It comes in three sizes, chosen in its context menu; the
 /// pieces flow into their places, out of and into each other, as the size changes. Any part of it that
-/// is not a control or a tile moves it, and it opens where it was left. Files dropped on it, or on the
-/// zone at its foot, go to the library; what was copied last shows faintly in that zone for a minute, and
-/// is added when it is clicked;
-/// a tile dragged out gives other applications a copy. A tile clicked opens in the panel, at its size: its
+/// is not a control or a tile moves it, and it opens where it was left. Files dropped on it, or on the zone
+/// at its foot, go to the library; what was copied last shows faintly in that zone for a minute, and is added
+/// when it is clicked. Nothing is dragged out of it. A tile clicked opens in the panel, at its size: its
 /// glass grows over the others, which flow into it; from there it goes back, or on to the main window or
 /// its default application, and no further.
 /// It asks the server again when the library changes while it can be seen, and once it is seen again.
@@ -89,7 +88,7 @@ final class DeskPanel: NSObject, NSWindowDelegate {
     get { model.onSize }
     set { model.onSize = newValue }
   }
-  /// With hooks a drag out is only logged: a check has no pointer to drag with.
+  /// With hooks what the app copied itself shows too: a check copies from the app.
   var hooks: Bool {
     get { model.hooks }
     set { model.hooks = newValue }
@@ -475,8 +474,6 @@ final class DeskModel: ObservableObject {
   var onSize: ((DeskSize) -> Void)?
   var hooks = false
   weak var host: NSView?
-  /// The menu bar panel's view while it is open: a drag out starts from it.
-  weak var trayHost: NSView?
   /// How many things wait for the owner, as the icon's dot counts them.
   @Published var waiting = 0
   /// Whether the panel is on the desktop: the pin in its head says which way it goes.
@@ -491,9 +488,6 @@ final class DeskModel: ObservableObject {
   @Published var raised = false
 
   private let thumbnails: Thumbnails
-  private let dragSource = FileDragSource()
-  /// Each tile's file on this machine, by its path, for a drag out.
-  private var files: [String: URL] = [:]
   /// The agent products and the names they go by, from the server's state.
   private var products: [(product: String, names: [String])] = []
   /// The owner's picture as this machine's pages show it (设置 › 名称和头像), by its version; nil for the outline.
@@ -529,7 +523,6 @@ final class DeskModel: ObservableObject {
     images = [:]
     icons = [:]
     insides = [:]
-    files = [:]
     products = []
   }
 
@@ -583,14 +576,13 @@ final class DeskModel: ObservableObject {
     await look()
   }
 
-  /// The tiles' files on this machine, and their thumbnails: a site's from its index.html when it has one,
+  /// The tiles' thumbnails: a site's from its index.html when it has one,
   /// a card's from its picture, else its icon; a card without either has its kind's symbol. A folder's
   /// own thumbnail is the system's folder; its newest entries are looked at too.
   private func look() async {
     guard let resolve, let library = library?() else { return }
     let sites = tiles.filter(\.folder).map { "\($0.path)/index.html" }
     let found = Dictionary(await resolve(tiles.map(\.path) + sites + tiles.compactMap(\.picture) + tiles.compactMap(\.card?.icon)).map { ($0.place, $0) }) { a, _ in a }
-    files = Dictionary(uniqueKeysWithValues: tiles.compactMap { t in found[t.path].map { (t.path, $0.url) } })
     let jobs = tiles.compactMap { t -> Thumbnails.Job? in
       let pictured = t.card != nil ? t.picture.flatMap { found[$0] } : (t.bundle ? found["\(t.path)/index.html"] : nil) ?? found[t.path]
       guard images[key(t)] == nil, let file = pictured else { return nil }
@@ -1031,17 +1023,6 @@ final class DeskModel: ObservableObject {
 
   func release() { held = nil }
 
-  /// A tile dragged out, from the pointer, its file as a copy.
-  func dragOut(_ tile: DeskTile) {
-    guard let url = files[tile.path] else { return Log.line("desk drag: no file for \(tile.path)") }
-    Log.line("desk drag: offers \(url.absoluteString) as copy")
-    guard !hooks, let host = trayHost ?? host, let event = NSApp.currentEvent, [.leftMouseDown, .leftMouseDragged].contains(event.type) else { return }
-    let p = host.convert(event.locationInWindow, from: nil)
-    let item = NSDraggingItem(pasteboardWriter: url as NSURL)
-    item.setDraggingFrame(NSRect(x: p.x - 24, y: p.y - 24, width: 48, height: 48), contents: NSWorkspace.shared.icon(forFile: url.path))
-    host.beginDraggingSession(with: [item], event: event, source: dragSource)
-  }
-
   // MARK: The page's answer
 
   private static func flat(_ blocks: [[String: Any]]) -> [[String: Any]] {
@@ -1144,8 +1125,7 @@ private final class DeskWindow: NSPanel {
   override var canBecomeKey: Bool { true }
 }
 
-/// The panel's view: it takes drops and ⌘V, hands a tile's drag out to the system, and acts on the first
-/// click.
+/// The panel's view: it takes drops and ⌘V, and acts on the first click.
 final class DeskHost: NSHostingView<AnyView> {
   weak var model: DeskModel?
 
@@ -1172,8 +1152,8 @@ final class DeskHost: NSHostingView<AnyView> {
     info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
   }
 
-  /// Files over the size shown, from outside, while the panel takes files: a tile's own drag coming back
-  /// over it is no drop.
+  /// Files over the size shown, from outside, while the panel takes files: a drag out of the main window
+  /// is no drop.
   private func takes(_ info: NSDraggingInfo) -> Bool {
     guard !(info.draggingSource is FileDragSource), !files(info).isEmpty, let model, model.takesFiles else { return false }
     let size = model.size
@@ -2069,7 +2049,6 @@ private struct TileView: View {
   let tile: DeskTile
   let thumbnail: CGFloat
   let compact: Bool
-  @State private var dragging = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: compact ? 5 : 7) {
@@ -2094,16 +2073,6 @@ private struct TileView: View {
     .accessibilityElement(children: .combine)
     .accessibilityAddTraits(.isButton)
     .onTapGesture { model.show(tile) }
-    .gesture(
-      DragGesture(minimumDistance: 4)
-        .onChanged { _ in
-          if !dragging {
-            dragging = true
-            model.dragOut(tile)
-          }
-        }
-        .onEnded { _ in dragging = false }
-    )
   }
 
   @ViewBuilder private var picture: some View {

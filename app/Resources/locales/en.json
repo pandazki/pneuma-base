@@ -37,7 +37,7 @@
   "直接拷入的文件记为我导入": "Record files copied in directly as imported by me",
   "启用后，在访达中拷入资料库或直接修改的文件，记为我导入或我修改（检测到）。": "When enabled, files copied into the library in Finder or changed directly are recorded as imported by me or changed by me (detected).",
   "在桌面上显示面板": "Show panel on desktop",
-  "桌面上显示最新条目和最近动态，位于所有窗口之下。拖到面板上的文件记为我导入；条目可拖出为副本。面板有大、中、小三种尺寸，在右键菜单中选择。": "Shows the latest items and recent activity on the desktop, below all windows. Files dropped on the panel are recorded as imported by me; items can be dragged out as copies. The panel comes in large, medium, and small sizes, chosen in its context menu.",
+  "桌面上显示最新条目和最近动态，位于所有窗口之下。拖到面板上的文件记为我导入。面板有大、中、小三种尺寸，在右键菜单中选择。": "Shows the latest items and recent activity on the desktop, below all windows. Files dropped on the panel are recorded as imported by me. The panel comes in large, medium, and small sizes, chosen in its context menu.",
   "已登记 {0} 个直接拷入的文件，标记为我导入。": "Registered {0} {0|file|files} copied in directly, marked as imported by me.",
   "已记录 {0} 处直接修改，标记为我修改。": "Recorded {0} direct {0|change|changes}, marked as changed by me.",
   "关于 Pneuma Base": "About Pneuma Base",

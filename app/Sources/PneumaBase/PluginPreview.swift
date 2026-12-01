@@ -80,6 +80,7 @@ struct BundleView: NSViewRepresentable {
 
 /// A plugin's web module on the server's host page for it, on a clear ground so the glass shows through.
 /// The page and the item's web root load in it; a link that leaves them goes to `leave`, for the browser.
+/// Nothing is dragged out of it, as nothing is out of the panel.
 struct PluginWebView: NSViewRepresentable {
   let url: URL
   /// Told once the page has drawn the module, or shown its text in its place.
@@ -92,6 +93,7 @@ struct PluginWebView: NSViewRepresentable {
     let config = WKWebViewConfiguration()
     config.websiteDataStore = .nonPersistent()
     config.userContentController.add(context.coordinator, name: "preview")
+    config.userContentController.addUserScript(WKUserScript(source: "addEventListener('dragstart', e => e.preventDefault(), true)", injectionTime: .atDocumentStart, forMainFrameOnly: false))
     let view = WKWebView(frame: .zero, configuration: config)
     view.navigationDelegate = context.coordinator
     view.uiDelegate = context.coordinator

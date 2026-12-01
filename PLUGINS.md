@@ -470,7 +470,7 @@ export default definePlugin({
 
 **首页。** 视图声明 `home: true`，它的块就放在首页上，在「待处理」之后，按配置次序，用每个筛选的默认值；它可以同时 `nav: false`，只在首页出现。首页是界面打开时的那一页，所以只放所有者一来就该看到的：发生了什么、哪里要留意，用 `feed`、`list`、`stats` 这些块。首页视图答复里的 `steps` 块例外：它不在原处画，它的步骤接在内核的「连接 Agent」「添加第一个条目」后面，并进首页最上面的「快速开始」；有一步没做，「快速开始」就在，都做完了就没了。一步做没做完由插件每次按资料库的状态算，不要记标记。溯源插件这样给出「向 Agent 发出第一条指令」。
 
-**桌面面板。** 视图声明 `desk: true`，它的块就放在 Mac 应用的桌面面板上，按配置次序，用每个筛选的默认值；通常同时 `nav: false`。面板放在桌面上一眼看的：最新的东西、刚发生的事。它是 Mac 应用自己画的，不照页面画，只画两样：第一个 `table` 的行是条目块，最多六个，要带 `place`（画它的缩略图，能拖出去），执行者取 `who` 列，来源取 `origin` 列，时刻取 `at` 列，`link` 点了在主窗口里打开；第一个 `feed` 的行是动态，最多六行，按给的次序。别的块和 `section` 的标题不画。几个插件都声明 `desk` 时，按配置次序取第一个表格和第一个动态。溯源插件这样给出「最新条目」和「最近动态」。`show desk` 印同一页。
+**桌面面板。** 视图声明 `desk: true`，它的块就放在 Mac 应用的桌面面板上，按配置次序，用每个筛选的默认值；通常同时 `nav: false`。面板放在桌面上一眼看的：最新的东西、刚发生的事。它是 Mac 应用自己画的，不照页面画，只画两样：第一个 `table` 的行是条目块，最多六个，要带 `place`（画它的缩略图），执行者取 `who` 列，来源取 `origin` 列，时刻取 `at` 列，`link` 点了在主窗口里打开；第一个 `feed` 的行是动态，最多六行，按给的次序。别的块和 `section` 的标题不画。几个插件都声明 `desk` 时，按配置次序取第一个表格和第一个动态。溯源插件这样给出「最新条目」和「最近动态」。`show desk` 印同一页。
 
 **问所有者。** `onAsks(ctx)` 答此刻只有所有者能定的事，`PluginAsk[]`，每件 `{ key, text, about, actions, suggested?, command?, open? }`：`key` 在这个插件里不重复，`text` 是整件事的一句话，`about` 是关于的库内路径或 `null`，`actions` 是几个回答（只给所有者的命令也行），`suggested` 是推荐的那个回答在 `actions` 里的位置，`command` 是这件事说到的一条命令行。如果要在另一页完成选择，`open: { label, link }` 提供进入该页的主按钮；打开页面时，待处理事项仍保留。它们出现在首页的「待处理」里，也在 agent 的 `check` 里；`show` 和 `check` 印 `text`、`command` 和每个回答的命令。
 
@@ -1068,7 +1068,7 @@ export function mount(root, host) {
 
 `@pneuma-base/sdk/component` 是这些的类型：`ComponentMount`、`ComponentHost`、`ComponentHandle`、`ComponentWhere`。
 
-桌面面板在 Mac 应用的一个网页视图里打开 `/plugin-kit/preview.html?token=<令牌>#path=<库内路径>&lang=<语言>&scheme=<配色>`。这一页问 `GET /api/item-preview?path=<库内路径>`，按答复载入 `web`，以 `where: 'desk'` 挂载；地址的片段变了就 `update`，换了路径就画那个条目。组件画好了，或换成了 `text`，这一页告诉网页视图，网页视图在那之前显示条目的缩略图。插件给了 `mac` 时，桌面面板先试那个 `.bundle`。
+桌面面板在 Mac 应用的一个网页视图里打开 `/plugin-kit/preview.html?token=<令牌>#path=<库内路径>&lang=<语言>&scheme=<配色>`。这一页问 `GET /api/item-preview?path=<库内路径>`，按答复载入 `web`，以 `where: 'desk'` 挂载；地址的片段变了就 `update`，换了路径就画那个条目。组件画好了，或换成了 `text`，这一页告诉网页视图，网页视图在那之前显示条目的缩略图。桌面面板上的东西不拖出去：这个网页视图里的拖动（图片、链接、选中的文字）不开始。插件给了 `mac` 时，桌面面板先试那个 `.bundle`。
 
 **桌面面板的原生组件。** `preview.mac` 是插件 `ui` 目录里一个编译好的 `.bundle`（Apple 芯片，最低 macOS 26，桌面面板从这一版开始有）。桌面面板第一次打开这种条目时，把它载入 Mac 应用自己的进程（`Bundle.load()`），不经网页视图。bundle 的 `Info.plist` 用 `NSPrincipalClass` 写出主类：一个 `NSObject` 的子类，应用造一个，之后每次打开这种条目都问它的 `previewView:`，带一个字典：
 
@@ -1081,7 +1081,7 @@ export function mount(root, host) {
 | `where` | `desk` |
 | `text` | 同 `/api/item-preview` 的 `text` |
 
-它答一个 `NSView`，铺满面板给它的地方，跟着面板的尺寸变，深浅色跟着视图的 `effectiveAppearance`；或者答 nil，这一项交给 `web`。bundle 不在、载不进、主类不答 `previewView:` 时也交给 `web`，这个 bundle 在应用这次运行里不再试。视图的 `accessibilityValue` 是一句话时，桌面面板的检查把它写在打开的条目后面。和网页组件一样，字都从 `data` 来；`webRoot` 下的网页放进 `WKWebView`，离开它的链接在浏览器里打开。
+它答一个 `NSView`，铺满面板给它的地方，跟着面板的尺寸变，深浅色跟着视图的 `effectiveAppearance`；或者答 nil，这一项交给 `web`。bundle 不在、载不进、主类不答 `previewView:` 时也交给 `web`，这个 bundle 在应用这次运行里不再试。视图的 `accessibilityValue` 是一句话时，桌面面板的检查把它写在打开的条目后面。和网页组件一样，字都从 `data` 来；`webRoot` 下的网页放进 `WKWebView`，离开它的链接在浏览器里打开；和网页视图里一样，不让东西拖出去。
 
 - 主类的名字在 Objective-C 里是整个应用共用的，用带插件自己前缀的名字，比如 Swift 里写 `@objc(PneumaSkillsDeskPreview)`。
 - 载入了就一直在应用里，卸不掉：插件更新了，应用重新打开才用新的。
