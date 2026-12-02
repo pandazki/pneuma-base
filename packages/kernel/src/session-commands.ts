@@ -1,8 +1,9 @@
 import type { Provenance } from '@pneuma-base/sdk'
-import { command, done, type KernelCommand } from './kernel-command.js'
+import { command, done, refused, type KernelCommand } from './kernel-command.js'
 import type { LibraryCall } from './owner.js'
 import { dispatchLaunch, launchOptions, setLaunchDefault, type LaunchIntent, type LaunchOption } from './session-launch.js'
 import { launchOnce, withHandoff, type SessionReceipt } from './session-handoff.js'
+import { launchPreferences } from './launch-preferences.js'
 import { itemPath, workOf, workSubject, type Work } from './work-source.js'
 import { tr } from './tr.js'
 
@@ -34,9 +35,12 @@ function answer(receipt: SessionReceipt) {
     dispatched: tr`已向 ${label} 发送打开请求，请在客户端查看。`,
     confirmed: tr`${label} 已确认打开会话。`,
   }[receipt.status]
-  return done([text, receipt.reason].filter(Boolean).join(' '), receipt)
+  const line = [text, receipt.reason].filter(Boolean).join(' ')
+  // Nothing opened is not done: the page says so as it says any refusal.
+  return receipt.status === 'unavailable' ? refused('unavailable', line) : done(line, receipt)
 }
 
+/** `saved`: without a work, the client set as this machine's default, null while none is. */
 async function choices(call: LibraryCall, work: Work | null) {
   const intents = work ? resumeIntents(work.provenance) : [startIntent(call, call.ctx.home, 'Read the selected handoff.')]
   const options = new Map<string, LaunchOption>()
@@ -46,7 +50,8 @@ async function choices(call: LibraryCall, work: Work | null) {
     preferred ??= list.selected
     for (const option of list.options) if (!options.get(option.id)?.available) options.set(option.id, option)
   }
-  return { preferred, options: [...options.values()] }
+  const saved = work ? null : (await launchPreferences(call.ctx.home)).global
+  return { preferred, saved, options: [...options.values()] }
 }
 
 export const SESSION_COMMANDS: KernelCommand[] = [
@@ -59,7 +64,7 @@ export const SESSION_COMMANDS: KernelCommand[] = [
         const reason = result.options.length === 0 ? missing() : ''
         return done(reason || tr`可用的会话客户端`, { ...result, reason })
       } catch (error) {
-        return done(message(error), { options: [], preferred: null, reason: message(error) })
+        return done(message(error), { options: [], preferred: null, saved: null, reason: message(error) })
       }
     },
   }),

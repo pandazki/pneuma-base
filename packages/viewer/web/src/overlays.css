@@ -413,6 +413,80 @@
   margin: 4px 6px;
   background: var(--line);
 }
+/* Lined up with its trigger's right edge it grows from its right corner; opened over its trigger for
+   want of room below, from a lower one. */
+.menu[data-end] {
+  transform-origin: top right;
+}
+.menu[data-above] {
+  transform-origin: bottom left;
+  animation-name: menu-in-above;
+}
+.menu[data-end][data-above] {
+  transform-origin: bottom right;
+}
+@keyframes menu-in-above {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(4px);
+  }
+}
+/* What the entries are for, or what came of the last choice: a quiet line over them. */
+.menu-head {
+  max-width: 280px;
+  padding: 6px 10px 4px;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 17px;
+}
+/* A label with a second line under it. */
+.menu-text {
+  display: grid;
+  min-width: 0;
+  padding: 6px 0;
+}
+.menu-hint {
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The chosen one of a set; its check draws itself as the menu opens. */
+.menu-item > .menu-check {
+  width: 14px;
+  height: 14px;
+  margin-left: auto;
+  padding-left: 0;
+  color: var(--ink);
+  stroke-dasharray: 24;
+  animation: menu-check 260ms 80ms var(--ease) both;
+}
+.menu-item > .keys + .menu-check {
+  margin-left: 10px;
+}
+@keyframes menu-check {
+  from {
+    stroke-dashoffset: 24;
+  }
+}
+.menu-item[aria-disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+/* A product's own mark before an entry, in one colour, as large as the icons. */
+.menu-logo {
+  display: inline-flex;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--ink-2);
+}
+.menu-logo > svg {
+  width: 100%;
+  height: 100%;
+}
 /* An entry asking its question in place: it turns red and says the confirmation, the label blurring
    in as it changes, and the question unfolds under it while the menu widens to read it. */
 .menu {
@@ -467,6 +541,10 @@
   .menu,
   .menu-ask {
     transition: none;
+  }
+  .menu[data-above],
+  .menu-item > .menu-check {
+    animation: none;
   }
   .menu-item[data-armed] > .menu-label {
     animation: none;

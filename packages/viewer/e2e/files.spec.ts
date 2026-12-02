@@ -207,11 +207,14 @@ test('selected files start one session with the selected paths', async ({ page, 
   const { url } = await library(pb)
   const calls: { command: string; args: { flags: Record<string, string[]> } }[] = []
   await page.route('**/api/call', async (route) => {
-    const body = route.request().postDataJSON() as { call: { command?: string; args: { flags: Record<string, string[]> } } }
+    const body = route.request().postDataJSON() as { call: { command?: string; args: { flags: Record<string, string[]> } }; pass?: string }
     if (!body.call.command?.startsWith('session ')) return route.continue()
     calls.push({ command: body.call.command, args: body.call.args })
     const data = { options: [{ id: 'test-client', label: 'Test client', available: true }], preferred: 'test-client' }
-    await route.fulfill({ json: { tone: 'good', text: 'Handed off', result: { outcome: 'done', text: 'Handed off', data, problems: [] } } })
+    const reply = { tone: 'good', text: 'Handed off', result: { outcome: 'done', text: 'Handed off', data, problems: [] } }
+    // An action the page runs is answered as a stream of lines, its reply the last.
+    if (body.pass) await route.fulfill({ contentType: 'application/x-ndjson', body: JSON.stringify({ reply: { status: 200, json: reply } }) + '\n' })
+    else await route.fulfill({ json: reply })
   })
   await page.goto(`${url}#view=files&view.dir=inbox`)
   const main = page.getByRole('main')
@@ -220,9 +223,9 @@ test('selected files start one session with the selected paths', async ({ page, 
   await main.getByRole('row', { name: /b-notes\.md/ }).click({ button: 'right' })
   await page.getByText(/Start new session with 2 items|用选中的 2 个条目新建会话/).click()
   const dialog = page.getByRole('dialog', { name: /Start new session|新建会话/ })
-  await expect(dialog.getByRole('combobox')).toHaveValue('test-client')
+  await expect(dialog.getByRole('button', { name: /^(Client|客户端)$/ })).toHaveText('Test client')
   await dialog.getByRole('button', { name: /Start session|开始会话/ }).click()
-  await expect(dialog.getByRole('status')).toHaveText('Handed off')
+  await expect(page.getByRole('status').filter({ hasText: 'Handed off' })).toBeVisible()
   const starts = calls.filter((call) => call.command === 'session new')
   expect(starts).toHaveLength(1)
   expect(starts[0]?.args.flags.paths).toEqual(['inbox/a-report.pdf', 'inbox/b-notes.md'])
@@ -236,17 +239,18 @@ test('missing external work leaves the file open; optional clients install on th
   await page.getByRole('main').getByRole('row', { name: /art\.md/ }).click()
   const detail = page.getByRole('complementary')
   await detail.getByRole('button', { name: '恢复会话', exact: true }).first().click()
-  const dialog = page.getByRole('dialog')
-  await expect(dialog.getByRole('status')).toContainText('无法打开会话')
-  await dialog.getByRole('button', { name: '带着来源材料新建会话…' }).click()
+  await expect(page.getByRole('status').filter({ hasText: '无法打开会话' })).toBeVisible()
+  await detail.getByRole('button', { name: '选择打开方式' }).first().click()
+  await page.getByRole('menuitem', { name: '在新会话中重建…' }).click()
+  const dialog = page.getByRole('dialog', { name: '在新会话中重建' })
   await expect(dialog.getByRole('heading')).toHaveText('在新会话中重建')
   await dialog.getByRole('button', { name: '关闭' }).click()
   await expect(detail.getByRole('heading', { name: 'art.md' })).toBeVisible()
 
   await page.goto(`${url}#view=settings`)
-  await page.getByRole('button', { name: '默认会话客户端…' }).click()
-  await page.getByRole('button', { name: '安装 Cursor 集成' }).click()
-  await expect(page.getByRole('button', { name: '安装 Cursor 集成' })).toHaveCount(0)
+  const cursor = page.getByRole('listitem').filter({ hasText: 'Cursor CLI' })
+  await cursor.getByRole('button', { name: '安装' }).click()
+  await expect(cursor.getByRole('button', { name: '安装' })).toHaveCount(0)
   const installed = JSON.parse(pb.run(['plugin', 'list', '--json']).stdout)
   expect(installed.data.plugins.map((row: { name: string }) => row.name)).toEqual(expect.arrayContaining(['cursor', 'claude-code-opener', 'codex-opener']))
 })

@@ -20,14 +20,23 @@ const CSS = `
   line-height: 20px;
 }
 .preview:not([data-where='desk']) {
+  width: 100%;
+  max-width: calc(var(--tall) * var(--wide));
+  margin-inline: auto;
   border-radius: var(--radius-card);
   background: var(--surface);
   box-shadow: var(--shadow-card);
 }
+/* A preview keeps the shape of what it shows (--wide, its width over its height): a deck its slide's, a
+   site a screen's, a gallery 16:10. Past the height it may take (--tall) it narrows and stands centred,
+   never a strip as wide as the room. */
+.preview { --tall: min(72vh, 760px); --wide: 1.6; }
+.preview[data-where='panel'] { --tall: min(64vh, 640px); }
+.gallery { --tall: min(55vh, 520px); }
 .preview[data-where='desk'] { height: 100%; gap: 8px; }
 .preview:focus { outline: none; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-button, select { font: inherit; color: inherit; }
+button { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
 
 .stage { position: relative; overflow: hidden; }
@@ -44,8 +53,7 @@ button, select { font: inherit; color: inherit; }
 }
 
 /* A deck: the slide drawn at its canvas size and scaled to the room, letterboxed when the room is short. */
-.deck .stage { flex: none; aspect-ratio: var(--ratio); max-height: min(72vh, 760px); background: var(--tray); }
-.deck[data-where='panel'] .stage { max-height: min(60vh, 560px); }
+.deck .stage { flex: none; aspect-ratio: var(--ratio); background: var(--tray); }
 .deck[data-where='desk'] { justify-content: center; }
 .deck[data-where='desk'] .stage { flex: 0 1 auto; min-height: 0; max-height: none; background: transparent; }
 .sheet { position: absolute; overflow: hidden; background: white; }
@@ -60,26 +68,62 @@ button, select { font: inherit; color: inherit; }
   box-shadow: inset 0 0.5px 0 var(--line);
 }
 .preview[data-where='desk'] .bar { min-height: 28px; padding: 0; box-shadow: none; }
-.pick { position: relative; display: flex; flex: 1 1 auto; align-items: center; min-width: 0; }
-.pick select {
-  appearance: none;
-  field-sizing: content;
+.pick { display: flex; flex: 1 1 auto; align-items: center; min-width: 0; }
+.pick-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   max-width: 100%;
   height: 28px;
-  margin: 0;
-  padding: 0 24px 0 6px;
+  padding: 0 6px;
   border: 0;
   border-radius: var(--radius-control);
   background: transparent;
-  color: var(--ink);
   font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   cursor: pointer;
   transition: background-color 140ms ease;
 }
-.pick select:hover { background: var(--chip); }
-.pick svg { flex: none; width: 14px; height: 14px; margin-left: -20px; color: var(--ink-3); pointer-events: none; }
+.pick-button:hover, .pick-button[aria-expanded='true'] { background: var(--chip); }
+.pick-button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick-button svg { flex: none; width: 14px; height: 14px; color: var(--ink-3); transition: transform 180ms var(--ease); }
+.pick-button[aria-expanded='true'] svg { transform: rotate(180deg); }
+/* The slides as a list over the bar, inside the preview: the current one checked, the lit one on a grey wash. */
+.deck { position: relative; }
+.pick-list {
+  position: absolute;
+  left: 6px;
+  bottom: 44px;
+  z-index: 2;
+  min-width: min(240px, calc(100% - 12px));
+  max-width: calc(100% - 12px);
+  max-height: calc(100% - 56px);
+  margin: 0;
+  padding: 4px;
+  overflow: auto;
+  list-style: none;
+  border-radius: var(--radius-panel, 10px);
+  background: var(--overlay, var(--surface));
+  box-shadow: var(--shadow-popover, var(--shadow-card));
+  transform-origin: bottom left;
+  animation: pick-in 180ms var(--ease) both;
+}
+.pick-list:focus { outline: none; }
+@keyframes pick-in { from { opacity: 0; transform: scale(0.97) translateY(4px); } }
+.pick-list > li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+  padding: 0 10px 0 8px;
+  border-radius: var(--radius-item);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.pick-list > li[data-lit] { background: var(--chip); color: var(--ink); }
+.pick-list > li[aria-selected='true'] { color: var(--ink-strong); font-weight: 500; }
+.pick-list .number { flex: none; min-width: calc(var(--digits, 1) * 1ch); color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; }
+.pick-list .title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick-list svg { flex: none; width: 14px; height: 14px; margin-left: auto; }
 .pager { display: flex; flex: none; align-items: center; gap: 2px; }
 .count {
   min-width: calc(var(--digits, 1) * 2ch + 3ch);
@@ -149,9 +193,8 @@ button, select { font: inherit; color: inherit; }
   pointer-events: none;
 }
 .tabs.glides .line { transition: transform 220ms var(--ease); }
-.site .stage { height: clamp(280px, 60vh, 760px); background: white; }
-.site[data-where='panel'] .stage { height: clamp(240px, 50vh, 560px); }
-.site[data-where='desk'] .stage { flex: 1 1 auto; height: auto; min-height: 0; border-radius: var(--radius-item); box-shadow: 0 0 0 0.5px var(--line-strong); }
+.site .stage { flex: none; aspect-ratio: 16 / 10; background: white; }
+.site[data-where='desk'] .stage { flex: 1 1 auto; aspect-ratio: auto; height: auto; min-height: 0; border-radius: var(--radius-item); box-shadow: 0 0 0 0.5px var(--line-strong); }
 .site .stage iframe { width: 100%; height: 100%; }
 
 /* A gallery: the chosen piece large, the others as still frames, so only the chosen one plays. */
@@ -159,7 +202,6 @@ button, select { font: inherit; color: inherit; }
   display: grid;
   place-items: center;
   aspect-ratio: 16 / 10;
-  max-height: min(55vh, 520px);
   padding: 12px;
 }
 .preview[data-where='desk'] .show { flex: 1 1 auto; aspect-ratio: auto; max-height: none; min-height: 0; padding: 0; }
@@ -203,6 +245,7 @@ const ICONS = {
   left: '<path d="m15 18-6-6 6-6"/>',
   right: '<path d="m9 18 6-6-6-6"/>',
   down: '<path d="m6 9 6 6 6-6"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
   film: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18M3 7.5h4M3 12h18M3 16.5h4M17 3v18M17 7.5h4M17 16.5h4"/>',
   image: '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
 }
@@ -223,6 +266,87 @@ function el(tag, attrs = {}, ...children) {
 
 let ids = 0
 const uid = () => `p${++ids}`
+
+/**
+ * The deck's slide picker: a button with the slide's title and, over the bar, the list of the slides,
+ * the current one checked. Arrow keys, Home and End move the lit one, Enter or Space chooses it, Escape,
+ * Tab and a press outside close the list.
+ */
+function picker(onPick) {
+  const label = el('span')
+  const button = el('button', { type: 'button', class: 'pick-button', 'aria-haspopup': 'listbox', 'aria-expanded': 'false' }, label, icon('down'))
+  const list = el('ul', { class: 'pick-list', role: 'listbox', tabindex: '-1', id: uid(), hidden: true })
+  button.setAttribute('aria-controls', list.id)
+  let items = []
+  let current = 0
+  let lit = -1
+  const light = (i) => {
+    lit = Math.max(0, Math.min(items.length - 1, i))
+    items.forEach((li, j) => li.toggleAttribute('data-lit', j === lit))
+    items[lit]?.scrollIntoView({ block: 'nearest' })
+    list.setAttribute('aria-activedescendant', items[lit]?.id ?? '')
+  }
+  const close = (refocus) => {
+    list.hidden = true
+    button.setAttribute('aria-expanded', 'false')
+    if (refocus) button.focus()
+  }
+  const open = () => {
+    list.hidden = false
+    button.setAttribute('aria-expanded', 'true')
+    light(current)
+    list.focus()
+  }
+  const choose = (i) => {
+    close(true)
+    if (items[i]) onPick(i)
+  }
+  button.addEventListener('click', () => (list.hidden ? open() : close(false)))
+  list.addEventListener('keydown', (event) => {
+    const to = { ArrowDown: lit + 1, ArrowUp: lit - 1, Home: 0, End: items.length - 1 }[event.key]
+    if (to !== undefined) light(to)
+    else if (event.key === 'Enter' || event.key === ' ') choose(lit)
+    else if (event.key === 'Escape') close(true)
+    else if (event.key === 'Tab') close(false)
+    else return
+    event.preventDefault()
+    event.stopPropagation()
+  })
+  list.addEventListener('pointermove', (event) => {
+    const at = items.indexOf(event.target.closest('[role=option]'))
+    if (at >= 0 && at !== lit) light(at)
+  })
+  list.addEventListener('click', (event) => choose(items.indexOf(event.target.closest('[role=option]'))))
+  // In a shadow root a press outside is told by its path, its target being the host.
+  const outside = (event) => {
+    if (!list.hidden && !event.composedPath().some((n) => n === list || n === button)) close(false)
+  }
+  document.addEventListener('pointerdown', outside, true)
+  return {
+    button,
+    list,
+    named(text) {
+      button.setAttribute('aria-label', text)
+      list.setAttribute('aria-label', text)
+    },
+    pages(pages) {
+      items = pages.map((p, i) => el('li', { role: 'option', id: uid(), 'aria-selected': 'false' }, el('span', { class: 'number' }, String(i + 1)), el('span', { class: 'title' }, p.title)))
+      list.replaceChildren(...items)
+    },
+    at(i, title) {
+      current = i
+      label.textContent = title
+      items.forEach((li, j) => {
+        li.setAttribute('aria-selected', String(j === i))
+        li.querySelector('svg')?.remove()
+        if (j === i) li.append(icon('check'))
+      })
+    },
+    remove() {
+      document.removeEventListener('pointerdown', outside, true)
+    },
+  }
+}
 
 /** An authored page of the web root, by its path there. */
 const pageUrl = (base, file, query) => base + file.split('/').map(encodeURIComponent).join('/') + (query ? `?${new URLSearchParams(query)}` : '')
@@ -308,13 +432,13 @@ function deck(box, host) {
   const sheet = el('div', { class: 'sheet' })
   const status = el('p', { class: 'status', role: 'status', hidden: true })
   stage.append(sheet, status)
-  const select = el('select', { name: 'page' })
+  const pick = picker((i) => go(i))
   const previous = el('button', { type: 'button', class: 'turn' }, icon('left'))
   const count = el('span', { class: 'count', 'aria-live': 'polite', 'aria-atomic': 'true' })
   const next = el('button', { type: 'button', class: 'turn' }, icon('right'))
   const nav = el('nav', { class: 'pager' }, previous, count, next)
-  const bar = el('div', { class: 'bar' }, el('span', { class: 'pick' }, select, icon('down')), nav)
-  figure.append(stage, bar)
+  const bar = el('div', { class: 'bar' }, el('span', { class: 'pick' }, pick.button), nav)
+  figure.append(stage, bar, pick.list)
   box.append(figure)
 
   const fit = () => {
@@ -333,7 +457,7 @@ function deck(box, host) {
 
   const words = () => {
     figure.setAttribute('aria-label', labels.region)
-    select.setAttribute('aria-label', labels.choose)
+    pick.named(labels.choose)
     previous.setAttribute('aria-label', labels.previous)
     next.setAttribute('aria-label', labels.next)
     nav.setAttribute('aria-label', labels.pager)
@@ -341,8 +465,9 @@ function deck(box, host) {
   }
   const slides = () => {
     stage.style.setProperty('--ratio', `${data.canvas.width} / ${data.canvas.height}`)
+    figure.style.setProperty('--wide', String(data.canvas.width / data.canvas.height))
     figure.style.setProperty('--digits', String(String(pages.length).length))
-    select.replaceChildren(...pages.map((p) => el('option', { value: p.file }, p.title)))
+    pick.pages(pages)
   }
 
   const draw = () => {
@@ -350,7 +475,7 @@ function deck(box, host) {
     bar.hidden = pages.length < 2
     if (!page) return
     count.textContent = `${index + 1} / ${pages.length}`
-    select.value = page.file
+    pick.at(index, page.title)
     disable(previous, index === 0)
     disable(next, index === pages.length - 1)
     status.hidden = base !== null
@@ -373,9 +498,8 @@ function deck(box, host) {
 
   previous.addEventListener('click', () => go(index - 1))
   next.addEventListener('click', () => go(index + 1))
-  select.addEventListener('change', () => go(pages.findIndex((p) => p.file === select.value)))
   figure.addEventListener('keydown', (event) => {
-    if (event.target === select || event.metaKey || event.ctrlKey || event.altKey) return
+    if (event.metaKey || event.ctrlKey || event.altKey) return
     const to = { ArrowLeft: index - 1, PageUp: index - 1, ArrowRight: index + 1, PageDown: index + 1, Home: 0, End: pages.length - 1 }[event.key]
     if (to === undefined) return
     event.preventDefault()
@@ -415,6 +539,7 @@ function deck(box, host) {
     remove() {
       gone = true
       observer.disconnect()
+      pick.remove()
     },
   }
 }

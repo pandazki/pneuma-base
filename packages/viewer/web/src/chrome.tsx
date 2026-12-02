@@ -97,7 +97,8 @@ export function Layer({ leaving, onDismiss, className = '', children }: { leavin
       return
     }
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== 'Escape') return
+      // A menu open over the layer takes its own Escape back first.
+      if (e.key !== 'Escape' || (e.target instanceof Element && e.target.closest('[role=menu]'))) return
       e.stopPropagation()
       e.preventDefault()
       dismiss.current()

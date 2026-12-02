@@ -191,7 +191,11 @@ export const presentation = {
     const image = picture(path, work)
     // A deck or a site is drawn by its preview; a file of its own, such as its outline, does not stand for it.
     const first = work.mode === 'slide' || isWebcraftSite(work) ? undefined : firstMedia(work)
-    return { title: work.title, opens: null, shows: image ?? (first ? asset(path, first) : null), picture: image, about: work.description }
+    // Without a cover of its own (a session that made several works keeps one for none of them), its
+    // first page or piece stands for it small, as the system draws it.
+    const page = image || first ? undefined : (await pagesOf(ctx, path, work))[0]?.file
+    const cover = image ?? (first ? asset(path, first) : page ? asset(path, page) : undefined)
+    return { title: work.title, opens: null, shows: image ?? (first ? asset(path, first) : null), picture: cover, about: work.description }
   }, preview: { web: PREVIEW, mac: 'SkillsDesk.bundle', async data(path, ctx) {
     const found = await workAt(ctx, path)
     const shown = found ? await workShown(ctx, path, found, { kind: 'panel' }) : null

@@ -4,8 +4,9 @@ import QuickLookThumbnailing
 import UniformTypeIdentifiers
 
 /// Thumbnails for the page's icon view, made by the system: a directory gets the folder icon; a
-/// placeholder the icon of its type from its name, its content never touched; any other file the
-/// system's thumbnail, or the icon of its type when the system makes none. Kept in
+/// placeholder the icon of its type from its name, its content never touched; a web page as a browser
+/// draws it (`PageShot`); any other file the system's thumbnail, or the icon of its type when the
+/// system makes none. Kept in
 /// `$PNEUMA_BASE_HOME/app/cache/thumbnails/<library>/<place, token, px>.png`; a hit touches the file,
 /// and entries not touched for 30 days are removed at launch.
 @MainActor
@@ -64,9 +65,9 @@ final class Thumbnails {
       var next = 0
       func start() {
         guard next < jobs.count else { return }
-        let i = next, file = jobs[i].file
+        let i = next, file = jobs[i].file, item = jobs[i].token
         next += 1
-        group.addTask { (i, await Self.render(file, px: px, in: dir)) }
+        group.addTask { (i, await Self.render(file, item: item, px: px, in: dir)) }
       }
       for _ in 0..<Self.together { start() }
       for await (i, made) in group {
@@ -85,14 +86,22 @@ final class Thumbnails {
     return counts
   }
 
-  private nonisolated static func render(_ file: LocalFile, px: Int, in dir: URL) async -> Made {
+  /// `item`: the token the page gave, its item's; a web page's picture is made again when it changes,
+  /// since the page's styles and pictures are other files of the item.
+  private nonisolated static func render(_ file: LocalFile, item: String?, px: Int, in dir: URL) async -> Made {
     if file.isDirectory { return Made(png: png(NSWorkspace.shared.icon(for: .folder), px: px), source: .icon) }
     let type = UTType(filenameExtension: file.url.pathExtension) ?? .data
     if file.placeholder { return Made(png: png(NSWorkspace.shared.icon(for: type), px: px), source: .placeholder) }
-    let cached = file.token.map { dir.appendingPathComponent(hash("\(file.place)\u{0}\($0)\u{0}\(px)") + ".png") }
+    let page = type.conforms(to: .html)
+    let cached = file.token.map { dir.appendingPathComponent(hash(page ? "page\u{0}\(file.place)\u{0}\($0)\u{0}\(item ?? "")\u{0}\(px)" : "\(file.place)\u{0}\($0)\u{0}\(px)") + ".png") }
     if let cached, let data = try? Data(contentsOf: cached) {
       try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: cached.path)
       return Made(png: data, source: .cache)
+    }
+    // A web page as a browser draws it, reading only the files of its own folder.
+    if page, let drawn = await PageShot.shared.png(of: file.url, root: file.url.deletingLastPathComponent(), px: px) {
+      if let cached { try? drawn.write(to: cached, options: .atomic) }
+      return Made(png: drawn, source: .made)
     }
     let request = QLThumbnailGenerator.Request(fileAt: file.url, size: CGSize(width: px, height: px), scale: 1, representationTypes: .thumbnail)
     let thumbnail = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request)

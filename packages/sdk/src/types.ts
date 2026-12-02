@@ -837,9 +837,10 @@ export type PresentedPreview = {
 /**
  * A presented item as one small card: `title` names it; `shows`, a file inside it, is drawn in its place;
  * `opens`, the place outside the library it points at (an http or https address, or a folder of this
- * machine), is what its default application opens instead of the item. `picture` and `icon`, image
- * files inside it, stand for it where it is drawn small (a tile's picture, a row's icon); `about` says
- * in a sentence or two what it is.
+ * machine), is what its default application opens instead of the item. `picture`, a file inside it
+ * whose thumbnail stands for it where it is drawn small (a tile, a row's thumbnail), on every page that
+ * lists it: an image, or a page or document the Mac app's thumbnail draws; `icon`, an image file inside
+ * it, stands for it when it has no picture; `about` says in a sentence or two what it is.
  */
 export type ItemCard = { title: string; shows: LibraryPath | null; opens: string | null; picture?: LibraryPath; icon?: LibraryPath; about?: string }
 
