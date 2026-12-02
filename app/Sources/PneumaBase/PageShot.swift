@@ -4,9 +4,12 @@ import WebKit
 /// A web page of the library as a browser draws it, for its thumbnail. Quick Look draws a page without
 /// its scripts and often without its styles; here it is loaded in a web view the size of a laptop's
 /// window, its scripts run, and it is drawn once it has settled. For a still picture, what the page
-/// reveals as it scrolls into view shows at once and nothing moves. Two views are kept, reused page after
-/// page, and let go once nothing has been asked for a while; a page that has not finished loading by
-/// the deadline is drawn as far as it got.
+/// reveals as it scrolls into view shows at once and nothing moves. It reads only its own folder and
+/// nothing off the network: a web font or a script from elsewhere can keep a page from drawing for as
+/// long as the network takes to give up (45 seconds for a font from a host that does not answer), and a
+/// thumbnail asks nothing of anyone; the page's own fonts fall back to the system's. Two views are kept,
+/// reused page after page, and let go once nothing has been asked for a while; a page that has not
+/// finished loading by the deadline is drawn as far as it got.
 @MainActor
 final class PageShot: NSObject, WKNavigationDelegate {
   static let shared = PageShot()
@@ -36,6 +39,12 @@ final class PageShot: NSObject, WKNavigationDelegate {
       document.head.append(style);
     });
     """
+
+  /// Every request to the network refused, compiled once.
+  private static let offline = #"[{"trigger":{"url-filter":"^https?://"},"action":{"type":"block"}},{"trigger":{"url-filter":"^wss?://"},"action":{"type":"block"}}]"#
+  private var rules: WKContentRuleList?
+  private var compiled = false
+  private var compiling: [CheckedContinuation<Void, Never>] = []
 
   private var free: [WKWebView] = []
   private var made = 0
@@ -91,7 +100,7 @@ final class PageShot: NSObject, WKNavigationDelegate {
     if let view = free.popLast() { return view }
     if made < Self.views {
       made += 1
-      return makeView()
+      return makeView(await offlineRules())
     }
     return await withCheckedContinuation { waiting.append($0) }
   }
@@ -108,9 +117,30 @@ final class PageShot: NSObject, WKNavigationDelegate {
     }
   }
 
-  private func makeView() -> WKWebView {
+  /// The rules that keep a view off the network, compiled the first time a view is made; those asking meanwhile wait for it.
+  private func offlineRules() async -> WKContentRuleList? {
+    if compiled { return rules }
+    await withCheckedContinuation { (ready: CheckedContinuation<Void, Never>) in
+      compiling.append(ready)
+      guard compiling.count == 1 else { return }
+      WKContentRuleListStore.default().compileContentRuleList(forIdentifier: "page-shot-offline", encodedContentRuleList: Self.offline) { [weak self] list, _ in
+        MainActor.assumeIsolated {
+          guard let self else { return }
+          self.rules = list
+          self.compiled = true
+          let all = self.compiling
+          self.compiling = []
+          for one in all { one.resume() }
+        }
+      }
+    }
+    return rules
+  }
+
+  private func makeView(_ rules: WKContentRuleList?) -> WKWebView {
     let config = WKWebViewConfiguration()
     config.websiteDataStore = .nonPersistent()
+    if let rules { config.userContentController.add(rules) }
     config.mediaTypesRequiringUserActionForPlayback = .all
     config.userContentController.addUserScript(WKUserScript(source: Self.still, injectionTime: .atDocumentStart, forMainFrameOnly: true))
     let view = WKWebView(frame: NSRect(origin: .zero, size: Self.size), configuration: config)

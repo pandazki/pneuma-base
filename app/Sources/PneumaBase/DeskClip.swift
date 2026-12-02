@@ -633,14 +633,15 @@ struct ClipView: View {
   }
 
   /// The minute's ring around ×: full when copied, empty when it goes; it stops while the pointer is on the card.
+  /// Drawn afresh twenty times a second rather than animated between ticks: an animation of the ring
+  /// would carry its place too, and when the panel changes size the ring would trail its button.
   private var closeRing: some View {
-    TimelineView(.periodic(from: .now, by: 1)) { context in
+    TimelineView(.animation(minimumInterval: 1.0 / 20)) { context in
       let left = min(1, max(0, clip.until.timeIntervalSince(context.date) / DeskModel.clipFor))
       Button { model.setClipAside() } label: {
         ZStack {
           Circle().stroke(Color.secondary.opacity(0.22), lineWidth: 2)
           Circle().trim(from: 0, to: left).stroke(Color.secondary, style: StrokeStyle(lineWidth: 2, lineCap: .round)).rotationEffect(.degrees(-90))
-            .animation(.linear(duration: 1), value: left)
           Image(systemName: "xmark").font(.system(size: 8.5, weight: .bold))
         }
         .frame(width: 22, height: 22)
