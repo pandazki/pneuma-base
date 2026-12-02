@@ -93,7 +93,7 @@ final class Thumbnails {
     let type = UTType(filenameExtension: file.url.pathExtension) ?? .data
     if file.placeholder { return Made(png: png(NSWorkspace.shared.icon(for: type), px: px), source: .placeholder) }
     let page = type.conforms(to: .html)
-    let cached = file.token.map { dir.appendingPathComponent(hash(page ? "page\u{0}\(file.place)\u{0}\($0)\u{0}\(item ?? "")\u{0}\(px)" : "\(file.place)\u{0}\($0)\u{0}\(px)") + ".png") }
+    let cached = file.token.map { dir.appendingPathComponent(hash(page ? "page-offline\u{0}\(file.place)\u{0}\($0)\u{0}\(item ?? "")\u{0}\(px)" : "\(file.place)\u{0}\($0)\u{0}\(px)") + ".png") }
     if let cached, let data = try? Data(contentsOf: cached) {
       try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: cached.path)
       return Made(png: data, source: .cache)
