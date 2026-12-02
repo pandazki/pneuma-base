@@ -213,6 +213,45 @@
 }
 
 /* More options than fit side by side: the system's own menu behind a raised trigger. */
+/* A `<select>` wrapped for a plugin's own page (the frame kit's `select`); the page itself lists options in its own menu. */
+.select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+}
+.select > select {
+  appearance: none;
+  height: 28px;
+  max-width: 100%;
+  padding: 0 28px 0 10px;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: box-shadow 140ms ease;
+}
+.select > select:hover:not(:disabled) {
+  box-shadow: var(--shadow-card-hover);
+}
+.select > select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.select > svg {
+  position: absolute;
+  right: 8px;
+  width: 14px;
+  height: 14px;
+  color: var(--ink-3);
+  pointer-events: none;
+}
+
 /* A field with more options than fit side by side: the chosen one's name and a chevron; its list is the page's own menu. */
 .select-field {
   display: inline-flex;

@@ -207,11 +207,14 @@ test('selected files start one session with the selected paths', async ({ page, 
   const { url } = await library(pb)
   const calls: { command: string; args: { flags: Record<string, string[]> } }[] = []
   await page.route('**/api/call', async (route) => {
-    const body = route.request().postDataJSON() as { call: { command?: string; args: { flags: Record<string, string[]> } } }
+    const body = route.request().postDataJSON() as { call: { command?: string; args: { flags: Record<string, string[]> } }; pass?: string }
     if (!body.call.command?.startsWith('session ')) return route.continue()
     calls.push({ command: body.call.command, args: body.call.args })
     const data = { options: [{ id: 'test-client', label: 'Test client', available: true }], preferred: 'test-client' }
-    await route.fulfill({ json: { tone: 'good', text: 'Handed off', result: { outcome: 'done', text: 'Handed off', data, problems: [] } } })
+    const reply = { tone: 'good', text: 'Handed off', result: { outcome: 'done', text: 'Handed off', data, problems: [] } }
+    // An action the page runs is answered as a stream of lines, its reply the last.
+    if (body.pass) await route.fulfill({ contentType: 'application/x-ndjson', body: JSON.stringify({ reply: { status: 200, json: reply } }) + '\n' })
+    else await route.fulfill({ json: reply })
   })
   await page.goto(`${url}#view=files&view.dir=inbox`)
   const main = page.getByRole('main')
