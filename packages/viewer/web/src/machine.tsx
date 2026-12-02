@@ -2,13 +2,15 @@
 // how the page looks, kept in this browser. In the Mac app, how the app looks and the app's settings
 // of this machine, which the app keeps and tells again whenever one changes, wherever it was changed.
 // The app has no other settings window: its 设置… opens this page.
-import { ClipboardPaste, FolderInput, Languages, Palette, PanelsTopLeft, Power, SquareTerminal, Terminal, type LucideIcon } from 'lucide-react'
+import { ClipboardPaste, FolderInput, Languages, MessageSquareReply, Palette, PanelsTopLeft, Power, SquareTerminal, Terminal, type LucideIcon } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { About, CopyButton } from './cells'
 import { chooseScheme, useSchemeChoice, type SchemeChoice } from './scheme'
 import { IN_SHELL, tellShell, type LanguageChoice } from './shell'
+import { Select } from './controls'
 import { tr } from './tr'
-import { SessionSettings } from './session'
+import { ClientMark, hintOf, useClients } from './session'
+import { useEnv } from './env'
 
 /** What the app tells of this machine's settings. */
 type Machine = {
@@ -167,15 +169,7 @@ function PathRow({ machine }: { machine: Machine }) {
       </Row>
       {unlinked && folders.length > 0 ? (
         <Row icon={FolderInput} name={tr`安装位置`}>
-          <span className="select">
-            <select aria-label={tr`安装位置`} value={machine.pathFolder ?? folders[0]} onChange={(e) => tellShell({ type: 'machine-set', key: 'pathFolder', value: e.target.value })}>
-              {folders.map((f) => (
-                <option key={f} value={f}>
-                  {tilde(f)}
-                </option>
-              ))}
-            </select>
-          </span>
+          <Select label={tr`安装位置`} options={folders.map((f) => ({ value: f, label: tilde(f) }))} value={machine.pathFolder ?? folders[0] ?? ''} onChange={(value) => tellShell({ type: 'machine-set', key: 'pathFolder', value })} />
         </Row>
       ) : null}
       {unlinked && machine.pathFolders !== null && folders.length === 0 ? (
@@ -231,5 +225,27 @@ function InShell() {
 }
 
 export function MachineSettings() {
-  return <>{IN_SHELL ? <InShell /> : <InBrowser />}<Section title={tr`会话`}><Row icon={SquareTerminal} name={tr`默认客户端`}><SessionSettings /></Row></Section></>
+  return <>{IN_SHELL ? <InShell /> : <InBrowser />}<Section title={tr`会话`}><SessionRows /></Section></>
+}
+
+/** This machine's default client for sessions, chosen in place; 自动, the first one available. The clients to install are in 会话打开方式 above. */
+function SessionRows() {
+  const env = useEnv()
+  const [clients, load] = useClients()
+  useEffect(() => load(), [load])
+  const choose = (value: string) =>
+    env
+      .onAction({ label: tr`设置默认客户端`, tone: 'default', confirm: null, inputs: [], call: { face: 'owner', command: 'session default', args: { positional: [], flags: value ? { target: [value] } : { reset: true } } } }, {}, true)
+      .then(() => load(true))
+  return (
+    <Row icon={MessageSquareReply} name={tr`默认客户端`} note={tr`新建会话时使用。恢复会话时，每类来源使用上次选择的客户端。`}>
+      <Select
+        label={tr`默认客户端`}
+        placeholder={tr`正在检查客户端…`}
+        options={clients === null ? [] : [{ value: '', label: tr`自动` }, ...clients.options.map((o) => ({ value: o.id, label: o.label, icon: <ClientMark label={o.label} />, ...(hintOf(o) ? { hint: hintOf(o) } : {}), disabled: !o.available }))]}
+        value={clients === null ? '\u0000' : (clients.saved ?? '')}
+        onChange={(value) => void choose(value)}
+      />
+    </Row>
+  )
 }

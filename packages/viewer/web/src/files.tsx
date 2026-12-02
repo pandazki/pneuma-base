@@ -16,7 +16,7 @@ import { ViewIcon } from './icons'
 import { useEnv } from './env'
 import { IN_SHELL, tellShell, type MenuItem, type ShellCommand, type ShellFileEvent } from './shell'
 import { tr } from './tr'
-import { SessionPanel } from './session'
+import { NewSession } from './session'
 
 type Table = Extract<Block, { kind: 'table' }>
 type Placed = TableRow & { place: RowPlace }
@@ -698,7 +698,7 @@ export function useFiles(block: Table): Files | null {
   const overlay = (
     <>
       {quickRow ? <QuickView row={quickRow} onClose={() => setQuick(false)} onArrow={(k, s) => move(k === 'ArrowUp' || k === 'ArrowLeft' ? -1 : 1, s)} /> : null}
-      {sessionSelection ? <SessionPanel selection={sessionSelection} onClose={() => setSessionSelection(null)} /> : null}
+      {sessionSelection ? <NewSession selection={sessionSelection} onClose={() => setSessionSelection(null)} /> : null}
       {menu ? <Menu label={tr`所选文件`} entries={menu.entries} at={menu.at} onClose={() => setMenu(null)} /> : null}
     </>
   )

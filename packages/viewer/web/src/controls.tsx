@@ -1,13 +1,14 @@
-// The page's own controls: a segmented choice whose grey pill glides between options, a select for
-// more options, key caps, a menu whose highlight glides between items, the one tooltip of the page,
-// and keeping something that leaves on screen while it animates out.
-import { ChevronDown } from 'lucide-react'
+// The page's own controls: a segmented choice whose grey pill glides between options, a field that
+// lists more options in the page's own menu, key caps, a menu whose highlight glides between items,
+// the one tooltip of the page, and keeping something that leaves on screen while it animates out.
+import { Check, ChevronDown } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { tr } from './tr'
 
 type Option = { value: string; label: string; count?: number }
 
-/** Up to this many options show side by side; more go in a select. */
+/** Up to this many options show side by side; more go in a field's list. */
 const SEGMENTS = 4
 
 type ChoiceProps = { label: string; options: Option[]; value: string; onChange(value: string): void }
@@ -62,24 +63,9 @@ export function Segmented({ label, options, value, onChange }: ChoiceProps) {
   )
 }
 
-function SelectControl({ label, options, value, onChange }: ChoiceProps) {
-  return (
-    <span className="select">
-      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.count === undefined ? o.label : tr`${o.label}（${o.count}）`}
-          </option>
-        ))}
-      </select>
-      <ChevronDown strokeWidth={1.75} aria-hidden />
-    </span>
-  )
-}
-
 /** One choice among `options`, side by side when there are few of them. */
 export function Choice(props: ChoiceProps) {
-  return props.options.length <= SEGMENTS ? <Segmented {...props} /> : <SelectControl {...props} />
+  return props.options.length <= SEGMENTS ? <Segmented {...props} /> : <Select {...props} />
 }
 
 /** How many options a filtered choice lists at once. */
@@ -172,19 +158,29 @@ export function usePresence<T>(value: T | null, ms: number): { shown: T | null; 
   return value !== null ? { shown: value, leaving: false } : { shown: held, leaving: held !== null }
 }
 
-/** `confirm`: the question the entry asks where it is: the first choice arms it and shows the question, the second runs it. */
-export type MenuEntry = { label: string; icon?: ReactNode; keys?: string; danger?: boolean; confirm?: string; onSelect(): void } | 'separator'
+/**
+ * `confirm`: the question the entry asks where it is: the first choice arms it and shows the question,
+ * the second runs it. `checked`: the entry is one choice of a set, marked when it is the chosen one.
+ * `hint`: a quiet second line under the label. `disabled`: shown faint, passed over by the keys, never chosen.
+ */
+export type MenuEntry = { label: string; icon?: ReactNode; keys?: string; danger?: boolean; confirm?: string; checked?: boolean; hint?: string; disabled?: boolean; onSelect(): void } | 'separator'
 
 /** How wide a menu grows while it asks an entry's question, so the question reads in a few lines. */
 const ASKING_WIDTH = 264
+/** How far a menu keeps from its trigger, and from the window's edges. */
+const GAP = 6
+const EDGE = 8
 
 /**
  * A menu under its trigger, or at a point of the page (`at`, as a context menu, open from the start;
- * `onClose` says when it went). Nothing is lit until the pointer or a key says so; a soft highlight
- * glides to the lit item. Arrow keys, Home and End move, Enter or Space chooses, Escape and Tab close
- * and give the focus back. It enters with a short scale from its corner and leaves at once. An entry
- * with a question asks it in place: its label turns into the confirmation and the question unfolds
- * under it; choosing it again runs it, and Escape takes the question back.
+ * `onClose` says when it went). It keeps inside the window: with no room below its trigger it opens
+ * above it, and lines up with the trigger's left edge, or with its right one by `align`. `head`, over
+ * the entries, says what they are for; `fit` makes it as wide as its trigger at least, as a field's list is. Nothing is lit until the pointer or
+ * a key says so; a soft highlight glides to the lit item. Arrow keys, Home and End move, Enter or Space
+ * chooses, Escape and Tab close and give the focus back. It enters with a short scale from its corner
+ * and leaves at once. An entry with a question asks it in place: its label turns into the confirmation
+ * and the question unfolds under it; choosing it again runs it, and Escape takes the question back. It
+ * is drawn over the whole page, so nothing around its trigger (a dialog, a scrolled panel) cuts it off.
  */
 export function Menu({
   label,
@@ -192,12 +188,18 @@ export function Menu({
   trigger,
   at: point,
   onClose,
+  head,
+  fit = false,
+  align = 'start',
 }: {
   label: string
   entries: MenuEntry[]
   trigger?(props: { ref(el: HTMLElement | null): void; open: boolean; toggle(): void; onKeyDown(e: KeyboardEvent): void }): ReactNode
   at?: { left: number; top: number }
   onClose?(): void
+  head?: ReactNode
+  fit?: boolean
+  align?: 'start' | 'end'
 }) {
   const [open, setOpen] = useState(point !== undefined)
   const [lit, setLit] = useState(-1)
@@ -205,8 +207,18 @@ export function Menu({
   const anchor = useRef<HTMLElement | null>(null)
   const panel = useRef<HTMLDivElement | null>(null)
   const glow = useRef<HTMLSpanElement | null>(null)
-  const [at, setAt] = useState(() => (point ? { left: Math.max(8, Math.min(point.left, window.innerWidth - 240)), top: Math.max(8, Math.min(point.top, window.innerHeight - 40 - 32 * entries.length)) } : { left: 0, top: 0 }))
+  const [width, setWidth] = useState<number | undefined>(undefined)
   const items = entries.filter((e): e is Exclude<MenuEntry, 'separator'> => e !== 'separator')
+  /** The next item from `from` that can be chosen, going `by`; -1 when none can. */
+  const next = (from: number, by: 1 | -1) => {
+    const n = items.length
+    const start = from < 0 ? (by > 0 ? -1 : n) : from
+    for (let k = 1; k <= n; k++) {
+      const i = (((start + by * k) % n) + n) % n
+      if (!items[i]?.disabled) return i
+    }
+    return -1
+  }
 
   const close = useCallback(
     (refocus: boolean) => {
@@ -219,8 +231,7 @@ export function Menu({
     [onClose],
   )
   const show = (first: number) => {
-    const r = anchor.current?.getBoundingClientRect()
-    if (r) setAt({ left: Math.max(8, Math.min(r.left, window.innerWidth - 240)), top: r.bottom + 6 })
+    if (fit) setWidth(anchor.current?.getBoundingClientRect().width)
     setOpen(true)
     setLit(first)
   }
@@ -235,9 +246,26 @@ export function Menu({
     return () => window.removeEventListener('pointerdown', outside, true)
   }, [open, close])
 
+  // Placed after each change of what it holds: under the trigger, else over it, else as low as fits; its
+  // right edge in the window, the width it grows to while asking counted.
+  useLayoutEffect(() => {
+    const el = panel.current
+    if (!el) return
+    const r = anchor.current?.getBoundingClientRect()
+    const wide = Math.max(el.offsetWidth, armed >= 0 ? ASKING_WIDTH : 0)
+    const tall = el.offsetHeight
+    const want = point ?? { left: r === undefined ? EDGE : align === 'end' ? r.right - wide : r.left, top: (r?.bottom ?? EDGE) + GAP }
+    const below = want.top + tall <= window.innerHeight - EDGE
+    const above = !below && r !== undefined && r.top - GAP - tall >= EDGE
+    const top = below ? want.top : above ? r.top - GAP - tall : Math.max(EDGE, window.innerHeight - EDGE - tall)
+    el.style.left = `${Math.max(EDGE, Math.min(want.left, window.innerWidth - EDGE - wide))}px`
+    el.style.top = `${top}px`
+    el.toggleAttribute('data-above', above)
+  })
+
   useLayoutEffect(() => {
     const g = glow.current
-    const el = panel.current?.querySelectorAll<HTMLElement>('[role=menuitem]')[lit]
+    const el = panel.current?.querySelectorAll<HTMLElement>('.menu-item')[lit]
     if (!g) return
     if (!el) {
       g.style.opacity = '0'
@@ -246,20 +274,11 @@ export function Menu({
     g.style.opacity = '1'
     g.style.transform = `translateY(${el.offsetTop}px)`
     g.style.height = `${el.offsetHeight}px`
-  }, [lit, open, armed])
-
-  // Grown to ask a question, it keeps inside the window: its right edge moves in, its left with it.
-  useLayoutEffect(() => {
-    const el = panel.current
-    if (!el || armed < 0) return
-    const right = el.getBoundingClientRect().left + Math.max(el.offsetWidth, ASKING_WIDTH)
-    const over = right - (window.innerWidth - 8)
-    if (over > 0) setAt((a) => ({ ...a, left: Math.max(8, a.left - over) }))
-  }, [armed])
+  }, [lit, open, armed, entries])
 
   const choose = (i: number) => {
     const item = items[i]
-    if (!item) return
+    if (!item || item.disabled) return
     if (item.confirm !== undefined && armed !== i) {
       setArmed(i)
       setLit(i)
@@ -269,11 +288,10 @@ export function Menu({
     item.onSelect()
   }
   const onPanelKey = (e: KeyboardEvent) => {
-    const n = items.length
-    if (e.key === 'ArrowDown') setLit((l) => (l + 1) % n)
-    else if (e.key === 'ArrowUp') setLit((l) => (l <= 0 ? n - 1 : l - 1))
-    else if (e.key === 'Home') setLit(0)
-    else if (e.key === 'End') setLit(n - 1)
+    if (e.key === 'ArrowDown') setLit((l) => next(l, 1))
+    else if (e.key === 'ArrowUp') setLit((l) => next(l, -1))
+    else if (e.key === 'Home') setLit(next(-1, 1))
+    else if (e.key === 'End') setLit(next(-1, -1))
     else if (e.key === 'Enter' || e.key === ' ') choose(lit)
     else if (e.key === 'Escape') {
       e.stopPropagation()
@@ -286,10 +304,10 @@ export function Menu({
   const onTriggerKey = (e: KeyboardEvent) => {
     if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
       e.preventDefault()
-      show(0)
+      show(next(-1, 1))
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
-      show(items.length - 1)
+      show(next(-1, -1))
     }
   }
 
@@ -297,33 +315,58 @@ export function Menu({
   return (
     <>
       {trigger?.({ ref: (el) => (anchor.current = el), open, toggle: () => (open ? close(false) : show(-1)), onKeyDown: onTriggerKey })}
-      {open ? (
-        <div ref={panel} role="menu" aria-label={label} tabIndex={-1} className="menu" style={at} onKeyDown={onPanelKey} data-chrome data-asking={armed >= 0 || undefined}>
+      {open ? createPortal(
+        <div
+          ref={panel}
+          role="menu"
+          aria-label={label}
+          tabIndex={-1}
+          className="menu"
+          style={{ left: point?.left ?? 0, top: point?.top ?? 0, ...(width === undefined ? {} : { minWidth: width }) }}
+          onKeyDown={onPanelKey}
+          data-chrome
+          data-asking={armed >= 0 || undefined}
+          data-end={align === 'end' || undefined}
+        >
+          {head ? <div className="menu-head">{head}</div> : null}
           <div className="menu-list" onPointerLeave={() => setLit(-1)}>
             <span ref={glow} className="menu-glow" aria-hidden />
             {entries.map((entry, k) => {
               if (entry === 'separator') return <div key={`sep-${k}`} className="menu-sep" role="separator" />
               const i = ++index
               const asking = i === armed
+              const words = (
+                <span className="menu-label" key={asking ? 'asking' : 'idle'}>
+                  {asking ? tr`确认${entry.label}` : entry.label}
+                </span>
+              )
               const item = (
                 <button
                   key={entry.label}
                   type="button"
-                  role="menuitem"
+                  role={entry.checked === undefined ? 'menuitem' : 'menuitemradio'}
+                  aria-checked={entry.checked}
+                  aria-disabled={entry.disabled || undefined}
                   tabIndex={-1}
                   className="menu-item"
                   data-lit={i === lit || undefined}
                   data-danger={entry.danger || undefined}
                   data-armed={asking || undefined}
                   aria-describedby={asking ? `menu-ask-${i}` : undefined}
-                  onPointerMove={() => setLit(i)}
+                  onPointerMove={() => setLit(entry.disabled ? -1 : i)}
                   onClick={() => choose(i)}
                 >
                   {entry.icon}
-                  <span className="menu-label" key={asking ? 'asking' : 'idle'}>
-                    {asking ? tr`确认${entry.label}` : entry.label}
-                  </span>
+                  {entry.hint ? (
+                    <span className="menu-text">
+                      {words}
+                      <span className="menu-hint">{entry.hint}</span>
+                    </span>
+                  ) : (
+                    words
+                  )}
                   {entry.keys ? <span className="keys">{entry.keys}</span> : null}
+                  {entry.checked ? <Check className="menu-check" strokeWidth={2} aria-hidden /> : null}
                 </button>
               )
               if (entry.confirm === undefined) return item
@@ -337,9 +380,44 @@ export function Menu({
               )
             })}
           </div>
-        </div>
+        </div>,
+        document.body,
       ) : null}
     </>
+  )
+}
+
+/** One option of a `Select`: a quiet second line, an icon before it, how many it holds, and whether it can be chosen. */
+export type SelectOption = { value: string; label: string; hint?: string; icon?: ReactNode; count?: number; disabled?: boolean }
+
+/**
+ * One value among options in a field: the chosen one's name and a chevron, and under it the page's own
+ * list of the options, the chosen one checked, each with its icon and second line. `placeholder` stands
+ * in the field while no option is the chosen one.
+ */
+export function Select({ label, options, value, onChange, placeholder, disabled = false, className = '' }: { label: string; options: SelectOption[]; value: string; onChange(value: string): void; placeholder?: string; disabled?: boolean; className?: string }) {
+  const chosen = options.find((o) => o.value === value)
+  return (
+    <Menu
+      label={label}
+      fit
+      entries={options.map((o) => ({
+        label: o.label,
+        icon: o.icon,
+        ...(o.hint ? { hint: o.hint } : {}),
+        ...(o.count === undefined ? {} : { keys: String(o.count) }),
+        disabled: o.disabled ?? false,
+        checked: o.value === value,
+        onSelect: () => onChange(o.value),
+      }))}
+      trigger={({ ref, open, toggle, onKeyDown }) => (
+        <button ref={ref} type="button" className={`select-field ${className}`} aria-haspopup="menu" aria-expanded={open} aria-label={label} disabled={disabled} onClick={toggle} onKeyDown={onKeyDown}>
+          {chosen?.icon}
+          <span className={chosen ? 'select-value' : 'select-value select-empty'}>{chosen?.label ?? placeholder ?? ''}</span>
+          <ChevronDown strokeWidth={1.75} aria-hidden />
+        </button>
+      )}
+    />
   )
 }
 

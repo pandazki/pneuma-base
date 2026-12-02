@@ -13,6 +13,7 @@ import { DESCRIPTION_FILE, parseLibraryPath } from './paths.js'
 import { lookedAt } from './probes.js'
 import { machineDirOf } from './plugin-table.js'
 import { pluginPage, pluginViews, shown, type KernelPage, type Shown } from './plugin-views.js'
+import { withCards } from './cards.js'
 import { secretNames } from './secrets.js'
 import { storageSection } from './storage-commands.js'
 import { agentSign, ownerOnlyRefusal, type Env } from './session.js'
@@ -220,10 +221,8 @@ export const viewerFace = {
     const sign = decl.ownerOnly === true ? agentSign(call.env, call.viaGrant, call.ctx.actor) : null
     if (sign !== null) return { outcome: 'refused', reason: 'agent-session', text: ownerOnlyRefusal(`show ${decl.id}`, false, sign), problems: [] }
     const params = { ...Object.fromEntries(decl.filters.map((f) => [f.name, f.default])), ...req.params }
-    const answer: ViewResult =
-      'page' in found
-        ? { outcome: 'shown', ...(await found.page(params, call, rowsOf(req))) }
-        : { outcome: 'shown', ...(await pluginPage(found.plugin, decl, { view: decl.id, params, ...(req.size === undefined ? {} : { size: req.size }) }, call.ctx)) }
+    const page = 'page' in found ? await found.page(params, call, rowsOf(req)) : await pluginPage(found.plugin, decl, { view: decl.id, params, ...(req.size === undefined ? {} : { size: req.size }) }, call.ctx)
+    const answer: ViewResult = { outcome: 'shown', ...page, blocks: await withCards(call.ctx, page.blocks) }
     // An item's panel, or the page a plugin presents it with, is the item being looked at: its probes run, and the page asks again for what they find.
     const shows = decl.id === 'item' || ('plugin' in found && (found.plugin.presents ?? []).some((k) => k.view === decl.id))
     const path = shows && params.path ? parseLibraryPath(call.ctx.library.root, params.path) : null

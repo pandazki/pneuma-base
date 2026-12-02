@@ -395,7 +395,7 @@ span.feed-act > svg {
   opacity: 0;
   transition: opacity 120ms ease;
 }
-.feed-row:is(:hover, :focus-within) .feed-hover {
+.feed-row:is(:hover, :focus-within, :has([aria-expanded='true'])) .feed-hover {
   opacity: 1;
 }
 .feed-empty,

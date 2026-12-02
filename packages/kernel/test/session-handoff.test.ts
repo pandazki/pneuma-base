@@ -62,7 +62,7 @@ it('guards session actions at the owner boundary and replays a request without o
   const call = { ctx: f.ctx, env: {}, table: new Map(), viaGrant: true, confirm: async () => true }
   expect(await ownerFace.dispatch(call, 'session new', { positional: [], flags: { paths: ['a.md'] } })).toMatchObject({ outcome: 'refused', reason: 'agent-session' })
   const resume = () => ownerFace.dispatch({ ...call, viaGrant: false }, 'session resume', { positional: [], flags: { source: ['scene:gone'] } })
-  expect(await resume()).toMatchObject({ outcome: 'done', data: { status: 'unavailable' } })
+  expect(await resume()).toMatchObject({ outcome: 'refused', reason: 'unavailable' })
   const id = randomUUID()
   let starts = 0
   const run = () => launchOnce(f.ctx, id, 'same', async () => { starts++; return { target: 'test', status: 'dispatched' } })
