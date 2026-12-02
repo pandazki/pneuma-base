@@ -1243,8 +1243,8 @@ struct DeskView: View {
         // scale, so what the drag below covers is the same view as without it.
         .scaleEffect(swell)
         .onChange(of: model.glint) {
-          withAnimation(.smooth(duration: 0.22)) { swell = 1.018 } completion: {
-            withAnimation(.bouncy(duration: 0.7, extraBounce: 0.1)) { swell = 1 }
+          withAnimation(.easeOut(duration: 0.3)) { swell = 1.007 } completion: {
+            withAnimation(.smooth(duration: 0.9)) { swell = 1 }
           }
         }
         .background(Color.white.opacity(0.001))
@@ -1555,7 +1555,7 @@ private struct IncomingView: View {
 /// pieces light up together and nothing is drawn on the desktop between them.
 struct Glint: Equatable {
   static let space = "desk"
-  static let duration: TimeInterval = 1.1
+  static let duration: TimeInterval = 1.6
   /// The band's slant: it runs along this direction, 25 degrees below the horizontal.
   static let along = CGVector(dx: cos(25 * Double.pi / 180), dy: sin(25 * Double.pi / 180))
   var count = 0
@@ -1607,16 +1607,16 @@ private struct GlintLight<S: Shape>: View {
         Canvas { g, size in
           guard let start else { return }
           let p = min(1, context.date.timeIntervalSince(start) / Glint.duration)
-          let eased = p * p * (3 - 2 * p)
+          let eased = 0.5 - 0.5 * cos(Double.pi * p)
           let along = Glint.along
           // How far the panel reaches along the slant, and the band's half width on it.
           let span = glint.size.width * along.dx + glint.size.height * along.dy
-          let half = max(56, span * 0.15)
+          let half = max(80, span * 0.22)
           let at = -half + (span + 2 * half) * eased
           let mid = CGPoint(x: along.dx * at - frame.minX, y: along.dy * at - frame.minY)
           let from = CGPoint(x: mid.x - along.dx * half, y: mid.y - along.dy * half)
           let to = CGPoint(x: mid.x + along.dx * half, y: mid.y + along.dy * half)
-          let strength = sin(Double.pi * p)
+          let strength = pow(sin(Double.pi * p), 1.5)
           let dark = scheme == .dark
           let band = { (peak: Double) in
             GraphicsContext.Shading.linearGradient(
@@ -1625,8 +1625,8 @@ private struct GlintLight<S: Shape>: View {
           }
           var light = g
           if dark { light.blendMode = .plusLighter }
-          light.fill(Path(CGRect(origin: .zero, size: size)), with: band(dark ? 0.10 : 0.22))
-          light.stroke(shape.path(in: CGRect(origin: .zero, size: size).insetBy(dx: 0.75, dy: 0.75)), with: band(dark ? 0.75 : 0.95), lineWidth: 1.5)
+          light.fill(Path(CGRect(origin: .zero, size: size)), with: band(dark ? 0.05 : 0.10))
+          light.stroke(shape.path(in: CGRect(origin: .zero, size: size).insetBy(dx: 0.5, dy: 0.5)), with: band(dark ? 0.4 : 0.5), lineWidth: 1)
         }
       }
     }
