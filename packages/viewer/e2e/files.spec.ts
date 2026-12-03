@@ -254,3 +254,15 @@ test('missing external work leaves the file open; optional clients install on th
   const installed = JSON.parse(pb.run(['plugin', 'list', '--json']).stdout)
   expect(installed.data.plugins.map((row: { name: string }) => row.name)).toEqual(expect.arrayContaining(['cursor', 'claude-code-opener', 'codex-opener']))
 })
+
+test('Markdown an agent wrote is drawn without a style sheet of its own, also none inside a picture: its rules could choose what to load by the addresses of its links', async ({ page, pb }) => {
+  const lib = join(tempDir(), 'lib')
+  write(lib, 'notes/styled.md', '# Styled\n\nSee [the data](data.csv).\n\n<style>a{color:red}</style>\n\n<svg width="10" height="10"><style>a{color:red}</style></svg>\n')
+  pb.run(['init', lib])
+  pb.run(['--library', lib, '--as', 'claude-code', 'put', 'notes/styled.md', '--generated'])
+  await page.goto(`${(await pb.view(lib)).url}#view=files&view.dir=notes&view.preview=notes/styled.md`)
+  const doc = page.locator('article.md')
+  await expect(doc.getByRole('heading', { name: 'Styled' })).toBeVisible()
+  await expect(doc.locator('svg')).toHaveCount(1)
+  await expect(doc.locator('style')).toHaveCount(0)
+})

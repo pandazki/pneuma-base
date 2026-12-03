@@ -1,6 +1,6 @@
 // The management UI's server and the local endpoint agents talk to: Node's http, on the loopback
 // addresses only. ARCHITECTURE.md「界面的服务」.
-import { randomBytes, timingSafeEqual } from 'node:crypto'
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { readFile, realpath, stat } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -218,12 +218,39 @@ async function staticFile(res: ServerResponse, webRoot: string, pathname: string
     return sendJson(res, { status: 404, json: { error: 'not found' } })
   }
   const page = extname(file) === '.html'
+  const html = page ? spoken(await readFile(file, 'utf8')) : null
   res.writeHead(200, {
     'content-type': STATIC_TYPES[extname(file)] ?? 'application/octet-stream',
     'cache-control': page ? 'no-store' : 'max-age=3600',
     ...(pathname.startsWith(PLUGIN_KIT) ? FRAME_HEADERS : {}),
+    ...(html === null ? {} : { 'content-security-policy': pagePolicy(html) }),
   })
-  res.end(page ? spoken(await readFile(file, 'utf8')) : await readFile(file))
+  res.end(html ?? (await readFile(file)))
+}
+
+/**
+ * The policy a page of the UI is served under. Nothing in it sends to another origin, Markdown an agent
+ * wrote included: scripts are the page's own and its inline ones by their hashes, connections go to the
+ * server. Pictures and media may also come over https, as Markdown brought in from the web shows them;
+ * a sanitized document has no style rules that could choose which to load. Frames show the server's
+ * pages and the embedded outside pages the product shows; styles are inline where the libraries draw them.
+ */
+function pagePolicy(html: string): string {
+  const inline = [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map(([, body]) => `'sha256-${createHash('sha256').update(body ?? '').digest('base64')}'`)
+  return [
+    "default-src 'self'",
+    ["script-src 'self'", ...inline].join(' '),
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https:",
+    "media-src 'self' data: blob: https:",
+    "font-src 'self' data:",
+    "connect-src 'self'",
+    "frame-src 'self' http: https:",
+    "worker-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join('; ')
 }
 
 const HTML_LANG = { zh: 'zh-CN', ja: 'ja', en: 'en' } as const

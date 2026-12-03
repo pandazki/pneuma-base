@@ -89,7 +89,8 @@ export function render(source: string, dir: string, urlOf: (path: string) => str
   root = library
   try {
     const html = marked.parse(source, { async: false })
-    return DOMPurify.sanitize(html, { USE_PROFILES: { html: true, svg: true, mathMl: true }, ADD_ATTR: ['target'] })
+    // No style sheet in any namespace: its rules could select on the token in the file addresses and send it out. Maths keeps its inline styles.
+    return DOMPurify.sanitize(html, { USE_PROFILES: { html: true, svg: true, mathMl: true }, ADD_ATTR: ['target'], FORBID_TAGS: ['style', 'link'] })
   } finally {
     folder = ''
     fileUrl = api.fileUrl
@@ -104,7 +105,9 @@ export async function drawDiagrams(root: HTMLElement, dark: boolean): Promise<vo
   const blocks = [...root.querySelectorAll<HTMLElement>('pre > code.language-mermaid')]
   if (blocks.length === 0) return
   const { default: mermaid } = await import('mermaid')
-  mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: dark ? 'dark' : 'default', fontFamily: 'inherit' })
+  // A diagram's own settings may not write style rules: the keys that are CSS as written stay the page's.
+  const secure = ['secure', 'securityLevel', 'startOnLoad', 'maxTextSize', 'suppressErrorRendering', 'maxEdges', 'themeCSS', 'fontFamily', 'altFontFamily']
+  mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: dark ? 'dark' : 'default', fontFamily: 'inherit', secure })
   for (const code of blocks) {
     const pre = code.parentElement
     if (!pre?.isConnected) continue
