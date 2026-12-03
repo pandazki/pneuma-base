@@ -149,4 +149,13 @@ describe('init <地址>', () => {
     expect(readdirSync(join(m.pbHome, 'storage/libraries'))).toHaveLength(1)
     expect((await m.run(['init', join(m.home, 'other'), '--provider', 'cloud-folder'])).stdout).toContain('拒绝（no-such-provider）')
   })
+
+  it('refuses the home folder, / and a folder that holds this machine’s state directory, saying which, and writes nothing there', async () => {
+    const m = machine()
+    expect((await m.run(['init', m.home, '--bare', '--json'])).json()).toMatchObject({ outcome: 'refused', reason: 'home-folder' })
+    expect((await m.run(['init', '/', '--bare', '--json'])).json()).toMatchObject({ outcome: 'refused', reason: 'root-folder' })
+    const holder = tempDir('pb-holder-')
+    expect((await m.run(['init', holder, '--bare', '--json'], { PNEUMA_BASE_HOME: join(holder, 'state') })).json()).toMatchObject({ outcome: 'refused', reason: 'holds-machine-state' })
+    expect([existsSync(join(m.home, 'PNEUMA-BASE.md')), existsSync(join(holder, 'PNEUMA-BASE.md')), existsSync(join(m.pbHome, 'storage/libraries'))]).toEqual([false, false, false])
+  })
 })

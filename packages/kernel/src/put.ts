@@ -224,6 +224,8 @@ async function incomingOf(ctx: Context, store: Storage, from: Extract<PutRequest
     const fingerprint = createHash('sha256').update(from.content).digest('hex') as Fingerprint
     return { source: { data: from.content }, kind: 'file', size: from.content.byteLength, fingerprint: async () => fingerprint }
   }
+  // This machine's grants, secrets and records of its libraries are no library's content.
+  if (liesWithin(from.path, ctx.home)) return refuse('machine-state', from.path)
   const inside = parseLibraryPath(root, from.path)
   if (from.kind === 'file') {
     if (inside !== null && isAbsolute(from.path)) {

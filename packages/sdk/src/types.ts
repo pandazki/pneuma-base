@@ -253,9 +253,10 @@ export type PutRequest =
  * `ignored`: the library's ignore rules name the path. `busy`: another write holds the place, or it changed
  * while this one went; nothing changed. `too-many`: a directory with more files than one item takes
  * (5000); `subject` says how many at least. `content-mismatch`: the incoming bytes differ from
- * the supplied fingerprint and the item was not published.
+ * the supplied fingerprint and the item was not published. `machine-state`: the source is this machine's
+ * `$PNEUMA_BASE_HOME` or lies in it, however it is spelled.
  */
-export type PutRefusal = 'content-mismatch' | 'outside-library' | 'outside-grant' | 'no-such-file' | 'would-overwrite' | 'inside-bundle' | 'agent-session' | 'ignored' | 'busy' | 'too-many'
+export type PutRefusal = 'content-mismatch' | 'outside-library' | 'outside-grant' | 'no-such-file' | 'would-overwrite' | 'inside-bundle' | 'agent-session' | 'ignored' | 'busy' | 'too-many' | 'machine-state'
 
 export type PutResult =
   | { outcome: 'accepted'; path: LibraryPath; fingerprint: Fingerprint | null; copied: boolean; notes: Note[]; problems: PluginProblem[] }

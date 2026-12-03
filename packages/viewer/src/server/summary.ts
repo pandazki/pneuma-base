@@ -10,6 +10,7 @@ const REFUSAL: Record<string, (subject: string) => string> = {
   'no-such-file': (s) => tr`文件不存在：${s}`,
   'would-overwrite': (s) => tr`${s} 已存在内容不同的条目，未作修改。`,
   'original-path-taken': (s) => tr`原路径 ${s} 已存在文件，未作修改。`,
+  'machine-state': (s) => tr`${s} 位于本机的状态目录 $PNEUMA_BASE_HOME 中，其中有授权和密钥，不能添加到资料库。`,
 }
 
 const refusal = (reason: string, subject: string) => REFUSAL[reason]?.(subject) ?? tr`未执行（${reason}）：${subject}`

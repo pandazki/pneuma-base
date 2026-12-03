@@ -3,7 +3,7 @@
 // bundle.test.ts, positions.test.ts); here is what only the command line shows: exit codes and text,
 // how the words of put name a request, a path relative to the caller, a put killed midway, @grant.
 // Its usage errors are params.test.ts's.
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { sandbox, tempDir, type Sandbox } from './helpers.js'
@@ -150,3 +150,15 @@ describe('@grant', () => {
   })
 })
 
+describe('this machine’s state directory', () => {
+  it('is no source of a put, for the owner and an agent alike: neither the folder, nor a file in it, nor a link to it', () => {
+    const state = join(sb.home, '.pneuma-base')
+    writeFileSync(join(state, 'probe.txt'), 'machine state')
+    symlinkSync(state, join(outside, 'state-link'))
+    for (const what of [state, join(state, 'probe.txt'), join(outside, 'state-link', 'probe.txt')]) {
+      expect(agent(['put', what, '--to', 'state/x', '--imported', '--json']).json()).toMatchObject({ outcome: 'refused', reason: 'machine-state' })
+      expect(agent(['--as', 'claude-code', 'put', what, '--to', 'state/x', '--imported', '--json']).json()).toMatchObject({ outcome: 'refused', reason: 'machine-state' })
+    }
+    expect(existsSync(join(lib, 'state'))).toBe(false)
+  })
+})
