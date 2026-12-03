@@ -345,3 +345,66 @@ pub fn a_killed_hold_is_whole(env: &Env) -> Outcome {
     }
     Ok(())
 }
+
+pub fn a_killed_carry_is_finished_or_undone_by_the_next_write(env: &Env) -> Outcome {
+    let lib = env.lib();
+    let rule = json!({ "ignore_file": ".gitignore" });
+    // Many entries the rule does not count, so carrying them is a good part of the write.
+    let kept = 3_000;
+    lib.write("item/.gitignore", "*.local\n");
+    lib.write("item/v.txt", "a");
+    for i in 0..kept {
+        lib.write(&format!("item/k{i:04}.local"), &format!("kept {i}"));
+    }
+    let versions: Vec<_> = ["a", "b"]
+        .iter()
+        .map(|v| {
+            let src = scratch();
+            fs::write(src.path().join(".gitignore"), "*.local\n").unwrap();
+            fs::write(src.path().join("v.txt"), v).unwrap();
+            src
+        })
+        .collect();
+    let fingerprint_of = |v: &str| {
+        lib.run("content", json!({ "place": "item", "rule": rule }))
+            .get("fingerprint")
+            .cloned()
+            .map(|f| (v.to_owned(), f))
+    };
+    let mut prints = vec![fingerprint_of("a").unwrap()];
+    let write = |to: usize| json!({ "place": "item", "from": versions[to].path(), "expect": lib.token("item"), "rule": rule });
+    let whole = duration_of(&lib, "write", &write(1));
+    prints.push(fingerprint_of("b").unwrap());
+    let mut now = 1;
+    for k in 0..16u32 {
+        let running = lib.start("write", &write(1 - now));
+        std::thread::sleep(whole * k / 16);
+        running.kill();
+        // The next write finishes the carry or undoes the write.
+        let poke = lib.run(
+            "write",
+            json!({ "place": format!("poke{k:02}"), "from": data(b"p"), "expect": "empty" }),
+        );
+        assert_done(&poke);
+        let v = fs::read_to_string(lib.at("item/v.txt")).unwrap();
+        let print = &prints.iter().find(|(name, _)| *name == v).unwrap().1;
+        let content = lib.run("content", json!({ "place": "item", "rule": rule }));
+        assert_eq!(
+            &content["fingerprint"], print,
+            "kill {k}: version {v}, whole"
+        );
+        for i in 0..kept {
+            let path = lib.at(&format!("item/k{i:04}.local"));
+            assert_eq!(
+                fs::read_to_string(&path).ok(),
+                Some(format!("kept {i}")),
+                "kill {k}: version {v} without k{i:04}.local"
+            );
+        }
+        now = usize::from(v == "b");
+    }
+    let mut expected = vec!["item".to_owned()];
+    expected.extend((0..16).map(|k| format!("poke{k:02}")));
+    assert_eq!(root_names(&lib), expected, "nothing left over");
+    Ok(())
+}

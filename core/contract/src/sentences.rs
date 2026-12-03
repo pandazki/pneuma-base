@@ -417,6 +417,20 @@ pub const SENTENCES: &[Sentence] = &[
     ),
     checked("4.s21", "请求里带的字节至多 16 MiB，多了答 `bad_request`；"),
     checked("4.s22", "指纹、预期和原子性和别的来源一样。"),
+    checked(
+        "4.keep.1",
+        "目录写到一个目录上时，只换掉内容规则算进的部分：旧目录里规则不算的（噪音、忽略文件排除的、链接、调用方给的名字）留在新目录里同一个相对路径上，被排除的子目录整个留下，",
+    ),
+    outside("4.keep.2", "代价不随它的大小；", COST),
+    checked("4.keep.3", "旧目录里算进、新目录里没有的文件就没有了。"),
+    checked(
+        "4.keep.4",
+        "要留下的东西在新目录里同一路径上已有东西，或新目录的规则会把它算进（比如新的忽略文件不再排除它），这次写什么都不改，答 `kept_out`，带至多 20 个这样的相对路径（`paths`）和它们的个数（`at_least`）。",
+    ),
+    checked(
+        "4.keep.5",
+        "这样的写在中断之后由下一次写、移动或删除补完或退回：之后看到的是旧目录连同它规则不算的东西，或新目录连同这些东西。",
+    ),
     // 5. The record half: the table
     checked(
         "5.facts.append.input",
@@ -673,6 +687,10 @@ pub const SENTENCES: &[Sentence] = &[
         "8.busy",
         "`busy`",
         "a provider is busy only under contention inside it (its own locks and waits); no outside action can force that without knowing them",
+    ),
+    checked(
+        "8.kept_out",
+        "`kept_out`（目录写到目录上时，规则不算的东西留不下）",
     ),
     // 9. What the abstraction does not know
     outside(

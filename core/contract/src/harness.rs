@@ -24,7 +24,7 @@ pub const TIMEOUT: Duration = Duration::from_secs(60);
 pub const SETTLE: Duration = Duration::from_secs(5);
 
 /// The fixed reasons of section 8.
-pub const REASONS: [&str; 14] = [
+pub const REASONS: [&str; 15] = [
     "no_such_place",
     "not_a_dir",
     "not_a_file",
@@ -39,6 +39,7 @@ pub const REASONS: [&str; 14] = [
     "bad_request",
     "cancelled",
     "busy",
+    "kept_out",
 ];
 
 /// The operations the contract names, in its order (sections 4, 5 and 6).
