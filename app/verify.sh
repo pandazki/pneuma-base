@@ -353,8 +353,10 @@ pb --library "$lib" plugin enable deploy >/dev/null
 pb --library "$lib" deploy target set --kind folder --to "$work/www" >/dev/null
 mkdir -p "$work/site" && echo "<h1>shop</h1>" > "$work/site/index.html"
 pb --library "$lib" --as claude-code put "$work/site" --to sites/shop --generated >/dev/null
-pb --library "$lib" --as claude-code say deployable sites/shop >/dev/null
-wait_for "dot: 1 waiting" 20 && ok "an ask puts the dot on the icon" || fail "the dot on the icon"
+mark; pb --library "$lib" --as claude-code say deployable sites/shop >/dev/null
+# The dot counts what home lists under 待处理: by now Pneuma Skills' sources and the question about proj/ too.
+asks=$(pb --library "$lib" show home | sed -n 's/^## 待处理（\([0-9]*\)）$/\1/p')
+logged "dot: $asks waiting" 20 && ok "an ask puts the dot on the icon: $asks waiting, as home lists them" || fail "the dot on the icon: $(grep 'dot:' "$log" | tail -1), home lists ${asks:-none}"
 page_shows home-4.txt "待处理" 10 && ! grep -q "连接 Agent" "$work/home-4.txt" && ok "an agent has worked here: 快速开始 is gone" || fail "快速开始 is gone: $(head -c 300 "$work/home-4.txt")"
 
 hook tray
@@ -362,7 +364,7 @@ wait_for "tray: shown" 5 && ok "a click on the icon opens the panel" || fail "th
 if [ "$glass" = 1 ]; then
   # From macOS 26 the panel is the desktop panel's view: the library, its items, and how many wait.
   sleep 2; hook "text-tray:$work/tray.txt"; sleep 1
-  grep -q "我的库" "$work/tray.txt" && grep -qx "waiting: 1" "$work/tray.txt" && ok "the panel: the library, one thing waiting" || fail "the panel: $(head -c 300 "$work/tray.txt")"
+  grep -q "我的库" "$work/tray.txt" && grep -qx "waiting: $asks" "$work/tray.txt" && ok "the panel: the library, $asks things waiting, as the dot counts them" || fail "the panel: $(head -c 300 "$work/tray.txt")"
   hook tray; sleep 0.5
 else
 page_shows tray.txt "可部署 · 未发布" 10 text-tray && grep -q "我的库" "$work/tray.txt" && ok "the panel: the library, the ask" || fail "the panel: $(head -c 300 "$work/tray.txt")"
@@ -448,7 +450,7 @@ look=$(appearance look-3.txt); sys=$(echo "$look" | sed -n 's/.*app: \([a-z]*\).
 [ "$look" = "choice: system kept: system app: $sys window: $sys tray: $sys page: $sys $(tray_page $sys)" ] && ok "跟随系统: everything as the system is ($sys), kept" || fail "跟随系统: $look"
 hook "route:"; sleep 1
 
-# A question before an act that cannot be undone is the system's sheet on the window: 断开 an agent, then 取消.
+# A dangerous act in a 「···」 asks where it is chosen: 断开 an agent, then take it back.
 hook "route:view=agents"; sleep 1
 agents_before=$(pb --library "$lib" agent list 2>&1)
 mark
@@ -456,17 +458,19 @@ mark
 page_eval '(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)); window.__pbAsked = "none"; for (const more of document.querySelectorAll("main [aria-label=更多]")) { more.click(); await wait(200); const item = [...document.querySelectorAll("[role=menuitem]")].find((m) => m.textContent.includes("断开")); if (item) { item.click(); window.__pbAsked = "asked"; return } more.click(); await wait(100) } })(), "started"' >/dev/null
 sleep 2
 asked=$(page_eval 'window.__pbAsked')
-if [ "$asked" = asked ] && logged "sheet: " && since_mark | grep -q "sheet: 断开 .* 的连接？.* | 断开连接 (danger) | 取消$"; then
-  ok "断开 asks with the system's sheet: $(since_mark | sed -n 's/^.*sheet: //p' | head -1)"
+asking=$(page_eval '(document.querySelector("[role=menu] .menu-item[data-armed]")?.textContent ?? "") + " | " + (document.querySelector("[role=menu] .menu-ask[data-open] p")?.textContent ?? "")')
+if [ "$asked" = asked ] && echo "$asking" | grep -q "^确认断开连接 | 断开 .* 的连接？" && ! since_mark | grep -q "sheet: "; then
+  ok "断开 asks in its menu, no sheet: $asking"
 else
-  fail "断开's sheet ($asked): $(since_mark | grep 'sheet:' | tail -2)"
+  fail "断开 in its menu ($asked): $asking $(since_mark | grep 'sheet:' | tail -1)"
 fi
 if [ -n "$shots" ]; then
   mkdir -p "$shots"
-  for look in light dark; do hook "$look"; sleep 1.2; hook "capture:$shots/sheet-$look.png"; wait_for "capture: wrote sheet-$look.png" 5 || echo "     (no picture sheet-$look)"; done; hook system
+  for look in light dark; do hook "$look"; sleep 1.2; hook "capture:$shots/disconnect-$look.png"; wait_for "capture: wrote disconnect-$look.png" 5 || echo "     (no picture disconnect-$look)"; done; hook system
 fi
-hook "sheet:1"
-logged "sheet: answered 1" && sleep 1.5 && [ "$(pb --library "$lib" agent list 2>&1)" = "$agents_before" ] && ok "取消 on the sheet: nothing changed, agent list is as it was" || fail "取消 on the sheet: $(since_mark | grep 'sheet:' | tail -2) $(pb --library "$lib" agent list 2>&1 | head -5)"
+escape='document.querySelector("[role=menu]")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })), "escaped"'
+page_eval "$escape" >/dev/null && page_until 'document.querySelector("[role=menu] .menu-item[data-armed]") === null' 3 && page_eval "$escape" >/dev/null && page_until 'document.querySelector("[role=menu]") === null' 3 \
+  && sleep 1.5 && [ "$(pb --library "$lib" agent list 2>&1)" = "$agents_before" ] && ok "Escape takes the question back, then closes the menu: nothing changed, agent list is as it was" || fail "Escape on the question: $(page_eval 'document.querySelector("[role=menu]")?.innerText ?? "no menu"') $(pb --library "$lib" agent list 2>&1 | head -5)"
 hook "route:"; sleep 1
 
 # 导出 on the activity page hands the records over as a download, which the window saves where its save panel says.
@@ -578,8 +582,12 @@ page_until 'document.querySelectorAll(".tile[data-key]").length > 5' 10 && logge
 snap snap files-icons
 look list; page_until 'document.querySelector("table [data-files]") !== null' && snap snap files-list
 hook "route:view=files&view.dir=daily"; look icons; page_until 'document.querySelectorAll(".tile[data-key]").length === 3' && snap snap daily-icons
+# The page asks for each place's art once while it is open, and inbox/on-icon.txt's came with its folder's tile: a placeholder it has not seen.
+echo "kept elsewhere" > "$work/Downloads/on-page.txt"
+pb --library "$lib" put "$work/Downloads/on-page.txt" --to inbox/on-page.txt --imported --by owner >/dev/null
+hook "fake-placeholder:inbox/on-page.txt"
 mark; hook "route:view=files&view.dir=inbox"
-logged 'placeholders ["inbox/on-icon.txt"]' 20 && ok "page: in the icons a placeholder is drawn from its type, its content not read" || fail "page: the placeholder's tile: $(since_mark | grep 'thumbnails:' | head -2)"
+logged 'placeholders ["inbox/on-page.txt"]' 20 && ok "page: in the icons a placeholder is drawn from its type, its content not read" || fail "page: the placeholder's tile: $(since_mark | grep 'thumbnails:' | head -2)"
 look list
 
 # A scene's conversation, opened again by its product's rule: Claude Code by its resume command in the
@@ -587,7 +595,7 @@ look list
 # with no rule, or a conversation whose file is gone, offers nothing.
 # Puts a made thing at $2 from the directory $1 as an agent product runs, its session in the variable $3.
 as_product() { (cd "$1" && printf '# 对话里做的\n' | env -i HOME="$fake_home" PATH=/usr/bin:/bin PNEUMA_BASE_HOME="$pb_home" "$3" "$app/Contents/MacOS/node" "$app/Contents/Resources/cli/dist/bin.js" --library "$lib" put - --to "$2" --generated >/dev/null); }
-claude_id=11111111-2222-4333-8444-555555555555; codex_id=01a2106d-fcb1-72c3-9aef-583c6bd555a2; gone_id=22222222-3333-4444-8555-666666666666
+claude_id=11111111-2222-4333-8444-555555555555; codex_id=33333333-4444-7555-8666-777777777777; gone_id=22222222-3333-4444-8555-666666666666
 mkdir -p "$work/proj-claude" "$work/proj-codex"
 folder=$(echo "$work/proj-claude" | sed 's/[^a-zA-Z0-9]/-/g')
 mkdir -p "$fake_home/.claude/projects/$folder" "$fake_home/.codex/sessions/2026/11/27"
@@ -629,7 +637,7 @@ hook "path-link:$work/bin"; sleep 1
 hook path-unlink; sleep 1
 [ ! -e "$work/bin/pneuma-base" ] && [ ! -L "$work/bin/pneuma-base" ] && ok "turned off: the link is gone" || fail "the link is left"
 
-thumbs_kept=$(ls "$pb_home/app/cache/thumbnails/"*/*.png | wc -l | tr -d ' ')
+ls "$pb_home/app/cache/thumbnails/"*/*.png | sort > "$work/thumbs-kept.txt"
 hook dark; sleep 0.5
 hook quit
 i=0; while kill -0 "$pid" 2>/dev/null && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
@@ -651,7 +659,9 @@ wait_for "launcher: written" 10 && grep -q "exec '$work/moved/Pneuma Base.app/Co
 hook open; wait_for "window: shown" 15 || true; sleep 1
 appearance look-4.txt | grep -q "^choice: dark kept: dark app: dark window: dark " && ok "launched again: 深色, chosen before quitting, is kept and the window opens dark" || fail "the appearance after a restart: $(appearance look-4.txt)"
 hook system
-wait_for "thumbnails: removed 1 not used for 30 days" 10 && [ ! -e "$stale" ] && [ "$(ls "$pb_home/app/cache/thumbnails/"*/*.png | wc -l | tr -d ' ')" = $((thumbs_kept - 1)) ] && ok "launched again: the thumbnail not used for 30 days is removed, the others stay" || fail "thumbnail cache at launch: $(grep 'thumbnails:' "$log"), $(ls "$pb_home/app/cache/thumbnails/"*/*.png | wc -l | tr -d ' ') of $thumbs_kept left"
+# The page may make new ones for what it shows at launch: what was kept is what must stay.
+wait_for "thumbnails: removed 1 not used for 30 days" 10 && ls "$pb_home/app/cache/thumbnails/"*/*.png | sort > "$work/thumbs-after.txt" && [ "$(comm -23 "$work/thumbs-kept.txt" "$work/thumbs-after.txt")" = "$stale" ] \
+  && ok "launched again: the thumbnail not used for 30 days is removed, the others stay" || fail "thumbnail cache at launch: $(grep 'thumbnails:' "$log"), gone: $(comm -23 "$work/thumbs-kept.txt" "$work/thumbs-after.txt" | tr '\n' ' ')"
 [ "$(cat "$desktop")" = "$desktop_before" ] && [ "$(cat "$skill")" = "$skill_before" ] && bare "$find_line" | grep -q "notes/books.md" && ok "moved: the skill and the MCP entry are unchanged and still work" || fail "moved: the entries"
 stop
 mv "$work/moved/Pneuma Base.app" "$work/moved/gone.app"

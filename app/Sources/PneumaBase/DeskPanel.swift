@@ -212,10 +212,11 @@ final class DeskPanel: NSObject, NSWindowDelegate {
   func hoverForTest(_ files: [URL]?) { model.hover(files) }
 
   /// What the panel shows, in words, for verify.sh: its size, the library, each tile and each line, what
-  /// is open in it (a plugin's view with what it says of itself, its accessibility value), and how many things wait.
+  /// is open in it (a plugin's view with what it says of itself, its accessibility value, once it is in
+  /// the panel and hears its keys), and how many things wait.
   func textForTest(to file: URL) {
     var said = ""
-    if case .native(let view) = model.content, let value = view.accessibilityValue() as? String { said = " · \(value)" }
+    if case .native(let view) = model.content, view.window != nil, let value = view.accessibilityValue() as? String { said = " · \(value)" }
     let opened = model.opened.map { ["opened: \($0.path) · \(model.content?.word ?? "loading")\(said)"] } ?? []
       + (model.incoming.map { ["incoming: \($0.phase) \($0.added)/\($0.items.count)" + ($0.problem.map { " · \($0)" } ?? "")] } ?? [])
       + (model.clip.map { ["clip: \($0.content.word) · \($0.content.said)"] } ?? [])
