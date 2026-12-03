@@ -2040,6 +2040,8 @@ private struct MarkdownView: View {
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
+    // As in the main window: a web address or a mail address opens; a file, a share or an app's address does not.
+    .environment(\.openURL, OpenURLAction { url in ["http", "https", "mailto"].contains(url.scheme?.lowercased() ?? "") ? .systemAction : .discarded })
   }
 }
 
