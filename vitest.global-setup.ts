@@ -16,6 +16,9 @@ export default function setup(): () => void {
   process.env.PNEUMA_BASE_LANG = 'zh'
   // The registry's cache stays where it was, so the slow tests do not download everything again.
   process.env.npm_config_cache ??= join(homedir(), '.npm')
+  // So do Rust's toolchain and crates, which the package files' notices read (scripts/notices.mjs).
+  process.env.CARGO_HOME ??= join(homedir(), '.cargo')
+  process.env.RUSTUP_HOME ??= join(homedir(), '.rustup')
   process.env.HOME = join(root, 'user-home')
   mkdirSync(process.env.HOME)
   return () => rmSync(root, { recursive: true, force: true })

@@ -1,4 +1,4 @@
-// The owner's permanent delete of one item. ARCHITECTURE.md「删除」.
+// The owner's permanent delete of one item. ARCHITECTURE.md「找、看、说、查、归档」, 删除.
 import { dropEmptyParents } from './archive.js'
 import { enclosingBundle, whatIsOne } from './items.js'
 import { command, done, refused } from './kernel-command.js'

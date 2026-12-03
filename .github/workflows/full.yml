@@ -96,7 +96,7 @@ jobs:
     name: Package (Apple silicon)
     runs-on: macos-latest
     env:
-      APP_NODE: v24.21.0
+      APP_NODE: v24.22.3
     steps:
       - uses: actions/checkout@v4
       - name: A tag names the version the packages declare, and CHANGELOG.md has its dated section
@@ -134,6 +134,9 @@ jobs:
           cp "app/dist/Pneuma-Base-$version-arm64.zip" "dist-packages/pneuma-base-$version.tgz" "dist-packages/pneuma-base-sdk-$version.tgz" release/
           (cd release && shasum -a 256 * > SHA256SUMS)
           ls -l release
+      # The files as someone who downloads them gets them: installed, run and unpacked in a temporary home.
+      - name: The files a release publishes work
+        run: node scripts/check-release.mjs release/*.zip release/*.tgz
       - uses: actions/upload-artifact@v4
         with:
           name: release
@@ -160,5 +163,5 @@ jobs:
         run: |
           version=${GITHUB_REF_NAME#v}
           awk -v v="## $version" '/^## /{ if (on) exit; if (index($0, v) == 1) { on = 1; next } } on' CHANGELOG.md > notes.md
-          printf '\n---\n\n应用没有用开发者证书签名，也没有经过 Apple 公证，只支持 Apple 芯片的 Mac。第一次打开的步骤见 [app/README.md「发给别人」](https://github.com/%s/blob/%s/app/README.md#发给别人)。\n' "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" >> notes.md
+          printf '\n---\n\n应用没有用开发者证书签名，也没有经过 Apple 公证，只支持 Apple 芯片的 Mac。第一次打开的步骤见 [README「拿到应用」](https://github.com/%s/blob/%s/README.zh-CN.md#拿到应用)（English: [Get the app](https://github.com/%s/blob/%s/README.md#get-the-app)）。\n' "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" >> notes.md
           gh release create "$GITHUB_REF_NAME" release/* --title "Pneuma Base $version" --notes-file notes.md

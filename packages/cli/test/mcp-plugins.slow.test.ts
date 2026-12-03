@@ -34,7 +34,9 @@ describe('the plugins under plugins/ as MCP tools', () => {
   let client: Client
 
   beforeAll(async () => {
-    run(REPO, process.execPath, [join(REPO, 'scripts/pack-dist.mjs'), '--out', join(root, 'dist-packages')])
+    // Packing reads Rust's crates for the notices (scripts/notices.mjs).
+    const toolchain = { CARGO_HOME: process.env.CARGO_HOME ?? join(homedir(), '.cargo'), RUSTUP_HOME: process.env.RUSTUP_HOME ?? join(homedir(), '.rustup') }
+    run(REPO, process.execPath, [join(REPO, 'scripts/pack-dist.mjs'), '--out', join(root, 'dist-packages')], toolchain)
     run(home, process.execPath, [BIN, 'init', lib])
     for (const name of PLUGINS) {
       const dir = join(root, 'plugins', name)

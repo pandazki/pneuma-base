@@ -12,6 +12,7 @@
 
 <!-- test:slow -->
 ```sh
+export PNEUMA_BASE_LANG=zh                              # 命令行用中文答复，和下面的输出一致
 npm install ./pneuma-base-0.10.0.tgz                    # 把命令行安装到这个目录的 node_modules/
 export PATH="$PWD/node_modules/.bin:$PATH"              # 之后 pneuma-base 就是一条命令
 pneuma-base plugin new marks --packages .               # 生成插件项目 marks/
@@ -37,9 +38,9 @@ pneuma-base view ../lib                                 # 浏览器里打开管�
 已记录（marks）：已为 notes/plan.md 添加标记。
 ```
 
-第六行是「改一处」：给 agent 读的说明加一句。`npm test` 在临时的资料库上跑符合性检查，改坏了它用中文说哪条规则没守住。管理界面的导航里有「标记」一页：插件自己画的一块，和一张有刚才那条标记的表。
+第七行是「改一处」：给 agent 读的说明加一句。第一行让命令行说中文：资料库的说明用命令行的语言生成，`src/cognition.md` 是中文的那一份（日文、英文的在 `src/ja/`、`src/en/`）。`npm test` 在临时的资料库上跑符合性检查，改坏了它用中文说哪条规则没守住。管理界面的导航里有「标记」一页：插件自己画的一块，和一张有刚才那条标记的表。
 
-不改 `PATH` 也行：在安装了命令行的目录里写 `npx -- pneuma-base …` 或 `node_modules/.bin/pneuma-base …`。插件项目依赖命令行，所以在 `marks/` 里 `npx -- pneuma-base` 用的是项目自己那一份。`--` 让 `--library` 这样的开关交给 `pneuma-base`，不被 npm 读走。全机器都要用，就安装到全局：`npm install --global ./pneuma-base-0.10.0.tgz`。
+不改 `PATH` 也行：在安装了命令行的目录里写 `npx -- pneuma-base …` 或 `node_modules/.bin/pneuma-base …`。插件项目依赖命令行，所以在 `marks/` 里 `npx -- pneuma-base` 用的是项目自己那一份。`--` 让 `--library` 这样的开关交给 `pneuma-base`，不被 npm 读走。全机器都要用，就安装到全局：`npm install --global ./pneuma-base-<版本>.tgz`。
 
 后面的命令都在 `marks/` 里运行：`../lib` 是启用了 `marks` 的资料库，有 `notes/plan.md` 和它的一条标记。
 
@@ -118,7 +119,7 @@ pneuma-base @{{授权的名字}} say marks notes/plan.md "第三节的数字尚�
 - 这一段和认知段守同样的规矩：只用 `{{授权的名字}}` 这一个占位，不许诺插件不做的事。
 - 它只读，什么都不改。抛错、或答的不是文字也不是 `null` 时，这一段不加，算这个插件的问题，列在写说明的那次操作的答复里。
 
-五个内置插件都启用时，整份说明不到 160 行。
+溯源、版本管理、部署、同步、搜索五个内置插件都启用时，整份说明不到 160 行。
 
 ### 3.2 参与六个动词
 
@@ -1577,7 +1578,7 @@ pneuma-base plugin uninstall marks
 
 留到调用时的：钩子答什么、抛不抛错，插件往哪里写，`ui` 目录在不在。
 
-`plugin new` 写了 `--packages` 时，生成的项目按绝对路径依赖那两个包文件，所以项目移动到别处照样能安装；没写时按名字依赖 `^0.10.0` 的两个包，它们没有发布，`npm install` 安装失败，答复说换一个空目录、加上 `--packages <两个包文件所在的目录>` 再生成。`plugin new --help` 打印它自己的用法。
+`plugin new` 写了 `--packages` 时，生成的项目按绝对路径依赖那两个包文件，所以项目移动到别处照样能安装；没写时按名字依赖和命令行同一版本的两个包（`^<版本>`），它们没有发布，`npm install` 安装失败，答复说换一个空目录、加上 `--packages <两个包文件所在的目录>` 再生成。`plugin new --help` 打印它自己的用法。
 
 不支持：发布到 npm、插件市场、远程安装、从包文件（`.tgz`）直接安装、签名。两个包文件不发布，脚手架按路径引用它们。
 
@@ -1620,7 +1621,7 @@ pneuma-base plugin uninstall marks
 
 一个条目靠不透明的状态令牌认，比较交给存储；带标记的目录的令牌只说它自己这一层（4.2「一个条目，插件能指望什么」）。
 
-## 给来源添加打开方式
+## 11. 给来源添加打开方式
 
 Claude Code 和 Codex 的打开规则随主程序提供。Orca 和 Cursor 在本机选装。一个社区插件可声明多个 `Plugin.provenance` 规则。每个规则说明它能打开哪种来源、完整 ID 的格式和传给客户端的参数。宿主按本机偏好、可用程序和这一次的选择决定打开方式。下面是一条支持任务 ID 的规则。
 
@@ -1654,6 +1655,6 @@ export const rule: ProvenanceOpenRule = {
 
 每次客户端更新，可用一次性工作区回放精确 ID、缺失 ID、新会话提示和结果未知这几个用例，再发布新版本的规则。规则的版本与资料库中的来源格式独立。
 
-### 条目中保存的网页
+## 12. 条目中保存的网页
 
 展示目录条目的插件可在 `presents` 的声明中指定 `webRoot`，值是条目中一个仅包含作品及其资源的子目录名。插件自己的组件（4.6）经 `host.webRoot` 得到这个子目录的只读地址，把其中的网页放进隔离的 iframe 显示：网站的页面按页签切换，固定画布的幻灯片按顺序翻页。地址只允许读当前条目声明的子目录，随管理服务退出失效。页面地址带 `?canvas=1` 时，服务把它当作固定画布的一页：补上 `<base>`，可选的 `theme` 是相对画布根的样式表，`root` 是画布根相对 `webRoot` 的子目录。

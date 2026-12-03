@@ -2,7 +2,8 @@
 //   pneuma-base-<version>.tgz      the command line, with the kernel, the built-in plugins and the
 //                                  viewer bundled inside, so `npm install <tgz>` needs nothing else,
 //                                  the local folder's storage provider and the contract suite's
-//                                  program as built on this machine, and the plugin standard PLUGINS.md
+//                                  program as built on this machine, the plugin standard PLUGINS.md,
+//                                  and THIRD-PARTY-NOTICES.md (scripts/notices.mjs)
 // The product is built on an Apple-silicon Mac, so its package carries darwin-arm64 programs and says so
 // on any other machine. Built elsewhere (CI on Linux), the package carries that machine's programs, for
 // its tests only.
@@ -76,8 +77,9 @@ try {
     exports: { ...m.exports, './package.json': './package.json' },
     dependencies: Object.fromEntries(Object.keys(inside).map((name) => [name, version])),
     bundleDependencies: Object.keys(inside),
-    // The plugin standard, which `plugin new` names and a plugin project finds in node_modules/pneuma-base/.
-    files: [...m.files, 'PLUGINS.md'],
+    // The plugin standard, which `plugin new` names and a plugin project finds in node_modules/pneuma-base/,
+    // and the notices of the work of others the package carries.
+    files: [...m.files, 'PLUGINS.md', 'THIRD-PARTY-NOTICES.md'],
   }))
   cpSync(join(repo, 'PLUGINS.md'), join(cli, 'PLUGINS.md'))
   for (const [name, dir] of Object.entries(inside)) stage(pkg(dir), join(cli, 'node_modules', name), (m) => m)
@@ -105,6 +107,9 @@ try {
   }
   writeFileSync(officialFile, `${JSON.stringify(official, null, 2)}\n`)
   if (platform !== 'darwin-arm64') console.error(`storage programs in this package: ${platform}, for tests; the product package is built on darwin-arm64`)
+  // The pages' npm packages, storage's crates, and any npm package inside: it stops the pack when one has a
+  // license not yet accepted. The sdk's package is its own code only, so it needs none.
+  execFileSync(process.execPath, [join(repo, 'scripts/notices.mjs'), '--package', cli, '--out', join(cli, 'THIRD-PARTY-NOTICES.md')], { stdio: ['ignore', 'ignore', 'inherit'] })
 
   for (const file of [pack(sdk), pack(cli)]) console.log(file)
 } finally {

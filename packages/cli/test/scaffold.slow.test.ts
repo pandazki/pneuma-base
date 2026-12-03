@@ -31,6 +31,9 @@ describe('a plugin project from plugin new', () => {
     PNEUMA_BASE_HOME: join(home, '.pneuma-base'),
     npm_config_cache: process.env.npm_config_cache ?? join(homedir(), '.npm'),
     npm_config_update_notifier: 'false',
+    // Packing reads Rust's crates for the notices (scripts/notices.mjs).
+    CARGO_HOME: process.env.CARGO_HOME ?? join(homedir(), '.cargo'),
+    RUSTUP_HOME: process.env.RUSTUP_HOME ?? join(homedir(), '.rustup'),
   }
   const run = (cwd: string, command: string, args: string[], input = '') => {
     const r = spawnSync(command, args, { cwd, env, input, encoding: 'utf8', timeout: 240_000 })

@@ -11,7 +11,14 @@ Pneuma Base 是你和自己的 Agent 共用的资料库。它是一个普通的�
 
 ## 拿到应用
 
-还没有发布版本，应用从这个仓库构建（见「从源码构建」）。只支持 Apple 芯片的 Mac，自带 Node 和命令行。应用没有签名和公证，第一次打开时 macOS 会拦下，打开的步骤见 [`app/README.md`](app/README.md#发给别人)。
+应用在装有 macOS 14 或更高版本的 Apple 芯片 Mac 上运行，自带 Node 和命令行。从 [Releases 页面](https://github.com/pandazki/pneuma-base/releases)下载 `Pneuma-Base-<版本>-arm64.zip`，双击解压，把「Pneuma Base」移动到「应用程序」文件夹。
+
+应用没有用开发者证书签名，也没有经过 Apple 公证，第一次打开时 macOS 会拦下：
+
+- **macOS 15 及更高版本：** 双击应用，在提示里点「完成」。选取苹果菜单 >「系统设置」，点按边栏中的「隐私与安全性」，向下滚动到「安全性」，点「仍要打开」。这个按钮在尝试打开应用之后约一小时内可用。输入登录密码，点「好」。再打开一次应用并确认。
+- **macOS 14：** 在「访达」里按住 Control 键点按应用，从快捷菜单中选取「打开」，再点「打开」。
+
+之后双击就能打开。不用应用、只用命令行时，从同一个发布版本的包文件安装：`npm install --global ./pneuma-base-<版本>.tgz`（要 Node 22.18 以上）。也可以从这个仓库构建应用（见「从源码构建」）。
 
 ## 头五分钟
 
@@ -60,7 +67,7 @@ Pneuma Base 是你和自己的 Agent 共用的资料库。它是一个普通的�
 
 资料库打开期间，收录的作品会出现在**文件 → Pneuma Skills**。每个项目各有一个目录，快速会话集中在 **Quick Sessions**。插件读取 Skills 会话索引，以及所选会话的记录或检查点指向的文件。演化等内部会话和没有作品的会话会自动跳过。停止关注后，库里已有的作品会保留。
 
-单击作品即可在详情面板翻页、跳到指定幻灯片，或选取缩略图浏览动画素材。Webcraft 可在同一项目的网站之间切换，也可用页签切换站内页面。展开预览下方的 **作品信息** 可查看项目、模式和交接记录。双击作品可查看归档文件。在原来的 Mac 上，工具栏的图标可回到兼容版本的 Pneuma Skills 桌面应用，或打开作品对应的 Codex 对话。鼠标悬停或键盘聚焦可查看图标说明。
+单击作品即可在详情面板翻页、跳到指定幻灯片，或选取缩略图浏览动画素材。Webcraft 可在同一项目的网站之间切换，也可用页签切换站内页面。展开预览下方的 **作品信息** 可查看项目、模式和交接记录。双击作品可浏览资料库保存的副本和原始文件。在原来的 Mac 上，工具栏的图标可回到兼容版本的 Pneuma Skills 桌面应用，或打开作品对应的 Codex 对话。鼠标悬停或键盘聚焦可查看图标说明。
 
 ## 命令行
 
@@ -86,7 +93,7 @@ pnpm install
 pnpm build                                   # 存储的程序、各个包和管理界面
 app/build.sh --node <nodejs.org 的 node>     # Mac 应用，在 app/dist/；加 --dist 另打一个 zip
 pnpm pack:dist                               # 命令行的包文件，在 dist-packages/
-npm install --global ./dist-packages/pneuma-base-0.10.0.tgz
+npm install --global ./dist-packages/pneuma-base-<版本>.tgz
 pneuma-base launcher install                 # 让已连接的 Agent 用这份命令行
 ```
 
@@ -111,4 +118,4 @@ pneuma-base launcher install                 # 让已连接的 Agent 用这份�
 
 ## 许可
 
-[MIT](LICENSE)。管理界面里 Agent 产品的图标来自 [lobe-icons](https://github.com/lobehub/lobe-icons)（MIT），见 [`packages/viewer/web/src/agents/NOTICE.md`](packages/viewer/web/src/agents/NOTICE.md)。各产品的名称和图标是其所有者的商标。
+[MIT](LICENSE)。发布版本里的应用和命令行的包文件带着 `THIRD-PARTY-NOTICES.md`，列出其中别人的作品和它们的许可。管理界面里 Agent 产品的图标来自 [lobe-icons](https://github.com/lobehub/lobe-icons)（MIT），见 [`packages/viewer/web/src/agents/NOTICE.md`](packages/viewer/web/src/agents/NOTICE.md)。各产品的名称和图标是其所有者的商标。
