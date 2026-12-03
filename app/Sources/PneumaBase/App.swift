@@ -1090,7 +1090,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   /// guide, `text-guide:<file>` (its steps in words) and `capture-guide:<file>` read it, and
   /// `guide-ask` and `guide-later` press its buttons. `localization` logs the localizations the bundle
   /// resolved, which the system's own text in the app follows.
-  /// With hooks, acts that reach outside the app (opening, revealing, the pasteboard, a terminal) are
+  /// With hooks, acts that reach outside the app (opening, revealing, the pasteboard) are
   /// only logged, as `opener: …`.
   private func listenForTestCommands() {
     guard let name = Config.hooksName else { return }

@@ -15,8 +15,7 @@
 # only logged, so nothing launches): Quick Look is asked for the right files and closes, open, reveal
 # and copy-path name the right files, thumbnails stop at 50, draw a placeholder as its type's icon
 # and come from the cache the second time, a drag offers the file as a copy, the context menu has the
-# system's entries then the page's, and a conversation is opened again by its URL, by a .command file
-# that resumes it in its directory, or by revealing its transcript; the page's own rows and tiles,
+# system's entries then the page's, and a raw request to open a conversation is not taken; the page's own rows and tiles,
 # clicked, keyed, dragged and right-clicked, send those messages, the icons get the system's
 # thumbnails, a folder an input names is picked through the shell, a scene's conversation opens by its product's rule or offers nothing, a change made
 # outside shows in the list and on the tile, and a frame of the page is not heard; a
