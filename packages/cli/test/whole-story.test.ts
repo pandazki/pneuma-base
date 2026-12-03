@@ -98,7 +98,8 @@ describe('the whole story, with every plugin enabled', () => {
     ])
     expect(readFileSync(join(www, 'sites-coffee/index.html'), 'utf8')).toContain('换了深色配色')
     expect(ok(codex(['version', 'list', 'sites/coffee', '--json'])).json().data.versions.map((v: { n: number; by: string }) => [v.n, v.by])).toEqual([[1, 'claude-code'], [2, 'codex']])
-    ok(codex(['version', 'export', 'sites/coffee', '--version', '1', '--to', './coffee-v1']))
+    // Writing outside the library is the owner's.
+    ok(owner(lib, ['version', 'export', 'sites/coffee', '--version', '1', '--to', join(codexDir, 'coffee-v1')]))
     expect(readFileSync(join(codexDir, 'coffee-v1/index.html'))).toEqual(before)
   })
 

@@ -729,7 +729,7 @@ interface AgentFace {
 
 版本号数全部的版，清掉的也算，号码永远不变；和更早一版相同的标「与版本 N 相同」。页 `version.items` 一张表一页一页地列出：路径、版本、最新版本说明、执行者、时间、状态，只为这一页上令牌不同的读状态；筛选「已归档」缺省不显示。
 
-命令：所有者和 agent 都能用只读的 `version list`（每一版）、`version export`（把一版写到资料库外）和 `version restore`（恢复一版，作为新的一版）；`version prune --keep <n>`（只留最近 n 版）只给所有者，是破坏性的。
+命令：所有者和 agent 都能用只读的 `version list`（每一版）和 `version restore`（恢复一版，作为新的一版）；`version export`（把一版写到资料库外）只给所有者，agent 可以请；`version prune --keep <n>`（只留最近 n 版）只给所有者，是破坏性的。
 
 - 导出：`--to` 是已有目录时写到它下面的同名处；先写 `.tmp-` 名再改名；每个文件拿 sha256 核对。在资料库里（`inside-library`）、已有东西（`would-overwrite`）都拒绝。
 - 恢复：导出到系统临时目录，再经 `ctx.tools.put` 放到原路径，原始来源「<路径> 的版本 n」，所以别的插件看得到、授权的门照样拦。已归档的以 `archived` 拒绝。

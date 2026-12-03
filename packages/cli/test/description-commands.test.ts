@@ -113,7 +113,6 @@ describe('the assembled description with every plugin enabled', () => {
     expect(inspect('payments/sources/stripe-pricing.html').find((s: any) => s.plugin === 'ledger').data.origin).toEqual({ kind: 'imported', source: 'https://stripe.com/pricing', by: null })
     const versions = agent(['version', 'list', 'sites/shop', '--json']).json().data.versions
     expect(versions.map((v: any) => [v.n, v.note, v.same])).toEqual([[1, '第一版', null], [2, '更换配色', null], [3, null, 1]])
-    expect(readFileSync(join(cwd, 'shop-v1/index.html'), 'utf8')).toBe(V1)
     expect(readFileSync(join(lib, 'sites/shop/index.html'), 'utf8')).toBe(V1)
     expect(inspect('sites/shop').find((s: any) => s.plugin === 'deploy').data).toMatchObject({ status: 'unpublished', on: false })
     expect(outputs.get([...outputs.keys()].find((c) => c.includes(' find 退款 流程')) as string)).toContain('support/refunds.md')
