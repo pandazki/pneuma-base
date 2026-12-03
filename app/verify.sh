@@ -629,6 +629,9 @@ page_until "[...document.querySelectorAll(\"[data-files] [data-key]\")].some((e)
 look icons
 page_until "[...document.querySelectorAll(\".tile[data-key]\")].some((t) => t.innerText.includes(\"books.md\") && t.querySelector(\".tile-badge[data-tone=warn]\")?.getAttribute(\"aria-label\") === \"已修改\")" 10 && ok "page: changed outside, in the icons: a badge on its tile" || fail "page: changed outside in the icons: $(page_eval 'document.querySelectorAll(".tile-badge").length') badges"
 look list; hook owner-files:on; wait_for "app: owner files on" 5
+# Turned on again, it takes what comes after, not what it heard while it was off.
+mark; echo "after it was on again" > "$lib/after-on.txt"
+logged 'watcher: registered ["after-on.txt"] seen []' 20 && ok "turned on again: a file written after is registered; the change heard while off is not taken" || fail "turned on again: $(since_mark | grep 'watcher: registered' | head -2)"
 
 # Only the app's own page speaks to the shell: a frame of it that tries is not heard.
 mark; page_eval '(() => { window.__frameSaw = "nothing"; window.addEventListener("message", (e) => { if (e.data && e.data.frameSaw) window.__frameSaw = e.data.frameSaw }); const f = document.createElement("iframe"); f.style.display = "none"; f.srcdoc = "<scr" + "ipt>parent.postMessage({ frameSaw: typeof webkit }, `*`); if (typeof webkit === `object`) webkit.messageHandlers.shell.postMessage({ type: `reveal`, paths: [`report.pdf`] })</scr" + "ipt>"; document.body.appendChild(f); return "framed" })()' >/dev/null

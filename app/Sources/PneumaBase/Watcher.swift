@@ -187,9 +187,11 @@ final class Watcher {
     }
     guard !places.isEmpty else { return }
     lastEvent = Date()
-    touched.formUnion(places)
     Log.line("watcher: heard \(places.count) place(s): \(places.prefix(3).joined(separator: ", "))\(places.count > 3 ? ", …" : "")")
-    if recordsOwnerFiles { schedule(after: Self.quiet) }
+    // With 直接拷入的文件记为我导入 off nothing is kept: turned on, it takes only what comes after.
+    guard recordsOwnerFiles else { return }
+    touched.formUnion(places)
+    schedule(after: Self.quiet)
   }
 
   private func schedule(after seconds: TimeInterval) {
