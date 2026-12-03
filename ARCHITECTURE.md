@@ -277,7 +277,7 @@ interface AgentFace {
 
 管理的事归所有者。agent 要其中一件时，`ask` 把它记成一个**请求**：一句为什么，和那条所有者命令连同参数，照原样。所有者批准就以所有者此刻的身份照原样跑，或拒绝，可以带一句理由；agent 下次 `check` 时看到结果。管理的决定仍然只由所有者做，门一道没少（K7），agent 只多了一种说出它要什么的办法。请求没有插件的槽，内核自己做，所以空目录里也成立。一个请求在等、已撤回、已拒绝（带理由），或已批准（带结果：做成、被拒或失败）。
 
-**提的时候就核对**，错了马上回给 agent：只有 agent 能提（`not-an-agent`）；命令要在（`unknown-command`）；参数按那条命令自己的 `params` 核对，为什么不能空（`usage`，命令行退出码 1）。能请的只有只给所有者、不破坏、没标 `askable: false` 的命令：破坏性的以 `red-line` 拒绝，它要所有者当面确认；标了 `askable: false` 的以 `not-askable` 拒绝，它们是 `secret set`（值要所有者亲手给）、`storage install` 和 `storage update`（信任的那一句要所有者自己认）、三条请求命令和三条配对命令；agent 自己能跑的以 `run-it-yourself` 拒绝，话里带它自己跑的那一行。同一个 agent 还在等的、`line`（照原样会跑的那一行）相同的是同一个请求，再提答同一个号（`again`）；一个 agent 最多 20 个在等的（`too-many`）。`ask --withdraw <号>` 只撤自己的、还在等的（`no-such-request`、`not-yours`、`not-pending`）。
+**提的时候就核对**，错了马上回给 agent：只有 agent 能提（`not-an-agent`）；命令要在（`unknown-command`）；参数按那条命令自己的 `params` 核对，为什么不能空（`usage`，命令行退出码 1）。能请的只有只给所有者、不破坏、没标 `askable: false` 的命令：破坏性的以 `red-line` 拒绝，它要所有者当面确认；标了 `askable: false` 的以 `not-askable` 拒绝，它们是 `secret set`（值要所有者亲手给）、`storage install` 和 `storage update`（信任的那一句要所有者自己认）、`plugin install` 和 `plugin update`（插件的代码在所有者的进程里跑）、三条请求命令和三条配对命令；agent 自己能跑的以 `run-it-yourself` 拒绝，话里带它自己跑的那一行。同一个 agent 还在等的、`line`（照原样会跑的那一行）相同的是同一个请求，再提答同一个号（`again`）；一个 agent 最多 20 个在等的（`too-many`）。`ask --withdraw <号>` 只撤自己的、还在等的（`no-such-request`、`not-yours`、`not-pending`）。
 
 **所有者的三条命令**，都只给所有者，都不能被请：
 

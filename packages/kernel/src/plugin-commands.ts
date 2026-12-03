@@ -111,6 +111,8 @@ export const PLUGIN_MACHINE_COMMANDS: readonly KernelCommand[] = [
     params: { positional: [{ name: 'dir', hint: tr`插件目录`, required: true, pick: 'local-folder' }] },
     destructive: false,
     ownerOnly: true,
+    // A plugin's code runs in the owner's processes: the owner installs it, as with plugin update and storage install.
+    askable: false,
     setup: true,
     scope: 'machine',
     /** Loads the directory as the loader would, without touching the copy already installed, then copies it into place. */
