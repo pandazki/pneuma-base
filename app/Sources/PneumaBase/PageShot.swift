@@ -100,7 +100,8 @@ final class PageShot: NSObject, WKNavigationDelegate {
   /// A view whose page gave no picture in time: its web process ended, the view let go, and another made
   /// in its place for whoever waits for one.
   private func discard(_ view: WKWebView) {
-    if let pid = (view.value(forKey: "_webProcessIdentifier") as? NSNumber)?.int32Value, pid > 1, pid != getpid() { kill(pid, SIGKILL) }
+    // WebKit's own accessor, not a public one: asked for only while the view still answers to it.
+    if view.responds(to: Selector(("_webProcessIdentifier"))), let pid = (view.value(forKey: "_webProcessIdentifier") as? NSNumber)?.int32Value, pid > 1, pid != getpid() { kill(pid, SIGKILL) }
     made -= 1
     if !waiting.isEmpty {
       made += 1
