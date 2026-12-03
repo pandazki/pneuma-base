@@ -1628,7 +1628,7 @@ private struct GlintLight<S: Shape>: View {
         let frame = geo.frame(in: .named(Glint.space))
         Canvas { g, size in
           guard let start else { return }
-          let p = min(1, context.date.timeIntervalSince(start) / Glint.duration)
+          let p = min(1, max(0, context.date.timeIntervalSince(start) / Glint.duration))
           let eased = 0.5 - 0.5 * cos(Double.pi * p)
           let along = Glint.along
           // How far the panel reaches along the slant, and the band's half width on it.
