@@ -50,7 +50,7 @@ export default {
   // files.tsx
   "未读": "Unread",
   "新名称": "New name",
-  "用选中的 {0} 个条目新建会话…": "Start new session with {0} items…",
+  "用选中的 {0} 个条目新建会话…": "Start new session with {0} {0|item|items}…",
   "快速查看": "Quick Look",
   "空格": "Space",
   "复制路径": "Copy path",
@@ -205,7 +205,7 @@ export default {
   "预览加载中": "Loading preview",
   "无法读取文件。": "Cannot read the file.",
   "无法在页面中预览此文件。": "This file cannot be previewed in the page.",
-  "仅显示前 {0} 个字符。": "Only the first {0} characters are shown.",
+  "仅显示前 {0} 个字符。": "Only the first {0} {0|character is|characters are} shown.",
   // profile.tsx
   "头像": "Avatar",
   "PNG、JPEG、GIF 或 WebP，最大 5 MB": "PNG, JPEG, GIF or WebP, up to 5 MB",
@@ -219,7 +219,7 @@ export default {
   "在新会话中重建…": "Reconstruct in a new session…",
   "打开方式": "Open with",
   "选择打开方式": "Choose how to open",
-  "用选中的 {0} 个条目新建会话": "Start new session with {0} items",
+  "用选中的 {0} 个条目新建会话": "Start new session with {0} {0|item|items}",
   "在新会话中重建": "Reconstruct in a new session",
   "开始会话": "Start session",
   "、": ", ",

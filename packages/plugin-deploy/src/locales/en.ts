@@ -130,7 +130,7 @@ export default {
   "最近访问": "Last visit",
   "PneumaSpace 状态": "PneumaSpace status",
   "上传配额": "Upload quota",
-  "已用 {0}/{1} 次，包合计 {2}/{3}": "{0}/{1} uploads used, packages total {2}/{3}",
+  "已用 {0}/{1} 次，包合计 {2}/{3}": "{0}/{1} {1|upload|uploads} used, packages total {2}/{3}",
   "此资料库不发布也不取消发布该应用。请更换应用名称前缀，或在 PneumaSpace 上处理该应用。": "This library neither publishes nor unpublishes that app. Change the app name prefix, or deal with that app on PneumaSpace.",
   "{0} 的已发布页面": "Published page of {0}",
   "发布历史": "Release history",
