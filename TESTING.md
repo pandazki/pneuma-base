@@ -25,7 +25,7 @@
 
 发版（打 `v*` 标签）或手动时，Full 工作流在三个 Node 版本上跑全部，并在 Apple 芯片的 macOS 上打包：应用的 zip、命令行和 sdk 的包文件、它们的 sha256。命令行的包和应用里各有一份 `THIRD-PARTY-NOTICES.md`，由打包这一步（`scripts/pack-dist.mjs`、`app/build.sh`）调 `scripts/notices.mjs` 从真正打进去的东西生成：管理界面打包进的 npm 包、存储程序链接的 crate、应用带的 Node；有一个找不到许可，或许可不在它认的表里，打包就失败，由人决定。上传之前，`scripts/check-release.mjs` 在临时的家目录里像下载的人那样用这三个文件：命令行的包不连 registry 安装到一个新的前缀，跑 `init`、`put`、`show home`、`--help`；解开应用的 zip，核对它带着 Node、arm64 的两个存储程序、建好的命令行、Pneuma Skills 插件给桌面面板的 bundle 和 `THIRD-PARTY-NOTICES.md`；核对里面的版本号都一样。本机打好的三个文件也可以这样核对。应用带的 Node 是 `full.yml` 的 `APP_NODE`，Node 发安全版本时跟着升。手动跑时包留在工作流的产物里；标签的各个任务都通过后，这些包挂上以标签为名的 GitHub Release，说明是 `CHANGELOG.md` 里这个版本的那一节。
 
-发一个版本：把 `CHANGELOG.md` 里这个版本的「（未发布）」换成日期，提交到 main，再推一个和各包版本相同的标签（`git tag v0.10.0 && git push origin v0.10.0`）。标签和版本对不上、那一节还写着「未发布」时，打包这一步直接失败。`scripts/bench-*.mjs` 量性能，只报告，不拦（`ARCHITECTURE.md` 第 13 节）。
+发一个版本：升版本号改这些文件：`packages/` 下 11 个 `package.json` 的 `version`，`packages/sdk/src/index.ts` 的 `PNEUMA_BASE_VERSION`，`PLUGINS.md` 开头和第 1 节里的版本号，`scripts/test-example-plugins.sh` 和 `plugins/links/package.json`、`plugins/pulse/package.json` 里的包文件名。把 `CHANGELOG.md` 里这个版本的「（未发布）」换成日期，提交到 main，再推一个和各包版本相同的标签（`git tag v<版本> && git push origin v<版本>`）。标签和版本对不上、那一节还写着「未发布」时，打包这一步直接失败。`scripts/bench-*.mjs` 量性能，只报告，不拦（`ARCHITECTURE.md` 第 13 节）。
 
 ## 命令行在测试里怎么跑
 

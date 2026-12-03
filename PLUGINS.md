@@ -39,7 +39,7 @@ pneuma-base view ../lib                                 # 浏览器里打开管�
 
 第六行是「改一处」：给 agent 读的说明加一句。`npm test` 在临时的资料库上跑符合性检查，改坏了它用中文说哪条规则没守住。管理界面的导航里有「标记」一页：插件自己画的一块，和一张有刚才那条标记的表。
 
-不改 `PATH` 也行：在安装了命令行的目录里写 `npx -- pneuma-base …` 或 `node_modules/.bin/pneuma-base …`。插件项目依赖命令行，所以在 `marks/` 里 `npx -- pneuma-base` 用的是项目自己那一份。`--` 让 `--library` 这样的开关交给 `pneuma-base`，不被 npm 读走。全机器都要用，就安装到全局：`npm install --global ./pneuma-base-0.10.0.tgz`。
+不改 `PATH` 也行：在安装了命令行的目录里写 `npx -- pneuma-base …` 或 `node_modules/.bin/pneuma-base …`。插件项目依赖命令行，所以在 `marks/` 里 `npx -- pneuma-base` 用的是项目自己那一份。`--` 让 `--library` 这样的开关交给 `pneuma-base`，不被 npm 读走。全机器都要用，就安装到全局：`npm install --global ./pneuma-base-<版本>.tgz`。
 
 后面的命令都在 `marks/` 里运行：`../lib` 是启用了 `marks` 的资料库，有 `notes/plan.md` 和它的一条标记。
 
@@ -1577,7 +1577,7 @@ pneuma-base plugin uninstall marks
 
 留到调用时的：钩子答什么、抛不抛错，插件往哪里写，`ui` 目录在不在。
 
-`plugin new` 写了 `--packages` 时，生成的项目按绝对路径依赖那两个包文件，所以项目移动到别处照样能安装；没写时按名字依赖 `^0.10.0` 的两个包，它们没有发布，`npm install` 安装失败，答复说换一个空目录、加上 `--packages <两个包文件所在的目录>` 再生成。`plugin new --help` 打印它自己的用法。
+`plugin new` 写了 `--packages` 时，生成的项目按绝对路径依赖那两个包文件，所以项目移动到别处照样能安装；没写时按名字依赖和命令行同一版本的两个包（`^<版本>`），它们没有发布，`npm install` 安装失败，答复说换一个空目录、加上 `--packages <两个包文件所在的目录>` 再生成。`plugin new --help` 打印它自己的用法。
 
 不支持：发布到 npm、插件市场、远程安装、从包文件（`.tgz`）直接安装、签名。两个包文件不发布，脚手架按路径引用它们。
 

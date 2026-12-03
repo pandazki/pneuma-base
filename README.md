@@ -93,7 +93,7 @@ pnpm install
 pnpm build                                   # the storage programs, the packages, and the management UI
 app/build.sh --node <node from nodejs.org>   # the Mac app in app/dist/; add --dist for a zip
 pnpm pack:dist                               # the command line's package files in dist-packages/
-npm install --global ./dist-packages/pneuma-base-0.10.0.tgz
+npm install --global ./dist-packages/pneuma-base-<version>.tgz
 pneuma-base launcher install                 # point connected agents at this command line
 ```
 
