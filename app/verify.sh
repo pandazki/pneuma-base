@@ -413,6 +413,13 @@ page_shows desk.txt "^skills/moves.pneuma-skills · " 10 text-desk && hook "desk
   && hook "desk-key:right" && page_shows desk.txt "^opened: skills/deck.pneuma-skills · native · 2 / 2$" 5 text-desk \
   && hook "desk-open:skills/moves.pneuma-skills" && page_shows desk.txt "^opened: skills/moves.pneuma-skills · web$" 8 text-desk && hook desk-back \
   && ok "Pneuma Skills draws its deck in the panel with its bundle, → turning it, and its gallery with its web module" || fail "a plugin's items in the panel: $(grep '^opened:' "$work/desk.txt") $(since_mark | grep 'desk: ' | tail -3)"
+# A page whose script never yields gives no picture: the shot gives up, and the panel goes on showing what comes in meanwhile.
+printf '<!doctype html><h1>busy</h1><script>setTimeout(function () { for (;;) {} }, 100)</script>\n' > "$work/busy.html"
+echo "# 之后" > "$work/after-busy.md"
+mark; pb --library "$lib" put "$work/busy.html" --to notes/busy.html --imported --by owner >/dev/null
+page_shows desk.txt "^notes/busy.html · " 10 text-desk && pb --library "$lib" put "$work/after-busy.md" --to notes/after-busy.md --imported --by owner >/dev/null \
+  && page_shows desk.txt "^notes/after-busy.md · " 6 text-desk && logged "page shot: gave up on $lib/notes/busy.html" 15 \
+  && ok "a page whose script never yields: the panel goes on refreshing, and the app's log says its shot gave up: $(since_mark | sed -n 's/^.*page shot: //p' | head -1)" || fail "a page whose script never yields: $(sed -n 3,4p "$work/desk.txt" | tr '\n' ' ') $(since_mark | grep 'page shot:' | head -1)"
 hook "desk-open:skills/deck.pneuma-skills" && page_shows desk.txt "^opened: skills/deck.pneuma-skills · " 8 text-desk && hook desk-window \
   && page_until 'location.hash.includes("view=ledger.items") && location.hash.includes("panel.path=skills%2Fdeck.pneuma-skills") && document.querySelector("main [data-key][aria-selected=true]") !== null' 10 \
   && hook desk-back && hook "desk-line:1" \

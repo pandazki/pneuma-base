@@ -513,6 +513,8 @@ final class DeskModel: ObservableObject {
   private func isMe(_ id: String?) -> Bool { id == nil || ownerId == nil || id == ownerId }
   private var loading = false
   private var again = false
+  private var looking = false
+  private var lookAgain = false
   /// Where the pointer holds the panel while it is moved, from its bottom-left corner.
   private var held: NSPoint?
   /// Counts the tiles opened: a read that finishes after another tile was opened is dropped.
@@ -581,7 +583,26 @@ final class DeskModel: ObservableObject {
     linesEmpty = feed?["empty"] as? String ?? ""
     tiles = (table?["rows"] as? [[String: Any]] ?? []).compactMap(tile)
     lines = (feed?["groups"] as? [[String: Any]] ?? []).flatMap(Self.rows).compactMap(line)
-    await look()
+    let shown = Set(tiles.map(key))
+    images = images.filter { shown.contains($0.key) }
+    icons = icons.filter { shown.contains($0.key) }
+    insides = insides.filter { shown.contains($0.key) }
+    pictures()
+  }
+
+  /// The tiles show without waiting for their pictures, which come as they are made: one look at a
+  /// time, and once more after it when a load asked meanwhile.
+  private func pictures() {
+    if looking { lookAgain = true; return }
+    looking = true
+    Task {
+      await look()
+      looking = false
+      if lookAgain {
+        lookAgain = false
+        pictures()
+      }
+    }
   }
 
   /// The tiles' thumbnails: a site's from its index.html when it has one,
