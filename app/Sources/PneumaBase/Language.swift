@@ -21,7 +21,22 @@ enum Language: String, CaseIterable, Codable {
   var spoken: Language {
     if let pinned = ProcessInfo.processInfo.environment["PNEUMA_BASE_LANG"].flatMap(Language.of) { return pinned }
     if self != .system { return self }
-    return Locale.preferredLanguages.lazy.compactMap(Language.of).first ?? .en
+    return Self.systemLanguages.lazy.compactMap(Language.of).first ?? .en
+  }
+
+  /// The system's preferred languages, as they were before `speakToSystem` gave the process its own.
+  nonisolated(unsafe) private static var systemLanguages = Locale.preferredLanguages
+
+  /// Before the application starts: what the system draws in the app itself (the open panel, alerts'
+  /// buttons, text menus) speaks the language the app speaks, through the process's own
+  /// `AppleLanguages` in its argument domain, as `-AppleLanguages` on its command line would give it.
+  /// Nothing is written to any defaults domain. A language chosen later reaches it when the app opens again.
+  static func speakToSystem(_ choice: Language) {
+    systemLanguages = Locale.preferredLanguages
+    let spoken = choice.spoken
+    var arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+    arguments["AppleLanguages"] = [spoken == .zh ? "zh-Hans" : spoken.rawValue]
+    UserDefaults.standard.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
   }
 
   /// The language a locale tag names, `zh-Hans-CN`, `ja-JP` or `en`; nil for one the product does not speak.

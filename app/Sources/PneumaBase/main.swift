@@ -1,5 +1,6 @@
 import AppKit
 
+Language.speakToSystem(Prefs.load(Config.load()).language ?? .system)
 let app = NSApplication.shared
 let delegate = MainActor.assumeIsolated { AppDelegate() }
 app.delegate = delegate

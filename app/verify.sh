@@ -182,6 +182,9 @@ pb storage list | grep -q "^    程序：$kbin/pneuma-base-core$" && ok "storage
 wait_for "launcher: written" 10 && ok "first launch writes the launcher $launcher" || fail "the launcher: $(grep 'launcher:' "$log")"
 grep -q "exec '$app/Contents/MacOS/node' '$app/Contents/Resources/cli/dist/bin.js'" "$launcher" && grep -q "PNEUMA_BASE_HOME='$pb_home'" "$launcher" && ok "the launcher runs the app's own Node and command line, with this home" || fail "the launcher's content: $(cat "$launcher")"
 snap snap-welcome first-launch
+# What the system draws in the app (the open panel, alerts' buttons) speaks the app's language: the bundle resolves to it.
+mark; hook localization
+logged "localization: $([ "$lang" = zh ] && echo zh-Hans || echo "$lang")" && ok "the bundle resolves to the language the app speaks: $(since_mark | sed -n 's/^.*localization: //p')" || fail "the bundle's localization: $(since_mark | grep 'localization:')"
 
 hook "library:$lib"
 wait_for "app: made 我的库 a library" 15 && ok "choosing a folder makes it a library" || fail "choosing a folder makes it a library"

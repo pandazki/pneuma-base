@@ -1088,7 +1088,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   /// what was copied. For the guide to reading the clipboard, `clip-access:<now>[,<at launch>]` also
   /// stands for what the system says now and said when the app opened; `clipboard-guide` shows the
   /// guide, `text-guide:<file>` (its steps in words) and `capture-guide:<file>` read it, and
-  /// `guide-ask` and `guide-later` press its buttons.
+  /// `guide-ask` and `guide-later` press its buttons. `localization` logs the localizations the bundle
+  /// resolved, which the system's own text in the app follows.
   /// With hooks, acts that reach outside the app (opening, revealing, the pasteboard, a terminal) are
   /// only logged, as `opener: …`.
   private func listenForTestCommands() {
@@ -1176,6 +1177,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
           if wh.count == 2 { self.window.resizeForTest(width: wh[0], height: wh[1]) }
         case "sheet": self.window.answerSheet(Int(rest) ?? 1)
         case "pick-answer": self.window.pickAnswerForTest = rest
+        case "localization": Log.line("localization: \(Bundle.main.preferredLocalizations.joined(separator: ", "))")
         case "pids": Log.line("pids: app \(getpid()) server \(self.server?.pid ?? 0) web \(self.window.webContentPid ?? 0) storage \(self.watcher?.pid ?? 0)")
         default: break
         }
