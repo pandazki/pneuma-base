@@ -7,7 +7,7 @@
 // - every business verb and command has a button or is the read behind a page, and every management
 //   command has a place on the owner's pages; what has none is listed below with why.
 import { join } from 'node:path'
-import { actionFault, callableIn, openLibrary, ownerFace, type Action, type Block, type Cell, type FeedGroup, type FeedRow, type Link, type ListedView, type Paging, type TreeNode, type ViewResult } from '@pneuma-base/kernel'
+import { actionFault, callableIn, openLibrary, ownerFace, quote, type Action, type Block, type Cell, type FeedGroup, type FeedRow, type Link, type ListedView, type Paging, type TreeNode, type ViewResult } from '@pneuma-base/kernel'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { main, type Io } from '../dist/main.js'
 import { commandOf, linkCommand, minute } from '../dist/page.js'
@@ -259,7 +259,7 @@ beforeAll(async () => {
 }, 120_000)
 
 describe('every page of a library with every built-in plugin', () => {
-  it('prints with show: the words carry every cell, every custom block’s text and every button as its command', async () => {
+  it('prints with show: the words carry every cell, every custom block’s text and every button as the whole command a person pastes', async () => {
     const library = await openLibrary(lib, builtinPlugins)
     const commands = ownerFace.commands(library?.plugins ?? [])
     for (const { link, json, text } of pages) {
@@ -281,7 +281,7 @@ describe('every page of a library with every built-in plugin', () => {
         if (block.kind === 'steps') for (const step of block.steps) expect(text, `${where}: ${step.title}`).toContain(`] ${step.title}`)
         if (block.kind === 'drop') expect(text, where).toContain(`$ ${block.command}`)
         if (block.kind === 'chart') for (const words of [block.text, ...block.series.map((x) => x.label), ...block.x]) expect(text, `${where}: ${words}`).toContain(words)
-        for (const action of actionsOf(block)) expect(text, `${where}: ${action.label}`).toContain(`$ ${commandOf(action, commands)}  # ${action.label}`)
+        for (const action of actionsOf(block)) expect(text, `${where}: ${action.label}`).toContain(`$ pneuma-base ${commandOf(action, commands)} --library ${quote(lib)}  # ${action.label}`)
         const page = pagingOf(block)
         if (page && (page.prev !== null || page.next !== null)) {
           expect(text, where).toContain(`第 ${page.first}–${page.first + page.shown - 1} 项，${page.atLeast ? '至少' : '共'} ${page.total} 项`)
