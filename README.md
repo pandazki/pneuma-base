@@ -113,4 +113,4 @@ The documents other than this README are in Chinese.
 
 ## License
 
-[MIT](LICENSE). The agent product icons come from [lobe-icons](https://github.com/lobehub/lobe-icons) (MIT); see [`packages/viewer/web/src/agents/NOTICE.md`](packages/viewer/web/src/agents/NOTICE.md). Product names and icons are trademarks of their owners.
+[MIT](LICENSE). The app and the command line's package file in a release carry `THIRD-PARTY-NOTICES.md`, the work of others they include and its licenses. The agent product icons come from [lobe-icons](https://github.com/lobehub/lobe-icons) (MIT); see [`packages/viewer/web/src/agents/NOTICE.md`](packages/viewer/web/src/agents/NOTICE.md). Product names and icons are trademarks of their owners.

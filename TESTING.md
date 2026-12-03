@@ -23,7 +23,7 @@
 | 存储的契约 | `cargo test`（`core/`） | `core/contract` | `core/` 改了时（Core 工作流）。`STORAGE.md` 一句一个检查；`storage install` 对每个要装的提供者跑 |
 | 应用 | `app/verify.sh` | `app/` | 升版本时。建好的应用沿新所有者走的路，不要人，等于把应用从头点一遍；平时改了应用，用测试钩子和窗口的截图看改了的那一处 |
 
-发版（打 `v*` 标签）或手动时，Full 工作流在三个 Node 版本上跑全部，并在 Apple 芯片的 macOS 上打包：应用的 zip、命令行和 sdk 的包文件、它们的 sha256。手动跑时包留在工作流的产物里；标签的各个任务都通过后，这些包挂上以标签为名的 GitHub Release，说明是 `CHANGELOG.md` 里这个版本的那一节。
+发版（打 `v*` 标签）或手动时，Full 工作流在三个 Node 版本上跑全部，并在 Apple 芯片的 macOS 上打包：应用的 zip、命令行和 sdk 的包文件、它们的 sha256。命令行的包和应用里各有一份 `THIRD-PARTY-NOTICES.md`，由打包这一步（`scripts/pack-dist.mjs`、`app/build.sh`）调 `scripts/notices.mjs` 从真正打进去的东西生成：管理界面打包进的 npm 包、存储程序链接的 crate、应用带的 Node；有一个找不到许可，或许可不在它认的表里，打包就失败，由人决定。上传之前，`scripts/check-release.mjs` 在临时的家目录里像下载的人那样用这三个文件：命令行的包不连 registry 安装到一个新的前缀，跑 `init`、`put`、`show home`、`--help`；解开应用的 zip，核对它带着 Node、arm64 的两个存储程序、建好的命令行、Pneuma Skills 插件给桌面面板的 bundle 和 `THIRD-PARTY-NOTICES.md`；核对里面的版本号都一样。本机打好的三个文件也可以这样核对。应用带的 Node 是 `full.yml` 的 `APP_NODE`，Node 发安全版本时跟着升。手动跑时包留在工作流的产物里；标签的各个任务都通过后，这些包挂上以标签为名的 GitHub Release，说明是 `CHANGELOG.md` 里这个版本的那一节。
 
 发一个版本：把 `CHANGELOG.md` 里这个版本的「（未发布）」换成日期，提交到 main，再推一个和各包版本相同的标签（`git tag v0.10.0 && git push origin v0.10.0`）。标签和版本对不上、那一节还写着「未发布」时，打包这一步直接失败。`scripts/bench-*.mjs` 量性能，只报告，不拦（`ARCHITECTURE.md` 第 13 节）。
 

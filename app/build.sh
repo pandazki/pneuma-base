@@ -2,11 +2,13 @@
 # Builds app/dist/Pneuma Base.app from this checkout: self-contained and signed. Inside are a Node
 # program and the command line (with the management pages, the seven built-in plugins and their previews
 # for the desktop panel, the local folder's storage provider and the contract suite's program); the app
-# runs only those. One command, no Xcode project.
+# runs only those. THIRD-PARTY-NOTICES.md in Contents/Resources/ lists the work of others it carries.
+# One command, no Xcode project.
 #   app/build.sh [--node <path>] [--sign <identity>] [--dist]
 # The Node is --node, else $PNEUMA_BASE_NODE, else the `node` on PATH. It must meet the command line's
 # Node floor and depend on nothing outside macOS itself, as the builds from nodejs.org do; Homebrew's
-# does not. --dist also zips the app into app/dist/ for someone to download.
+# does not. --dist also zips the app into app/dist/ for someone to download, and needs the Node's LICENSE
+# beside its bin/, as nodejs.org's archive unpacked whole has it.
 # The signer is --sign, else $PNEUMA_BASE_SIGN, else the first Apple Development certificate in the
 # keychain, else none ("-", ad hoc). An ad hoc signature names this one build, so macOS takes every
 # rebuild for a new app and asks again for the folders and the clipboard it was allowed; a certificate's
@@ -44,6 +46,14 @@ if [ -n "$outside" ]; then
   echo "Use a build from nodejs.org, e.g. https://nodejs.org/dist/$version/node-$version-darwin-$(uname -m | sed 's/x86_64/x64/').tar.xz, with --node <its bin/node>." >&2
   exit 1
 fi
+# Node's license travels with it into THIRD-PARTY-NOTICES.md: nodejs.org's archive has it beside bin/.
+# A zip for others needs it; a build for this Mac goes without and says so.
+node_license=$(dirname "$(dirname "$node")")/LICENSE
+if [ ! -f "$node_license" ]; then
+  [ $dist = no ] || { echo "$node has no LICENSE at $node_license: --dist needs the node of nodejs.org's archive unpacked whole (<folder>/bin/node beside <folder>/LICENSE)" >&2; exit 1; }
+  echo "$node has no LICENSE at $node_license: the app's THIRD-PARTY-NOTICES.md leaves Node out" >&2
+  node_license=
+fi
 
 (cd .. && { [ -d node_modules ] || pnpm install --frozen-lockfile; } && pnpm build)
 "$node" --input-type=module -e "
@@ -79,6 +89,12 @@ for plugin in ../packages/plugin-*/mac/build.sh; do
   name=$(basename "$(dirname "$(dirname "$plugin")")")
   sh "$plugin" "$contents/Resources/cli/node_modules/@pneuma-base/$name/ui" "$sign"
 done
+# The notices of the work of others the app carries: what the command line's package carries, and the Node.
+if [ -n "$node_license" ]; then
+  "$node" "$repo/scripts/notices.mjs" --package "$contents/Resources/cli" --node "$node" --out "$contents/Resources/THIRD-PARTY-NOTICES.md"
+else
+  "$node" "$repo/scripts/notices.mjs" --package "$contents/Resources/cli" --out "$contents/Resources/THIRD-PARTY-NOTICES.md"
+fi
 cp Resources/shell.js Resources/parent-watch.mjs "$contents/Resources/"
 cp -R Resources/locales "$contents/Resources/"
 # The desktop panel draws agents by the same icons as the pages.

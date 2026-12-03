@@ -111,4 +111,4 @@ pneuma-base launcher install                 # 让已连接的 Agent 用这份�
 
 ## 许可
 
-[MIT](LICENSE)。管理界面里 Agent 产品的图标来自 [lobe-icons](https://github.com/lobehub/lobe-icons)（MIT），见 [`packages/viewer/web/src/agents/NOTICE.md`](packages/viewer/web/src/agents/NOTICE.md)。各产品的名称和图标是其所有者的商标。
+[MIT](LICENSE)。发布版本里的应用和命令行的包文件带着 `THIRD-PARTY-NOTICES.md`，列出其中别人的作品和它们的许可。管理界面里 Agent 产品的图标来自 [lobe-icons](https://github.com/lobehub/lobe-icons)（MIT），见 [`packages/viewer/web/src/agents/NOTICE.md`](packages/viewer/web/src/agents/NOTICE.md)。各产品的名称和图标是其所有者的商标。

@@ -31,8 +31,8 @@ Node 要合两条，`build.sh` 都核：不低于命令行的 Node 下限（`pac
 | --- | --- | --- |
 | `Contents/MacOS/Pneuma Base` | 外壳 | 约 1 MB |
 | `Contents/MacOS/node` | 构建时给的 Node，原样拷进来；有签名的保留它自己的签名，没有的给它一个本机签名 | 约 117 MB |
-| `Contents/Resources/cli/` | 命令行的包：`dist/bin.js`，`node_modules/@pneuma-base/` 里的内核、sdk、管理界面和五个内置插件，`templates/`、`PLUGINS.md`、`LICENSE`；内核的 `bin/` 里是本机文件夹提供者 `pneuma-base-core`（约 5 MB）、契约测试的程序 `pneuma-base-contract`（约 2 MB）和写着 `darwin-arm64` 的 `platform` | 约 11 MB |
-| `Contents/Resources/` 其余 | 图标（`AppIcon.icns`、`Assets.car`）、`shell.js`、`parent-watch.mjs` | 约 1.5 MB |
+| `Contents/Resources/cli/` | 命令行的包：`dist/bin.js`，`node_modules/@pneuma-base/` 里的内核、sdk、管理界面和七个内置插件，`templates/`、`PLUGINS.md`、`LICENSE`、`THIRD-PARTY-NOTICES.md`；内核的 `bin/` 里是本机文件夹提供者 `pneuma-base-core`（约 5 MB）、契约测试的程序 `pneuma-base-contract`（约 2 MB）和写着 `darwin-arm64` 的 `platform` | 约 11 MB |
+| `Contents/Resources/` 其余 | 图标（`AppIcon.icns`、`Assets.car`）、`shell.js`、`parent-watch.mjs`，`THIRD-PARTY-NOTICES.md`（应用带的别人的作品和它们的许可，比命令行的包里那份多出 Node） | 约 1.5 MB |
 
 合起来约 130 MB，zip 约 45 MB。能变小的地方：
 
