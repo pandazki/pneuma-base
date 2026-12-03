@@ -107,16 +107,31 @@ function originalOf(root: string, input: string): LibraryPath | null {
   return original !== null && regionOf(original) === 'content' ? original : null
 }
 
+/** How many numbered names past the fingerprint's a directory item tries in `_archive/`. */
+const NUMBERED_SLOTS = 100
+
+const isFree = (at: At) => at.kind === 'none' && at.failed === undefined
+
 /**
  * Where an item goes in `_archive/`, and what the move expects there: its own path when free, or over
  * the same content there (the content of both read only then, to decide); otherwise the name with the
  * first eight of the newcomer's fingerprint, never over anything else. Null when nothing fits.
+ * A directory item only goes where nothing is: a move over a directory would remove what the one
+ * there does not count as content. Past its own path and the two fingerprint names it tries the
+ * first eight followed by `-2`, `-3` and so on.
  */
 async function archiveSlot(store: Storage, main: At, there: At): Promise<{ to: LibraryPath; expect: string } | null> {
   const first = archivedPath(main.path)
-  if (there.kind === 'none' && there.failed === undefined) return { to: first, expect: 'empty' }
+  if (isFree(there)) return { to: first, expect: 'empty' }
   const print = await fingerprintOf(store, main.path, main.kind)
   if (print === null) return null
+  if (main.kind === 'bundle') {
+    const short = print.fingerprint.slice(0, 8)
+    const slots = [withSuffix(first, short), withSuffix(first, print.fingerprint)]
+    for (let n = 2; n < NUMBERED_SLOTS + 2; n++) slots.push(withSuffix(first, `${short}-${n}`))
+    const free = (await whatIs(store, slots)).find(isFree)
+    return free === undefined ? null : { to: free.path, expect: 'empty' }
+  }
   if (there.kind === main.kind && there.entry !== null && (await fingerprintOf(store, first, there.kind))?.fingerprint === print.fingerprint) return { to: first, expect: there.entry.token ?? '' }
   for (const slot of [withSuffix(first, print.fingerprint.slice(0, 8)), withSuffix(first, print.fingerprint)]) {
     const at = (await whatIs(store, [slot]))[0] as At

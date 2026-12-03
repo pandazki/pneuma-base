@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest'
 import { agentActor, agentFace, ownerFace, type ArchiveResult, type GrantId } from '../src/index.js'
 import { fixture, type Fixture } from './support.js'
 
-const fp8 = { new: '11507a0e' } // sha256('new')
+const fp8 = { new: '11507a0e', site: '6854e191' } // sha256('new'); the bundle holding only index.html 'same'
+const MARKER = '{"format":1}\n'
 
 function outcome(r: ArchiveResult) {
   return r.outcome === 'refused' ? r.reason : { from: r.from, to: r.to, moved: r.moved }
@@ -49,6 +50,13 @@ describe('archive', () => {
         after: { '_archive/a.md': 'old', [`_archive/a.${fp8.new}.md`]: 'new' },
       },
       { cell: 'archive already holds the same content at that path: moved, nothing lost', files: { '_archive/a.md': 'same', 'a.md': 'same' }, path: 'a.md', answer: { from: 'a.md', to: '_archive/a.md', moved: true }, after: { '_archive/a.md': 'same' } },
+      {
+        cell: 'archive already holds a directory item with the same content: the newcomer gets the first eight of its fingerprint, and each keeps what it does not count',
+        files: { '_archive/site/.pneuma-item': MARKER, '_archive/site/index.html': 'same', '_archive/site/.git/HEAD': 'archived', 'site/.pneuma-item': MARKER, 'site/index.html': 'same', 'site/.git/HEAD': 'main' },
+        path: 'site',
+        answer: { from: 'site', to: `_archive/site.${fp8.site}`, moved: true },
+        after: { '_archive/site/.git/HEAD': 'archived', '_archive/site/index.html': 'same', [`_archive/site.${fp8.site}/.git/HEAD`]: 'main', [`_archive/site.${fp8.site}/index.html`]: 'same' },
+      },
       { cell: 'path only in _archive/: accepted, nothing moves', files: { '_archive/a.md': 'a' }, path: 'a.md', answer: { from: 'a.md', to: '_archive/a.md', moved: false }, after: { '_archive/a.md': 'a' } },
       { cell: 'path only in _archive/, asked by its archived path: the same', files: { '_archive/a.md': 'a' }, path: '_archive/a.md', answer: { from: 'a.md', to: '_archive/a.md', moved: false }, after: { '_archive/a.md': 'a' } },
       { cell: 'outside the library: refused', files: { 'a.md': 'a' }, path: '../a.md', answer: 'outside-library' },
