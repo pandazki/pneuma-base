@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { agentFace, initLibrary, makeContext, openLibrary, type Library, type Session, OWNER_ACTOR, agentActor } from '@pneuma-base/kernel'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { builtinPlugins } from '../dist/plugins.js'
-import { sandbox, tempDir, type Sandbox } from './helpers.js'
+import { factsOf, sandbox, tempDir, type Sandbox } from './helpers.js'
 
 let sb: Sandbox
 let lib: string
@@ -139,6 +139,25 @@ function inTerminal(answer: 'EOF' | 'yes', args: string[]): { code: number; stdo
   })
   return { code: r.status ?? -1, stdout: r.stdout }
 }
+
+describe('the same content put again', () => {
+  beforeAll(fresh)
+
+  it('adds the basis it names that the record lacks, as say basis would, and says so; naming nothing new writes no fact', () => {
+    for (const name of ['flat', 'usage', 'tiered']) ok(agent(['put', '-', '--to', `p/${name}.md`, '--imported'], name))
+    ok(agent(['put', '-', '--to', 'p/cmp.md', '--generated', '--from', 'p/flat.md', 'p/usage.md'], 'v1'))
+    writeFileSync(join(outside, 'cmp.md'), 'v2')
+    ok(agent(['put', 'cmp.md', '--to', 'p/cmp.md', '--generated']))
+    const again = ok(agent(['put', 'cmp.md', '--to', 'p/cmp.md', '--generated', '--from', 'p/flat.md', 'p/usage.md', 'p/tiered.md', '--from-external', 'pricing call', '--json'])).json()
+    expect(again.notes).toMatchObject([{ plugin: 'ledger', data: { added: { items: 1, outside: 1 } } }])
+    const view = ok(agent(['inspect', 'p/cmp.md', '--json'])).json().sections[0].data
+    expect(view.basis.map((b: { path: string }) => b.path)).toEqual(['p/flat.md', 'p/usage.md', 'p/tiered.md'])
+    expect(view.outside).toEqual(['pricing call'])
+    const facts = factsOf(lib).length
+    ok(agent(['put', 'cmp.md', '--to', 'p/cmp.md', '--generated', '--from', 'p/tiered.md']))
+    expect(factsOf(lib)).toHaveLength(facts)
+  })
+})
 
 describe('owner operations', () => {
   beforeAll(fresh)

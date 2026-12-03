@@ -477,6 +477,8 @@ export default {
   "已记录：{0}{1} · 条目 {2}": "Recorded: {0}{1} · item {2}",
   "已登记：条目 {0}，内容与记录一致，无新增记录": "Already registered: item {0}, content matches the records; no new records",
   "已登记：条目 {0}，内容与记录一致，已添加备注：{1}": "Already registered: item {0}, content matches the records; note added: {1}",
+  "已登记：条目 {0}，内容与记录一致，已补充依据{1}": "Already registered: item {0}, content matches the records; basis added{1}",
+  "已登记：条目 {0}，内容与记录一致，已补充依据{1}；已添加备注：{2}": "Already registered: item {0}, content matches the records; basis added{1}; note added: {2}",
   "已补充来源：{0}": "Origin added: {0}",
   "已更正来源：{0}；之前为自动登记：{1}": "Origin corrected: {0}; previously auto-registered: {1}",
   "{0} · 条目 {1}": "{0} · item {1}",
