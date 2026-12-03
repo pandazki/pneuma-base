@@ -132,7 +132,14 @@ final class Watcher {
 
   private func send(_ request: [String: Any]) {
     guard let input, let data = try? JSONSerialization.data(withJSONObject: request) else { return }
-    try? input.write(contentsOf: data + Data("\n".utf8))
+    do {
+      try input.write(contentsOf: data + Data("\n".utf8))
+    } catch {
+      // Its end of the pipe is closed: the provider has exited. Its exit answers whoever waits and starts it again.
+      Log.line("watcher: provider's input closed: \(error.localizedDescription)")
+      self.input = nil
+      if let process, process.isRunning { process.terminate() }
+    }
   }
 
   /// One answer line, handed from the reader to whoever asked on the main actor.
