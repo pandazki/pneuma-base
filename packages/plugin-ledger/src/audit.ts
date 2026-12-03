@@ -1,8 +1,8 @@
 // What the owner takes out of the ledger: the statistics as text (`ledger stats`, which an agent may
 // run too), and every row of the activity as a file outside the library (`ledger export`).
 import { homedir } from 'node:os'
-import { isAbsolute, relative, resolve } from 'node:path'
-import { defineCommand, formOf, type Action, type Grant, type OwnerAnswer, type OwnerArgs, type PluginContext } from '@pneuma-base/kernel'
+import { resolve } from 'node:path'
+import { defineCommand, formOf, parseLibraryPath, type Action, type Grant, type OwnerAnswer, type OwnerArgs, type PluginContext } from '@pneuma-base/kernel'
 import { createOutside } from './export-file.js'
 import { requestOf, type Fact } from './facts.js'
 import { whoseOf } from './feeds.js'
@@ -152,8 +152,7 @@ export const LEDGER_EXPORT = defineCommand({
     if (from === null && since !== null) return refused('bad-moment', tr`--since 需为日期（2026-11-20）或时刻（2026-11-20T09:00）：${since}`)
     if (till === null && until !== null) return refused('bad-moment', tr`--until 需为日期（2026-11-30）或时刻（2026-11-30T18:00）：${until}`)
     const path = resolve(ctx.session.cwd, to === '~' || to.startsWith('~/') ? `${homedir()}${to.slice(1)}` : to)
-    const inside = relative(ctx.library.root, path)
-    if (!inside.startsWith('..') && !isAbsolute(inside)) return refused('inside-library', tr`导出文件须位于资料库之外，${to} 在资料库中。请使用外部路径，例如 ~/Desktop/pneuma-base-活动.csv。`)
+    if (parseLibraryPath(ctx.library.root, path) !== null) return refused('inside-library', tr`导出文件须位于资料库之外，${to} 在资料库中。请使用外部路径，例如 ~/Desktop/pneuma-base-活动.csv。`)
     const kind = formatOf(format, path)
     await stateOf(ctx)
     const file = await createOutside(path)

@@ -66,7 +66,8 @@ export const VERSION_EXPORT = defineCommand({
     ],
   },
   destructive: false,
-  ownerOnly: false,
+  // It writes anywhere outside the library, so it is the owner's; an agent may ask for it.
+  ownerOnly: true,
   async run({ path: input, version, to }, ctx) {
     const n = Number(version)
     const found = await chosen(ctx, input, n)

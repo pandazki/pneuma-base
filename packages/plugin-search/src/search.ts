@@ -1,6 +1,6 @@
 // Keeping the index up to date with the registered items, and answering find from it.
 import { posix } from 'node:path'
-import { searchTerms, sentences, SENTENCE_HITS, type FindRequest, type LibraryPath, type PluginContext, type PluginFindAnswer, type PluginHit } from '@pneuma-base/kernel'
+import { mayRead, searchTerms, sentences, SENTENCE_HITS, type FindRequest, type LibraryPath, type PluginContext, type PluginFindAnswer, type PluginHit } from '@pneuma-base/kernel'
 import { currentEmbedding } from './config.js'
 import { embeddingFor, KEY_SECRET, movedKey, type Embedding } from './embed.js'
 import { READS, readPending, type Budget } from './reader.js'
@@ -63,7 +63,9 @@ function fuse(words: readonly Ranked[], meaning: readonly Ranked[]): Fused[] {
   return [...scored.values()].sort(order).map(({ path, chunk, how }) => ({ path, chunk, how }))
 }
 
-function hitOf(found: Fused, row: ChunkRow, terms: readonly string[]): PluginHit {
+/** A hit with the words around the match, or by meaning its first line; for an item the caller may not read, only its name. */
+function hitOf(found: Fused, row: ChunkRow, terms: readonly string[], readable: boolean): PluginHit {
+  if (!readable) return { path: row.path, title: posix.basename(row.path), group: null, detail: null }
   const said =
     found.how === 'words'
       ? row.inner ? tr`${row.inner}：${snippet(row.body, terms)}` : tr`全文：${snippet(row.body, terms)}`
@@ -117,7 +119,7 @@ export async function findHits(req: FindRequest, ctx: PluginContext): Promise<Pl
     })
     const hits = fused.slice(0, limit).flatMap((f) => {
       const row = rows.get(f.chunk)
-      return row ? [hitOf(f, row, terms)] : []
+      return row ? [hitOf(f, row, terms, mayRead(ctx, row.path))] : []
     })
     if (req.match === 'terms' && fused.length > limit) {
       hits.push({ path: null, title: tr`另有 ${fused.length - limit} 个条目的全文相关，未列出；请使用更具体的关键词缩小范围`, group: null, detail: null })

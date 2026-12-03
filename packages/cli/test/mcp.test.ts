@@ -34,14 +34,13 @@ describe('the tool list', () => {
     for (const t of tools.slice(VERBS.length)) expect(t.description).toBe(commands.find((c) => c.name.replaceAll(' ', '_') === t.name)?.summary)
 
     const tool = (name: string) => tools.find((t) => t.name === name)
-    expect(tool('version_export')?.inputSchema).toEqual({
+    expect(tool('version_restore')?.inputSchema).toEqual({
       type: 'object',
       properties: {
         path: { type: 'string', description: '库内路径' },
         version: { type: 'string', description: '版本号', pattern: '^(?:[1-9][0-9]*)$' },
-        to: { type: 'string', description: '外部目录或文件' },
       },
-      required: ['path', 'version', 'to'],
+      required: ['path', 'version'],
       additionalProperties: false,
     })
     expect(tool('put')?.inputSchema.required).toBeUndefined()

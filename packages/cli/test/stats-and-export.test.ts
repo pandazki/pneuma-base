@@ -3,7 +3,7 @@
 // outside the library, as JSON Lines or CSV, quoted so commas, quotes and line breaks survive. The
 // figures, each against facts built by hand, are packages/plugin-ledger/test/stats.test.ts's; how a
 // chart prints is show.test.ts's.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { Block, FeedRow } from '@pneuma-base/kernel'
@@ -177,6 +177,10 @@ describe('ledger export', () => {
     expect(inside.code).toBe(2)
     expect(inside.json()).toMatchObject({ outcome: 'refused', reason: 'inside-library' })
     expect(existsSync(join(lib, 'audit.csv'))).toBe(false)
+    // In the library however the path reaches it: through a link to its folder, or a name that begins with two dots.
+    symlinkSync(lib, join(dir, 'link'))
+    for (const to of [join(dir, 'link', 'linked.csv'), join(lib, '..audit.csv')]) expect(owner(['ledger', 'export', '--to', to, '--json']).json()).toMatchObject({ outcome: 'refused', reason: 'inside-library' })
+    expect([existsSync(join(lib, 'linked.csv')), existsSync(join(lib, '..audit.csv'))]).toEqual([false, false])
     writeFileSync(join(dir, 'taken.csv'), 'mine')
     const taken = owner(['ledger', 'export', '--to', join(dir, 'taken.csv')])
     expect(taken.code).toBe(2)

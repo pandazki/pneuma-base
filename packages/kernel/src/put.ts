@@ -4,11 +4,11 @@
 import { clearStagedBundle } from './provenance-journal.js'
 import { prepareBundleRegistration, preparePlacedProvenance, prepareMovedProvenance, recordRegistration, recoverProvenance } from './provenance.js'
 import { createHash, randomUUID } from 'node:crypto'
-import { isAbsolute, relative, sep } from 'node:path'
+import { isAbsolute } from 'node:path'
 import { writableContent } from './access.js'
 import { openDirectories } from './places.js'
 import { hashOutside, outsideDir, outsideFile } from './outside.js'
-import { archivedPath, originalPath, parseLibraryPath, regionOf } from './paths.js'
+import { archivedPath, liesWithin, originalPath, parseLibraryPath, regionOf } from './paths.js'
 import { eachPlugin, notesOf } from './pipeline.js'
 import { storageOf, type Source, type Storage } from './storage.js'
 import { enclosingBundle, LEVEL, markBundle, nowOf, ITEM_FILES, ITEM_RULE, whatIs, whatIsOne, type At } from './items.js'
@@ -224,6 +224,8 @@ async function incomingOf(ctx: Context, store: Storage, from: Extract<PutRequest
     const fingerprint = createHash('sha256').update(from.content).digest('hex') as Fingerprint
     return { source: { data: from.content }, kind: 'file', size: from.content.byteLength, fingerprint: async () => fingerprint }
   }
+  // This machine's grants, secrets and records of its libraries are no library's content.
+  if (liesWithin(from.path, ctx.home)) return refuse('machine-state', from.path)
   const inside = parseLibraryPath(root, from.path)
   if (from.kind === 'file') {
     if (inside !== null && isAbsolute(from.path)) {
@@ -379,13 +381,9 @@ async function move(req: Extract<PutRequest, { kind: 'move' }>, ctx: Context, st
   return { put: { kind: 'move', from: from.path, path: to.path, fingerprint: null, now: nowOf(moved.entry, source.kind) }, copied: false, notes: [], problems: [] }
 }
 
-/** Whether the directory `source` lies in the library or holds it; copying either would copy the library into itself. */
+/** Whether the directory `source` lies in the library or holds it, however it is spelled; copying either would copy the library into itself. */
 function overlapsLibrary(root: string, dir: string): boolean {
-  const within = (inner: string, outer: string) => {
-    const rel = relative(outer, inner)
-    return !isAbsolute(rel) && rel.split(sep)[0] !== '..'
-  }
-  return within(dir, root) || within(root, dir)
+  return liesWithin(dir, root) || liesWithin(root, dir)
 }
 
 /** A form's field left empty means not given, as for owner commands. */

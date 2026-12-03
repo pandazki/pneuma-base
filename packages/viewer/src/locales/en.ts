@@ -12,6 +12,7 @@ export default {
   "文件不存在：{0}": "No such file: {0}",
   "{0} 已存在内容不同的条目，未作修改。": "An item with different content already exists at {0}; nothing was changed.",
   "原路径 {0} 已存在文件，未作修改。": "A file already exists at the original path {0}; nothing was changed.",
+  "{0} 位于本机的状态目录 $PNEUMA_BASE_HOME 中，其中有授权和密钥，不能添加到资料库。": "{0} is in this machine's state folder $PNEUMA_BASE_HOME, which holds grants and secrets; it cannot be added to the library.",
   "未执行（{0}）：{1}": "Not done ({0}): {1}",
   "插件 {0} 出错：{1}": "Plugin {0} failed: {1}",
   "已归档：{0} → {1}": "Archived: {0} → {1}",

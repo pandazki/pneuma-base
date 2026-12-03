@@ -1,6 +1,7 @@
 // The server's contract: only this machine and the token holder reach /api; the file
 // endpoint gives the content and the archive and nothing else; views and calls over HTTP; a
 // directory that is not a library can be made one. Runs the built server, as the command line does.
+import { createHash } from 'node:crypto'
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, existsSync, symlinkSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -93,6 +94,19 @@ describe('who reaches the server', () => {
     expect(page.type).toContain('text/html')
     expect(page.text).toContain('<div id="root">')
     expect((await http(server, '/../../package.json', { token: null })).status).toBe(404)
+  })
+
+  it('serves the page and the desk’s host page under a policy that lets nothing in them send to another origin: scripts their own, the inline ones by hash, connections to the server, pictures also over https', async () => {
+    const server = await serve(tempDir('pb-v-'))
+    for (const path of ['/', '/plugin-kit/preview.html']) {
+      const page = await http(server, path, { token: null })
+      const policy = String(page.headers['content-security-policy'])
+      const directive = (name: string) => policy.split(';').map((d) => d.trim()).find((d) => d.startsWith(`${name} `))
+      expect([directive('default-src'), directive('connect-src'), directive('img-src')]).toEqual(["default-src 'self'", "connect-src 'self'", "img-src 'self' data: blob: https:"])
+      expect(directive('script-src')).toMatch(/^script-src 'self'( 'sha256-[A-Za-z0-9+/]+={0,2}')+$/)
+      // The page's own inline scripts run: each is the one a hash names.
+      for (const [, body] of page.text.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)) expect(policy).toContain(`'sha256-${createHash('sha256').update(body ?? '').digest('base64')}'`)
+    }
   })
 })
 

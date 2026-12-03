@@ -187,6 +187,16 @@ describe('versions of a declared item', () => {
     expect(owner(['version', 'export', 'e/report.bin', '--version', '9', '--to', join(outside, 'e-x'), '--json']).json()).toMatchObject({ reason: 'no-such-version' })
   })
 
+  it('an agent does not export a version: the owner writes outside the library, and the refusal gives the line that asks for it', () => {
+    const { agent, put, declare } = plain
+    ok(put('v1', 'n/report.md'))
+    declare('n/report.md')
+    const to = join(outside, 'n-agent.md')
+    const r = agent(['version', 'export', 'n/report.md', '--version', '1', '--to', to, '--json'])
+    expect(r.json()).toMatchObject({ outcome: 'refused', reason: 'agent-session', text: expect.stringContaining(' ask ') })
+    expect(existsSync(to)).toBe(false)
+  })
+
   it('restore puts an old version back as one more version, through a put every other plugin sees before the restore; the current content again is nothing to do', () => {
     // The recorder stays in this library's configuration, so it is a library of its own.
     const { lib, owner, put, declare, versions, text } = library(['version', 'recorder'], true)

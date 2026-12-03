@@ -150,6 +150,7 @@ describe('asking, and the owner deciding', () => {
     }
     expect(refusal(['archive', 'purge'])).toMatchObject({ code: 2, reason: 'red-line' })
     expect(refusal(['secret', 'set', 'search', 'key'])).toMatchObject({ code: 2, reason: 'not-askable' })
+    expect(refusal(['plugin', 'install', 'some-plugin'])).toMatchObject({ code: 2, reason: 'not-askable' })
     expect(refusal(['plugin', 'list'])).toMatchObject({ code: 2, reason: 'run-it-yourself', text: expect.stringContaining('pneuma-base @claude plugin list') })
     expect(refusal(['nothing', 'here'])).toMatchObject({ code: 2, reason: 'unknown-command', text: expect.stringContaining('nothing here') })
     expect(refusal(['grant', 'create', 'helper'])).toMatchObject({ code: 1, stderr: expect.stringContaining('--agent') })

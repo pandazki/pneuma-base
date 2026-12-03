@@ -1,3 +1,4 @@
+import { homedir } from 'node:os'
 import { basename } from 'node:path'
 import { actDone } from './acts.js'
 import { backfilling, backfillingLine } from './backfill.js'
@@ -8,6 +9,7 @@ import { newConfig, saveConfig, writeDescription } from './library.js'
 import { refused } from './kernel-command.js'
 import { KERNEL_COMMANDS, type Outcome } from './owner-commands.js'
 import { checkArgs } from './params.js'
+import { liesWithin, samePlace } from './paths.js'
 import { performOwner, pluginContext } from './pipeline.js'
 import { askLine } from './requests.js'
 import { agentSign, ownerOnlyRefusal, type Env } from './session.js'
@@ -121,6 +123,8 @@ export async function initLibrary(
   const refuse = (reason: string, text: string): OwnerResult => ({ outcome: 'refused', reason, text, problems: [] })
   const sign = agentSign(opts.env ?? {}, false, opts.actor)
   if (sign !== null) return refuse('agent-session', ownerOnlyRefusal('init', false, sign))
+  const unfit = addressForm(address) === 'path' ? unfitFolder(address, opts.home) : null
+  if (unfit !== null) return refuse(unfit.reason, unfit.text)
   const provider = chooseProvider(opts.home, addressForm(address), opts.provider ?? null)
   if ('reason' in provider) return refuse(provider.reason, provider.text)
   if (await isLibrary(address, provider)) return refuse('already-a-library', tr`${address} 已是资料库`)
@@ -148,6 +152,18 @@ export async function initLibrary(
     answer: { outcome: 'done', text: initText(library.root, provider.name), data: { root: library.root, provider: provider.name } },
     problems,
   }))
+}
+
+/**
+ * Why a folder cannot be a library, or null: `/`, the home folder, or one that holds this machine's
+ * state directory `home`, whose records would share it and whose watcher would take in the machine's
+ * and its other programs' files.
+ */
+function unfitFolder(dir: string, home: string): { reason: string; text: string } | null {
+  if (samePlace(dir, '/')) return { reason: 'root-folder', text: tr`未创建资料库：/ 是根目录，其中有整个系统的文件和本机的状态目录 ${home}。` }
+  if (samePlace(dir, homedir())) return { reason: 'home-folder', text: tr`未创建资料库：${dir} 是家目录，其中有本机的状态目录 ${home} 和其他程序的配置文件。` }
+  if (liesWithin(home, dir)) return { reason: 'holds-machine-state', text: tr`未创建资料库：${dir} 中有本机的状态目录 ${home}，资料库的记录会与本机的状态混在一起。` }
+  return null
 }
 
 /** What init answers: the provider by what the official list calls it, else by its name. */
