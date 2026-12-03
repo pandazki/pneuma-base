@@ -19,6 +19,7 @@ export default {
   "{0}：--observed 仅限所有者使用，用于记录所有者一侧自动检测到的条目。来源已知时直接使用 --imported 或 --generated，不加 --observed。": "{0}: --observed is for the owner only, to record items detected automatically on the owner's side. When the origin is known, use --imported or --generated without --observed.",
   "{0} 是一个条目（带 .pneuma-item 标记的目录），其中的文件不能单独添加、移动或归档。修改时重新添加整个目录。": "{0} is one item (a folder with a .pneuma-item marker); the files in it cannot be added, moved or archived one by one. To change it, add the whole folder again.",
   "{0} 位于本机的状态目录 $PNEUMA_BASE_HOME 中，其中有授权和密钥，不能添加到资料库。": "{0} is in this machine's state folder $PNEUMA_BASE_HOME, which holds grants and secrets; it cannot be added to the library.",
+  "{0} 不是条目的内容，新内容会占用这些路径或将其算作内容，未作修改。将它们移出该目录，或在新内容的 .gitignore 中保留排除它们的规则。": "{0} are not the item's content, and the new content would take these paths or count them; nothing was changed. Move them out of the folder, or keep the .gitignore rules that exclude them in the new content.",
   "  {0}：{1}": "  {0}: {1}",
   "拒绝（{0}）：{1}": "Refused ({0}): {1}",
   "拒绝（{0}）：{1} 已存在内容不同的条目，且没有插件可保留旧内容，未作修改。": "Refused ({0}): an item with different content already exists at {1}, and no plugin can keep the old content; nothing was changed.",

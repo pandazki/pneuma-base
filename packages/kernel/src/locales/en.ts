@@ -715,6 +715,7 @@ export default {
   "未返回 JSON（退出码 {0}）：{1}": "Did not return JSON (exit code {0}): {1}",
   // put.ts
   "{0}（至少 {1} 个文件）": "{0} (at least {1} {1|file|files})",
+  "{0} 等 {1} 项": "{0} and more, {1} in all",
   "存储未能完成添加（{0}：{1}）：{2}": "Storage could not complete the add ({0}: {1}): {2}",
   "存储未能完成添加（{0}）：{1}": "Storage could not complete the add ({0}): {1}",
   "{0}（此层级没有文件）": "{0} (no file at this level)",

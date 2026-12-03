@@ -36,6 +36,7 @@ const REFUSAL: Record<string, (subject: string) => string> = {
   'agent-session': (s) => tr`${s}：--observed 仅限所有者使用，用于记录所有者一侧自动检测到的条目。来源已知时直接使用 --imported 或 --generated，不加 --observed。`,
   'inside-bundle': (s) => tr`${s} 是一个条目（带 .pneuma-item 标记的目录），其中的文件不能单独添加、移动或归档。修改时重新添加整个目录。`,
   'machine-state': (s) => tr`${s} 位于本机的状态目录 $PNEUMA_BASE_HOME 中，其中有授权和密钥，不能添加到资料库。`,
+  'kept-out': (s) => tr`${s} 不是条目的内容，新内容会占用这些路径或将其算作内容，未作修改。将它们移出该目录，或在新内容的 .gitignore 中保留排除它们的规则。`,
 }
 
 function tail(notes: { plugin: string; text: string }[], problems: PluginProblem[]): string[] {

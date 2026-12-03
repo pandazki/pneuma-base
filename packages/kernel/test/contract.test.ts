@@ -209,7 +209,8 @@ describe('the tools on a plugin’s context', () => {
     expect(sdk.isFailure(await t.markBundle('made' as sdk.LibraryPath))).toBe(false)
     expect(await t.what(['made' as sdk.LibraryPath])).toMatchObject([{ kind: 'bundle' }])
     expect(readFileSync(join(f.root, 'made', kernel.BUNDLE_MARKER), 'utf8')).toBe(readFileSync(join(f.root, 'site', kernel.BUNDLE_MARKER), 'utf8'))
-    expect(await t.markBundle('made' as sdk.LibraryPath)).toMatchObject({ outcome: 'refused' })
+    // A marker there already, as a directory replaced over a bundle keeps it, is written over.
+    expect(sdk.isFailure(await t.markBundle('made' as sdk.LibraryPath))).toBe(false)
 
     const [a] = await t.storage.glance(['notes/a.md'])
     const token = (a as sdk.Description).token as string

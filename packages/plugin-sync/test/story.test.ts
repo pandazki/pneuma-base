@@ -159,6 +159,30 @@ describe('two libraries, one target', () => {
   })
 })
 
+describe('a new tree over a directory item, synced', () => {
+  it('replaces on the other side only what the item counts: what that side keeps in the folder and the item does not count stays', () => {
+    const w = world()
+    const a = library(w, 'a')
+    const site = join(w.outside, 'site')
+    write(site, '.gitignore', 'local.cfg\n')
+    write(site, 'index.html', 'v1')
+    ok(a.agent(['put', site, '--to', 'sites/one', '--generated']))
+    ok(a.owner(['sync', 'now']))
+    const b = library(w, 'b')
+    ok(b.owner(['sync', 'now']))
+    write(b.dir, 'sites/one/.git/HEAD', 'history on b')
+    write(b.dir, 'sites/one/local.cfg', 'settings on b')
+
+    write(site, 'index.html', 'v2')
+    ok(a.agent(['put', site, '--to', 'sites/one', '--generated']))
+    ok(a.owner(['sync', 'now']))
+    ok(b.owner(['sync', 'now']))
+    expect(read(b.dir, 'sites/one/index.html')).toBe('v2')
+    expect(read(b.dir, 'sites/one/.git/HEAD')).toBe('history on b')
+    expect(read(b.dir, 'sites/one/local.cfg')).toBe('settings on b')
+  })
+})
+
 describe('what the owner deletes with a destructive command stays deleted (CONTEXT 2.14)', () => {
   const w = world()
   let a: Library
