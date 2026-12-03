@@ -11,7 +11,14 @@ Pneuma Base is a library you share with your agents. It is an ordinary folder: w
 
 ## Get the app
 
-There is no release yet. Build the app from this repository ([Build from source](#build-from-source)). It runs on Apple silicon Macs and includes its own Node and command line. It is not signed or notarized, so macOS blocks it the first time; [`app/README.md`](app/README.md#发给别人) says how to open it.
+The app runs on Apple silicon Macs with macOS 14 or later, and includes its own Node and command line. Download `Pneuma-Base-<version>-arm64.zip` from the [Releases page](https://github.com/pandazki/pneuma-base/releases), double-click it to unpack it, and move **Pneuma Base** to the Applications folder.
+
+The app is not signed with a Developer ID or notarized by Apple, so macOS blocks it the first time you open it:
+
+- **macOS 15 and 26:** Double-click the app, then click **Done** in the message. Choose **Apple menu › System Settings**, click **Privacy & Security**, scroll down to **Security**, and click **Open Anyway**. The button is there for about an hour after you try to open the app. Enter your login password and click **OK**. Open the app again and confirm.
+- **macOS 14:** In Finder, Control-click the app, choose **Open**, then click **Open**.
+
+After that, the app opens with a double-click. To use the command line without the app, install it from the release's package file: `npm install --global ./pneuma-base-<version>.tgz` (Node 22.18 or later). You can also build the app from this repository ([Build from source](#build-from-source)).
 
 ## Your first five minutes
 

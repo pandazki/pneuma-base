@@ -230,14 +230,9 @@ README 里的六张图由 `node scripts/readme-pictures.mjs` 重拍（先 `app/b
 
 ## 发给别人
 
-`app/build.sh --node <…> --dist` 在 `app/dist/` 里打一个 zip，约 45 MB；发版时 CI 打同一个 zip，挂在 GitHub Release 上（见 `TESTING.md`）。应用只有本机签名（ad hoc），没有开发者证书，没有经过 Apple 公证。下面的步骤按 Apple 的说明写，没有从网上下载实际走过一遍。
+`app/build.sh --node <…> --dist` 在 `app/dist/` 里打一个 zip，约 45 MB；发版时 CI 打同一个 zip，挂在 GitHub Release 上（见 `TESTING.md`）。应用只有本机签名（ad hoc），没有开发者证书，没有经过 Apple 公证。
 
-别人下载之后，在 macOS 15 和 26 上第一次打开要做的：
-
-1. 双击 zip 解开，把「Pneuma Base」拖进「应用程序」文件夹。不拖就打开，macOS 让它在一个临时的位置运行，应用会先提醒（见「本机的命令」）。
-2. 双击打开。系统说 Apple 无法验证它是否含有恶意软件，只给「完成」和「移到废纸篓」。点「完成」。按住 Control 点「打开」绕不过这一步。
-3. 打开「系统设置 › 隐私与安全性」，往下翻，在说 Pneuma Base 被阻止的那一行点「仍要打开」，输入密码或用触控 ID。
-4. 再双击一次，在弹出的对话框里点「仍要打开」。之后每次都直接打开。
+别人下载之后第一次打开的步骤在 macOS 14 和 15、26 上不同，写在 [`README.zh-CN.md`](../README.zh-CN.md#拿到应用)「拿到应用」和 [`README.md`](../README.md#get-the-app)「Get the app」里；它们按 Apple 支持页面的说明写，没有从网上下载实际走过一遍。不拖进「应用程序」就打开，macOS 让它在一个临时的位置运行，应用会先提醒（见「本机的命令」）。
 
 另外：通知发不出去（见「哪里还不像原生」）；登录时启动，系统答不答应没有验证过；只能在和构建的机器同一种芯片的 Mac 上运行，也就是 Apple 芯片。
 

@@ -163,5 +163,5 @@ jobs:
         run: |
           version=${GITHUB_REF_NAME#v}
           awk -v v="## $version" '/^## /{ if (on) exit; if (index($0, v) == 1) { on = 1; next } } on' CHANGELOG.md > notes.md
-          printf '\n---\n\n应用没有用开发者证书签名，也没有经过 Apple 公证，只支持 Apple 芯片的 Mac。第一次打开的步骤见 [app/README.md「发给别人」](https://github.com/%s/blob/%s/app/README.md#发给别人)。\n' "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" >> notes.md
+          printf '\n---\n\n应用没有用开发者证书签名，也没有经过 Apple 公证，只支持 Apple 芯片的 Mac。第一次打开的步骤见 [README「拿到应用」](https://github.com/%s/blob/%s/README.zh-CN.md#拿到应用)（English: [Get the app](https://github.com/%s/blob/%s/README.md#get-the-app)）。\n' "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" >> notes.md
           gh release create "$GITHUB_REF_NAME" release/* --title "Pneuma Base $version" --notes-file notes.md
