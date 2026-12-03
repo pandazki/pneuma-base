@@ -112,4 +112,13 @@ describe('start, find and inspect, for the agent that comes next', () => {
     for (const id of [SA, SA2]) expect(ambiguous).toContain(id)
     expect(B(['inspect', '3f9a2c7e-1']).stdout).toContain(TASK_A)
   })
+
+  it('an item an agent imported with its original source does not say its origin is unknown, in inspect or on its panel', () => {
+    writeFileSync(join(dirA, 'rates.txt'), '纸价表\n')
+    A(['put', 'rates.txt', '--to', 'print/rates.txt', '--imported', '--source', 'https://example.com/rates'])
+    const inspected = B(['inspect', 'print/rates.txt']).stdout
+    expect(inspected).toContain('https://example.com/rates')
+    expect(inspected).not.toContain('来源待考')
+    expect(B(['show', 'item', '--path', 'print/rates.txt']).stdout).not.toContain('来源待考')
+  })
 })

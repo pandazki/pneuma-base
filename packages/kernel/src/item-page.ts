@@ -168,11 +168,13 @@ async function levelSection(ctx: Context, dir: LibraryPath, params: Record<strin
  * it, and the record: its kind, size, when it changed, its fingerprint and the bundle it is part of,
  * folded unless there is such a facet.
  */
-async function itemSections(ctx: Context, facts: FileFacts, bundle: LibraryPath | null, params: Record<string, string>, rows: number): Promise<{ content: Block[]; facts: Block[] }> {
+async function itemSections(ctx: Context, facts: FileFacts, bundle: LibraryPath | null, params: Record<string, string>, rows: number, spoken: boolean): Promise<{ content: Block[]; facts: Block[] }> {
   const [glanced] = await storageOf(ctx.library.root).glance([facts.path], ['macos'])
   const facets = glanced !== undefined && isDescribed(glanced) ? glanced.facets : undefined
   const told = facetFields(facets, facts.modifiedAt)
-  const origin = bundle === null ? await provenanceForPath(ctx, facts.path, facts.token) : null
+  const found = bundle === null ? await provenanceForPath(ctx, facts.path, facts.token) : null
+  // An unknown origin is said only of what no plugin speaks of: a plugin that does, the ledger, says what it knows.
+  const origin = found?.kind === 'unknown' && spoken ? null : found
   const record: Block = {
     kind: 'fields',
     fields: [
@@ -250,7 +252,7 @@ export async function itemPage(params: Record<string, string>, { ctx }: ViewerCa
   const own = bundle !== null ? [] : facts.archived ? [archiveAction('unarchive', facts.path)] : [archiveAction('archive', original), moveAction(original)]
   const last = bundle !== null ? [] : [deleteAction(facts.path, facts.kind, presented)]
   const icon = presented?.icon ?? (facts.kind === 'bundle' ? 'package' : IMAGE.test(original) ? 'image' : 'file')
-  const sections = await itemSections(ctx, facts, bundle, params, rows)
+  const sections = await itemSections(ctx, facts, bundle, params, rows, known.blocks.length + known.lead.length > 0)
   // A plugin that presents the item shows what it is, in place of the bundle's first level.
   const content = known.lead.length > 0 ? known.lead : sections.content
   return { ...shown(posix.basename(original), facts.path, [...head(own, last), ...departure(facts), ...content, ...known.blocks, ...sections.facts], known.problems), icon }
