@@ -29,6 +29,8 @@ const KEPT: [(&str, &str); 4] = [
     ("secrets/key", "token"),
 ];
 
+// The stop points exist only in a debug build; a release build has nothing to stop at.
+#[cfg(debug_assertions)]
 #[test]
 fn a_carry_killed_at_any_step_is_finished_or_undone_by_the_next_write() {
     // The four entries are carried in name order: `.git`, `a.local`, `b.local`, `secrets`.
