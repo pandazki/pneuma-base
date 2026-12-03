@@ -936,7 +936,7 @@ interface AgentFace {
 
 定资料库：`@<授权名称>` 同时定下资料库和身份，再写 `--library` 或 `--as` 是用法错误；没有授权文件时用 `--library <资料库目录>`，可加 `--as <Agent 名称>`。不用指明资料库的所有者命令不带资料库跑；`skill install` 的资料库由它的授权名经本机的授权副本定出。
 
-`VERBS` 之外，命令行自己的命令还有 `guide`、`pair request`、`pair status`、`mcp`、`init`、`plugin new`、`view`，都不经所有者面。`guide` 和 `pair` 给还未连接的 agent（第 5 节「配对」），`mcp` 见「MCP 服务」，`view` 见「界面的服务」。`--help` 印用法和所有者命令的清单：带 `--library` 或 `@<授权名称>` 时是那个资料库能用的，否则是内核的。
+`VERBS` 之外，命令行自己的命令还有 `guide`、`pair request`、`pair status`、`mcp`、`init`、`plugin new`、`view`，都不经所有者面。`guide` 和 `pair` 给还未连接的 agent（第 5 节「配对」），`mcp` 见「MCP 服务」，`view` 见「界面的服务」。`--help` 印用法和所有者命令的清单：带 `--library` 或 `@<授权名称>` 时是那个资料库能用的，否则是内核的。`--version` 印版本号，退出码 0。
 
 #### 退出码
 
