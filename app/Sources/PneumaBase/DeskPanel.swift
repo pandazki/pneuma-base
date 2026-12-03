@@ -1226,7 +1226,7 @@ struct DeskView: View {
               IncomingView(incoming: incoming, target: model.dropTarget?() ?? "inbox/")
                 .glassEffectID("well", in: glass)
             } else if let opened = model.opened {
-              OpenedView(model: model, tile: opened)
+              OpenedView(model: model, tile: opened, place: place)
                 .glassEffectID(opened.id, in: glass)
             } else {
               tilesPart(size)
@@ -1696,6 +1696,7 @@ struct HeaderButton: View {
 private struct OpenedView: View {
   @ObservedObject var model: DeskModel
   let tile: DeskTile
+  let place: DeskPlace
 
   var body: some View {
     ZStack {
@@ -1713,7 +1714,9 @@ private struct OpenedView: View {
     case nil:
       // Until it is read: its thumbnail, else its kind; never a spinner.
       if let image = model.images[model.key(tile)] { picture(image).opacity(0.6) } else { Image(systemName: kindSymbol(tile)).font(.system(size: 34, weight: .light)).foregroundStyle(.tertiary) }
-    case .native(let view): BundleView(view: view).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    case .native(let view):
+      // The plugin made one view, which one window holds: the panel that is shown, on the desktop or under the icon.
+      if place == (model.onDesk ? .desktop : .tray) { BundleView(view: view).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous)) }
     case .web(let url): PluginPage(url: url, poster: model.images[model.key(tile)], leave: model.follow)
     case .image(let image): picture(image)
     case .pdf(let document): PDFPages(document: document).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
