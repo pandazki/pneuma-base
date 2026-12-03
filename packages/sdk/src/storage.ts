@@ -27,12 +27,15 @@ export type StorageReason =
   | 'bad_request'
   | 'cancelled'
   | 'busy'
+  | 'kept_out'
 
 /**
  * A failed or refused answer. `actual`: what a write found instead of what it expected. `at_least`: how
  * many files a directory has at least, past the limit. `side`: `from` when a copy's source failed.
+ * `paths`: with `kept_out`, the first of the paths under a replaced directory, not its content, that the
+ * new content would take or count; `at_least` is then how many there are.
  */
-export type StorageFailure = { outcome: 'failed' | 'refused'; reason: StorageReason; detail?: string; actual?: unknown; at_least?: number; size?: number; until?: string; side?: 'from'; cursor?: string }
+export type StorageFailure = { outcome: 'failed' | 'refused'; reason: StorageReason; detail?: string; actual?: unknown; at_least?: number; size?: number; until?: string; side?: 'from'; cursor?: string; paths?: string[] }
 
 /**
  * What storage says a place is. Only `kind`, `token`, `size` and `modified` may decide anything; the

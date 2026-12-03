@@ -91,6 +91,10 @@ pub const CHECKS: &[Check] = &[
         ["2.9.2"]
     ),
     check!(interruption::killed_moves_are_whole, ["2.9.2"]),
+    check!(
+        interruption::a_killed_carry_is_finished_or_undone_by_the_next_write,
+        ["4.keep.5", "2.9.2"]
+    ),
     check!(interruption::a_killed_append_leaves_no_half_file, ["2.9.2"]),
     check!(interruption::a_killed_rows_put_is_whole, ["2.9.2", "5.s5"]),
     check!(interruption::a_killed_hold_is_whole, ["2.9.2"]),
@@ -322,6 +326,14 @@ pub const CHECKS: &[Check] = &[
     check!(
         writes::write_refused_changes_nothing,
         ["2.5", "4.write.answer", "8.refused"]
+    ),
+    check!(
+        writes::a_directory_over_a_directory_replaces_only_what_the_rule_counts,
+        ["4.keep.1", "4.keep.3"]
+    ),
+    check!(
+        writes::a_directory_write_that_cannot_keep_refuses_kept_out,
+        ["4.keep.4", "8.kept_out", "2.5"]
     ),
     check!(
         writes::move_places_and_describes,

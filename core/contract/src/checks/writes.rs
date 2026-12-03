@@ -389,3 +389,132 @@ pub fn remove_sends_progress(env: &Env) -> Outcome {
     }
     Ok(())
 }
+
+/// The rule an item's content follows, as the checks of a directory over a directory give it: the
+/// caller's name `.marker` and the ignore file `.gitignore`.
+fn item_rule() -> Value {
+    json!({ "noise": [".marker"], "ignore_file": ".gitignore" })
+}
+
+/// Every file under `dir` (links as their target's text) with its bytes, by relative path.
+fn files_under(dir: &std::path::Path) -> Vec<(String, Vec<u8>)> {
+    let mut files: Vec<_> = walk_files(dir)
+        .into_iter()
+        .map(|p| {
+            let bytes = fs::read_link(&p)
+                .map(|t| t.to_string_lossy().into_owned().into_bytes())
+                .or_else(|_| fs::read(&p))
+                .unwrap();
+            (
+                p.strip_prefix(dir).unwrap().to_string_lossy().into_owned(),
+                bytes,
+            )
+        })
+        .collect();
+    files.sort();
+    files
+}
+
+pub fn a_directory_over_a_directory_replaces_only_what_the_rule_counts(env: &Env) -> Outcome {
+    let lib = env.lib();
+    assert_done(&lib.run("noise.add", json!({ "names": ["deps"] })));
+    let kept = [
+        ("secrets/key.txt", "excluded with its directory"),
+        ("app.local", "excluded by name"),
+        ("deps/x/i.js", "noise"),
+        ("sub/deps/y.js", "noise below a counted directory"),
+        (".marker", "the caller's name"),
+    ];
+    for (path, text) in kept {
+        lib.write(&format!("item/{path}"), text);
+    }
+    lib.write("item/.gitignore", "secrets/\n*.local\n");
+    lib.write("item/main.txt", "v1");
+    lib.write("item/gone.txt", "only in the old");
+    lib.write("item/sub/counted.txt", "only in the old");
+    std::os::unix::fs::symlink("main.txt", lib.at("item/link")).unwrap();
+    let src = scratch();
+    fs::write(src.path().join(".gitignore"), "secrets/\n*.local\n").unwrap();
+    fs::write(src.path().join("main.txt"), "v2").unwrap();
+    let written = lib.run(
+        "write",
+        json!({ "place": "item", "from": src.path(), "expect": lib.token("item"), "rule": item_rule() }),
+    );
+    assert_done(&written);
+    let read = |path: &str| fs::read_to_string(lib.at(&format!("item/{path}"))).ok();
+    assert_eq!(read("main.txt").as_deref(), Some("v2"));
+    assert_eq!(
+        read("gone.txt"),
+        None,
+        "counted in the old, absent in the new"
+    );
+    assert_eq!(
+        read("sub/counted.txt"),
+        None,
+        "counted in the old, absent in the new"
+    );
+    for (path, text) in kept {
+        assert_eq!(
+            read(path).as_deref(),
+            Some(text),
+            "{path} stays where it was"
+        );
+    }
+    let link = fs::symlink_metadata(lib.at("item/link")).unwrap();
+    assert!(link.file_type().is_symlink(), "the link stays a link");
+    let content = lib.run("content", json!({ "place": "item", "rule": item_rule() }));
+    assert_eq!(content["fingerprint"], written["fingerprint"], "{content}");
+    assert_eq!(content["files"], 2, "what stayed is not counted: {content}");
+    Ok(())
+}
+
+pub fn a_directory_write_that_cannot_keep_refuses_kept_out(env: &Env) -> Outcome {
+    let lib = env.lib();
+    lib.write("item/.gitignore", "secrets/\n*.local\n");
+    lib.write("item/main.txt", "v1");
+    lib.write("item/secrets/key.txt", "token");
+    for i in 0..25 {
+        lib.write(&format!("item/n{i:02}.local"), "settings");
+    }
+    let before = files_under(&lib.at("item"));
+    let token = lib.token("item");
+    let write = |files: &[(&str, &str)]| {
+        let src = scratch();
+        for (path, text) in files {
+            fs::write(src.path().join(path), text).unwrap();
+        }
+        lib.run(
+            "write",
+            json!({ "place": "item", "from": src.path(), "expect": token, "rule": item_rule() }),
+        )
+    };
+    // The new tree has a file where the old one keeps its excluded directory.
+    let in_the_way = write(&[
+        (".gitignore", "secrets/\n*.local\n"),
+        ("main.txt", "v2"),
+        ("secrets", "a file now"),
+    ]);
+    assert_failed(&in_the_way, "kept_out");
+    assert_eq!(in_the_way["paths"], json!(["secrets"]), "{in_the_way}");
+    assert_eq!(in_the_way["at_least"], 1, "{in_the_way}");
+    // The new tree has no ignore file, so its rule would count all 26.
+    let counted = write(&[("main.txt", "v2")]);
+    assert_failed(&counted, "kept_out");
+    assert_eq!(
+        counted["paths"].as_array().map(Vec::len),
+        Some(20),
+        "{counted}"
+    );
+    assert_eq!(counted["at_least"], 26, "{counted}");
+    for path in counted["paths"].as_array().unwrap() {
+        let path = path.as_str().unwrap();
+        assert!(path == "secrets" || path.ends_with(".local"), "{path}");
+    }
+    assert!(lib.same("item", &token), "nothing changed");
+    assert_eq!(files_under(&lib.at("item")), before, "nothing changed");
+    assert_eq!(
+        places_of(&lib.run("overview", json!({ "place": "" }))["entries"]),
+        ["item"]
+    );
+    Ok(())
+}

@@ -779,7 +779,7 @@ env -u CLAUDECODE -u CLAUDE_CODE_SESSION_ID -u CODEX_THREAD_ID -u ANTIGRAVITY_CO
 | `archivedPath(路径)` | 库内路径 | 内容路径在归档区的位置：`a.md` 是 `_archive/a.md` |
 | `originalPath(路径)` | 库内路径或 `null` | 归档区路径原来的位置；`_archive` 本身是 `null` |
 | `what(路径列表)`，异步 | `{ path, kind, entry }` 的列表，一个路径一项 | 每个路径上作为条目是什么，看一眼这些路径和它们的标记就答：`kind` 是 `file`、`bundle`（带标记的目录）、`folder`（没有标记的目录）、`other`（链接、设备）或 `none`；`entry` 是存储对它的描述（见下表的 `glance`），什么都没有时 `null`。带标记的目录里面的文件照样是 `file` |
-| `markBundle(目录, { hold })`，异步 | `{ entry, fingerprint, bytes }` 或失败 | 往这个目录里写内核的标记，让它成为一个条目：标记的内容归内核，插件不抄它。那里已有标记时以 `refused` 拒绝。`hold` 是调用方占住这个目录的那个 |
+| `markBundle(目录, { hold })`，异步 | `{ entry, fingerprint, bytes }` 或失败 | 往这个目录里写内核的标记，让它成为一个条目：标记的内容归内核，插件不抄它。那里已有标记时写在它上面；有别的东西时以 `refused` 拒绝。`hold` 是调用方占住这个目录的那个 |
 | `searchTerms(文字, match)` | 词的列表 | 内核找的时候怎么切词 |
 | `rankHits(候选, 词, match)` | 候选里的 `hit` 的列表 | 内核怎么排，`words` 匹配时最多 `sentenceHits` 条 |
 | `sentenceHits` | 数 | `words` 匹配时每个答复者最多给几条 |
@@ -852,7 +852,7 @@ env -u CLAUDECODE -u CLAUDE_CODE_SESSION_ID -u CODEX_THREAD_ID -u ANTIGRAVITY_CO
 - 带标记的目录的令牌只说它自己这一层：这一层多了、少了、改了名的项，令牌就变；里面的文件改了内容，令牌不变。要知道里面改没改，深看（`look` 带 `deep`，存下深令牌，下次拿它比），比 `content` 的指纹，或在深查（`onCheck` 拿到 `deep`，3.2）时读它；`changed` 的 `within` 说常驻的进程听到了它里面的变化。
 - 要知道变了什么，先问 `changed(mark)`：答出的位置（一个位置可以代表它的目录）是从上一个 `mark` 起变了的。`places` 是 `null` 时存储说不出，用 `lookRows` 拿自己一张存着令牌的表比，存储只答不同的。
 
-失败的答复是 `{ outcome: 'failed' | 'refused', reason, detail?, actual?, at_least?, size?, side?, until?, cursor? }`，`isFailure(答复)` 分得出。`reason` 是固定的几个：`no_such_place`、`not_a_dir`、`not_a_file`、`noise`、`outside`（位置指到了资料库外，或指进了放事实的地方）、`refused`（预期不成立，带 `actual`）、`too_many`（带 `at_least`）、`elsewhere`（内容不在本机，带 `size`）、`held`（带 `until`）、`cannot_say`（只出现在存储内部的变化查询里，带 `cursor`；插件的 `changed` 说不出时答 `places` 为 `null`，不是失败）、`unreadable`、`bad_request`、`cancelled`、`busy`。`write` 的来源出了错时，失败带 `side: 'from'`。
+失败的答复是 `{ outcome: 'failed' | 'refused', reason, detail?, actual?, at_least?, size?, side?, until?, cursor?, paths? }`，`isFailure(答复)` 分得出。`reason` 是固定的几个：`no_such_place`、`not_a_dir`、`not_a_file`、`noise`、`outside`（位置指到了资料库外，或指进了放事实的地方）、`refused`（预期不成立，带 `actual`）、`too_many`（带 `at_least`）、`elsewhere`（内容不在本机，带 `size`）、`held`（带 `until`）、`cannot_say`（只出现在存储内部的变化查询里，带 `cursor`；插件的 `changed` 说不出时答 `places` 为 `null`，不是失败）、`unreadable`、`bad_request`、`cancelled`、`busy`、`kept_out`（目录写到目录上时，其中内容规则不算的东西留不下：新内容在同一路径上有东西，或新的规则会算进它；带 `paths`，至多 20 个相对路径，和 `at_least`）。`write` 的来源出了错时，失败带 `side: 'from'`。目录写到目录上只换掉内容规则算进的部分，其余留在原处。
 
 插件写内容区不用 `write`、`move`、`remove`：那样不经过内核，没有插件听到。改内容经 `put`（3.7）；这三个用在 `own` 上。
 

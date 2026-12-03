@@ -24,11 +24,12 @@ pub enum Reason {
     BadRequest,
     Cancelled,
     Busy,
+    KeptOut,
 }
 
 /// A failed or refused answer: the reason and the fields that reason carries (`detail` for
 /// `unreadable`, `actual` for `refused`, `at_least` for `too_many`, `size` for `elsewhere`,
-/// `until` for `held`, `cursor` for `cannot_say`).
+/// `until` for `held`, `cursor` for `cannot_say`, `paths` and `at_least` for `kept_out`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Failure {
     pub reason: Reason,
@@ -74,6 +75,21 @@ impl Failure {
 
     pub fn held(until: Time) -> Failure {
         Failure::with(Reason::Held, "until", Value::String(until.iso()))
+    }
+
+    /// A directory write that would have to remove or change what the content rule does not count
+    /// at these paths: the first `shown` of them, and how many there are.
+    pub fn kept_out(paths: &[String], shown: usize) -> Failure {
+        let listed: Vec<Value> = paths
+            .iter()
+            .take(shown)
+            .map(|p| Value::from(p.as_str()))
+            .collect();
+        let mut failure = Failure::with(Reason::KeptOut, "paths", Value::Array(listed));
+        failure
+            .fields
+            .insert("at_least".to_owned(), paths.len().into());
+        failure
     }
 
     pub fn cannot_say(cursor: String) -> Failure {

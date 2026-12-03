@@ -169,7 +169,7 @@ export interface PluginTools {
   what(paths: readonly LibraryPath[]): Promise<ItemAt[]>
   /**
    * Writes the marker into the directory at `dir`, making it one item: the kernel's marker, so no plugin
-   * keeps a copy of its text. Expects no marker there; refused, with what is there, when one is. `hold`:
+   * keeps a copy of its text. A marker already there is written over; anything else there refuses. `hold`:
    * the hold the caller took on `dir`.
    */
   markBundle(dir: LibraryPath, opts?: { hold?: string }): Promise<Written | StorageFailure>
@@ -254,9 +254,11 @@ export type PutRequest =
  * while this one went; nothing changed. `too-many`: a directory with more files than one item takes
  * (5000); `subject` says how many at least. `content-mismatch`: the incoming bytes differ from
  * the supplied fingerprint and the item was not published. `machine-state`: the source is this machine's
- * `$PNEUMA_BASE_HOME` or lies in it, however it is spelled.
+ * `$PNEUMA_BASE_HOME` or lies in it, however it is spelled. `kept-out`: replacing a directory item would
+ * take or count paths in it that are not its content (what its `.gitignore` excludes, ignored names);
+ * `subject` names them.
  */
-export type PutRefusal = 'content-mismatch' | 'outside-library' | 'outside-grant' | 'no-such-file' | 'would-overwrite' | 'inside-bundle' | 'agent-session' | 'ignored' | 'busy' | 'too-many' | 'machine-state'
+export type PutRefusal = 'content-mismatch' | 'outside-library' | 'outside-grant' | 'no-such-file' | 'would-overwrite' | 'inside-bundle' | 'agent-session' | 'ignored' | 'busy' | 'too-many' | 'machine-state' | 'kept-out'
 
 export type PutResult =
   | { outcome: 'accepted'; path: LibraryPath; fingerprint: Fingerprint | null; copied: boolean; notes: Note[]; problems: PluginProblem[] }

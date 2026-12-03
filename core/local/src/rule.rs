@@ -39,6 +39,13 @@ impl<'a> Matcher<'a> {
     }
 }
 
+impl Matcher<'_> {
+    /// The name of the ignore file the rule reads in each directory, if any.
+    pub fn ignore_file(&self) -> Option<&str> {
+        self.ignore_file
+    }
+}
+
 /// One file of the content: its path under the walked directory.
 pub struct Found {
     pub path: String,
@@ -56,18 +63,26 @@ pub struct Walked {
     /// Every directory that holds content, outermost first, the walked one excluded.
     pub dirs: Vec<FoundDir>,
     pub bytes: u64,
+    /// The paths of what the rule leaves out in the directories it entered: noise, the caller's
+    /// names, what an ignore file excludes, links and devices. Never entered.
+    pub left: Vec<String>,
 }
 
 fn unreadable(errno: Errno) -> Failure {
     Failure::unreadable(sys::errno_name(errno))
 }
 
-/// A directory on the way down: open only while it or something below it is being listed.
-struct Level {
-    fd: OwnedFd,
+/// What a directory on the way down says about the paths under it.
+struct Rules {
     path: String,
     /// The ignore file of this directory, if it has one.
     ignore: Option<Gitignore>,
+}
+
+/// A directory on the way down: open only while it or something below it is being listed.
+struct Level {
+    fd: OwnedFd,
+    rules: Rules,
 }
 
 /// Lists the content of the directory open at `top`, depth first, never following a link and
@@ -78,6 +93,7 @@ pub fn walk(top: OwnedFd, matcher: &Matcher, limit: u64, ctx: &Ctx) -> Result<Wa
         files: Vec::new(),
         dirs: Vec::new(),
         bytes: 0,
+        left: Vec::new(),
     };
     let mut levels: Vec<Level> = Vec::new();
     let mut top = Some(top);
@@ -107,8 +123,10 @@ pub fn walk(top: OwnedFd, matcher: &Matcher, limit: u64, ctx: &Ctx) -> Result<Wa
             .collect();
         levels.push(Level {
             fd,
-            path: path.clone(),
-            ignore,
+            rules: Rules {
+                path: path.clone(),
+                ignore,
+            },
         });
         let dir = levels[depth].fd.as_raw_fd();
         names.sort_unstable_by(|a, b| a.0.cmp(&b.0));
@@ -119,34 +137,41 @@ pub fn walk(top: OwnedFd, matcher: &Matcher, limit: u64, ctx: &Ctx) -> Result<Wa
             } else {
                 format!("{path}/{entry_name}")
             };
-            if matches!(listed, Listed::Other) || leaves_out(matcher, &levels, &child, &entry_name)
+            if matches!(listed, Listed::Other)
+                || leaves_out(matcher, levels.len(), &child, &entry_name)
             {
+                walked.left.push(child);
                 continue;
             }
             let listed = match listed {
                 Listed::Unknown => match sys::stat_at(dir, &sys::c_name(entry_name.as_bytes())) {
                     Ok(stat) if stat.kind == Kind::File => Listed::File(stat),
                     Ok(stat) if stat.kind == Kind::Dir => Listed::Dir,
-                    Ok(_) | Err(libc::ENOENT) => continue,
+                    Ok(_) => {
+                        walked.left.push(child);
+                        continue;
+                    }
+                    Err(libc::ENOENT) => continue,
                     Err(errno) => return Err(unreadable(errno)),
                 },
                 known => known,
             };
+            let rules = || levels.iter().map(|l| &l.rules);
             match listed {
-                Listed::File(stat) if !ignored(&levels, &child, false) => {
+                Listed::File(stat) if !ignored(rules(), &child, false) => {
                     if walked.files.len() as u64 >= limit {
                         return Err(Failure::too_many(limit + 1));
                     }
                     walked.bytes += stat.size;
                     walked.files.push(Found { path: child, stat });
                 }
-                Listed::Dir if !ignored(&levels, &child, true) => {
+                Listed::Dir if !ignored(rules(), &child, true) => {
                     walked.dirs.push(FoundDir {
                         path: child.clone(),
                     });
                     subdirs.push((entry_name, child));
                 }
-                _ => {}
+                _ => walked.left.push(child),
             }
         }
         // Depth first, in name order: push in reverse so the first name is walked first.
@@ -160,14 +185,50 @@ pub fn walk(top: OwnedFd, matcher: &Matcher, limit: u64, ctx: &Ctx) -> Result<Wa
     Ok(walked)
 }
 
-/// The caller's names, and on any side noise and what the area keeps out of its root.
-fn leaves_out(matcher: &Matcher, levels: &[Level], child: &str, name: &str) -> bool {
+/// Whether the rule would count what is at `path` (a file, or a directory it would enter) under
+/// the directory open at `top`, with the ignore files that directory and the ones on the way hold;
+/// a directory on the way that is not there has none.
+pub fn counted_at(top: RawFd, matcher: &Matcher, path: &str, is_dir: bool) -> bool {
+    let segments: Vec<&str> = path.split('/').collect();
+    let read = |fd: &OwnedFd| {
+        matcher
+            .ignore_file
+            .and_then(|file| read_ignore(fd.as_raw_fd(), file))
+    };
+    let mut dir = sys::open_dir_at(top, &sys::c_name(b".")).ok();
+    let mut levels = vec![Rules {
+        path: String::new(),
+        ignore: dir.as_ref().and_then(read),
+    }];
+    for (i, name) in segments.iter().enumerate() {
+        let child = segments[..=i].join("/");
+        let last = i + 1 == segments.len();
+        if leaves_out(matcher, levels.len(), &child, name)
+            || ignored(levels.iter(), &child, is_dir || !last)
+        {
+            return false;
+        }
+        if last {
+            break;
+        }
+        dir = dir.and_then(|d| sys::open_dir_at(d.as_raw_fd(), &sys::c_name(name.as_bytes())).ok());
+        levels.push(Rules {
+            path: child,
+            ignore: dir.as_ref().and_then(read),
+        });
+    }
+    true
+}
+
+/// The caller's names, and on any side noise and what the area keeps out of its root; `depth` is
+/// how many directories down from the walked one the name is listed, 1 for its own level.
+fn leaves_out(matcher: &Matcher, depth: usize, child: &str, name: &str) -> bool {
     if matcher.names.contains(name) {
         return true;
     }
     matcher.sides.iter().any(|side| {
         if side.noise.is_noise_name(name)
-            || (side.base.is_root() && levels.len() == 1 && name == side.hidden)
+            || (side.base.is_root() && depth == 1 && name == side.hidden)
         {
             return true;
         }
@@ -181,8 +242,12 @@ fn leaves_out(matcher: &Matcher, levels: &[Level], child: &str, name: &str) -> b
 }
 
 /// What the nearest ignore file that has a say about the path says.
-fn ignored(levels: &[Level], child: &str, is_dir: bool) -> bool {
-    for level in levels.iter().rev() {
+fn ignored<'a>(
+    levels: impl DoubleEndedIterator<Item = &'a Rules>,
+    child: &str,
+    is_dir: bool,
+) -> bool {
+    for level in levels.rev() {
         let Some(ignore) = &level.ignore else {
             continue;
         };
@@ -228,22 +293,20 @@ mod tests {
 
     #[test]
     fn the_nearest_ignore_file_decides() {
-        let top = Level {
-            fd: sys::open_root(std::path::Path::new("/")).unwrap(),
+        let top = Rules {
             path: String::new(),
             ignore: Some(matcher_of("*.log\nbuild/\n")),
         };
-        let sub = Level {
-            fd: sys::open_root(std::path::Path::new("/")).unwrap(),
+        let sub = Rules {
             path: "keep".into(),
             ignore: Some(matcher_of("!important.log\n")),
         };
         let levels = [top, sub];
-        assert!(ignored(&levels[..1], "a.log", false));
-        assert!(ignored(&levels[..1], "build", true));
-        assert!(!ignored(&levels[..1], "build", false));
-        assert!(!ignored(&levels, "keep/important.log", false));
-        assert!(ignored(&levels, "keep/other.log", false));
-        assert!(!ignored(&levels, "keep/notes.md", false));
+        assert!(ignored(levels[..1].iter(), "a.log", false));
+        assert!(ignored(levels[..1].iter(), "build", true));
+        assert!(!ignored(levels[..1].iter(), "build", false));
+        assert!(!ignored(levels.iter(), "keep/important.log", false));
+        assert!(ignored(levels.iter(), "keep/other.log", false));
+        assert!(!ignored(levels.iter(), "keep/notes.md", false));
     }
 }

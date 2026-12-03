@@ -140,6 +140,40 @@ function inTerminal(answer: 'EOF' | 'yes', args: string[]): { code: number; stdo
   return { code: r.status ?? -1, stdout: r.stdout }
 }
 
+describe('a new tree over a directory item', () => {
+  beforeAll(fresh)
+  // What the item does not count: its history, its dependencies, what its .gitignore excludes.
+  const kept = { '.git/HEAD': 'ref: main\n', 'node_modules/x/i.js': 'm', 'secrets/key.txt': 'token=abc\n', 'app.local': 'dev cfg\n' }
+  /** The owner's folder at `path`, registered in place by an agent; then the agent's rewrite, outside. */
+  function registered(path: string, rewrite: Record<string, string>) {
+    write(join(lib, path), { ...kept, '.gitignore': 'secrets/\n*.local\n', 'main.py': 'code v1\n', 'notes.txt': 'notes\n' })
+    ok(agent(['put', path, '--imported', '--source', "owner's repo"]))
+    write(join(outside, `rewrite-${path}`), rewrite)
+  }
+  const text = (files: Record<string, string>, path: string) => (files[path] === undefined ? undefined : Buffer.from(files[path], 'base64').toString())
+
+  it('replaces only what the item counts: what it does not count stays in the folder with its bytes, and check finds the item as recorded', () => {
+    registered('myrepo', { '.gitignore': 'secrets/\n*.local\n', 'main.py': 'code v2\n' })
+    ok(agent(['put', 'rewrite-myrepo', '--to', 'myrepo', '--generated', '--from', 'myrepo']))
+    const now = filesOf(join(lib, 'myrepo'))
+    for (const [path, bytes] of Object.entries(kept)) expect(text(now, path)).toBe(bytes)
+    expect(text(now, 'main.py')).toBe('code v2\n')
+    expect(now['notes.txt']).toBeUndefined()
+    expect(ok(agent(['check', '--json'])).json().sections.find((s: any) => s.title === '外部修改')).toBeUndefined()
+  })
+
+  it('refuses, changing nothing, when the new tree would count what the item does not: kept-out names those paths', () => {
+    registered('other', { 'main.py': 'code v2\n' })
+    const before = filesOf(join(lib, 'other'))
+    const r = agent(['put', 'rewrite-other', '--to', 'other', '--generated', '--from', 'other', '--json'])
+    expect(r.code).toBe(2)
+    expect(r.json()).toMatchObject({ outcome: 'refused', reason: 'kept-out' })
+    expect(r.json().subject).toContain('app.local')
+    expect(r.json().subject).toContain('secrets')
+    expect(filesOf(join(lib, 'other'))).toEqual(before)
+  })
+})
+
 describe('the same content put again', () => {
   beforeAll(fresh)
 

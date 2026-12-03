@@ -74,7 +74,7 @@
 | `changed` | 自这个游标以来哪些位置动过 | 游标（没有则只取当前游标）、时间预算 | `places`（位置，粒度可以是它所在的目录）和新游标；或 `cannot_say`（这段时间的日志不可靠，或在预算内答不出）和新游标 | 变化的个数 | 变更通知（至少送一次、不保序，晚到几秒到几分钟），存档后可重放，提供者按存档的位置记游标；重放是异步的，要几分钟，所以只要预算以秒计就答 `cannot_say`，除非一个活着的订阅者记下了这一段：那就从它记在缓存区里的对象答；清单每天或每周才生成一次，只说得到上次生成为止，不能单独当游标；没有通知就一律 `cannot_say` |
 | `content` | 它的内容的指纹是什么 | 位置；目录另带内容规则和文件数上限，要清单时带 `manifest`（`limit`、`after`） | 文件：指纹、令牌、大小。目录：清单的指纹、文件数、令牌；带 `manifest` 时另答它算出的清单的一页：内容规则算进的每个文件的相对路径、指纹和大小，按路径的字节序，和续页用的 `after`；超过上限答 `too_many` 和至少的个数。过程中发进度 | 内容的大小；有标识内容的分量时为零 | 用存储保存的整个对象的 SHA-256：只有单段上传时带上的才是；分段上传的 SHA-256 由各段组合而成，不是内容的指纹；没有就读对象。清单就是按前缀列出、照内容规则留下的那些键，各带它的指纹 |
 | `read` | 给我它的字节 | 位置、可选的范围 | 字节和令牌；内容不在本机时先答 `elsewhere` 和大小，带 `fetch: true` 再要才取 | 所读的大小 | 取对象，只支持一个范围；归档层的对象答 `elsewhere`，`fetch: true` 只是发起恢复，恢复是异步的（几分钟到 48 小时），恢复好之前仍答 `elsewhere` |
-| `write` | 把这些字节放到这里 | 位置、来源（库外的路径、标准输入、请求里带的字节，或库内的一个位置：那就是复制）、预期（`empty` 或一个令牌）、来源是目录时的内容规则 | 新描述和指纹（同一趟算出）；预期不成立答 `refused` 和现状 | 内容的大小 | 带条件的上传：`empty` 是「键不存在才写」，令牌是「实体标签相同才写」，不成立即 `refused`。目录要逐个对象上传，存储没有跨键的原子更新：要守规则 9，提供者先传到暂存处，最后带条件地写一个提交对象，读时只认有提交对象的目录。请求里带的字节就是上传的请求体；来源是库内的位置时在存储里复制，不经调用方，写入同样带条件 |
+| `write` | 把这些字节放到这里 | 位置、来源（库外的路径、标准输入、请求里带的字节，或库内的一个位置：那就是复制）、预期（`empty` 或一个令牌）、来源是目录时的内容规则 | 新描述和指纹（同一趟算出）；预期不成立答 `refused` 和现状 | 内容的大小 | 带条件的上传：`empty` 是「键不存在才写」，令牌是「实体标签相同才写」，不成立即 `refused`。目录要逐个对象上传，存储没有跨键的原子更新：要守规则 9，提供者先传到暂存处，最后带条件地写一个提交对象，读时只认有提交对象的目录。请求里带的字节就是上传的请求体；来源是库内的位置时在存储里复制，不经调用方，写入同样带条件。目录写到目录上时，规则不算的键不删：按前缀列出旧目录的键，照内容规则分出不算的，新内容在这些键上有对象或新规则会算进它们就答 `kept_out` |
 | `move` | 把它移到那里 | 两个位置、对两头的预期 | 新描述；不成立答 `refused` 和现状 | 常数（同一存储内能原子改名时）；否则随大小 | 带条件的复制（对源和目标各带条件）再带条件的删除，没有改名；两步之间中断会两头都在，提供者在下一次写时补完；单次复制有大小上限，目录逐个对象做 |
 | `remove` | 把它拿掉 | 位置、预期的令牌 | `removed`；不成立答 `refused` | 常数；目录按其大小，发进度 | 带条件的删除（只能以实体标签为条件）；目录逐个对象删，没有跨键原子性，处理同 `write` |
 
@@ -95,6 +95,7 @@
 - 放东西的操作（`glance`、`overview`、`look`、`content`、`read`、`write`、`move`、`remove`）都可以带一个记录处的名字，这时位置指的是这个记录处自己的地方里的点，不是放东西的地方里的。记录处自己的地方里没有噪音，`hold` 管不到，`changed` 从不报告；记录处放事实的那一处不在其中，答 `outside`。还没写过的记录处自己的地方，读起来根上是一个空目录、下面什么都没有；第一次写就建立它。带记录处的 `move` 只在这一处里面移动。
 - `write` 的来源是库内的位置时，它可以在放东西的地方，也可以在任一记录处自己的地方，所以两边可以互相复制；目录照内容规则复制，指纹在同一趟算出。来源和目标在同一处、一个在另一个之下，答 `bad_request`；来源没有、是噪音、在库外或读不了，答相应的失败并带 `side: from`。
 - 请求里带的字节至多 16 MiB，多了答 `bad_request`；指纹、预期和原子性和别的来源一样。
+- 目录写到一个目录上时，只换掉内容规则算进的部分：旧目录里规则不算的（噪音、忽略文件排除的、链接、调用方给的名字）留在新目录里同一个相对路径上，被排除的子目录整个留下，代价不随它的大小；旧目录里算进、新目录里没有的文件就没有了。要留下的东西在新目录里同一路径上已有东西，或新目录的规则会把它算进（比如新的忽略文件不再排除它），这次写什么都不改，答 `kept_out`，带至多 20 个这样的相对路径（`paths`）和它们的个数（`at_least`）。这样的写在中断之后由下一次写、移动或删除补完或退回：之后看到的是旧目录连同它规则不算的东西，或新目录连同这些东西。
 - 「在对象存储上」一列对照的是 Amazon S3 的文档：[HeadObject](https://docs.aws.amazon.com/AmazonS3/latest/API/API_HeadObject.html)、[ListObjectsV2](https://docs.aws.amazon.com/AmazonS3/latest/API/API_ListObjectsV2.html)、[GetObject](https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html)、[RestoreObject](https://docs.aws.amazon.com/AmazonS3/latest/API/API_RestoreObject.html)、[带条件的写](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html)、[CopyObject](https://docs.aws.amazon.com/AmazonS3/latest/API/API_CopyObject.html)、[DeleteObject](https://docs.aws.amazon.com/AmazonS3/latest/API/API_DeleteObject.html)、[校验和](https://docs.aws.amazon.com/AmazonS3/latest/userguide/checking-object-integrity-upload.html)、[一致性与跨键原子性](https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html)、[事件通知](https://docs.aws.amazon.com/AmazonS3/latest/userguide/notification-how-to-event-types-and-destinations.html)、[事件存档与重放](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-archive.html)、[清单](https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-inventory.html)。
 
 ## 5. 放记录的地方：操作
@@ -158,7 +159,7 @@
 
 每个失败的答复是 `{ "outcome": "failed" | "refused", "reason": "…", … }`。`reason` 的取值固定：
 
-`no_such_place`、`not_a_dir`、`not_a_file`、`noise`、`outside`（位置指到了库外）、`refused`（预期不成立，带 `actual`）、`too_many`（带 `at_least`）、`elsewhere`（内容不在本机，带大小）、`held`（位置正被别人写入）、`cannot_say`（只用于 `changed` 和 `subscribe`）、`unreadable`（存储读不了它，带系统给的原因）、`bad_request`、`cancelled`、`busy`。
+`no_such_place`、`not_a_dir`、`not_a_file`、`noise`、`outside`（位置指到了库外）、`refused`（预期不成立，带 `actual`）、`too_many`（带 `at_least`）、`elsewhere`（内容不在本机，带大小）、`held`（位置正被别人写入）、`cannot_say`（只用于 `changed` 和 `subscribe`）、`unreadable`（存储读不了它，带系统给的原因）、`bad_request`、`cancelled`、`busy`、`kept_out`（目录写到目录上时，规则不算的东西留不下）。
 
 ## 9. 这个抽象不知道的
 

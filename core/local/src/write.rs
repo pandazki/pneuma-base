@@ -4,8 +4,12 @@
 //! anything is deleted. So a write that is interrupted leaves its content as it was, and the
 //! leftovers in `tmp/` and `trash/` are cleared by the next write or removal. Writers of one
 //! directory take turns on a lock on it, so two writers cannot both see their expectation hold.
+//!
+//! A directory written over a directory replaces only what the content rule counts: everything
+//! else in the old one (noise, what its ignore files exclude, links, the caller's names) is carried
+//! into the new one at the same path, by rename, under a note that the next write finishes.
 
-use std::ffi::CStr;
+use std::ffi::{CStr, CString};
 use std::fs::File;
 use std::io::Read;
 use std::os::fd::{AsRawFd, OwnedFd, RawFd};
@@ -105,6 +109,21 @@ fn remove_tree(dir: RawFd, name: &CStr, removed: &mut dyn FnMut(u64)) {
     }
 }
 
+/// At most this many paths in a `kept_out` answer.
+const KEPT_OUT_SHOWN: usize = 20;
+
+/// In a debug build, the process kills itself at the step of a carry that `PNEUMA_BASE_CORE_STOP`
+/// names, as a kill landing there would: `cli/tests/carry_kills.rs` stops a carry at each step.
+fn stop_at(step: impl FnOnce() -> String) {
+    if cfg!(debug_assertions)
+        && let Ok(at) = std::env::var("PNEUMA_BASE_CORE_STOP")
+        && at == step()
+    {
+        // SAFETY: signalling this process.
+        unsafe { libc::kill(libc::getpid(), libc::SIGKILL) };
+    }
+}
+
 /// Whether a name in `tmp/` or `trash/` is one of this program's leftovers (`w-`, `i-` or `t-`,
 /// then the pid that made it) and that process is gone. Anything else there belongs to someone
 /// else and is left alone.
@@ -135,7 +154,8 @@ impl LocalFolder {
     }
 
     /// Clears what interrupted writes and removals left in `tmp/` or `trash/`, and finishes the
-    /// moves they left half done.
+    /// moves and carries they left half done. Notes first: a carry's note names the old tree it
+    /// still takes entries from, which stays until they are all where they belong.
     fn clear_leftovers(&self, area: &OwnedFd) {
         let mut names = Vec::new();
         if let Ok(mut stream) = sys::DirStream::open(area) {
@@ -145,12 +165,21 @@ impl LocalFolder {
                 }
             }
         }
-        for name in names.iter().filter(|n| orphaned(n)) {
+        names.retain(|n| orphaned(n));
+        names.sort_by_key(|n| !n.starts_with("i-"));
+        let mut kept: Vec<String> = Vec::new();
+        for name in &names {
             let c_name = sys::c_name(name.as_bytes());
-            if name.starts_with("i-") {
-                self.finish_intent(area.as_raw_fd(), &c_name);
+            if name.starts_with("i-")
+                && let Some(still) = self.finish_intent(area.as_raw_fd(), &c_name)
+            {
+                kept.push(name.clone());
+                kept.extend(still);
+                continue;
             }
-            remove_tree(area.as_raw_fd(), &c_name, &mut |_| {});
+            if !kept.contains(name) {
+                remove_tree(area.as_raw_fd(), &c_name, &mut |_| {});
+            }
         }
     }
 
@@ -165,56 +194,194 @@ impl LocalFolder {
     /// the swap it writes down what will be at its source afterwards; if it is interrupted in
     /// between, the next write finds the note and takes that thing out.
     fn note_intent(&self, place: &Place, old: &Located) -> Result<Intent, Failure> {
-        let tmp = self.area_dir("tmp")?;
-        let name = unique_name("i");
-        let note = json!({
+        self.note(json!({
             "records": self.records.as_ref().map(RecordPlace::as_str),
             "place": place.as_str(),
             "device": old.stat.device,
             "inode": old.stat.inode,
-        });
+        }))
+    }
+
+    /// Writes `note` to a new name in `tmp/` and hands it to the drive before anything it speaks
+    /// of changes.
+    fn note(&self, note: Value) -> Result<Intent, Failure> {
+        let tmp = self.area_dir("tmp")?;
+        let name = unique_name("i");
         let mut file = sys::create_file_at(tmp.as_raw_fd(), &sys::c_name(name.as_bytes()), 0o600)
             .map_err(unreadable)?;
         std::io::Write::write_all(&mut file, note.to_string().as_bytes())
             .and_then(|()| sys::fsync(&file))
             .map_err(|e| io_failure(&e))?;
-        Ok(Intent { tmp, name })
+        Ok(Intent {
+            tmp,
+            name,
+            kept: false,
+        })
     }
 
-    fn finish_intent(&self, tmp: RawFd, name: &CStr) {
-        let Ok(file) = sys::open_file_at(tmp, name) else {
-            return;
-        };
-        let Ok(note) = serde_json::from_reader::<_, Value>(file) else {
-            return;
-        };
-        let Some(place) = note["place"].as_str().and_then(Place::parse) else {
-            return;
-        };
-        // The place is in the area the move was in, whichever view finds the note.
+    /// Finishes what the note `name` in `tmp` says was under way. `None` when it is done, or
+    /// cannot be read and so speaks of nothing; else the names in `tmp` that must stay with the
+    /// note until a later try finishes it.
+    fn finish_intent(&self, tmp: RawFd, name: &CStr) -> Option<Vec<String>> {
+        let note = serde_json::from_reader::<_, Value>(sys::open_file_at(tmp, name).ok()?).ok()?;
+        let place = note["place"].as_str().and_then(Place::parse)?;
+        // The place is in the area the write was in, whichever view finds the note.
         let area = match note["records"].as_str() {
             None => Area::Content,
-            Some(name) => match RecordPlace::parse(name) {
-                Some(records) => Area::Records(records),
-                None => return,
-            },
+            Some(name) => Area::Records(RecordPlace::parse(name)?),
         };
+        let carry = Carried::of(&note);
+        let still = || carry.as_ref().map(Carried::leftovers);
         let Ok(Some(view)) = self.view(&area, false) else {
-            return;
+            return still();
         };
         let mut walker = Walker::new(&view.root_fd);
         let Ok((dir, name)) = crate::fingerprint::parent_of(&mut walker, &place) else {
-            return;
+            return still();
         };
         let Ok(lock) = Locked::take(dir) else {
-            return;
+            return still();
         };
-        if let Ok(Some(found)) = locate_at(lock.fd(), &name)
-            && Some(found.stat.device) == note["device"].as_u64()
-            && Some(found.stat.inode) == note["inode"].as_u64()
-        {
-            view.discard(lock.fd(), &sys::c_name(name.as_bytes()), &Ctx::default());
+        let found = locate_at(lock.fd(), &name).ok().flatten();
+        let is = |found: &Option<Located>, id: (u64, u64)| {
+            found
+                .as_ref()
+                .is_some_and(|f| (f.stat.device, f.stat.inode) == id)
+        };
+        match carry {
+            None => {
+                if let (Some(device), Some(inode)) =
+                    (note["device"].as_u64(), note["inode"].as_u64())
+                    && is(&found, (device, inode))
+                {
+                    view.discard(lock.fd(), &sys::c_name(name.as_bytes()), &Ctx::default());
+                }
+                None
+            }
+            // The old tree is still at the place: the write never took effect, nothing moved.
+            Some(carry) if is(&found, carry.old) => None,
+            Some(carry) if is(&found, carry.new) => {
+                let old = carry.old_tree(tmp)?;
+                let into = sys::open_dir_at(lock.fd(), &sys::c_name(name.as_bytes())).ok();
+                match into {
+                    Some(into) if carry_over(old.as_raw_fd(), into.as_raw_fd(), &carry.paths) => {
+                        None
+                    }
+                    _ => Some(carry.leftovers()),
+                }
+            }
+            // Moved aside, the new one not yet placed (a file system without an exchange): put
+            // the old one back.
+            Some(carry) if found.is_none() => {
+                let aside = sys::c_name(carry.aside().as_bytes());
+                let back = sys::stat_at(tmp, &aside)
+                    .is_ok_and(|s| (s.device, s.inode) == carry.old)
+                    && sys::rename_at(
+                        tmp,
+                        &aside,
+                        lock.fd(),
+                        &sys::c_name(name.as_bytes()),
+                        Placing::Exclusive,
+                    )
+                    .is_ok();
+                (!back).then(|| carry.leftovers())
+            }
+            Some(carry) => Some(carry.leftovers()),
         }
+    }
+
+    /// The entries of the directory `name` in `dir` that the rule (`matcher`) does not count, to
+    /// be carried into the staged directory at the same paths; the directories on their way are
+    /// made in the staged one. `kept_out` with their paths, changing nothing at the place, when
+    /// the staged one has something at such a path, or its own rule would count what is carried.
+    fn plan_carry(
+        &self,
+        dir: RawFd,
+        name: &CStr,
+        staged: &Staged,
+        matcher: &Matcher,
+        ctx: &Ctx,
+    ) -> Result<Vec<String>, Failure> {
+        let old = sys::open_dir_at(dir, name).map_err(unreadable)?;
+        let left = rule::walk(dup(old.as_raw_fd())?, matcher, u64::MAX, ctx)?.left;
+        let new = sys::open_dir_at(staged.dir.as_raw_fd(), &staged.c_name()).map_err(unreadable)?;
+        let mut kept = Vec::new();
+        for path in &left {
+            let c_path = sys::c_name(path.as_bytes());
+            let kind = match sys::stat_at(old.as_raw_fd(), &c_path) {
+                Ok(stat) => stat.kind,
+                Err(libc::ENOENT) => continue,
+                Err(errno) => return Err(unreadable(errno)),
+            };
+            let in_the_way = !matches!(sys::stat_at(new.as_raw_fd(), &c_path), Err(libc::ENOENT));
+            // An ignore file carried in would change what the new tree counts.
+            let rules = kind == Kind::File && path.rsplit('/').next() == matcher.ignore_file();
+            let counted = kind != Kind::Other
+                && rule::counted_at(new.as_raw_fd(), matcher, path, kind == Kind::Dir);
+            if in_the_way || rules || counted {
+                kept.push(path.clone());
+            }
+        }
+        if !kept.is_empty() {
+            return Err(Failure::kept_out(&kept, KEPT_OUT_SHOWN));
+        }
+        for path in &left {
+            let segments: Vec<&str> = path.split('/').collect();
+            for end in 1..segments.len() {
+                let on_the_way = sys::c_name(segments[..end].join("/").as_bytes());
+                match sys::mkdir_at(new.as_raw_fd(), &on_the_way, 0o755) {
+                    Ok(()) | Err(libc::EEXIST) => {}
+                    Err(errno) => return Err(unreadable(errno)),
+                }
+            }
+        }
+        Ok(left)
+    }
+
+    /// Swaps the staged directory in for the one at `name` in `dir` and carries `paths` from the
+    /// old one into it, under a note the next write finishes if this one is cut short. Answers
+    /// the old one's name in `tmp/`, holding only what the rule counts once the carry is whole.
+    fn swap_carrying(
+        &self,
+        staged: &Staged,
+        dir: RawFd,
+        name: &CStr,
+        place: &Place,
+        old: &Located,
+        paths: Vec<String>,
+    ) -> Result<Option<CString>, Failure> {
+        let tmp = staged.dir.as_raw_fd();
+        let new = sys::stat_at(tmp, &staged.c_name()).map_err(unreadable)?;
+        let carry = Carried {
+            old: (old.stat.device, old.stat.inode),
+            new: (new.device, new.inode),
+            staged: staged.name.clone(),
+            paths,
+        };
+        let mut intent = self.note(json!({
+            "records": self.records.as_ref().map(RecordPlace::as_str),
+            "place": place.as_str(),
+            "carry": carry.to_json(),
+        }))?;
+        stop_at(|| "noted".into());
+        let aside = swap_in(staged, dir, name).inspect_err(|_| {
+            // Perhaps moved aside and not placed: the next write puts the old one back.
+            intent.kept = true;
+        })?;
+        stop_at(|| "swapped".into());
+        let Ok(into) = sys::open_dir_at(dir, name) else {
+            intent.kept = true;
+            return Ok(None);
+        };
+        let whole = sys::open_dir_at(tmp, &aside)
+            .is_ok_and(|from| carry_over(from.as_raw_fd(), into.as_raw_fd(), &carry.paths));
+        if whole {
+            stop_at(|| "carried".into());
+            return Ok(Some(aside));
+        }
+        // Something took a path meanwhile: the old tree and the note stay for the next write.
+        intent.kept = true;
+        Ok(None)
     }
 
     /// The parent of a place to write, open, made where missing; what it made goes in `made`.
@@ -372,26 +539,55 @@ impl LocalFolder {
             self.unmake(&made);
             return Err(Failure::refused(Some(present(&req.place, actual))));
         }
-        // Past this point the write takes effect: it is no longer cancelled.
         let c_name = sys::c_name(name.as_bytes());
+        // A directory over a directory replaces what the rule counts and carries the rest.
+        let old_dir = found.as_ref().filter(|f| f.stat.kind == Kind::Dir);
+        let carry = match old_dir {
+            Some(_) if built.files.is_some() => {
+                let target = [Side {
+                    noise: &noise,
+                    base: req.place.clone(),
+                    hidden: self.hidden(),
+                }];
+                let matcher = Matcher::new(&target, &req.rule);
+                match self.plan_carry(lock.fd(), &c_name, &staged, &matcher, ctx) {
+                    Ok(paths) => Some(paths),
+                    Err(failure) => {
+                        drop(lock);
+                        self.unmake(&made);
+                        return Err(failure);
+                    }
+                }
+            }
+            _ => None,
+        };
+        // Past this point the write takes effect: it is no longer cancelled.
         // A file over a file is replaced in one rename; anything else involving a directory is
-        // swapped, which leaves the old one under the staged name for `staged` to delete.
-        let replaces_dir = found.as_ref().is_some_and(|f| f.stat.kind == Kind::Dir);
+        // swapped, which leaves the old one in `tmp/`, deleted once what it carries has left it.
         let placing = match req.expect {
             Expect::Empty => Placing::Exclusive,
-            Expect::Token(_) if built.files.is_none() && !replaces_dir => Placing::Over,
+            Expect::Token(_) if built.files.is_none() && old_dir.is_none() => Placing::Over,
             Expect::Token(_) => Placing::Swap,
         };
-        match placing {
-            Placing::Swap => swap_in(&staged, lock.fd(), &c_name)?,
-            placing => place(&staged, lock.fd(), &c_name, placing)?,
-        }
-        staged.placed = placing != Placing::Swap;
+        let aside = match (placing, carry, old_dir) {
+            (Placing::Swap, Some(paths), Some(old)) => {
+                self.swap_carrying(&staged, lock.fd(), &c_name, &req.place, old, paths)?
+            }
+            (Placing::Swap, _, _) => Some(swap_in(&staged, lock.fd(), &c_name)?),
+            (placing, _, _) => {
+                place(&staged, lock.fd(), &c_name, placing)?;
+                None
+            }
+        };
+        staged.placed = true;
         // Described under the lock, so the token answered is the one this write placed.
-        let located = self
-            .settled(parent, &name)?
-            .ok_or_else(|| Failure::new(Reason::Busy))?;
+        let located = self.settled(parent, &name);
         drop(lock);
+        if let Some(aside) = aside {
+            stop_at(|| "unnoted".into());
+            remove_tree(staged.dir.as_raw_fd(), &aside, &mut |_| {});
+        }
+        let located = located?.ok_or_else(|| Failure::new(Reason::Busy))?;
         let at = At {
             folder: self,
             place: &req.place,
@@ -720,20 +916,93 @@ impl LocalFolder {
     }
 }
 
-/// The note of a move onto a directory, removed once the move is done.
+/// The note of a move onto a directory or of a carry, removed once that is done unless kept.
 struct Intent {
     tmp: OwnedFd,
     name: String,
+    kept: bool,
 }
 
 impl Drop for Intent {
     fn drop(&mut self) {
+        if self.kept {
+            return;
+        }
         let _ = sys::unlink_at(
             self.tmp.as_raw_fd(),
             &sys::c_name(self.name.as_bytes()),
             false,
         );
     }
+}
+
+/// A carry as its note records it: the old and the new tree by device and inode, the name the
+/// new one was staged under in `tmp/` (the old one's after the exchange), and the paths carried.
+struct Carried {
+    old: (u64, u64),
+    new: (u64, u64),
+    staged: String,
+    paths: Vec<String>,
+}
+
+impl Carried {
+    fn to_json(&self) -> Value {
+        json!({
+            "old": [self.old.0, self.old.1],
+            "new": [self.new.0, self.new.1],
+            "staged": self.staged,
+            "paths": self.paths,
+        })
+    }
+
+    fn of(note: &Value) -> Option<Carried> {
+        let carry = note.get("carry")?;
+        let id = |v: &Value| Some((v[0].as_u64()?, v[1].as_u64()?));
+        Some(Carried {
+            old: id(&carry["old"])?,
+            new: id(&carry["new"])?,
+            staged: carry["staged"].as_str()?.to_owned(),
+            paths: carry["paths"]
+                .as_array()?
+                .iter()
+                .map(|p| p.as_str().map(str::to_owned))
+                .collect::<Option<_>>()?,
+        })
+    }
+
+    /// Where the old tree is moved aside on a file system without an atomic exchange.
+    fn aside(&self) -> String {
+        format!("{}.old", self.staged)
+    }
+
+    /// The names in `tmp/` the old tree can be under.
+    fn leftovers(&self) -> Vec<String> {
+        vec![self.staged.clone(), self.aside()]
+    }
+
+    /// The old tree in `tmp`, open; `None` when it is under neither name.
+    fn old_tree(&self, tmp: RawFd) -> Option<OwnedFd> {
+        self.leftovers()
+            .into_iter()
+            .find_map(|name| sys::open_dir_at(tmp, &sys::c_name(name.as_bytes())).ok())
+    }
+}
+
+/// Moves each of `paths` from the tree open at `from` to the same path in the tree open at `to`,
+/// never over anything; one already gone from `from` was carried before. Whether every one is in
+/// `to` now.
+fn carry_over(from: RawFd, to: RawFd, paths: &[String]) -> bool {
+    let mut whole = true;
+    for (n, path) in paths.iter().enumerate() {
+        let c_path = sys::c_name(path.as_bytes());
+        match sys::rename_at(from, &c_path, to, &c_path, Placing::Exclusive) {
+            Ok(()) => {}
+            Err(libc::ENOENT) if sys::stat_at(from, &c_path).is_err() => {}
+            Err(_) => whole = false,
+        }
+        stop_at(|| format!("carried-{}", n + 1));
+    }
+    whole
 }
 
 /// What a write built and fingerprinted.
@@ -762,10 +1031,11 @@ fn place(staged: &Staged, dir: RawFd, name: &CStr, placing: Placing) -> Result<(
     })
 }
 
-/// Exchanges the staged thing with what is at the place; the old one is left in `tmp/` under
-/// the staged name, where dropping `staged` deletes it.
-fn swap_in(staged: &Staged, dir: RawFd, name: &CStr) -> Result<(), Failure> {
+/// Exchanges the staged thing with what is at the place; answers the name the old one is left
+/// under in `tmp/`, for the caller to delete.
+fn swap_in(staged: &Staged, dir: RawFd, name: &CStr) -> Result<CString, Failure> {
     match place(staged, dir, name, Placing::Swap) {
+        Ok(()) => Ok(staged.c_name()),
         // A file system without an atomic exchange: move the old one aside first.
         Err(failure) if failure.detail() == Some("EINVAL") => {
             let aside = sys::c_name(format!("{}.old", staged.name).as_bytes());
@@ -777,11 +1047,10 @@ fn swap_in(staged: &Staged, dir: RawFd, name: &CStr) -> Result<(), Failure> {
                 Placing::Exclusive,
             )
             .map_err(unreadable)?;
-            let placed = place(staged, dir, name, Placing::Exclusive);
-            remove_tree(staged.dir.as_raw_fd(), &aside, &mut |_| {});
-            placed
+            place(staged, dir, name, Placing::Exclusive)?;
+            Ok(aside)
         }
-        other => other,
+        Err(failure) => Err(failure),
     }
 }
 
