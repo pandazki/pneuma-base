@@ -21,7 +21,8 @@ describe('PLUGINS.md, the blocks that install from the registry', () => {
   const bin = join(root, 'bin')
   const env = {
     PATH: `${bin}:${process.env.PATH ?? ''}`,
-    PNEUMA_BASE_LANG: process.env.PNEUMA_BASE_LANG ?? 'zh',
+    // A reader whose machine speaks English: the blocks run as written, so they set the language they show.
+    PNEUMA_BASE_LANG: 'en',
     HOME: join(root, 'home'),
     PNEUMA_BASE_HOME: join(root, 'home/.pneuma-base'),
     npm_config_cache: process.env.npm_config_cache ?? join(homedir(), '.npm'),

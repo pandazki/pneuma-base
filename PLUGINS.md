@@ -12,6 +12,7 @@
 
 <!-- test:slow -->
 ```sh
+export PNEUMA_BASE_LANG=zh                              # 命令行用中文答复，和下面的输出一致
 npm install ./pneuma-base-0.10.0.tgz                    # 把命令行安装到这个目录的 node_modules/
 export PATH="$PWD/node_modules/.bin:$PATH"              # 之后 pneuma-base 就是一条命令
 pneuma-base plugin new marks --packages .               # 生成插件项目 marks/
@@ -37,7 +38,7 @@ pneuma-base view ../lib                                 # 浏览器里打开管�
 已记录（marks）：已为 notes/plan.md 添加标记。
 ```
 
-第六行是「改一处」：给 agent 读的说明加一句。`npm test` 在临时的资料库上跑符合性检查，改坏了它用中文说哪条规则没守住。管理界面的导航里有「标记」一页：插件自己画的一块，和一张有刚才那条标记的表。
+第七行是「改一处」：给 agent 读的说明加一句。第一行让命令行说中文：资料库的说明用命令行的语言生成，`src/cognition.md` 是中文的那一份（日文、英文的在 `src/ja/`、`src/en/`）。`npm test` 在临时的资料库上跑符合性检查，改坏了它用中文说哪条规则没守住。管理界面的导航里有「标记」一页：插件自己画的一块，和一张有刚才那条标记的表。
 
 不改 `PATH` 也行：在安装了命令行的目录里写 `npx -- pneuma-base …` 或 `node_modules/.bin/pneuma-base …`。插件项目依赖命令行，所以在 `marks/` 里 `npx -- pneuma-base` 用的是项目自己那一份。`--` 让 `--library` 这样的开关交给 `pneuma-base`，不被 npm 读走。全机器都要用，就安装到全局：`npm install --global ./pneuma-base-<版本>.tgz`。
 
