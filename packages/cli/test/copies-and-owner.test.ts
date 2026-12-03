@@ -3,7 +3,7 @@
 // itself is plugin-mechanism.test.ts's). Owner operations show up in an agent's check. With the
 // ledger, an archived item stays out of the stale lists, its origin still readable.
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { agentFace, initLibrary, makeContext, openLibrary, type Library, type Session, OWNER_ACTOR, agentActor } from '@pneuma-base/kernel'
@@ -268,5 +268,16 @@ describe('archive with the ledger', () => {
     const data = (await agentFace.inspect({ target: 'loose.md' }, claude())).sections[0]?.data
     expect(data).toMatchObject({ origin: { kind: 'unknown' }, archived: true, path: '_archive/loose.md' })
     expect(existsSync(join(root, '_archive/loose.md'))).toBe(true)
+  })
+
+  it('records the move of an archive cut short after storage moved the item: archiving it again writes the record', async () => {
+    expect(await agentFace.put({ kind: 'place', from: stdin('cut short'), to: 'notes/cut.md', origin: { kind: 'imported', source: null, by: null } }, claude())).toMatchObject({ outcome: 'accepted' })
+    // What a kill between storage's move and the ledger's record leaves: the file archived, the record at the old path.
+    mkdirSync(join(root, '_archive/notes'), { recursive: true })
+    renameSync(join(root, 'notes/cut.md'), join(root, '_archive/notes/cut.md'))
+    expect(section(await check(true), '已缺失')).toMatchObject([{ path: 'notes/cut.md' }])
+    expect(await agentFace.archive({ kind: 'archive', path: 'notes/cut.md' }, claude())).toMatchObject({ outcome: 'accepted', moved: false })
+    expect(section(await check(true), '已缺失')).toBeUndefined()
+    expect((await agentFace.inspect({ target: 'notes/cut.md' }, claude())).sections[0]?.data).toMatchObject({ archived: true, path: '_archive/notes/cut.md' })
   })
 })
