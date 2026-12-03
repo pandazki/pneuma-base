@@ -96,6 +96,13 @@ describe('find matches content', () => {
     expect([...putErrors, text.stderr].filter((e) => e !== '')).toEqual([])
   })
 
+  it('gives a grant limited to an area no content of an item outside it: the hit names the item without the words around the match', async () => {
+    ok(await lib.owner(['grant', 'create', 'refunds', '--agent', 'claude-code', '--area', 'refunds']))
+    const hits = async (text: string) => (ok(await lib.sb.run(['@refunds', 'find', text, '--json'], { cwd: lib.outside })).json().hits as Hit[]).filter((h) => h.by === 'search')
+    expect(await hits('zebra')).toEqual([{ path: 'notes/zebra.md', title: 'zebra.md', by: 'search', group: null, detail: null }])
+    expect((await hits('退款'))[0]?.detail).toMatch(/^全文：.*退款/)
+  })
+
   it('finds a file inside a bundle as the bundle, naming the inner file, in the words a reader sees, past images that sort before it; a folder of files on record registered as one item as the one item, also after search rebuild', async () => {
     const [hit, ...rest] = (await lib.hits('冷制皂')).filter((h) => h.by === 'search')
     expect(rest).toEqual([])
