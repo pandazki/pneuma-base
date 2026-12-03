@@ -52,11 +52,13 @@ Pneuma Base 是一个人和自己的 agent 共用的资料库。导入的资料�
 packages/cli ──▶ packages/viewer ──▶ packages/kernel ◀── packages/plugin-ledger
       │                                   ▲  │       ◀── packages/plugin-version
       ├───────────────────────────────────┘  │       ◀── packages/plugin-sync
-      │                                      ▼       ◀── packages/plugin-search
+      │                                      │       ◀── packages/plugin-search
+      │                                      │       ◀── packages/plugin-link
+      │                                      ▼       ◀── packages/plugin-pneuma-skills
       │                               packages/sdk ◀──── packages/plugin-deploy
       │                                      ▲
       │                                      └────────── 仓库外的插件（只依赖 sdk）
-      └──────── 内置插件表：五个插件包 ──────────────────────────┘
+      └──────── 内置插件表：七个插件包 ──────────────────────────┘
 
 packages/kernel/src/storage.ts ──起──▶ 存储提供者的程序（core/ 的 pneuma-base-core 或安装的）
 ```
@@ -66,7 +68,7 @@ packages/kernel/src/storage.ts ──起──▶ 存储提供者的程序（cor
 | `core/` | 存储：cargo 工作区。`storage` 是抽象（`Storage` trait，不认识文件系统），`local` 是本机文件夹的实现，`cli` 是程序 `pneuma-base-core`，`contract` 是契约测试的程序 `pneuma-base-contract`，`bench` 是量存储指标的 `pneuma-base-bench` | 懂事实和行的意思；答复里写给人看的句子；跟着资料库里的链接走；报告或进入噪音 |
 | `packages/sdk` | 插件契约 `@pneuma-base/sdk`：全部类型、契约版本 `CONTRACT`（2）、`definePlugin`、`defineCommand`、生成用法和表单的 `usageOf`、`formOf`、分页的 `paging.ts`、图标名、版本号 `PNEUMA_BASE_VERSION`。另三个入口：`/kit` 是插件打进自己包里的库（记录库、配置文件助手、部署库），`/testkit` 是测试工具和符合性检查，`/frame` 是插件自己画的页的类型 | 导入内核、命令行、界面或任何插件；含内核的逻辑 |
 | `packages/kernel` | 领域（第 4、5 节）。存储唯一的门是 `src/storage.ts`。依赖 sdk 并原样再导出它 | 依赖 sdk 以外的包；认识任何插件的事实或目录；不经门读写资料库的文件夹或记录区 |
-| `packages/plugin-*` | 自带的五个插件（第 8 节）。部署插件只依赖 sdk，其余四个从内核导入（内核再导出 sdk） | 导入别的插件；读写别的插件的记录处；绕过上下文的 `tools` |
+| `packages/plugin-*` | 自带的七个插件（第 8 节）。部署插件只依赖 sdk，其余六个从内核导入（内核再导出 sdk） | 导入别的插件；读写别的插件的记录处；绕过上下文的 `tools` |
 | `packages/viewer` | 管理界面：`src/server/` 是只听本机的 HTTP 服务，也是给 agent 的 endpoint；`web/` 是网页，只渲染块（第 9 节） | 导入任何插件或命令行；网页导入内核的代码（只取类型） |
 | `packages/cli` | 命令 `pneuma-base`：动词的参数表 `src/verbs.ts`、内置插件表 `src/plugins.ts`、把一页印成字的 `src/page.ts`、MCP 服务 `src/mcp/`、插件项目的模板 `templates/` | 含领域逻辑 |
 
@@ -364,7 +366,7 @@ interface AgentFace {
 3. 内核的规矩（`3-kernel-rules.md`）：不要覆盖或删除已有的条目，不用了就归档；要所有者做管理的事时怎么用 `ask`，带一个例子。其中同名时的那句话按已启用插件的 `keeps` 三选一：没有插件有 `revise`，添加内容不同的同名条目被拒绝；有 `revise` 的都只留一部分，有插件留住时才换上；有一个留住全部，换下的旧内容由插件留着。
 4. 当前的配置：启用了哪些插件，各自的说明在哪。
 
-说明里许诺的能力不超出已启用插件提供的（K6）：未启用溯源插件，说明里就不许诺条目能回到它出现的场景。五个插件都启用时说明不到 160 行。说明里的每个命令示例照原样在 agent 的会话里跑得通，所以哪一段都不会和命令走样（K6 的测试）。
+说明里许诺的能力不超出已启用插件提供的（K6）：未启用溯源插件，说明里就不许诺条目能回到它出现的场景。溯源、版本管理、部署、同步、搜索五个插件都启用时说明不到 160 行。说明里的每个命令示例照原样在 agent 的会话里跑得通，所以哪一段都不会和命令走样（K6 的测试）。
 
 **技能**是一个指向说明的短文件（`packages/kernel/cognition/SKILL.md`），带着资料库的位置、授权的名字和这台机器上的命令，为每个 agent 产品各放一份。`skill install <授权名称> --dir <目录>` 写它，`agent connect` 也写它。技能是这台机器的文件，说明是资料库的，跟着资料库走，仍写 `pneuma-base`。
 
@@ -441,7 +443,7 @@ interface AgentFace {
 
 ### 资料库外的插件与缓存
 
-- **插件表** = 命令行自带的五个插件 + 本机的 `$PNEUMA_BASE_HOME/plugins/<名字>/`。加载在内核导出的 `loadPlugins(home, 自带的表)` 里，命令行每次调用、界面的服务每次请求都用它建表。自带插件的名字不会被本机的插件占用。
+- **插件表** = 命令行自带的七个插件 + 本机的 `$PNEUMA_BASE_HOME/plugins/<名字>/`。加载在内核导出的 `loadPlugins(home, 自带的表)` 里，命令行每次调用、界面的服务每次请求都用它建表。自带插件的名字不会被本机的插件占用。
 - **安装和启用是两件事。** `plugin install <插件目录>` 和 `plugin uninstall <插件名称>` 是这台机器上有没有；`plugin enable <插件名称>` 和 `plugin disable <插件名称>` 是一个资料库里启用和停用，资料库的配置里只写名字。安装、卸载都先写临时名再改名，没有安装了一半的插件被载入。没有 `package.json` 的目录，`plugin install` 写一个 `{ "type": "module" }`。装载器不替插件设置 `ui`：插件自己写，比如 `new URL('./ui/', import.meta.url)`。
 - **改了就重新载入。** 装载器按目录里每个文件的名字、大小、修改时间算一个戳，`index.js` 带着戳导入，一个模块钩子（Node 的 `registerHooks`）让它从目录里导入的每个模块带上同一个戳。目录里任何文件一变，下一次 `loadPlugins` 就载入整套新的；一直开着的界面服务在下一次请求就用新代码。
 - **装载时核对**不调钩子就能核对的一切（`plugin-table.ts` 的 `whatIsWrong`，清单在 [`PLUGINS.md`](PLUGINS.md) 第 8 节）；钩子和命令的 `run` 答什么、抛不抛错，插件往哪里写，留到调用时（K8）。自带插件过同一道检查：过不了是这个 pneuma-base 自己的错，`loadPlugins` 抛错。
@@ -873,7 +875,7 @@ interface AgentFace {
 - `say snapshot <链接> <本机文件>`：复制到 `snapshots/<文件名>`。
 - `link check [<文件夹>]`（所有者和 agent 都能用）：有名字的全量动作。从登记里一页一页找出文件夹下（缺省整个资料库）没归档的链接，先说几个，一次看 8 个目标，每批报进度，停下时做完手上那批；答复列出有变化的（此前的摘要可能已过期）、看不到的和没能更新的。没有插件记着登记时以 `no-register` 拒绝。
 
-**谁来看。** 别的插件可以在 `looks` 里提供看法（`PLUGINS.md`「给链接提供查看方式」）。添加链接时按配置次序问已启用插件的 `looks`，第一个 `accepts` 的记进 `kind`（`<插件名>.<name>`），以后都由它看；都不接受时是网页或本机文件夹；`--look` 指定一个，`web` 和 `folder` 也能指定。看法所属的插件停用后，再看答「所属的插件未启用」，记录不变。它的 `facts` 在页上和答复里照原样列出。资料库说明里，链接一节后面列出此刻可用的看法（`onDescribe`）。
+**谁来看。** 别的插件可以在 `looks` 里提供看法（`PLUGINS.md` 第 3.3 节「给链接提供查看方式」一段）。添加链接时按配置次序问已启用插件的 `looks`，第一个 `accepts` 的记进 `kind`（`<插件名>.<name>`），以后都由它看；都不接受时是网页或本机文件夹；`--look` 指定一个，`web` 和 `folder` 也能指定。看法所属的插件停用后，再看答「所属的插件未启用」，记录不变。它的 `facts` 在页上和答复里照原样列出。资料库说明里，链接一节后面列出此刻可用的看法（`onDescribe`）。
 
 **怎么改。** 每次改动都把链接的文件经存储读到系统临时目录（每个文件按 sha256 核对），在那里改，再经 `ctx.tools.put` 把整个目录放回原路径，来源是导入，原始来源是目标。所以溯源照常记一次修改，带上说明（「写入摘要」「添加快照 …」「目标已变化」），被替换的内容留作历史副本。
 
@@ -1075,7 +1077,7 @@ Mac 应用放在桌面上的面板取的那一页（`desk.ts`）。面板原处�
 
 #### 块
 
-块的种类有二十一个：`section`、`table`、`fields`、`list`、`timeline`、`text`、`preview`、`actions`、`empty`、`embed`、`custom`、`component`、`feed`、`stats`、`view-tabs`、`tree`、`asks`、`steps`、`drop`、`profile`、`chart`。主项目不画任何插件自己的东西：幻灯片、网站、画廊这类预览由插件的组件画（`component`，下面「插件自己的组件」），0.10.0 的 `web-preview` 和 `media-gallery` 两种块已经去掉。每种的字段，和 `Cell`、`Action`、`Call`、`Paging` 这些类型，完整的参考在 `PLUGINS.md` 第 4 节，插件自己画的页也在那里。这里只写内核和网页做什么。块的字段只加不改，新加的都是可选的，写好的插件不用跟着改。动作的 `confirm` 由网页弹框问，人点了确认就是内核要的当面确认；所有者命令的 `Call` 带的 `stdin`（比如密钥）不进事件。
+块的种类有二十一个：`section`、`table`、`fields`、`list`、`timeline`、`text`、`preview`、`actions`、`empty`、`embed`、`custom`、`component`、`feed`、`stats`、`view-tabs`、`tree`、`asks`、`steps`、`drop`、`profile`、`chart`。主项目不画任何插件自己的东西：幻灯片、网站、画廊这类预览由插件的组件画（`component`，下面「插件自己的组件」），0.10.0 的 `web-preview` 和 `media-gallery` 两种块已经去掉。每种的字段，和 `Cell`、`Action`、`Call`、`Paging` 这些类型，完整的参考在 `PLUGINS.md` 第 4 节，插件自己画的页也在那里。这里只写内核和网页做什么。块的字段只加不改，新加的都是可选的，写好的插件不用跟着改；去掉的两种块是例外，还答这两种块的插件，视图在那里显示一段出错的文字，怎样改写见 `CHANGELOG.md` 的 0.11.0「插件自己的组件」。动作的 `confirm` 由网页弹框问，人点了确认就是内核要的当面确认；所有者命令的 `Call` 带的 `stdin`（比如密钥）不进事件。
 
 #### 内核核对块
 
@@ -1287,7 +1289,7 @@ Mac 应用放在桌面上的面板取的那一页（`desk.ts`）。面板原处�
 壳是 Mac 应用（`app/`，Swift，不用 Xcode 工程）：窗口、菜单栏的面板、桌面面板、拖放、监看、这台机器的设置。怎么构建、里面有什么、第一次打开、设置、监看的规矩、`verify.sh` 核什么、怎么发给别人，在 [`app/README.md`](app/README.md)。这里写壳的边界：它能做什么、不能做什么，和为什么。
 
 - **不持有资料库的状态。** 对资料库做的一切都经命令行：拖放和选进来的文件是所有者导入的 `put`，初始化资料库是 `init`。它只记着这台机器认识哪些资料库、当前是哪个、监看上次听到的游标和它自己的设置（`$PNEUMA_BASE_HOME/app/`）。外观也是这台机器的设置。
-- **只跑自带的。** 应用里有一个 Node 和命令行的包（包里有管理界面、五个自带插件、本机文件夹的存储提供者和契约测试的程序），只跑这几样。每次启动，应用让本机的命令 `$PNEUMA_BASE_HOME/bin/pneuma-base` 指向自带的 Node 和命令行（第 5 节「连接一个 agent」）。
+- **只跑自带的。** 应用里有一个 Node 和命令行的包（包里有管理界面、七个自带插件、本机文件夹的存储提供者和契约测试的程序），只跑这几样。每次启动，应用让本机的命令 `$PNEUMA_BASE_HOME/bin/pneuma-base` 指向自带的 Node 和命令行（第 5 节「连接一个 agent」）。
 - **窗口和菜单栏的面板是同一个服务的页。** 服务是应用起的子进程 `pneuma-base view <库> --no-open`，死了重起，应用退出时停。窗口带 `shell=mac`，菜单栏的面板带 `shell=mac&panel=tray`；网页画自己的底和边栏。网页和壳之间的每一条消息在第 9 节「壳里的网页」。桌面面板不是网页：壳用 SwiftUI 和系统的液态玻璃画它，内容是同一个服务答的 `desk` 页（第 9 节「桌面面板」），所以它也不认识任何插件的视图。
 - **看资料库只经存储的只读操作。** 监看就是存储的订阅：应用起当前资料库的提供者的常驻模式（`serve --root <库>`），从上次的游标 `subscribe`，按听到的做，自己不另开事件流。这是第 2 节允许的那一处跨层：订阅只读，不改任何东西。别的时候也只经存储的只读操作，不直接读文件夹：拖放时为添加的文件找一个空着的名字问 `glance`，自动登记时的下载来源是 `glance` 的 `macos` 面里的 `where_from`，一个文件夹是不是资料库看 `declaration.read` 有没有声明，和内核的判断一样。拖进来的文件在资料库外，进资料库前读它自己的下载来源属性，那不是看资料库。
 - **「直接拷入的文件记为我导入」**（缺省开）让监看替所有者登记：资料库安静 3 秒后读溯源插件的状态页，新出现的文件以所有者导入、检测到的来源登记（`put --imported --by owner --observed`），被直接改过的记成检测到的改动（`say revised --observed`），小而普通的新目录登记成一个条目，其余仍是溯源插件的问题。「这个文件有没有人登记」只问溯源插件，监看自己不另做判断；一次添加正在写时，存储占着它的位置，所以监看不会抢先登记。规则全文在 [`app/README.md`「监看」](app/README.md#监看)。
