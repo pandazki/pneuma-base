@@ -105,8 +105,6 @@ protocol Opener {
   func open(_ files: [URL], with app: URL)
   func reveal(_ files: [URL])
   func open(url: URL)
-  /// A `.command` file, which runs in the application that handles them, the default terminal.
-  func run(_ commandFile: URL)
   func copy(_ text: String)
 }
 
@@ -126,7 +124,6 @@ struct SystemOpener: Opener {
     NSWorkspace.shared.activateFileViewerSelecting(files)
   }
   func open(url: URL) { NSWorkspace.shared.open(url) }
-  func run(_ commandFile: URL) { NSWorkspace.shared.open(commandFile) }
 
   func copy(_ text: String) {
     NSPasteboard.general.clearContents()
@@ -144,17 +141,12 @@ struct RecordingOpener: Opener {
   func reveal(_ files: [URL]) { Log.line("opener: reveal \(Self.paths(files))") }
   func open(url: URL) { Log.line("opener: url \(url.absoluteString)") }
 
-  func run(_ commandFile: URL) {
-    let text = (try? String(contentsOf: commandFile, encoding: .utf8)) ?? ""
-    Log.line("opener: run \(commandFile.path)\n\(text.trimmingCharacters(in: .newlines))")
-  }
-
   func copy(_ text: String) { Log.line("opener: copy \(text)") }
 }
 
 /// What the window's page asks of the shell about files of the library: the system's Quick Look,
-/// opening, revealing, copying paths, the context menu, thumbnails, dragging out, and opening a
-/// conversation again. Library paths become files of this machine through storage only (`resolve`).
+/// opening, revealing, copying paths, the context menu, thumbnails and dragging out. Library paths
+/// become files of this machine through storage only (`resolve`).
 @MainActor
 final class FileActions {
   let quickLook = QuickLook()

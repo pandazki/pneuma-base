@@ -212,10 +212,11 @@ final class DeskPanel: NSObject, NSWindowDelegate {
   func hoverForTest(_ files: [URL]?) { model.hover(files) }
 
   /// What the panel shows, in words, for verify.sh: its size, the library, each tile and each line, what
-  /// is open in it (a plugin's view with what it says of itself, its accessibility value), and how many things wait.
+  /// is open in it (a plugin's view with what it says of itself, its accessibility value, once it is in
+  /// the panel and hears its keys), and how many things wait.
   func textForTest(to file: URL) {
     var said = ""
-    if case .native(let view) = model.content, let value = view.accessibilityValue() as? String { said = " · \(value)" }
+    if case .native(let view) = model.content, view.window != nil, let value = view.accessibilityValue() as? String { said = " · \(value)" }
     let opened = model.opened.map { ["opened: \($0.path) · \(model.content?.word ?? "loading")\(said)"] } ?? []
       + (model.incoming.map { ["incoming: \($0.phase) \($0.added)/\($0.items.count)" + ($0.problem.map { " · \($0)" } ?? "")] } ?? [])
       + (model.clip.map { ["clip: \($0.content.word) · \($0.content.said)"] } ?? [])
@@ -512,6 +513,8 @@ final class DeskModel: ObservableObject {
   private func isMe(_ id: String?) -> Bool { id == nil || ownerId == nil || id == ownerId }
   private var loading = false
   private var again = false
+  private var looking = false
+  private var lookAgain = false
   /// Where the pointer holds the panel while it is moved, from its bottom-left corner.
   private var held: NSPoint?
   /// Counts the tiles opened: a read that finishes after another tile was opened is dropped.
@@ -580,7 +583,26 @@ final class DeskModel: ObservableObject {
     linesEmpty = feed?["empty"] as? String ?? ""
     tiles = (table?["rows"] as? [[String: Any]] ?? []).compactMap(tile)
     lines = (feed?["groups"] as? [[String: Any]] ?? []).flatMap(Self.rows).compactMap(line)
-    await look()
+    let shown = Set(tiles.map(key))
+    images = images.filter { shown.contains($0.key) }
+    icons = icons.filter { shown.contains($0.key) }
+    insides = insides.filter { shown.contains($0.key) }
+    pictures()
+  }
+
+  /// The tiles show without waiting for their pictures, which come as they are made: one look at a
+  /// time, and once more after it when a load asked meanwhile.
+  private func pictures() {
+    if looking { lookAgain = true; return }
+    looking = true
+    Task {
+      await look()
+      looking = false
+      if lookAgain {
+        lookAgain = false
+        pictures()
+      }
+    }
   }
 
   /// The tiles' thumbnails: a site's from its index.html when it has one,
@@ -1225,7 +1247,7 @@ struct DeskView: View {
               IncomingView(incoming: incoming, target: model.dropTarget?() ?? "inbox/")
                 .glassEffectID("well", in: glass)
             } else if let opened = model.opened {
-              OpenedView(model: model, tile: opened)
+              OpenedView(model: model, tile: opened, place: place)
                 .glassEffectID(opened.id, in: glass)
             } else {
               tilesPart(size)
@@ -1606,7 +1628,7 @@ private struct GlintLight<S: Shape>: View {
         let frame = geo.frame(in: .named(Glint.space))
         Canvas { g, size in
           guard let start else { return }
-          let p = min(1, context.date.timeIntervalSince(start) / Glint.duration)
+          let p = min(1, max(0, context.date.timeIntervalSince(start) / Glint.duration))
           let eased = 0.5 - 0.5 * cos(Double.pi * p)
           let along = Glint.along
           // How far the panel reaches along the slant, and the band's half width on it.
@@ -1695,6 +1717,7 @@ struct HeaderButton: View {
 private struct OpenedView: View {
   @ObservedObject var model: DeskModel
   let tile: DeskTile
+  let place: DeskPlace
 
   var body: some View {
     ZStack {
@@ -1712,7 +1735,9 @@ private struct OpenedView: View {
     case nil:
       // Until it is read: its thumbnail, else its kind; never a spinner.
       if let image = model.images[model.key(tile)] { picture(image).opacity(0.6) } else { Image(systemName: kindSymbol(tile)).font(.system(size: 34, weight: .light)).foregroundStyle(.tertiary) }
-    case .native(let view): BundleView(view: view).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    case .native(let view):
+      // The plugin made one view, which one window holds: the panel that is shown, on the desktop or under the icon.
+      if place == (model.onDesk ? .desktop : .tray) { BundleView(view: view).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous)) }
     case .web(let url): PluginPage(url: url, poster: model.images[model.key(tile)], leave: model.follow)
     case .image(let image): picture(image)
     case .pdf(let document): PDFPages(document: document).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -2015,6 +2040,8 @@ private struct MarkdownView: View {
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
+    // As in the main window: a web address or a mail address opens; a file, a share or an app's address does not.
+    .environment(\.openURL, OpenURLAction { url in ["http", "https", "mailto"].contains(url.scheme?.lowercased() ?? "") ? .systemAction : .discarded })
   }
 }
 
