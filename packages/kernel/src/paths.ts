@@ -1,4 +1,4 @@
-import { realpathSync } from 'node:fs'
+import { realpathSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute, join, normalize, posix, relative, sep } from 'node:path'
 import type { LibraryPath, Region } from '@pneuma-base/sdk'
@@ -69,18 +69,57 @@ export function shortDir(dir: string, max = 48, home = homedir()): string {
 }
 
 /**
- * `path` with the part up to the library root resolved, when an ancestor of it is the root by its
- * real path, and the rest as written; else the real path of `path`, for one that reaches the
- * library only through a link outside it.
+ * `path` with the part up to the library root resolved, when an ancestor of it is the root, and the
+ * rest as written; else the same for the real path of `path`, for one that reaches the library only
+ * through a link outside it; else that real path.
  */
 function belowRoot(root: string, path: string): string {
   if (path === root || path.startsWith(`${root}${sep}`)) return path
-  const rest: string[] = []
-  for (let dir = path; dirname(dir) !== dir; dir = dirname(dir)) {
-    if (canonical(dir) === root) return join(root, ...rest)
-    rest.unshift(basename(dir))
+  const under = (spelled: string): string | null => {
+    const rest: string[] = []
+    for (let dir = spelled; dirname(dir) !== dir; dir = dirname(dir)) {
+      if (canonical(dir) === root || samePlace(dir, root)) return join(root, ...rest)
+      rest.unshift(basename(dir))
+    }
+    return null
   }
-  return canonical(path)
+  return under(path) ?? under(canonical(path)) ?? canonical(path)
+}
+
+/**
+ * The file or folder at `path` as the disk knows it, following links; null when there is none. Two
+ * spellings of one place have one: through a link, in another letter case, or by the data volume's
+ * own path (`/System/Volumes/Data/…`), which is no link and which no real path resolves.
+ */
+function identityOf(path: string): string | null {
+  try {
+    const s = statSync(path, { throwIfNoEntry: false })
+    return s === undefined ? null : `${s.dev}:${s.ino}`
+  } catch {
+    return null
+  }
+}
+
+/** Whether `a` and `b` are one file or folder on disk, however each is spelled. */
+export function samePlace(a: string, b: string): boolean {
+  const id = identityOf(a)
+  return id !== null && id === identityOf(b)
+}
+
+/**
+ * Whether `inner` is the folder `outer` or lies in it, by what each is on disk, however either is
+ * spelled; by real path when `outer` is not there yet.
+ */
+export function liesWithin(inner: string, outer: string): boolean {
+  const id = identityOf(outer)
+  if (id === null) {
+    const [a, b] = [canonical(inner), canonical(outer)]
+    return a === b || a.startsWith(`${b}${sep}`)
+  }
+  for (let dir = canonical(inner); ; dir = dirname(dir)) {
+    if (identityOf(dir) === id) return true
+    if (dirname(dir) === dir) return false
+  }
 }
 
 /** The real path of `path`, resolving symbolic links in the part of it that exists. */
