@@ -3,7 +3,7 @@ import type { Catalog } from '@pneuma-base/sdk'
 
 export default {
   // cloudflare.ts
-  "Cloudflare 上 PneumaSpace 的配置须包含 origin、account、prefix，可包含 host、credentials、tenant": "The configuration of PneumaSpace on Cloudflare must contain origin, account and prefix, and may contain host, credentials and tenant",
+  "Cloudflare 上 PneumaSpace 的配置须包含 origin、account、prefix，可包含 host、credentials、tenant": "The settings of PneumaSpace on Cloudflare must contain origin, account and prefix, and may contain host, credentials and tenant",
   "文件不存在": "file not found",
   "无读取权限": "no read permission",
   "该路径是目录": "the path is a folder",
@@ -80,7 +80,7 @@ export default {
   "站点有 {0} 个文件，Cloudflare 上的 PneumaSpace 每个应用最多 {1} 个": "The site has {0} {0|file|files}; PneumaSpace on Cloudflare allows at most {1} per app",
   "站点打包后 {0} MiB，Cloudflare 上的 PneumaSpace 每个包最多 4 MiB（文件以 base64 编码写入包中，体积增大约三分之一）": "The site is {0} MiB when packaged; PneumaSpace on Cloudflare allows at most 4 MiB per package (files go into the package as base64, which adds about a third to their size)",
   // self-hosted.ts
-  "自托管 PneumaSpace 的配置须包含 admin、prefix，可包含 public": "The configuration of self-hosted PneumaSpace must contain admin and prefix, and may contain public",
+  "自托管 PneumaSpace 的配置须包含 admin、prefix，可包含 public": "The settings of self-hosted PneumaSpace must contain admin and prefix, and may contain public",
   "24 小时请求": "Requests (24 h)",
   "自托管": "Self-hosted",
   "站点公开地址": "Public site address",

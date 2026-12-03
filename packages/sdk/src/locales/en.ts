@@ -87,7 +87,7 @@ export default {
   "页面不存在": "No such page",
   // kit/deploy/reconcile.ts
   "未设置密钥 {0}：用 {1} 设置，值从标准输入读取": "Secret {0} is not set: set it with {1}, which reads the value from standard input",
-  "无法解析部署目标的配置：.pneuma-base/{0}/config.json": "Cannot parse the deploy target's configuration: .pneuma-base/{0}/config.json",
+  "无法解析部署目标的配置：.pneuma-base/{0}/config.json": "Cannot parse the deploy target's settings: .pneuma-base/{0}/config.json",
   "站点名称 {0} 已被 {1} 占用": "Site name {0} is already taken by {1}",
   // kit/deploy/views.ts
   "取消发布": "Unpublish",
