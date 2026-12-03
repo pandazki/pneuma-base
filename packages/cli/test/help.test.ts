@@ -2,6 +2,7 @@
 // library, and with one, those of the plugins enabled in it. Which commands are gated, and how, is
 // packages/kernel/test/owner.test.ts's.
 import { join } from 'node:path'
+import { PNEUMA_BASE_VERSION } from '@pneuma-base/kernel'
 import { describe, expect, it } from 'vitest'
 import { sandbox, tempDir } from './helpers.js'
 
@@ -26,5 +27,12 @@ describe('--help', () => {
     const withDeploy = sb.run(['--library', lib, '--help']).stdout
     expect(withDeploy).toContain('  deploy publish <库内路径>\n')
     expect(withDeploy).toContain('  deploy sync\n')
+  })
+
+  it('--version prints the version and exits 0; the usage names it', () => {
+    const r = sb.run(['--version'])
+    expect(r.code, r.stderr).toBe(0)
+    expect(r.stdout.trim()).toBe(PNEUMA_BASE_VERSION)
+    expect(sb.run(['--help']).stdout).toContain('--version')
   })
 })

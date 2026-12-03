@@ -67,7 +67,7 @@ Agent 自行连接：guide [<产品>] [--library <资料库目录>] [--url]（�
 所有者：view [<目录>] [--port <端口>] [--no-open]（在浏览器中打开管理界面；pneuma-base <目录> 与之等同）
       init <地址> [--bare] [--provider <存储提供者>]（地址为文件夹，或其他存储提供者支持的地址写法）
 插件作者：plugin new <目录> [--kind blank|deploy] [--name <插件名称>] [--packages <包文件目录>]（生成插件项目）
-加 --json 输出结果对象。`
+加 --json 输出结果对象；--version 输出版本号。`
 
 /** `plugin new --help`: the scaffold's own usage. */
 const PLUGIN_NEW_USAGE = tr`用法：pneuma-base plugin new <目录> [--kind blank|deploy] [--name <插件名称>] [--packages <包文件目录>]
@@ -418,6 +418,10 @@ function impliedView(line: Line, cwd: string): Line {
 
 /** `builtins` is the command line's own plugin table; the owner's plugins in `$PNEUMA_BASE_HOME/plugins/` join it. */
 export async function main(argv: readonly string[], builtins: PluginTable, io: Io): Promise<number> {
+  if (argv.length === 1 && argv[0] === '--version') {
+    io.out(PNEUMA_BASE_VERSION)
+    return 0
+  }
   try {
     const home = io.env.PNEUMA_BASE_HOME ?? join(homedir(), '.pneuma-base')
     useMachine({ home, env: io.env, program: io.program })

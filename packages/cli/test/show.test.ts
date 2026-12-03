@@ -2,6 +2,7 @@
 // with --json as the ViewResult the page gets. Which pages an agent is refused, and that showing one
 // sends no event, are packages/kernel/test/viewer.test.ts's; that every page prints, pages.test.ts's.
 import { join } from 'node:path'
+import { quote } from '@pneuma-base/kernel'
 import { startServer } from '@pneuma-base/viewer'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { builtinPlugins } from '../dist/plugins.js'
@@ -62,11 +63,12 @@ describe('the words of each kind of block', () => {
     expect(folder.code, folder.stderr).toBe(0)
     const lines = folder.stdout.trimEnd().split('\n')
     expect(lines.slice(0, 3)).toEqual(['# 文件', 'notes', '.. → show files'])
-    expect(lines.slice(-3)).toEqual(['其中每个条目：', '  $ archive <库内路径>  # 归档', '  $ put <库内路径> --to <新路径>  # 移动'])
+    expect(lines.slice(-3)).toEqual(['其中每个条目：', '  $ pneuma-base @claude archive <库内路径>  # 归档', '  $ pneuma-base @claude put <库内路径> --to <新路径>  # 移动'])
 
     const home = tempDir('pb-show-')
     const lib2 = join(home, 'lib')
     const run = (args: string[]) => sb.runWithTestPlugins(args, { cwd: home })
+    const cmd = (command: string) => `pneuma-base ${command} --library ${quote(lib2)}`
     expect(run(['init', lib2, '--bare']).code).toBe(0)
     expect(run(['plugin', 'enable', 'pager', '--library', lib2]).code).toBe(0)
     const blocks = run(['show', 'pager.blocks', '--library', lib2])
@@ -78,7 +80,7 @@ describe('the words of each kind of block', () => {
       '',
       '## 一节（2）',
       '节下的说明',
-      '$ pager ping  # 打个招呼',
+      `$ ${cmd('pager ping')}  # 打个招呼`,
       '名字        状态  何时               打开',
       '表的第一行  [好]  2026-11-25 11:11Z  → show item --path pager.md',
       '字段：字段的值',
@@ -88,11 +90,11 @@ describe('the words of each kind of block', () => {
       '- 一个开关',
       '  开着的设置',
       '  （拨它就打个招呼。）',
-      '  已启用  $ pager ping  # 关上',
+      `  已启用  $ ${cmd('pager ping')}  # 关上`,
       '- 2026-11-25 01:00Z  时间线的一条  [标签]',
       '  一条的说明',
       '预览：pager.md',
-      '$ pager ping  # 再打个招呼',
+      `$ ${cmd('pager ping')}  # 再打个招呼`,
       '空状态的标题',
       '空状态的提示',
       '错误：插件 pager 的一个区块无法显示：blocks[7] 是未知的区块类型：sparkle',
@@ -102,9 +104,9 @@ describe('the words of each kind of block', () => {
     expect(fresh.code, fresh.stderr).toBe(0)
     expect(fresh.stdout).toContain('嵌入页面「站点预览」：http://127.0.0.1:9/')
     expect(fresh.stdout).toMatch(/^长地址 +http:\/\/127\.0\.0\.1:18080\/apps\/a-rather-long-application-name-for-the-demo-site\/index\.html$/m)
-    expect(fresh.stdout).toContain('  $ pager restore --release 1  # 放回这一版；需确认：把线上换回第 1 版？')
-    expect(fresh.stdout).toContain('$ pager prefix [<前缀>]  # 设前缀')
-    expect(fresh.stdout).toContain('计数：{"count":0,"note":"插件自己画的一页"}\n$ pager bump  # 加一；需确认：把计数加一？')
+    expect(fresh.stdout).toContain(`  $ ${cmd('pager restore --release 1')}  # 放回这一版；需确认：把线上换回第 1 版？`)
+    expect(fresh.stdout).toContain(`$ ${cmd('pager prefix [<前缀>]')}  # 设前缀`)
+    expect(fresh.stdout).toContain(`计数：{"count":0,"note":"插件自己画的一页"}\n$ ${cmd('pager bump')}  # 加一；需确认：把计数加一？`)
     const marks = run(['show', 'pager.marks', '--library', lib2])
     expect(marks.code, marks.stderr).toBe(0)
     expect(marks.stdout).toContain('\n- shop  https://space.example.com/apps/pb-shop-with-a-rather-long-application-name/\n  sites\n')
@@ -129,12 +131,12 @@ describe('the words of each kind of block', () => {
       '        old（1）  → show asker.story --dir notes/old',
       '今天（2）  → show ledger.scene --scene s1',
       `  - ${at('2026-11-25T11:11:00.000Z')}  claude-code  归档 notes/old.md  [Agent 执行]  整理笔记 · 凭授权 claude  → show item --path _archive/old.md`,
-      '      $ unarchive _archive/old.md  # 取回',
+      `      $ ${cmd('unarchive _archive/old.md')}  # 取回`,
       `  - ${at('2026-11-25T11:12:00.000Z')}  主人  主人面的操作 plugin enable  [所有者执行]  [已定]`,
       '空的一串。',
       '- 要上线吗？（claude-code）  关于 site → show item --path site',
-      '    $ asker yes  # 上线（仅所有者）（推荐）',
-      '    $ asker no  # 不上线（仅所有者）',
+      `    $ ${cmd('asker yes')}  # 上线（仅所有者）（推荐）`,
+      `    $ ${cmd('asker no')}  # 不上线（仅所有者）`,
       '没有要你决定的事。',
       '这 3 天放进 9 样东西：带进来 5 样，做出来 4 样。',
       '            带进来的（样）  做出来的（样）',

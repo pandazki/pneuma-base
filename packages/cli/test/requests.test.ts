@@ -5,6 +5,7 @@
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { quote } from '@pneuma-base/kernel'
 import { fileURLToPath } from 'node:url'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { feedRowsIn, sandbox, tempDir, type Run, type Sandbox } from './helpers.js'
@@ -91,7 +92,8 @@ describe('asking, and the owner deciding', () => {
     expect(list).toContain(`$ request approve ${approved}`)
     expect(list).toContain(`$ request decline ${approved} [<原因>]`)
     const home = ok(owner(['show', 'home'])).stdout
-    for (const line of list.split('\n').slice(1).filter((l) => l.trim() !== '')) expect(home, line).toContain(line)
+    // The page prints each command whole, as a person pastes it.
+    for (const line of list.split('\n').slice(1).filter((l) => l.trim() !== '')) expect(home, line).toContain(line.replace(/\$ (.+?) {2}#/, (_, command: string) => `$ pneuma-base ${command} --library ${quote(lib)}  #`))
     const ask = (ok(owner(['show', 'home', '--json'])).json().blocks as any[]).flatMap((b) => b.blocks ?? []).find((b: any) => b.kind === 'asks').asks[0]
     expect(ask).toMatchObject({ by: { kind: 'agent', name: 'claude', grant: 'claude' }, text: WHY, why: WHY, command: 'plugin enable version', suggested: 0 })
     // What approving runs is said by the plugin's title, though it is not enabled yet.

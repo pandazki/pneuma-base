@@ -342,7 +342,10 @@ export const VERBS: readonly Verb[] = [
       if (r.outcome === 'no-such-view') throw new UsageError(tr`此资料库没有该页面：${view}。pneuma-base show 列出此资料库的页面。`)
       if (r.outcome === 'refused') return answer(r, [tr`拒绝（${r.reason}）：${r.text}`])
       const decl = viewerFace.views(library).views.find((v) => v.id === view)
-      return answer(r, pageText(r, ownerFace.commands(library.plugins), { view, params: { ...params } }, decl))
+      // The grant by its name, which the caller writes after @, so each command printed is one the caller can paste.
+      const { actor } = ctx
+      const grant = viaGrant && actor.kind === 'agent' ? (library.config.grants.find((g) => g.id === actor.grant)?.name ?? null) : null
+      return answer(r, pageText(r, { commands: ownerFace.commands(library.plugins), grant, root: library.root }, { view, params: { ...params } }, decl))
     },
   }),
 ]

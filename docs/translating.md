@@ -60,11 +60,13 @@
 | 待处理 | pending | 対応待ち |
 | 最近动态 | recent activity | 最近のアクティビティ |
 | 快速开始 | Quick start | クイックスタート |
-| 说明（`PNEUMA-BASE.md`） | description | 説明 |
+| 说明（`PNEUMA-BASE.md`；作字段时同） | description | 説明 |
 | 技能 | skill | スキル |
 | 插件 / 启用 / 停用 | plugin / enable / disable | プラグイン / 有効にする / 無効にする |
 | 已启用 / 已停用 | enabled / disabled | 有効 / 無効 |
+| 开启 / 关闭（开关的取值） | on / off | 有効 / 無効 |
 | 认知段 | cognition section | 認知セクション |
+| 打开规则插件 / 打开规则 | launch adapter / launch rule | 起動アダプター / 起動ルール |
 | 部署 | Deploy（动作 deploy） | デプロイ |
 | 部署目标 | deploy target | デプロイ先 |
 | 发布 / 取消发布 | publish / unpublish | 公開 / 公開停止 |
@@ -78,8 +80,13 @@
 | 首页 | Home | ホーム |
 | 文件 | Files | ファイル |
 | 设置 | Settings | 設定 |
+| 配置 | settings | 設定 |
+| 默认 | default | デフォルト |
+| 查看方式 | view | ビュー |
 | 存储 / 存储提供者 | storage / storage provider | ストレージ / ストレージプロバイダー |
 | 本机文件夹 | local folder | ローカルフォルダ |
+| 目录 / 文件夹 | folder | フォルダ |
+| 工作目录 | working directory | 作業ディレクトリ |
 | 本机 | this machine | このマシン |
 | 密钥 | secret | シークレット |
 | 账户密钥 | account key | アカウントキー |
@@ -102,7 +109,7 @@
 
 **English。** 标题、按钮、菜单用句首大写（Connect agent、Recent activity），不是每词大写。状态写 Connected、Not set、Pending、No records。句子完整、简短，美式拼写。中文用「」引起的界面名称，英文用双引号 "…"。不写 please；源文是给 agent 的指令时，用祈使句。
 
-**日本語。** 标签、按钮、菜单用名词或动词的基本形（接続、削除、アーカイブ）；句子用です・ます体（接続しました。アイテムはありません。）。标点用全角的 、。和「」。日文和英文、数字之间的空格照源文。
+**日本語。** 标签、按钮、菜单用名词或动词的基本形（接続、削除、アーカイブ）；句子用です・ます体（接続しました。アイテムはありません。）。标点用全角的 、。和「」。日文和英文、数字之间的空格照源文。命令行 `--help` 的命令说明和参数说明用常体，以动词基本形或名词结尾（アクセス権を作成する、所有者のみ実行可能），一条里不混用です・ます。文件的量词是「個」（{0} 個のファイル）。
 
 ## 认知段
 

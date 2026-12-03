@@ -6,9 +6,9 @@ export default {
   "无法读取 {0}：{1}": "Cannot read {0}: {1}",
   "{0} 在读取过程中被修改": "{0} was modified while being read",
   "无法写入 {0}：{1}": "Cannot write {0}: {1}",
-  "写入 {0} 时连续 {1} 次与其他写入冲突": "Writing {0} conflicted with other writes {1} times in a row",
+  "写入 {0} 时连续 {1} 次与其他写入冲突": "Writing {0} conflicted with other writes {1} {1|time|times} in a row",
   "无法删除 {0}（{1}）": "Cannot delete {0} ({1})",
-  "删除 {0} 时连续 {1} 次遇到其他进程写入": "Deleting {0} ran into writes from other processes {1} times in a row",
+  "删除 {0} 时连续 {1} 次遇到其他进程写入": "Deleting {0} ran into writes from other processes {1} {1|time|times} in a row",
   // kit/deploy/commands.ts
   "已发布 {0}{1}": "Published {0}{1}",
   "已取消发布 {0} 的站点 {1}": "Unpublished site {1} of {0}",
@@ -66,7 +66,7 @@ export default {
   "断开连接 {0}？已发布的条目不取消发布，开关保留。": "Disconnect {0}? Published items are not unpublished, and switches are kept.",
   // kit/deploy/content.ts
   "{0} 正在修改，未发布": "{0} is being modified; not published",
-  "{0} 至少有 {1} 个文件，超过单个条目的上限 {2} 个，未发布": "{0} has at least {1} files, over the limit of {2} files for one item; not published",
+  "{0} 至少有 {1} 个文件，超过单个条目的上限 {2} 个，未发布": "{0} has at least {1} {1|file|files}, over the limit of {2} {2|file|files} for one item; not published",
   // kit/deploy/facts.ts
   "缺少 kind 或 thing": "Missing kind or thing",
   // kit/deploy/plugin.ts
@@ -87,7 +87,7 @@ export default {
   "页面不存在": "No such page",
   // kit/deploy/reconcile.ts
   "未设置密钥 {0}：用 {1} 设置，值从标准输入读取": "Secret {0} is not set: set it with {1}, which reads the value from standard input",
-  "无法解析部署目标的配置：.pneuma-base/{0}/config.json": "Cannot parse the deploy target's configuration: .pneuma-base/{0}/config.json",
+  "无法解析部署目标的配置：.pneuma-base/{0}/config.json": "Cannot parse the deploy target's settings: .pneuma-base/{0}/config.json",
   "站点名称 {0} 已被 {1} 占用": "Site name {0} is already taken by {1}",
   // kit/deploy/views.ts
   "取消发布": "Unpublish",

@@ -316,11 +316,14 @@ export const ledger: Plugin = {
   onAsks: unownedAsks,
 
   async onArchive(req, ctx) {
-    if (!req.moved) return null
+    if (!req.moved && req.kind !== 'archive') return null
     await stateOf(ctx)
     const w = writing(ctx)
     const known = await rowAt(ctx, req.from)
     const [item] = await ctx.tools.what([req.to])
+    // Archiving what is already archived records nothing, unless an archive was cut short between storage's move and
+    // this record: the record still at the old path, nothing there, the item in the archive and on no record there.
+    if (!req.moved && !(known?.path === req.from && item?.kind === (known.bundle ? 'bundle' : 'file') && (await ctx.tools.what([req.from]))[0]?.kind === 'none' && (await rowAt(ctx, req.to)) === undefined)) return null
     const entry = item?.entry ?? null
     const seen = { token: entry?.token ?? null, size: entry?.size ?? 0, modified: entry?.modified ?? null, bundle: item?.kind === 'bundle' }
     const id = known?.id ?? (entry !== null && (item?.kind === 'file' || item?.kind === 'bundle') ? adopt(w, req.from, seen) : undefined)

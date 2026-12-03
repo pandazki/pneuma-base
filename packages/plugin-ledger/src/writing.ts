@@ -84,6 +84,13 @@ async function basisOf(w: Writing, from: readonly string[], outside: readonly st
 
 const basisNote = (basis: Basis) => tr`，依据 ${basis.items.length} 个条目${basis.outside.length ? tr`、${basis.outside.length} 条外部依据` : ''}`
 
+/** The rows of `named` that `recorded` lacks, by source item and by text; null when there are none. */
+function unrecorded(recorded: Basis, named: Basis): Basis | null {
+  const items = named.items.filter((row) => !recorded.items.some((r) => r.item === row.item))
+  const outside = named.outside.filter((o) => !recorded.outside.includes(o))
+  return items.length === 0 && outside.length === 0 ? null : { items, outside }
+}
+
 /** The origin a put said, in the records' words; a generated item's sources as basis rows, its own old content no basis of itself. */
 async function originOf(w: Writing, origin: Extract<AcceptedPut, { origin: unknown }>['origin'], self: ItemId | undefined): Promise<LedgerOrigin> {
   if (origin.kind === 'imported') return { kind: 'brought', source: origin.source, by: origin.by, ...(origin.via === undefined ? {} : { via: origin.via }) }
@@ -151,10 +158,16 @@ export async function recordPut(w: Writing, req: AcceptedPut): Promise<{ note: P
     const rebased = item.token === req.now.token ? [] : [req.path]
     const seenOnly = item.entered.how === 'observed'
     if (!item.unknownOrigin && !(seenOnly && how !== 'observed')) {
-      if (req.note === null) return { note: { text: tr`已登记：条目 ${item.id}，内容与记录一致，无新增记录`, data: { item: item.id, already: true } }, rebase: rebased }
-      // No fact is written for this put, so its sentence is a note about the item.
-      w.facts.push(fact(ctx, 'reported', { kind: 'said', flavor: 'note', text: req.note, about: item.id }))
-      return { note: { text: tr`已登记：条目 ${item.id}，内容与记录一致，已添加备注：${req.note}`, data: { item: item.id, already: true } }, rebase: rebased }
+      // A basis the put names that the record lacks is added to the record's, as say basis would write it.
+      const added = origin.kind === 'made' ? unrecorded(item.basis, origin.basis) : null
+      if (added !== null) w.facts.push(fact(ctx, how, { kind: 'item.basis', item: item.id, fingerprint: fingerprint ?? item.fingerprint, basis: { items: [...item.basis.items, ...added.items], outside: [...item.basis.outside, ...added.outside] } }))
+      // No fact records this put's sentence, so it is a note about the item.
+      if (req.note !== null) w.facts.push(fact(ctx, 'reported', { kind: 'said', flavor: 'note', text: req.note, about: item.id }))
+      const text =
+        added === null
+          ? req.note === null ? tr`已登记：条目 ${item.id}，内容与记录一致，无新增记录` : tr`已登记：条目 ${item.id}，内容与记录一致，已添加备注：${req.note}`
+          : req.note === null ? tr`已登记：条目 ${item.id}，内容与记录一致，已补充依据${basisNote(added)}` : tr`已登记：条目 ${item.id}，内容与记录一致，已补充依据${basisNote(added)}；已添加备注：${req.note}`
+      return { note: { text, data: { item: item.id, already: true, ...(added === null ? {} : { added: { items: added.items.length, outside: added.outside.length } }) } }, rebase: rebased }
     }
     // An enter at a path an item holds is an alias of it; it gives the item the origin it lacked, or replaces one only seen.
     w.facts.push(fact(ctx, how, { kind: 'item.enter', item: newItemId(), path: req.path, fingerprint: fingerprint ?? item.fingerprint, size, ...seenFields(seen), origin, ...noted }))

@@ -5,7 +5,7 @@
 import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { openLibrary, ownerFace, type Action, type Block, type ViewResult } from '@pneuma-base/kernel'
+import { openLibrary, ownerFace, quote, type Action, type Block, type ViewResult } from '@pneuma-base/kernel'
 import { sandbox, type Sandbox } from '@pneuma-base/sdk/testkit'
 import { expect, it, onTestFinished } from 'vitest'
 import { fakeCloudflare } from '../../plugin-deploy/test/fake-cloudflare.js'
@@ -49,7 +49,7 @@ async function shown(sb: Sandbox, args: string[]): Promise<{ actions: Action[]; 
   const opened = await openLibrary(sb.library, builtinPlugins)
   const commands = ownerFace.commands(opened?.plugins ?? [])
   const actions = actionsIn(json.blocks)
-  for (const action of actions) expect(text, action.label).toContain(`$ ${commandOf(action, commands)}  # ${action.label}`)
+  for (const action of actions) expect(text, action.label).toContain(`$ pneuma-base ${commandOf(action, commands)} --library ${quote(sb.library)}  # ${action.label}`)
   return { actions, text, json }
 }
 
@@ -81,7 +81,7 @@ it('every button of 部署, connecting, publishing, waiting and unpublished, and
   // Nothing connected: what this machine has, another PneumaSpace, and the loose kinds in the menu.
   const none = await shown(sb, ['deploy.sites'])
   expect(labels(none.actions)).toEqual(['连接', '连接…', '本地文件夹…', '自定义命令…'])
-  expect(none.text).toContain('$ deploy target set --kind cloudflare --host space.example.com  # 连接（仅所有者）')
+  expect(none.text).toContain(`$ pneuma-base deploy target set --kind cloudflare --host space.example.com --library ${quote(sb.library)}  # 连接（仅所有者）`)
 
   // Connected and empty: publish one, and the destination's menu.
   expect((await sb.owner(['deploy', 'target', 'set', '--kind', 'cloudflare', '--host', 'space.example.com'])).code).toBe(0)
@@ -106,5 +106,5 @@ it('every button of 部署, connecting, publishing, waiting and unpublished, and
   expect((await sb.owner(['put', 'new', '--to', 'sites/new', '--imported'])).code).toBe(0)
   const panel = await shown(sb, ['item', '--path', 'sites/new'])
   expect(labels(panel.actions)).toContain('发布…')
-  expect(panel.text).toContain('$ deploy publish sites/new  # 发布…（仅所有者）；需确认：发布 new 到 space.example.com？')
+  expect(panel.text).toContain(`$ pneuma-base deploy publish sites/new --library ${quote(sb.library)}  # 发布…（仅所有者）；需确认：发布 new 到 space.example.com？`)
 })

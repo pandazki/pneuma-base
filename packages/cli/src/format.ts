@@ -105,7 +105,8 @@ export function inspectText(target: string, r: InspectResult, inner: string | nu
         : [tr`资料库中不存在该文件：${target}`]
   const request = r.request ? requestText(r.request) : []
   const p = r.provenance
-  const provenance = !p ? [] : p.kind === 'agent-generated' ? [tr`Agent 生成 · ${p.creationId}`, ...p.references.map(ref => `  ${ref.namespace} · ${ref.id}${ref.scope ? ` (${ref.scope})` : ''}`)] : [p.kind === 'user-uploaded' ? tr`用户上传` : tr`来源待考`]
+  // An unknown origin is said only of what no plugin speaks of: a plugin that does, the ledger, says what it knows.
+  const provenance = !p || (p.kind === 'unknown' && r.sections.length > 0) ? [] : p.kind === 'agent-generated' ? [tr`Agent 生成 · ${p.creationId}`, ...p.references.map(ref => `  ${ref.namespace} · ${ref.id}${ref.scope ? ` (${ref.scope})` : ''}`)] : [p.kind === 'user-uploaded' ? tr`用户上传` : tr`来源待考`]
   const details = r.sections.length ? [...provenance, ...file] : [...file.slice(0, 1), ...provenance, ...file.slice(1)]
   return [...request, ...sectionsText(r.sections), ...(r.provenancePending ? [tr`来源登记尚未完成`] : []), ...details, ...(r.content && r.file ? contentText(target, r.content, inner) : []), ...tail([], r.problems)]
 }

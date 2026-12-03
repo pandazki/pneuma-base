@@ -4,6 +4,7 @@
 // a fact for every few hundred so an interrupted run keeps what it did.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { quote } from '@pneuma-base/kernel'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { sandbox, tempDir, type Run, type Sandbox } from './helpers.js'
 
@@ -36,10 +37,10 @@ describe('items nobody registered, settled by the owner at once', () => {
     lib = folder(2_000)
     ok(sb.run(['init', lib]))
     const home = ok(owner(['show', 'home'])).stdout
-    expect(home).toContain('$ put d0 --imported --by owner')
-    expect(home).toContain('$ ledger register d0 --recursive')
-    expect(home).toContain('$ ignore add d0')
-    expect(home).toContain('$ ignore add d19')
+    expect(home).toContain(`$ pneuma-base put d0 --imported --by owner --library ${quote(lib)}`)
+    expect(home).toContain(`$ pneuma-base ledger register d0 --recursive --library ${quote(lib)}`)
+    expect(home).toContain(`$ pneuma-base ignore add d0 --library ${quote(lib)}`)
+    expect(home).toContain(`$ pneuma-base ignore add d19 --library ${quote(lib)}`)
     expect(ok(owner(['ledger', 'register', '.', '--recursive', '--json'])).json().data).toEqual({ registered: 2_000 })
     const facts = join(lib, '.pneuma-base/ledger/facts')
     const lines = readdirSync(facts, { recursive: true, withFileTypes: true })

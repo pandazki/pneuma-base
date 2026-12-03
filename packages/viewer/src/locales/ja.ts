@@ -3,7 +3,7 @@ import type { Catalog } from '@pneuma-base/kernel'
 
 export default {
   // server/agent.ts
-  "此目录不是 Pneuma Base 资料库，无连接指引。请所有者先在管理界面中将其初始化为资料库。": "このディレクトリは Pneuma Base のライブラリではないため、接続ガイドはありません。まず所有者が管理画面でライブラリとして初期化してください。",
+  "此目录不是 Pneuma Base 资料库，无连接指引。请所有者先在管理界面中将其初始化为资料库。": "このフォルダは Pneuma Base のライブラリではないため、接続ガイドはありません。まず所有者が管理画面でライブラリとして初期化してください。",
   // server/index.ts
   "管理界面未构建。请在 pneuma-base 仓库中运行 pnpm build。": "管理画面がビルドされていません。pneuma-base リポジトリで pnpm build を実行してください。",
   // server/summary.ts
