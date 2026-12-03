@@ -232,7 +232,7 @@ README 里的六张图由 `node scripts/readme-pictures.mjs` 重拍（先 `app/b
 
 `app/build.sh --node <…> --dist` 在 `app/dist/` 里打一个 zip，约 45 MB；发版时 CI 打同一个 zip，挂在 GitHub Release 上（见 `TESTING.md`）。应用只有本机签名（ad hoc），没有开发者证书，没有经过 Apple 公证。
 
-别人下载之后第一次打开的步骤在 macOS 14 和 15、26 上不同，写在 [`README.zh-CN.md`](../README.zh-CN.md#拿到应用)「拿到应用」和 [`README.md`](../README.md#get-the-app)「Get the app」里；它们按 Apple 支持页面的说明写，没有从网上下载实际走过一遍。不拖进「应用程序」就打开，macOS 让它在一个临时的位置运行，应用会先提醒（见「本机的命令」）。
+别人下载之后第一次打开的步骤在 macOS 14 和 15 及更高版本上不同，写在 [`README.zh-CN.md`](../README.zh-CN.md#拿到应用)「拿到应用」和 [`README.md`](../README.md#get-the-app)「Get the app」里；它们按 Apple 支持页面的说明写，没有从网上下载实际走过一遍。不拖进「应用程序」就打开，macOS 让它在一个临时的位置运行，应用会先提醒（见「本机的命令」）。
 
 另外：通知发不出去（见「哪里还不像原生」）；登录时启动，系统答不答应没有验证过；只能在和构建的机器同一种芯片的 Mac 上运行，也就是 Apple 芯片。
 

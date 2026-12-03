@@ -15,7 +15,7 @@ The app runs on Apple silicon Macs with macOS 14 or later, and includes its own 
 
 The app is not signed with a Developer ID or notarized by Apple, so macOS blocks it the first time you open it:
 
-- **macOS 15 and 26:** Double-click the app, then click **Done** in the message. Choose **Apple menu › System Settings**, click **Privacy & Security**, scroll down to **Security**, and click **Open Anyway**. The button is there for about an hour after you try to open the app. Enter your login password and click **OK**. Open the app again and confirm.
+- **macOS 15 and later:** Double-click the app, then click **Done** in the message. Choose **Apple menu › System Settings**, click **Privacy & Security**, scroll down to **Security**, and click **Open Anyway**. The button is there for about an hour after you try to open the app. Enter your login password and click **OK**. Open the app again and confirm.
 - **macOS 14:** In Finder, Control-click the app, choose **Open**, then click **Open**.
 
 After that, the app opens with a double-click. To use the command line without the app, install it from the release's package file: `npm install --global ./pneuma-base-<version>.tgz` (Node 22.18 or later). You can also build the app from this repository ([Build from source](#build-from-source)).
