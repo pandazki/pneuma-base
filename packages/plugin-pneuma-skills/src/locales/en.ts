@@ -98,4 +98,5 @@ export default {
   "开启自动收录": "Turn on automatic collection",
   "{0} 未生成网站文件": "No site files have been generated for {0}",
   "{0} 的模式不能发布为网站": "Works in the mode of {0} cannot be published as a site",
+  "{0} 没有网页，不能发布为网站": "{0} has no web pages and cannot be published as a site",
 } satisfies Catalog

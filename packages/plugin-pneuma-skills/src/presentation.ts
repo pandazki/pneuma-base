@@ -201,7 +201,8 @@ export const presentation = {
     // The work's pages as Pneuma Skills would deploy them, packed into publish/ when it was imported.
     const found = await workAt(ctx, path)
     if (found?.work.publish?.includes('index.html')) return { kind: 'site', dir: 'publish' }
-    return { kind: 'none', why: found && publishes(found.work.mode) ? tr`${path} 未生成网站文件` : tr`${path} 的模式不能发布为网站` }
+    if (found && !publishes(found.work.mode)) return { kind: 'none', why: tr`${path} 的模式不能发布为网站` }
+    return { kind: 'none', why: found && !found.work.files.some(f => html.test(f)) ? tr`${path} 没有网页，不能发布为网站` : tr`${path} 未生成网站文件` }
   }, preview: { web: PREVIEW, mac: 'SkillsDesk.bundle', async data(path, ctx) {
     const found = await workAt(ctx, path)
     const shown = found ? await workShown(ctx, path, found, { kind: 'panel' }) : null
