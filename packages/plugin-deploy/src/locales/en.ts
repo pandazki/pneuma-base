@@ -36,13 +36,16 @@ export default {
   "复制的内容与待发布的内容不一致：{0} 不是 {1}": "The copied content does not match the content pending publish: {0} is not {1}",
   // cognition.ts
   "已发布的网站是 PneumaSpace 上的一个应用，地址位于 `/apps/<应用名称>/` 下，因此网站中的链接须使用相对路径；目录根部须有 `index.html`。修改内容后添加到同一路径，部署目标上即更新为新内容。": "A published website is an app on PneumaSpace, at an address under `/apps/<app name>/`, so links in the website must use relative paths; the folder root must have `index.html`. After changing the content, add it to the same path, and the deploy target updates to the new content.",
+  "所有者连接的是 Cloudflare 上的 PneumaSpace：网站只能是静态文件，最多 256 个，打包后的大小不超过该 PneumaSpace 安装时设置的上限（默认 4 MiB）；仅登录该 PneumaSpace 的账户可以访问。": "The owner has connected PneumaSpace on Cloudflare: a website can only be static files, at most 256 of them, and no larger when packaged than the limit set when that PneumaSpace was installed (4 MiB by default); only accounts signed in to that PneumaSpace can access it.",
   // control.ts
   "账户或密钥错误": "Incorrect account or key",
   "本机十分钟内登录超过 40 次，PneumaSpace 暂时禁止登录；请几分钟后重试": "This machine signed in more than 40 times in ten minutes, and PneumaSpace has blocked sign-in for now; try again in a few minutes",
-  "此空间的应用数或存储已达上限：已取消发布的应用仍占用配额，需在 PneumaSpace 上清除不再使用的应用": "This space has reached its limit of apps or storage: unpublished apps still count against the quota, so purge the apps no longer in use on PneumaSpace",
+  "此空间的应用数或存储已达上限：已取消发布的应用仍占用配额；可在 PneumaSpace 上清除不再使用的应用，或在管理后台的「租户与配额」中调高配额": "This space has reached its limit of apps or storage: unpublished apps still count against the quota; purge the apps no longer in use on PneumaSpace, or raise the quotas under Tenants & quotas in its admin console",
+  "此空间的存储已用完：可在 PneumaSpace 管理后台的「租户与配额」中调高存储，或清除不再使用的应用": "This space's storage is full: raise its storage under Tenants & quotas in the PneumaSpace admin console, or purge the apps no longer in use",
   "该名称已被此 PneumaSpace 上其他空间的应用占用": "The name is taken by an app in another space on this PneumaSpace",
-  "此应用的上传配额已用完：每个应用最多上传 200 次，包的合计大小不能超过分配的存储；只有在 PneumaSpace 上清除此应用才能重置，发布历史会一并清除": "This app has used up its upload quota: each app can upload at most 200 times, and its packages together cannot exceed the storage allotted to it; only purging this app on PneumaSpace resets the quota, and its release history is purged with it",
+  "此应用的上传配额已用完；只有在 PneumaSpace 上清除此应用才能重置，发布历史会一并清除": "This app has used up its upload quota; only purging this app on PneumaSpace resets it, and its release history is purged with it",
   "未完成的上传过多，请十分钟后重试": "Too many unfinished uploads; try again in ten minutes",
+  "包超过此 PneumaSpace 每个包的大小上限": "The package exceeds this PneumaSpace's package size limit",
   "此应用正在清除": "This app is being purged",
   "此应用由其他管理方管理": "This app is managed by another manager",
   "登录已失效": "The sign-in has expired",
@@ -77,6 +80,7 @@ export default {
   "站点根目录缺少 index.html": "The site root has no index.html",
   "站点中没有文件": "The site has no files",
   "站点有 {0} 个文件，Cloudflare 上的 PneumaSpace 每个应用最多 {1} 个": "The site has {0} {0|file|files}; PneumaSpace on Cloudflare allows at most {1} per app",
+  "站点打包后 {0} MiB，此 PneumaSpace 每个包最多 {1} MiB（文件以 base64 编码写入包中，体积增大约三分之一）": "The site is {0} MiB when packaged; this PneumaSpace allows at most {1} MiB per package (files go into the package as base64, which adds about a third to their size)",
   // self-hosted.ts
   "自托管 PneumaSpace 的配置须包含 admin、prefix，可包含 public": "The settings of self-hosted PneumaSpace must contain admin and prefix, and may contain public",
   "24 小时请求": "Requests (24 h)",
@@ -128,6 +132,7 @@ export default {
   "最近访问": "Last visit",
   "PneumaSpace 状态": "PneumaSpace status",
   "上传配额": "Upload quota",
+  "已用 {0}/{1} 次，包合计 {2}": "{0}/{1} {1|upload|uploads} used, packages total {2}",
   "已用 {0}/{1} 次，包合计 {2}/{3}": "{0}/{1} {1|upload|uploads} used, packages total {2}/{3}",
   "此资料库不发布也不取消发布该应用。请更换应用名称前缀，或在 PneumaSpace 上处理该应用。": "This library neither publishes nor unpublishes that app. Change the app name prefix, or deal with that app on PneumaSpace.",
   "{0} 的已发布页面": "Published page of {0}",
@@ -155,7 +160,4 @@ export default {
   "开关已开启的站点各一张卡片，缩略图为已发布的页面，折线为过去 24 小时每小时请求数；开关已关闭的列在后面。": "One card for each site with the switch on; the thumbnail is the published page and the line is hourly requests over the past 24 hours. Sites with the switch off are listed after them.",
   "开关已开启的站点各一张卡片，地址在新标签页中打开；开关已关闭的列在后面。": "One card for each site with the switch on; the address opens in a new tab. Sites with the switch off are listed after them.",
   "名称已被占用": "Name taken",
-  "所有者连接的是 Cloudflare 上的 PneumaSpace：网站只能是静态文件，最多 256 个，打包后的大小不超过该 PneumaSpace 安装时设置的上限（默认 4 MiB）；仅登录该 PneumaSpace 的账户可以访问。": "The owner has connected PneumaSpace on Cloudflare: a website can only be static files, at most 256 of them, and no larger when packaged than the limit set when that PneumaSpace was installed (4 MiB by default); only accounts signed in to that PneumaSpace can access it.",
-  "站点打包后 {0} MiB，此 PneumaSpace 每个包最多 {1} MiB（文件以 base64 编码写入包中，体积增大约三分之一）": "The site is {0} MiB when packaged; this PneumaSpace allows at most {1} MiB per package (files go into the package as base64, which adds about a third to their size)",
-  "包超过此 PneumaSpace 每个包的大小上限": "The package exceeds this PneumaSpace's package size limit",
 } satisfies Catalog

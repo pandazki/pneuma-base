@@ -25,7 +25,8 @@ type Release = { number: number; digest: Digest; createdAt: number }
 /** What `GET /apps/<id>` adds: the published release, the history, and the counts of the app's requests since it was made. */
 type AppDetail = AppSummary & { current: Release | null; releases: Release[]; requests: number | null; errors: number | null; lastAccessAt: number | null }
 /** The app's upload allowance, from `GET /apps/<id>/state`: tickets used of 200, and the package bytes reserved of its storage. */
-type Uploads = { used: number; max: number; bytes: number; limit: number }
+/** An app's uploads: how many of how many, and their bytes; `limit` caps those bytes for the app, null where the space's storage bounds them instead. */
+type Uploads = { used: number; max: number; bytes: number; limit: number | null }
 type Action = { type: 'remove' } | { type: 'resume' } | { type: 'rollback'; release: number }
 
 /** Reading PneumaSpace's JSON answers, here and in space.ts: what is not of the kind asked reads as absent. */
@@ -38,9 +39,10 @@ export const str = (v: unknown) => (typeof v === 'string' ? v : null)
 const WORDS: Record<string, string> = {
   login_failed: tr`账户或密钥错误`,
   login_limit: tr`本机十分钟内登录超过 40 次，PneumaSpace 暂时禁止登录；请几分钟后重试`,
-  app_quota: tr`此空间的应用数或存储已达上限：已取消发布的应用仍占用配额，需在 PneumaSpace 上清除不再使用的应用`,
+  app_quota: tr`此空间的应用数或存储已达上限：已取消发布的应用仍占用配额；可在 PneumaSpace 上清除不再使用的应用，或在管理后台的「租户与配额」中调高配额`,
+  storage_quota: tr`此空间的存储已用完：可在 PneumaSpace 管理后台的「租户与配额」中调高存储，或清除不再使用的应用`,
   app_exists: tr`该名称已被此 PneumaSpace 上其他空间的应用占用`,
-  artifact_quota: tr`此应用的上传配额已用完：每个应用最多上传 200 次，包的合计大小不能超过分配的存储；只有在 PneumaSpace 上清除此应用才能重置，发布历史会一并清除`,
+  artifact_quota: tr`此应用的上传配额已用完；只有在 PneumaSpace 上清除此应用才能重置，发布历史会一并清除`,
   upload_limit: tr`未完成的上传过多，请十分钟后重试`,
   package_too_large: tr`包超过此 PneumaSpace 每个包的大小上限`,
   purging: tr`此应用正在清除`,
@@ -198,9 +200,12 @@ export class Control {
 
   async uploads(app: AppSummary): Promise<Uploads | null> {
     const a = obj(obj(await this.#call(tr`读取 ${app.name} 的用量`, 'GET', `/apps/${app.id}/state`)).artifacts)
-    const [used, max, reserved, limit] = [num(a.uploads), num(a.maxUploads), num(a.reservedBytes), num(a.limitBytes)]
-    // The control API reports three times each: a ticket reserves its size for staging, code and static files.
-    return used === null || max === null || reserved === null || limit === null ? null : { used, max, bytes: reserved / 3, limit: limit / 3 }
+    const [used, max, bytes] = [num(a.uploads), num(a.maxUploads), num(a.bytes)]
+    if (used === null || max === null) return null
+    if (bytes !== null) return { used, max, bytes, limit: null }
+    // A space that bounds packages per app reports three times each: a ticket reserves its size for staging, code and static files.
+    const [reserved, limit] = [num(a.reservedBytes), num(a.limitBytes)]
+    return reserved === null || limit === null ? null : { used, max, bytes: reserved / 3, limit: limit / 3 }
   }
 
   /** Signs out the session this run opened, if it opened one. */

@@ -42,7 +42,8 @@ export function fakeCloudflare(options: { apps?: number } = {}) {
   const apps = new Map<string, App>()
   const uploads = new Map<string, Upload>()
   // `packageBytes`: the limit the space says at sign-in; unset, it says none, as before the limit was a setting.
-  const state = { logins: 0, logouts: 0, failNextPut: false, detailsRead: new Map<string, number>(), packageBytes: null as number | null }
+  // `spaceRoom`: the bytes the space has left for packages, where its storage is one total; unset, each app has its own storage for them, as before.
+  const state = { logins: 0, logouts: 0, failNextPut: false, detailsRead: new Map<string, number>(), packageBytes: null as number | null, spaceRoom: null as number | null }
   let origin = ''
   let next = 0
   const id = (prefix: string) => `${prefix}_${(++next).toString(16).padStart(8, '0')}`
@@ -151,7 +152,7 @@ export function fakeCloudflare(options: { apps?: number } = {}) {
       state.detailsRead.set(app.name, (state.detailsRead.get(app.name) ?? 0) + 1)
       return json(snapshot(app))
     }
-    if (section === 'state' && request.method === 'GET') return json({ artifacts: { reservedBytes: app.reserved * 3, limitBytes: STORAGE * 3, uploads: app.tickets, maxUploads: MAX_UPLOADS } })
+    if (section === 'state' && request.method === 'GET') return json({ artifacts: state.spaceRoom === null ? { reservedBytes: app.reserved * 3, limitBytes: STORAGE * 3, uploads: app.tickets, maxUploads: MAX_UPLOADS } : { bytes: app.reserved, uploads: app.tickets, maxUploads: MAX_UPLOADS } })
     if (section === 'uploads' && write) {
       const refused = managed()
       if (refused) return refused
@@ -159,7 +160,11 @@ export function fakeCloudflare(options: { apps?: number } = {}) {
       const bytes = Number(body.bytes)
       if (bytes > (state.packageBytes ?? LIMIT)) return fail(413, 'package_too_large', 'Package is too large.')
       if (JSON.stringify(body.manifest) !== MANIFEST || typeof body.digest !== 'string' || !(bytes > 0)) return fail(400, 'input', 'Invalid upload.')
-      if (app.tickets >= MAX_UPLOADS || app.reserved + bytes > STORAGE) return fail(409, 'artifact_quota', 'The application has reached its retained package storage or upload limit.')
+      if (state.spaceRoom !== null) {
+        if (app.tickets >= MAX_UPLOADS) return fail(409, 'artifact_quota', 'The application has reached its upload limit of 200.')
+        if (bytes > state.spaceRoom) return fail(409, 'storage_quota', 'The space has reached its storage limit.')
+        state.spaceRoom -= bytes
+      } else if (app.tickets >= MAX_UPLOADS || app.reserved + bytes > STORAGE) return fail(409, 'artifact_quota', 'The application has reached its retained package storage or upload limit.')
       app.tickets++
       app.reserved += bytes
       const upload: Upload = { id: id('up'), app: app.id, digest: body.digest, bytes, generation: app.generation, data: null }
