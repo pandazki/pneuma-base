@@ -196,6 +196,11 @@ export interface PluginTools {
    * icon, the view that opens it, and its card as that plugin gives it. Null when no plugin presents it.
    */
   presented(path: LibraryPath): Promise<{ icon: IconName; link: Link; card: ItemCard | null } | null>
+  /**
+   * The directory item at `path` as a site, as the enabled plugin that presents it gives it (`site`);
+   * `none` when that plugin fails to. Null when no plugin gives one: the item's files as they are are its site.
+   */
+  site(path: LibraryPath): Promise<ItemSite | null>
   /** Storage, where the plugin's records point: looking at places, content when asked, writes with expectations, its own record place. */
   readonly storage: PluginStorage
 }
@@ -796,6 +801,12 @@ export type TargetSeen = { state: string | null; title: string | null; problem?:
  */
 export type TargetLook = { readonly name: string; readonly title: string; accepts(target: string): boolean; look(target: string, ctx: PluginContext): Promise<TargetSeen> }
 
+/**
+ * What an item is as a site, for a plugin that publishes items: `dir`, the directory inside the item
+ * whose files, as they are, the site serves; or `none`, with why it is no site, in a sentence for people.
+ */
+export type ItemSite = { readonly kind: 'site'; readonly dir: string } | { readonly kind: 'none'; readonly why: string }
+
 export type PresentedKind = {
   readonly suffix: string
   readonly icon: IconName
@@ -814,6 +825,11 @@ export type PresentedKind = {
   readonly file?: (path: LibraryPath, file: string, ctx: PluginContext) => Promise<string | null>
   /** The item drawn alone and small, as the desk panel draws it; null when it has nothing to say. */
   readonly card?: (path: LibraryPath, ctx: PluginContext) => Promise<ItemCard | null>
+  /**
+   * The item at `path` as a site, for a plugin that publishes items (`PluginTools.site`), such as a
+   * directory of the item that holds its pages packed for a host. Without it, the item's site is its files as they are.
+   */
+  readonly site?: (path: LibraryPath, ctx: PluginContext) => Promise<ItemSite>
   /**
    * One sentence on what deleting one of these deletes, when what it stands for stays where it is, such
    * as a link's web page or folder. The page says it before the owner confirms `delete`; without it, the

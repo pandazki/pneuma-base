@@ -8,7 +8,8 @@ import { archivedPath, originalPath, parseLibraryPath, regionOf } from './paths.
 import { PLACE as REQUESTS } from './requests.js'
 import { storageOf, type Area, type Source, type Storage, type StorageProgress } from './storage.js'
 import { probedOf } from './probes.js'
-import { pluginContext } from './pipeline.js'
+import { messageOf, pluginContext } from './pipeline.js'
+import { pluginTitle } from './claims.js'
 import { presentedLink, presenterOf } from './presented.js'
 import { loggedStorage } from './tool-log.js'
 import { rankHits, searchTerms, SENTENCE_HITS } from './terms.js'
@@ -121,6 +122,12 @@ export function pluginTools(ctx: Context, name: PluginName, heard?: StorageHeard
       if (at === null) return null
       const card = at.kind.card === undefined ? null : await at.kind.card(path, pluginContext(ctx, at.plugin.name)).catch(() => null)
       return { icon: at.kind.icon, link: presentedLink(at.kind, path), card }
+    },
+    async site(path) {
+      const at = presenterOf(ctx.library, path)
+      if (at?.kind.site === undefined) return null
+      // A presenter that cannot say what its item is as a site does not leave its raw files to be served instead.
+      return at.kind.site(path, pluginContext(ctx, at.plugin.name)).catch((error: unknown) => ({ kind: 'none' as const, why: tr`插件 ${pluginTitle(at.plugin)} 无法给出 ${path} 的网站：${messageOf(error)}` }))
     },
     async resolve(input) {
       const path = parseLibraryPath(root, input)

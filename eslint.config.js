@@ -186,6 +186,7 @@ const MAY_TOUCH_FILES = {
   'packages/plugin-pneuma-skills/src/catalog.ts': "the immediate session directories of registered Skills projects an owner chose to browse or collect",
   'packages/plugin-pneuma-skills/src/native-files.ts': "bounded reads of the named native Skills records and source manifests outside the library",
   'packages/plugin-pneuma-skills/src/source.ts': "the registered Skills sessions and their works outside the library, copied into a private temporary directory",
+  'packages/plugin-pneuma-skills/src/publish.ts': "a work's copy in that private temporary directory, read to write the files Skills' deploy would send beside it",
   'packages/plugin-pneuma-skills/src/collect.ts': "watching the Skills registry and the actual sources, with temporary copies and machine-local collection diagnostics outside the library",
   'packages/plugin-link/src/look.ts': "a link's target: a web page fetched once, or the first level of a folder on this machine outside the library, and a snapshot file the agent names",
   'packages/plugin-link/src/bundle.ts': "the temporary folder a link's files are read out to, changed in, and put back from",

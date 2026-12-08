@@ -12,6 +12,7 @@ import { canonical, field, internalModes, jsonFile, missing, optionalJson, recor
 import { sessionBirth, type SkillsSession } from './catalog.js'
 export { listSkillsProjects, listSelectableSessions, resolveSelectableSession, selectionSessionProject, selectionSessionLabel, type SkillsSession } from './catalog.js'
 import { gallerySources } from './gallery.js'
+import { stagePublish } from './publish.js'
 import type { Fingerprint } from '@pneuma-base/kernel'
 import type { WorkManifest } from './work-manifest.js'
 
@@ -303,7 +304,7 @@ async function copyAndHash(input: string, output: string, signal?: AbortSignal, 
 
 // Directory items have a storage-wide file limit. Keep a normal, extractable copy of the
 // complete work alongside its playable exports when e.g. a Sprite has thousands of frames.
-async function archiveLargeWork(source: string, files: string[], hashes: { path: string; fingerprint: Fingerprint }[], work: Pick<WorkManifest, 'mode' | 'contentRoot' | 'entryFile'>, signal?: AbortSignal) {
+async function archiveLargeWork(source: string, files: string[], hashes: { path: string; fingerprint: Fingerprint }[], published: number, work: Pick<WorkManifest, 'mode' | 'contentRoot' | 'entryFile'>, signal?: AbortSignal) {
   const content = join(source, 'content')
   const list = source + '.tar-list'
   const archive = join(source, 'originals.tar')
@@ -330,8 +331,8 @@ async function archiveLargeWork(source: string, files: string[], hashes: { path:
     if (/(?:^|\/)(?:frames?|cells?)(?:\/|$)/i.test(path)) return 3
     return 2
   }
-  // Leave room for originals.tar, work.json and the optional thumbnail.
-  const direct = new Set([...files].sort((a, b) => priority(a) - priority(b)).filter(path => priority(path) < 3).slice(0, ITEM_FILES - 3))
+  // Leave room for originals.tar, work.json, the optional thumbnail and publish/.
+  const direct = new Set([...files].sort((a, b) => priority(a) - priority(b)).filter(path => priority(path) < 3).slice(0, ITEM_FILES - 3 - published))
   for (const path of files) if (!direct.has(path)) await unlink(join(content, path))
   const retained = hashes.filter(entry => direct.has(entry.path.slice('content/'.length)))
   retained.push({ path: 'originals.tar', fingerprint: digest.digest('hex') as Fingerprint })
@@ -488,18 +489,23 @@ export async function stageSkillsSession(session: SkillsSession, temporaryRoot: 
   const backend = field(info, 'backendType') ?? session.backend
   const thread = field(info, 'agentSessionId')
   const codexThreadId = backend === 'codex' && thread && validOpenId(thread, 'uuid') ? thread : undefined
+  const slideWidth = dimension(cfg.slideWidth), slideHeight = dimension(cfg.slideHeight)
   const works: StagedWork[] = []
   for (const work of pending) {
     options.signal?.throwIfAborted()
     const { key, source, set, prefix, contentRoot, entryFile } = work
     let { files, hashes } = work
+    // Built from the whole work, before a large one keeps only part of it outside its archive.
+    const site = await stagePublish(source, { mode: session.mode, contentRoot, contentSet: prefix || undefined, slideWidth, slideHeight })
+    const published = site?.files.length ?? 0
     let archive: WorkManifest['archive']
-    if (files.length + 1 + Number(cover) > ITEM_FILES) {
-      const packed = await archiveLargeWork(source, files, hashes, { mode: session.mode, contentRoot, entryFile }, options.signal)
+    if (files.length + published + 1 + Number(cover) > ITEM_FILES) {
+      const packed = await archiveLargeWork(source, files, hashes, published, { mode: session.mode, contentRoot, entryFile }, options.signal)
       files = packed.files
       hashes = packed.hashes
       archive = packed.archive
     }
+    if (site) hashes.push(...site.hashes)
     const nativeManifest = Object.hasOwn(marker, session.mode) ? marker[session.mode] : undefined
     const candidates = ['manifest.json']
     if (nativeManifest?.endsWith('.json') && nativeManifest !== 'manifest.json') candidates.push(nativeManifest)
@@ -514,8 +520,7 @@ export async function stageSkillsSession(session: SkillsSession, temporaryRoot: 
       sessionTitle: title, entryFile, contentRoot, contentSet: prefix || undefined, project: session.project, backend, codexThreadId,
       description, sourceSessionId: field(info, 'sourceSessionId') ?? (handoff && field(h, 'source_session_id')),
       createdAt: birth === null ? undefined : new Date(birth).toISOString(),
-      handoff, files, archive, slideWidth: dimension(cfg.slideWidth), slideHeight: dimension(cfg.slideHeight),
-      thumbnail: cover ? 'thumbnail.png' : undefined,
+      handoff, files, archive, slideWidth, slideHeight, thumbnail: cover ? 'thumbnail.png' : undefined, publish: site?.files,
     }
     if (metadata.thumbnail) hashes.push({ path: 'thumbnail.png', fingerprint: (await copyAndHash(join(state, 'thumbnail.png'), join(source, 'thumbnail.png'), options.signal)).fingerprint })
     const data = JSON.stringify(metadata, null, 2) + '\n'

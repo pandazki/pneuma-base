@@ -24,6 +24,8 @@ export interface WorkManifest {
   handoff?: { intent?: string; summary?: string; sourceMode?: string; suggestedFiles?: string[]; keyDecisions?: string[] }
   archive?: { file: 'originals.tar'; files: number }
   files: string[]
+  /** What Skills' own deploy would send to a host, in publish/: index.html and the files beside it, sorted. */
+  publish?: string[]
 }
 
 export function skillsReference(work: Pick<WorkManifest, 'sessionKey' | 'createdAt'>) {
@@ -44,6 +46,7 @@ export function isWorkManifest(value: unknown): value is WorkManifest {
   if (value.codexThreadId !== undefined && (value.backend !== 'codex' || typeof value.codexThreadId !== 'string' || !validOpenId(value.codexThreadId, 'uuid'))) return false
   if (value.contentRoot !== undefined && (typeof value.contentRoot !== 'string' || !safeAssetPath(value.contentRoot))) return false
   if (value.entryFile !== undefined && (typeof value.entryFile !== 'string' || !value.files.includes(value.entryFile))) return false
+  if (value.publish !== undefined && (!strings(value.publish) || !value.publish.every(safeAssetPath) || !value.publish.includes('index.html'))) return false
   const archive = value.archive
   if (archive !== undefined && (!record(archive) || archive.file !== 'originals.tar' || typeof archive.files !== 'number'
     || !Number.isSafeInteger(archive.files) || archive.files < value.files.length)) return false

@@ -96,4 +96,6 @@ export default {
   "收录会话": "Collect session",
   "关闭自动收录": "Turn off automatic collection",
   "开启自动收录": "Turn on automatic collection",
+  "{0} 未生成网站文件": "No site files have been generated for {0}",
+  "{0} 的模式不能发布为网站": "Works in the mode of {0} cannot be published as a site",
 } satisfies Catalog
