@@ -1,10 +1,10 @@
 // PneumaSpace on Cloudflare: apps through its control API, as the owner's account (control.ts). The
 // content id is the digest of the package (package.ts), which the control API reports for the published
-// release, so content already there or already in an earlier release is never uploaded again: each app
-// takes 200 uploads in its lifetime. Taking down removes, never purges; switching on again resumes the
-// app. The account key is read, at each run, from the one place the connection names: the owner.json
-// PneumaSpace's command line wrote on this machine for its host, the credentials file the owner named,
-// or the key typed when connecting, kept as the plugin's secret `key`. It is never stored in the library.
+// release, so content already there or in an earlier release the app still keeps is never uploaded again.
+// Taking down removes, never purges; switching on again resumes the app. The account key is read, at
+// each run, from the one place the connection names: the owner.json PneumaSpace's command line wrote on
+// this machine for its host, the credentials file the owner named, or the key typed when connecting, kept
+// as the plugin's secret `key`. It is never stored in the library.
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
