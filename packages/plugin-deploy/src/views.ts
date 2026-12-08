@@ -52,7 +52,7 @@ export type Seen = {
   /** Requests per hour over the last 24 hours, oldest first; only for a drawn answer, only where the API gives it. */
   spark: number[] | null
   /** The app's upload allowance and what it has used; only for a drawn answer, only where there is one. */
-  uploads: { used: number; max: number; bytes: number; limit: number } | null
+  uploads: { used: number; max: number; bytes: number; limit: number | null } | null
   /** When PneumaSpace last observed the app's state, where it says. */
   observedAt: number | null
 }
@@ -91,12 +91,13 @@ const cell = {
  */
 function fields(plane: Plane, l: Look, s: Seen | null): { label: string; value: Cell }[] {
   const there: Cell = s === null ? (l.thing.on ? { text: tr`应用不存在`, muted: true } : dash) : s.status === 'registered' || s.takenBy ? dash : { text: THERE[s.status] ?? s.status }
-  const full = s?.uploads ? Math.max(s.uploads.used / s.uploads.max, s.uploads.bytes / s.uploads.limit) >= 0.8 : false
+  const u = s?.uploads ?? null
+  const full = u ? Math.max(u.used / u.max, u.limit === null ? 0 : u.bytes / u.limit) >= 0.8 : false
   return [
     { label: plane.requests, value: cell.requests(s) },
     { label: tr`最近访问`, value: cell.lastAccess(s) },
     { label: tr`PneumaSpace 状态`, value: there },
-    ...(s?.uploads ? [{ label: tr`上传配额`, value: { text: tr`已用 ${s.uploads.used}/${s.uploads.max} 次，包合计 ${size(s.uploads.bytes)}/${size(s.uploads.limit)}`, ...(full ? {} : { normal: true as const }) } }] : []),
+    ...(u ? [{ label: tr`上传配额`, value: { text: u.limit === null ? tr`已用 ${u.used}/${u.max} 次，包合计 ${size(u.bytes)}` : tr`已用 ${u.used}/${u.max} 次，包合计 ${size(u.bytes)}/${size(u.limit)}`, ...(full ? {} : { normal: true as const }) } }] : []),
   ]
 }
 

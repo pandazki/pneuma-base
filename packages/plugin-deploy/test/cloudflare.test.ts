@@ -151,6 +151,12 @@ describe('the Cloudflare kind against a stand-in', () => {
       const taken = await owner('deploy', 'publish', 'sites/big')
       assert.equal(taken.json.outcome, 'done', taken.stdout)
       assert.notEqual(fake.app('pbs-cf-sites-big')?.current, null)
+      // a space whose storage is one total and full says so, and that its storage can be raised
+      fake.state.spaceRoom = 1024 * 1024
+      assert.equal((await agent('put', await site(sb, 'bigger', { 'index.html': '<h1>bigger</h1>', 'video.mp4': Buffer.alloc(3.5 * 1024 * 1024, 2) }), '--to', 'sites/big', '--generated')).json.outcome, 'accepted')
+      const full = await owner('deploy', 'publish', 'sites/big')
+      assert.match(full.json.text, /存储已用完[^\n]*租户与配额/, full.stdout)
+      fake.state.spaceRoom = null
       fake.state.packageBytes = null
       await owner('deploy', 'unpublish', 'sites/many')
       await owner('deploy', 'unpublish', 'sites/big')
