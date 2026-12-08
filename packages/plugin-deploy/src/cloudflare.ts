@@ -188,7 +188,7 @@ export const cloudflareTarget = defineTarget({
        */
       async publish(site, _dir, meta) {
         const pkg = await packageOf(meta.files)
-        const refused = refusal(meta.files, pkg)
+        const refused = refusal(meta.files, pkg, await control.packageBytes())
         if (refused !== null) throw new ControlError(refused)
         if (pkg.digest !== (meta.content as string)) throw new ControlError(tr`复制的内容与待发布的内容不一致：${pkg.digest} 不是 ${meta.content}`)
         let app = await ours(site)

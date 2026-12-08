@@ -41,7 +41,8 @@ export function fakeCloudflare(options: { apps?: number } = {}) {
   const sessions = new Map<string, string>()
   const apps = new Map<string, App>()
   const uploads = new Map<string, Upload>()
-  const state = { logins: 0, logouts: 0, failNextPut: false, detailsRead: new Map<string, number>() }
+  // `packageBytes`: the limit the space says at sign-in; unset, it says none, as before the limit was a setting.
+  const state = { logins: 0, logouts: 0, failNextPut: false, detailsRead: new Map<string, number>(), packageBytes: null as number | null }
   let origin = ''
   let next = 0
   const id = (prefix: string) => `${prefix}_${(++next).toString(16).padStart(8, '0')}`
@@ -98,7 +99,7 @@ export function fakeCloudflare(options: { apps?: number } = {}) {
       if (typeof path !== 'string' || path.length > 300 || [...path].some((c) => c.charCodeAt(0) < 0x20 || c === '\\') || path.split('/').some((p) => !p || p === '.' || p === '..')) return 'Invalid relative path.'
       if (typeof f.body !== 'string') return 'File body must be base64.'
       size += f.body.length
-      if (size > LIMIT) return 'Package is too large.'
+      if (size > (state.packageBytes ?? LIMIT)) return 'Package is too large.'
       files.set(path, { body: Buffer.from(f.body, 'base64'), contentType: typeof f.contentType === 'string' ? f.contentType : 'application/octet-stream' })
     }
     return files
@@ -114,7 +115,7 @@ export function fakeCloudflare(options: { apps?: number } = {}) {
       const cookie = randomBytes(32).toString('hex')
       const csrf = randomBytes(32).toString('hex')
       sessions.set(cookie, csrf)
-      return json({ user: { id: user, username: account }, platformAdmin: true, tenants: [{ id: tenant, role: 'admin' }], csrf }, 200, { 'set-cookie': `__Host-pneuma-space-control=${cookie}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=604800` })
+      return json({ user: { id: user, username: account }, platformAdmin: true, tenants: [{ id: tenant, role: 'admin' }], csrf, ...(state.packageBytes === null ? {} : { limits: { packageBytes: state.packageBytes } }) }, 200, { 'set-cookie': `__Host-pneuma-space-control=${cookie}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=604800` })
     }
     const csrf = csrfOf(request)
     if (csrf === null) return fail(401, 'unauthorized', 'Sign in to continue.')
@@ -156,7 +157,8 @@ export function fakeCloudflare(options: { apps?: number } = {}) {
       if (refused) return refused
       if (app.status === 'purging') return fail(409, 'purging', 'Application is being purged.')
       const bytes = Number(body.bytes)
-      if (JSON.stringify(body.manifest) !== MANIFEST || typeof body.digest !== 'string' || !(bytes > 0 && bytes <= LIMIT)) return fail(400, 'input', 'Invalid upload.')
+      if (bytes > (state.packageBytes ?? LIMIT)) return fail(413, 'package_too_large', 'Package is too large.')
+      if (JSON.stringify(body.manifest) !== MANIFEST || typeof body.digest !== 'string' || !(bytes > 0)) return fail(400, 'input', 'Invalid upload.')
       if (app.tickets >= MAX_UPLOADS || app.reserved + bytes > STORAGE) return fail(409, 'artifact_quota', 'The application has reached its retained package storage or upload limit.')
       app.tickets++
       app.reserved += bytes
