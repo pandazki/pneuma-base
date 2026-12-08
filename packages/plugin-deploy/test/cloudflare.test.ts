@@ -129,8 +129,8 @@ describe('the Cloudflare kind against a stand-in', () => {
     }
   })
 
-  it('refused before anything is sent: more than 256 files or more than 4 MiB, with the number and the limit; a name another manager or another space holds, in any state, its details never read', async () => {
-    // more than 256 files or more than 4 MiB is refused before anything is sent, with the number and the limit
+  it('refused before anything is sent: more than 256 files or more than the space takes in one package, with the number and the limit; a name another manager or another space holds, in any state, its details never read', async () => {
+    // more than 256 files or more than the space's package limit (4 MiB when it says none) is refused before anything is sent, with the number and the limit; a space that takes more says so at sign-in
     {
       const many = Object.fromEntries(Array.from({ length: 257 }, (_, i) => [`p${i}.html`, `<p>${i}</p>`]))
       assert.equal((await agent('put', await site(sb, 'many', { 'index.html': '<h1>many</h1>', ...many }), '--to', 'sites/many', '--generated')).json.outcome, 'accepted')
@@ -144,6 +144,14 @@ describe('the Cloudflare kind against a stand-in', () => {
       const tooBig = await owner('deploy', 'publish', 'sites/big')
       assert.match(tooBig.json.text, /4\.67 MiB[^\n]*4 MiB/, tooBig.stdout)
       assert.equal(fake.app('pbs-cf-sites-big'), undefined)
+      fake.state.packageBytes = 3 * 1024 * 1024
+      const tooBigHere = await owner('deploy', 'publish', 'sites/big')
+      assert.match(tooBigHere.json.text, /4\.67 MiB[^\n]*3 MiB/, tooBigHere.stdout)
+      fake.state.packageBytes = 8 * 1024 * 1024
+      const taken = await owner('deploy', 'publish', 'sites/big')
+      assert.equal(taken.json.outcome, 'done', taken.stdout)
+      assert.notEqual(fake.app('pbs-cf-sites-big')?.current, null)
+      fake.state.packageBytes = null
       await owner('deploy', 'unpublish', 'sites/many')
       await owner('deploy', 'unpublish', 'sites/big')
     }

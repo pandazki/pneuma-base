@@ -10,7 +10,8 @@ import type { SiteFile } from '@pneuma-base/sdk/kit'
 import { tr } from './tr.js'
 
 const MAX_FILES = 256
-const MAX_BYTES = 4 * 1024 * 1024
+/** What a PneumaSpace on Cloudflare takes per package when it does not say: the limit before it became a setting of the installation. */
+export const DEFAULT_PACKAGE_BYTES = 4 * 1024 * 1024
 const MAX_PATH = 300
 const DIR = 'public'
 /** As the control API normalizes a static manifest, so the one sent is the one stored. */
@@ -83,11 +84,14 @@ function badPath(path: string): string | null {
 /** What both kinds of PneumaSpace refuse: a site served from its top needs a page there. */
 export const NO_INDEX = tr`站点根目录缺少 index.html`
 
-/** What PneumaSpace on Cloudflare would refuse in this site, in words for the owner, with the number and the limit; null when it takes it. */
-export function refusal(files: readonly SiteFile[], pkg: Package): string | null {
+/**
+ * What PneumaSpace on Cloudflare would refuse in this site, in words for the owner, with the number and
+ * the limit; null when it takes it. `packageBytes`: the most it takes in one package, as it says.
+ */
+export function refusal(files: readonly SiteFile[], pkg: Package, packageBytes: number): string | null {
   if (files.length === 0) return tr`站点中没有文件`
   if (files.length > MAX_FILES) return tr`站点有 ${files.length} 个文件，Cloudflare 上的 PneumaSpace 每个应用最多 ${MAX_FILES} 个`
-  if (pkg.bytes.length > MAX_BYTES) return tr`站点打包后 ${(pkg.bytes.length / MiB).toFixed(2)} MiB，Cloudflare 上的 PneumaSpace 每个包最多 4 MiB（文件以 base64 编码写入包中，体积增大约三分之一）`
+  if (pkg.bytes.length > packageBytes) return tr`站点打包后 ${(pkg.bytes.length / MiB).toFixed(2)} MiB，此 PneumaSpace 每个包最多 ${+(packageBytes / MiB).toFixed(2)} MiB（文件以 base64 编码写入包中，体积增大约三分之一）`
   for (const f of files) {
     const bad = badPath(f.path)
     if (bad !== null) return bad

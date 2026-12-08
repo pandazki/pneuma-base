@@ -5,7 +5,7 @@
 // and the cookie stay in this module: no message, record or answer carries them.
 import { randomUUID } from 'node:crypto'
 import { MANAGER } from './name.js'
-import { MANIFEST, type Digest, type Package } from './package.js'
+import { DEFAULT_PACKAGE_BYTES, MANIFEST, type Digest, type Package } from './package.js'
 import { tr } from './tr.js'
 
 const TIMEOUT_MS = 120_000
@@ -42,6 +42,7 @@ const WORDS: Record<string, string> = {
   app_exists: tr`该名称已被此 PneumaSpace 上其他空间的应用占用`,
   artifact_quota: tr`此应用的上传配额已用完：每个应用最多上传 200 次，包的合计大小不能超过分配的存储；只有在 PneumaSpace 上清除此应用才能重置，发布历史会一并清除`,
   upload_limit: tr`未完成的上传过多，请十分钟后重试`,
+  package_too_large: tr`包超过此 PneumaSpace 每个包的大小上限`,
   purging: tr`此应用正在清除`,
   managed: tr`此应用由其他管理方管理`,
   unauthorized: tr`登录已失效`,
@@ -66,7 +67,8 @@ const release = (r: Json): Release | null => {
   return number === null || digest === null ? null : { number, digest: digest as Digest, createdAt: num(r.createdAt) ?? 0 }
 }
 
-type Session = { cookie: string; csrf: string; user: string; tenant: string }
+/** `packageBytes`: the most the PneumaSpace takes in one package, as it says when signing in. */
+type Session = { cookie: string; csrf: string; user: string; tenant: string; packageBytes: number }
 
 export class Control {
   readonly origin: string
@@ -120,7 +122,7 @@ export class Control {
     const tenant = this.#tenant !== null && tenants.includes(this.#tenant) ? this.#tenant : tenants[0]
     if (!cookie.includes('=') || csrf === null || user === null) throw new ControlError(tr`Cloudflare 上的 PneumaSpace ${this.origin} 登录未返回会话`)
     if (tenant === undefined) throw new ControlError(tr`账户 ${this.#account} 在 Cloudflare 上的 PneumaSpace ${this.origin} 中没有空间`)
-    return { cookie, csrf, user, tenant }
+    return { cookie, csrf, user, tenant, packageBytes: num(obj(me.limits).packageBytes) ?? DEFAULT_PACKAGE_BYTES }
   }
 
   #signedIn(): Promise<Session> {
@@ -135,6 +137,11 @@ export class Control {
   /** The id of the account signed in. */
   async user(): Promise<string> {
     return (await this.#signedIn()).user
+  }
+
+  /** The most this PneumaSpace takes in one package. */
+  async packageBytes(): Promise<number> {
+    return (await this.#signedIn()).packageBytes
   }
 
   async apps(): Promise<Map<string, AppSummary>> {
