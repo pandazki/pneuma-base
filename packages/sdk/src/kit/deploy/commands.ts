@@ -24,7 +24,7 @@ function doneText(path: string, d: Done): string {
 export const switchName = (plugin: string, publish: boolean) => `${plugin} ${publish ? 'publish' : 'unpublish'}`
 export const SWITCH_PARAMS = { positional: [{ name: 'path', hint: tr`库内路径`, required: true, pick: 'item' }] } as const
 
-/** The item an input names, as one that can be declared deployable: in the content, there now. `then`: what may follow once it is unarchived. */
+/** The item an input names, as one that can be declared deployable: in the content, there now, and a site. `then`: what may follow once it is unarchived. */
 export async function declarable(tools: PluginTools, input: string, then: 'publish' | 'declare'): Promise<{ path: LibraryPath } | { refused: string }> {
   const path = await itemPath(tools, input)
   if (path === null) return { refused: tr`${input} 不在资料库中` }
@@ -35,7 +35,8 @@ export async function declarable(tools: PluginTools, input: string, then: 'publi
   if (!item(here) && item(archived)) return archivedText
   // Something there that is no item, such as a folder without the marker, is in the folder and not registered.
   if (!item(here)) return { refused: here === undefined || here.kind === 'none' ? tr`${input} 不存在` : tr`${input} 未登记` }
-  return { path }
+  const site = here?.kind === 'bundle' ? await tools.site(path) : null
+  return site?.kind === 'none' ? { refused: site.why } : { path }
 }
 
 /** What the owner is told of a switch turned on, which publishes, or off, which unpublishes, when it did not simply do that. */

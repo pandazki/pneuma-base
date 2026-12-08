@@ -589,7 +589,7 @@ export default {
   "storage 的每一项须为 { dir, kind: 'body' | 'cache' }": "storage の各項目は { dir, kind: 'body' | 'cache' } である必要があります",
   "statements 的每一项须为非空字符串": "statements の各項目は空でない文字列である必要があります",
   "provenance 的每一项须为有效的第 1 版打开规则": "provenance の各項目には有効なバージョン 1 の起動ルールが必要です",
-  "presents 的每一项须为 { suffix, icon, view }，可带函数 add、file、card；suffix 须以点开头、不含 /，view 须是它自己的一个视图": "presents の各項目は { suffix, icon, view } でなければなりません（関数 add、file、card は任意）。suffix はドットで始まり / を含まず、view は自分のビューのいずれかでなければなりません",
+  "presents 的每一项须为 { suffix, icon, view }，可带函数 add、file、card、site；suffix 须以点开头、不含 /，view 须是它自己的一个视图": "presents の各項目は { suffix, icon, view } でなければなりません（関数 add、file、card、site は任意）。suffix はドットで始まり / を含まず、view は自分のビューのいずれかでなければなりません",
   "presents 的 preview 须为 { web, data }，可带 mac；web 须为 ui 目录中的相对路径，mac 须为 ui 目录中以 .bundle 结尾的相对路径，data 是函数": "presents の preview は { web, data } でなければなりません（mac は任意）。web は ui フォルダ内の相対パス、mac は ui フォルダ内の .bundle で終わる相対パス、data は関数でなければなりません",
   "presents 带 preview，但插件未声明 ui 目录": "presents に preview がありますが、プラグインが ui フォルダを宣言していません",
   "looks 的每一项须为 { name, title, accepts, look }，name 须以小写字母开头，仅含小写字母、数字和连字符，accepts 和 look 是函数": "looks の各項目は { name, title, accepts, look } でなければなりません。name は小文字で始まり、小文字・数字・ハイフンのみを含み、accepts と look は関数です",
@@ -957,4 +957,5 @@ export default {
   // work-source.ts
   "无效的条目路径：{0}": "アイテムのパスが無効です：{0}",
   "无法识别这条来源记录。": "出所の記録を認識できません。",
+  "插件 {0} 无法给出 {1} 的网站：{2}": "プラグイン {0} は {1} のサイトを返せませんでした：{2}",
 } satisfies Catalog

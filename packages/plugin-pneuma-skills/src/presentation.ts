@@ -1,4 +1,5 @@
 import { recordedProvenanceForPath, pageOfList, pagingOf, type Action, type Block, type LibraryPath, type Link, type Plugin, type PluginContext, type ViewAnswer } from '@pneuma-base/kernel'
+import { publishes } from './publish.js'
 import { tr } from './tr.js'
 import { galleryItems } from './gallery.js'
 import { jsonFile, workAt } from './work-files.js'
@@ -196,6 +197,11 @@ export const presentation = {
     const page = image || first ? undefined : (await pagesOf(ctx, path, work))[0]?.file
     const cover = image ?? (first ? asset(path, first) : page ? asset(path, page) : undefined)
     return { title: work.title, opens: null, shows: image ?? (first ? asset(path, first) : null), picture: cover, about: work.description }
+  }, async site(path, ctx) {
+    // The work's pages as Pneuma Skills would deploy them, packed into publish/ when it was imported.
+    const found = await workAt(ctx, path)
+    if (found?.work.publish?.includes('index.html')) return { kind: 'site', dir: 'publish' }
+    return { kind: 'none', why: found && publishes(found.work.mode) ? tr`${path} 未生成网站文件` : tr`${path} 的模式不能发布为网站` }
   }, preview: { web: PREVIEW, mac: 'SkillsDesk.bundle', async data(path, ctx) {
     const found = await workAt(ctx, path)
     const shown = found ? await workShown(ctx, path, found, { kind: 'panel' }) : null

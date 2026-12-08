@@ -278,9 +278,9 @@ function whatIsWrong(p: unknown, name: string | null): string[] {
   if (p.presents !== undefined) {
     const views = Array.isArray(p.views) ? p.views.flatMap((v) => (isObject(v) && isText(v.id) ? [v.id] : [])) : []
     const presentedWrong = (k: unknown) =>
-      isObject(k) && isText(k.suffix) && /^\.[^/]+$/.test(k.suffix) && isText(k.icon) && isText(k.view) && views.includes(k.view) && optional(k.add, (v) => typeof v === 'function') && optional(k.file, (v) => typeof v === 'function') && optional(k.card, (v) => typeof v === 'function')
+      isObject(k) && isText(k.suffix) && /^\.[^/]+$/.test(k.suffix) && isText(k.icon) && isText(k.view) && views.includes(k.view) && optional(k.add, (v) => typeof v === 'function') && optional(k.file, (v) => typeof v === 'function') && optional(k.card, (v) => typeof v === 'function') && optional(k.site, (v) => typeof v === 'function')
         ? null
-        : tr`presents 的每一项须为 { suffix, icon, view }，可带函数 add、file、card；suffix 须以点开头、不含 /，view 须是它自己的一个视图`
+        : tr`presents 的每一项须为 { suffix, icon, view }，可带函数 add、file、card、site；suffix 须以点开头、不含 /，view 须是它自己的一个视图`
     eachOf(p.presents, 'presents', wrong, presentedWrong, (k) => (isObject(k) ? k.suffix : undefined))
     const previews = Array.isArray(p.presents) ? p.presents.filter((k) => isObject(k) && k.preview !== undefined) : []
     if (previews.some((k) => !isPreview(k.preview))) wrong.push(tr`presents 的 preview 须为 { web, data }，可带 mac；web 须为 ui 目录中的相对路径，mac 须为 ui 目录中以 .bundle 结尾的相对路径，data 是函数`)

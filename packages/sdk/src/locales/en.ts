@@ -159,4 +159,5 @@ export default {
   // params.ts
   "否": "No",
   "是": "Yes",
+  "{0} 中没有 {1}，未发布": "{0} has no {1}; not published",
 } satisfies Catalog

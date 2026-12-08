@@ -589,7 +589,7 @@ export default {
   "storage 的每一项须为 { dir, kind: 'body' | 'cache' }": "Each entry of storage must be { dir, kind: 'body' | 'cache' }",
   "statements 的每一项须为非空字符串": "Each entry of statements must be a non-empty string",
   "provenance 的每一项须为有效的第 1 版打开规则": "Each provenance entry must be a valid version 1 launch rule",
-  "presents 的每一项须为 { suffix, icon, view }，可带函数 add、file、card；suffix 须以点开头、不含 /，view 须是它自己的一个视图": "Each item of presents must be { suffix, icon, view }, with optional functions add, file and card; suffix must start with a dot and contain no /, and view must be one of its own views",
+  "presents 的每一项须为 { suffix, icon, view }，可带函数 add、file、card、site；suffix 须以点开头、不含 /，view 须是它自己的一个视图": "Each item of presents must be { suffix, icon, view }, with optional functions add, file, card and site; suffix must start with a dot and contain no /, and view must be one of its own views",
   "presents 的 preview 须为 { web, data }，可带 mac；web 须为 ui 目录中的相对路径，mac 须为 ui 目录中以 .bundle 结尾的相对路径，data 是函数": "The preview of presents must be { web, data }, optionally with mac; web must be a relative path in the ui folder, mac a relative path in the ui folder ending in .bundle, and data a function",
   "presents 带 preview，但插件未声明 ui 目录": "presents has a preview, but the plugin declares no ui folder",
   "looks 的每一项须为 { name, title, accepts, look }，name 须以小写字母开头，仅含小写字母、数字和连字符，accepts 和 look 是函数": "Each item of looks must be { name, title, accepts, look }; name must start with a lowercase letter and contain only lowercase letters, digits and hyphens; accepts and look are functions",
@@ -957,4 +957,5 @@ export default {
   // work-source.ts
   "无效的条目路径：{0}": "Invalid item path: {0}",
   "无法识别这条来源记录。": "Unrecognized source record.",
+  "插件 {0} 无法给出 {1} 的网站：{2}": "Plugin {0} could not give the site of {1}: {2}",
 } satisfies Catalog

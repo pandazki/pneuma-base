@@ -800,7 +800,7 @@ interface AgentFace {
 
 `packages/plugin-deploy`，名字 `deploy`。所有者连接一个部署目标，把自己的一个目录条目发布、取消发布，看到它的地址；agent 用 `say deployable <库内路径> [说明]` 声明一个条目可部署，声明不发布它；所有者的开关决定是否发布；开关已开启的条目，目标上跟着资料库里当前的内容。部署页、四种目标（Cloudflare 上的和自托管的 PneumaSpace、本地文件夹、自定义命令）、命令和存放，在 [`packages/plugin-deploy/README.md`](packages/plugin-deploy/README.md)。
 
-它是 sdk 的部署库加四种目标：`deployPlugin('deploy', [cloudflareTarget, selfHostedTarget, folderTarget, commandTarget])`。部署库（`packages/sdk/src/kit/deploy/`）拿插件名和目标交回整个插件，第三方只写目标（`PLUGINS.md` 第 5 节）；它不导入内核，读写都经 `tools.storage`。目标上该有什么、对账、状态、状态 × 操作的全化表、什么时候读内容、站点名和记录，在 [`packages/sdk/src/kit/deploy/README.md`](packages/sdk/src/kit/deploy/README.md)。
+它是 sdk 的部署库加四种目标：`deployPlugin('deploy', [cloudflareTarget, selfHostedTarget, folderTarget, commandTarget])`。部署库（`packages/sdk/src/kit/deploy/`）拿插件名和目标交回整个插件，第三方只写目标（`PLUGINS.md` 第 5 节）；它不导入内核，读写都经 `tools.storage`；一个目录条目当作网站时是什么，问认领它的插件（`tools.site`），比如 Pneuma Skills 作品的网站是它导入时打包好的 `publish/`，部署插件不认识 Pneuma Skills。目标上该有什么、对账、状态、状态 × 操作的全化表、什么时候读内容、站点名和记录，在 [`packages/sdk/src/kit/deploy/README.md`](packages/sdk/src/kit/deploy/README.md)。
 
 | 钩子 | 它做什么 |
 | --- | --- |

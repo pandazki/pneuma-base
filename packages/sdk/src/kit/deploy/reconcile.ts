@@ -2,7 +2,7 @@
 // (model.ts), and do the difference. Every hook and command runs it for the items it touched. What
 // the library has comes through the context's tools, in storage's words (content.ts).
 import { join } from 'node:path'
-import type { LibraryPath, PluginContext, PluginName, PluginTools } from '../../types.js'
+import type { ItemSite, LibraryPath, PluginContext, PluginName, PluginTools } from '../../types.js'
 import { configFile } from '../config-file.js'
 import { recordStore, type RecordStore, type Skipped } from '../records.js'
 import { changing, fingerprintOf, NotStaged, withStaged, type ItemKind } from './content.js'
@@ -129,14 +129,14 @@ export async function itemsAt(tools: PluginTools, paths: readonly LibraryPath[])
 /**
  * The content id of the item at a path: the target's own when it has one, from a copy of the files
  * (every byte read and copied, each time); else the fingerprint storage gives (read now, unless storage
- * knows it already). Throws `NotStaged` when the content cannot be told now.
+ * knows it already). Throws `NotStaged` when the content cannot be told now, or the item is no site.
  */
-async function contentAt(run: Run, path: LibraryPath, kind: ItemKind | null): Promise<ContentId | null> {
+async function contentAt(run: Run, path: LibraryPath, kind: ItemKind | null, site: ItemSite | null): Promise<ContentId | null> {
   const { target, ctx } = run
   if (kind === null) return null
   const { identify } = target ?? {}
-  if (!identify) return (await fingerprintOf(ctx.tools.storage, path)) as ContentId | null
-  return withStaged(ctx.tools.storage, path, kind, stageRoot(ctx), (staged) => identify(staged.files))
+  if (!identify) return (await fingerprintOf(ctx.tools.storage, path, site)) as ContentId | null
+  return withStaged(ctx.tools.storage, path, kind, site, stageRoot(ctx), (staged) => identify(staged.files))
 }
 
 /**
@@ -149,17 +149,20 @@ type IdentifiedRow = { deep: string; content: ContentId; by: string }
 const LOOK_PAGE = 1000
 
 /**
- * The bundles whose every file storage says is as it was when their content was last identified, with
- * that content id; and the deep token now of each of the others, taken before their content is read.
+ * The bundles whose every file storage says is as it was when their content was last identified, the
+ * same way and as the same site (`by`), with that content id; and the deep token now of each of the
+ * others, taken before their content is read.
  */
-async function identifiedBefore(run: Run, paths: readonly LibraryPath[]): Promise<{ same: Map<LibraryPath, ContentId>; deep: Map<LibraryPath, string>; by: string }> {
+async function identifiedBefore(run: Run, bundles: ReadonlyMap<LibraryPath, ItemSite | null>): Promise<{ same: Map<LibraryPath, ContentId>; deep: Map<LibraryPath, string>; by: Map<LibraryPath, string> }> {
   const { storage } = run.ctx.tools
-  const by = run.target?.identify ? `target:${run.target.key}` : 'fingerprint'
+  const how = run.target?.identify ? `target:${run.target.key}` : 'fingerprint'
+  const by = new Map([...bundles].map(([path, site]) => [path, site === null ? how : site.kind === 'site' ? `${how} site:${site.dir}` : `${how} none`]))
+  const paths = [...bundles.keys()]
   const same = new Map<LibraryPath, ContentId>()
   const deep = new Map<LibraryPath, string>()
   for (let i = 0; i < paths.length; i += LOOK_PAGE) {
     const page = paths.slice(i, i + LOOK_PAGE)
-    const rows = new Map((await storage.records.get<IdentifiedRow>(IDENTIFIED, page)).rows.filter((r) => r.value.by === by).map((r) => [r.key, r.value]))
+    const rows = new Map((await storage.records.get<IdentifiedRow>(IDENTIFIED, page)).rows.filter((r) => r.value.by === by.get(r.key as LibraryPath)).map((r) => [r.key, r.value]))
     const looked = await storage.look(page.map((place) => ({ place, token: rows.get(place)?.deep ?? 'empty' })), { deep: true })
     const differ = new Set<string>([...looked.changed.map((c) => c.place), ...looked.gone, ...looked.failed.map((f) => f.place), ...looked.held])
     for (const c of looked.changed) if (c.deep !== undefined) deep.set(c.place as LibraryPath, c.deep)
@@ -210,8 +213,9 @@ async function lookAll(run: Run, ids: readonly ItemId[]): Promise<Seen[]> {
   // The content matters only for what is switched on and not archived; one glance says what those paths hold.
   const counted = items.filter((t) => t.on && tools.regionOf(t.path) !== 'archive')
   const kinds = new Map((await itemsAt(tools, counted.map((t) => t.path))).map((kind, i) => [(counted[i] as Declared).id, kind]))
+  const sites = new Map(await Promise.all(counted.filter((t) => kinds.get(t.id) === 'bundle').map(async (t) => [t.path, await tools.site(t.path)] as const)))
   // A bundle's content is read only when a file in it is not as it was when it was last identified.
-  const bundles = await identifiedBefore(run, counted.filter((t) => kinds.get(t.id) === 'bundle').map((t) => t.path))
+  const bundles = await identifiedBefore(run, sites)
   const identified: { key: string; value: IdentifiedRow }[] = []
   const parts = []
   for (const item of items) {
@@ -220,9 +224,10 @@ async function lookAll(run: Run, ids: readonly ItemId[]): Promise<Seen[]> {
     let content: ContentId | null = null
     let refused: string | null = null
     try {
-      if (kinds.has(id)) content = bundles.same.get(item.path) ?? (await contentAt(run, item.path, kinds.get(id) ?? null))
+      if (kinds.has(id)) content = bundles.same.get(item.path) ?? (await contentAt(run, item.path, kinds.get(id) ?? null, sites.get(item.path) ?? null))
       const deep = bundles.deep.get(item.path)
-      if (content !== null && deep !== undefined) identified.push({ key: item.path, value: { deep, content, by: bundles.by } })
+      const by = bundles.by.get(item.path)
+      if (content !== null && deep !== undefined && by !== undefined) identified.push({ key: item.path, value: { deep, content, by } })
     } catch (error) {
       if (!(error instanceof NotStaged)) throw error
       refused = error.message
@@ -370,14 +375,15 @@ export async function sweep(run: Run): Promise<{ done: Done[]; failed: { site: S
 }
 
 /**
- * Copies the files the item's content counts to a fresh directory in the cache (a single file keeps
- * its name; a bundle's are its manifest's), checks they are the content decided on, and hands that
- * directory to the target.
+ * Copies the files of the item's site to a fresh directory in the cache (a single file keeps its name;
+ * a bundle's are its manifest's, or its site directory's), checks they are the content decided on, and
+ * hands that directory to the target.
  */
 async function publish(run: Run, target: Target, path: LibraryPath, site: SiteName, content: ContentId): Promise<{ url: string | null }> {
-  const [kind] = await itemsAt(run.ctx.tools, [path])
+  const { tools } = run.ctx
+  const [kind] = await itemsAt(tools, [path])
   if (kind === null || kind === undefined) throw changing(path)
-  return withStaged(run.ctx.tools.storage, path, kind, stageRoot(run.ctx), async (staged) => {
+  return withStaged(tools.storage, path, kind, kind === 'bundle' ? await tools.site(path) : null, stageRoot(run.ctx), async (staged) => {
     if ((target.identify ? await target.identify(staged.files) : staged.fingerprint) !== content) throw changing(path)
     return target.publish(site, staged.dir, { content, path, at: run.ctx.now, files: staged.files })
   })

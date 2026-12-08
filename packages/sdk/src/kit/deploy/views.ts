@@ -217,10 +217,11 @@ export async function itemSection(run: Run, path: LibraryPath): Promise<ItemSect
   return { title: run.kit.title, blocks, actions: switchActions(run.kit, l).map((a) => ({ ...a, as: 'menu' as const })) }
 }
 
-/** A directory item of the content nobody declared, as the panel of the item itself shows it: 发布… in its menu, while there is somewhere to publish it. */
+/** A directory item of the content nobody declared, as the panel of the item itself shows it: 发布… in its menu, while there is somewhere to publish it and it is a site. */
 async function undeclaredSection(run: Run, path: LibraryPath): Promise<ItemSection | null> {
   const { tools } = run.ctx
   if (run.target === null || tools.regionOf(path) !== 'content' || (await itemPath(tools, path)) !== path || (await itemsAt(tools, [path]))[0] !== 'bundle') return null
+  if ((await tools.site(path))?.kind === 'none') return null
   const { inputs, call } = formOf({ name: switchName(run.kit.name, true), params: SWITCH_PARAMS }, { fixed: { path } })
   return { title: run.kit.title, blocks: [], actions: [{ ...plain(tr`发布…`, call, inputs), as: 'menu', confirm: tr`发布 ${posix.basename(path)} 到 ${run.target.label}？` }] }
 }

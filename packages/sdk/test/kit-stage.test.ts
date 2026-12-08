@@ -42,7 +42,7 @@ describe('staging a bundle', () => {
   it('copies the files its manifest names, page after page, under their paths, with the manifest’s fingerprint, and leaves no stage behind', async () => {
     const root = stageRoot()
     const files = { 'index.html': '<h1>a</h1>', 'css/site.css': 'h1{}', 'img/logo.svg': '<svg/>' }
-    const seen = await withStaged(storage(files, { page: 2 }), 'site' as LibraryPath, 'bundle', root, async (staged) => ({ paths: staged.files.map((f) => f.path), fingerprint: staged.fingerprint }))
+    const seen = await withStaged(storage(files, { page: 2 }), 'site' as LibraryPath, 'bundle', null, root, async (staged) => ({ paths: staged.files.map((f) => f.path), fingerprint: staged.fingerprint }))
     expect(seen).toEqual({ paths: ['css/site.css', 'img/logo.svg', 'index.html'], fingerprint: 'whole' })
     expect(readdirSync(root)).toEqual([])
   })
@@ -53,7 +53,23 @@ describe('staging a bundle', () => {
       ['the manifest', storage({ 'a.html': 'a', 'b.html': 'b' }, { page: 1, fingerprints: ['first', 'second'] })],
     ]
     for (const [what, store] of changing) {
-      await expect(withStaged(store, 'site' as LibraryPath, 'bundle', stageRoot(), async () => 'published'), what).rejects.toBeInstanceOf(NotStaged)
+      await expect(withStaged(store, 'site' as LibraryPath, 'bundle', null, stageRoot(), async () => 'published'), what).rejects.toBeInstanceOf(NotStaged)
     }
+  })
+
+  it('copies only the site directory the presenting plugin names, under their paths in it, with a fingerprint of those files alone', async () => {
+    const files = { 'work.json': '{}', 'content/a.html': 'a', 'publish/index.html': '<h1>a</h1>', 'publish/pages/b.html': 'b' }
+    const staged = (from: Record<string, string>) =>
+      withStaged(storage(from), 'site' as LibraryPath, 'bundle', { kind: 'site', dir: 'publish' }, stageRoot(), async (s) => ({ paths: s.files.map((f) => f.path), fingerprint: s.fingerprint }))
+    const seen = await staged(files)
+    expect(seen.paths).toEqual(['index.html', 'pages/b.html'])
+    expect((await staged({ ...files, 'work.json': '{"title":"x"}', 'content/a.html': 'changed' })).fingerprint).toBe(seen.fingerprint)
+    expect((await staged({ ...files, 'publish/index.html': '<h1>b</h1>' })).fingerprint).not.toBe(seen.fingerprint)
+  })
+
+  it('refuses, with the plugin’s reason, a bundle that is no site, and one without the directory it names', async () => {
+    const store = storage({ 'content/a.png': 'png' })
+    await expect(withStaged(store, 'site' as LibraryPath, 'bundle', { kind: 'none', why: 'no pages' }, stageRoot(), async () => 'published')).rejects.toThrow('no pages')
+    await expect(withStaged(store, 'site' as LibraryPath, 'bundle', { kind: 'site', dir: 'publish' }, stageRoot(), async () => 'published')).rejects.toBeInstanceOf(NotStaged)
   })
 })
